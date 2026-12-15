@@ -115,6 +115,12 @@ TEST(YMP_NNTest, shift)
     ASSERT_EQ(
         a,
         NN("1950922101704008505457094907259259209308337109555250705802164288"));
+
+    // shifting zero left must stay a normalized zero
+    a = NN(0u);
+    a <<= 64;
+    ASSERT_TRUE(a.is_zero());
+    ASSERT_EQ(a, NN(0u));
 }
 
 TEST(YMP_NNTest, sqr)
