@@ -623,3 +623,11 @@ Verify(PrimitivePart(x^2), x^2);
 
 // Ticket 46
 Verify(PrimitivePart(-10*x^2+5*x+5), 2*x^2-x-1);
+
+// Ticket 368
+[
+  Local(f);
+  f := "regress-invalid-utf8.tmp";
+  ToFile(f) [ WriteString(CharString(255)); WriteString("x := 1;"); ];
+  Verify(TrapError(Load(f), "err"), "err");
+];

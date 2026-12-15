@@ -211,10 +211,17 @@ char32_t CUnixCommandLine::GetKey()
         default: {
             char p[4] = {static_cast<char>(c), 0, 0, 0};
             char* q = p + 1;
-            while (!utf8::is_valid(p, q))
-                *q++ = getc(stdin);
+            while (!utf8::is_valid(p, q) && q != p + sizeof p) {
+                const int next = getc(stdin);
+                if (next == EOF)
+                    break;
+                *q++ = static_cast<char>(next);
+            }
 
-            utf8::utf8to32(p, q, &ch);
+            if (utf8::is_valid(p, q))
+                utf8::utf8to32(p, q, &ch);
+            else
+                ch = 0xFFFD; // replacement character
 
             break;
         }
