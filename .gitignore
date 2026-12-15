@@ -12,6 +12,7 @@ CMakeCache.txt
 /JavaYacas/CVersion.java
 /TEST-net.sf.yacas.YacasTest.xml
 /yacas-logfile.txt
+/regress-invalid-utf8.tmp
 /jyacas/net/sf/yacas/CVersion.java
 .DS_Store
 .vscode/ipch/*

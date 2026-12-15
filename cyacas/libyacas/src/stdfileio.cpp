@@ -92,8 +92,11 @@ void StdFileInput::_get() const
 
     *q++ = _stream.get();
 
-    while (!_stream.eof() && !utf8::is_valid(p, q))
+    while (!_stream.eof() && !utf8::is_valid(p, q)) {
+        if (q == p + sizeof p)
+            throw LispErrGeneric("Invalid UTF-8 sequence in input");
         *q++ = _stream.get();
+    }
 
     if (_stream.eof())
         return;
