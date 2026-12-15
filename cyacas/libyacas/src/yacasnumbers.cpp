@@ -278,7 +278,7 @@ BigNumber::BigNumber(const std::string& aString, int aBasePrecision, int aBase)
 
     if (!isFloat && iNumber->iExp == 0 && iNumber->iTensExp == 0) {
         _zz.reset(new mp::ZZ(aString, aBase));
-        iNumber.release();
+        iNumber.reset();
     }
 }
 
@@ -848,7 +848,7 @@ void BigNumber::BecomeInt()
     ANumberToString(s, a, 10, false);
 
     _zz.reset(new mp::ZZ(s));
-    iNumber.release();
+    iNumber.reset();
 }
 
 /// Transform integer to float, setting a given bit precision.
@@ -865,7 +865,7 @@ void BigNumber::BecomeFloat(int aPrecision)
         bits_to_digits(precision, 10))); // is this OK or ChangePrecision means
                                          // floating-point precision?
 
-    _zz.release();
+    _zz.reset();
 }
 
 bool BigNumber::LessThan(const BigNumber& aOther) const
