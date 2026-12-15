@@ -635,3 +635,11 @@ Verify(PrimitivePart(-10*x^2+5*x+5), 2*x^2-x-1);
 // Ticket 372
 Verify(ShiftLeft(0,64) = 0, True);
 Verify(IsZero(ShiftLeft(0,64)), True);
+
+// Ticket 375
+Verify(TrapError(FastLog(0), "err"), "err");
+Verify(TrapError(FastLog(-1), "err"), "err");
+Verify(TrapError(FastPower(0,-1), "err"), "err");
+Verify(TrapError(FastPower(10,400), "err"), "err");
+Verify(TrapError(FastArcSin(2), "err"), "err");
+Verify(FastLog(1), 0);
