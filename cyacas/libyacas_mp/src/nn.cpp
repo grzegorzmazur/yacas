@@ -199,6 +199,10 @@ namespace yacas {
 
         void NN::shift_left(unsigned n)
         {
+            // shifting zero must not create leading zero limbs
+            if (is_zero())
+                return;
+
             if (n >= LIMB_BITS) {
                 _limbs.insert(_limbs.begin(), n / LIMB_BITS, 0);
                 n %= LIMB_BITS;

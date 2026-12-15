@@ -631,3 +631,7 @@ Verify(PrimitivePart(-10*x^2+5*x+5), 2*x^2-x-1);
   ToFile(f) [ WriteString(CharString(255)); WriteString("x := 1;"); ];
   Verify(TrapError(Load(f), "err"), "err");
 ];
+
+// Ticket 372
+Verify(ShiftLeft(0,64) = 0, True);
+Verify(IsZero(ShiftLeft(0,64)), True);
