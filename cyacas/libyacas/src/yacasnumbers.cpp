@@ -517,7 +517,10 @@ void BigNumber::ShiftLeft(const BigNumber& aX, int aNrToShift)
 
     BecomeInt();
 
-    *_zz <<= aNrToShift;
+    if (aNrToShift < 0)
+        *_zz >>= -static_cast<unsigned>(aNrToShift);
+    else
+        *_zz <<= static_cast<unsigned>(aNrToShift);
 }
 
 void BigNumber::ShiftRight(const BigNumber& aX, int aNrToShift)
@@ -527,7 +530,10 @@ void BigNumber::ShiftRight(const BigNumber& aX, int aNrToShift)
 
     BecomeInt();
 
-    *_zz >>= aNrToShift;
+    if (aNrToShift < 0)
+        *_zz <<= -static_cast<unsigned>(aNrToShift);
+    else
+        *_zz >>= static_cast<unsigned>(aNrToShift);
 }
 
 void BigNumber::BitAnd(const BigNumber& aX, const BigNumber& aY)

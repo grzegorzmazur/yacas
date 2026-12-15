@@ -121,6 +121,14 @@ TEST(YMP_NNTest, shift)
     a <<= 64;
     ASSERT_TRUE(a.is_zero());
     ASSERT_EQ(a, NN(0u));
+
+    // shifting right by more limbs than the number has gives zero
+    a = NN(1u);
+    a >>= 100000;
+    ASSERT_TRUE(a.is_zero());
+    a = NN("8379146623862302403044060157846671297166126665682970886501213062979125248");
+    a >>= 1000;
+    ASSERT_TRUE(a.is_zero());
 }
 
 TEST(YMP_NNTest, sqr)
