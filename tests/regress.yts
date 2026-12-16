@@ -648,3 +648,5 @@ Verify(FastLog(1), 0);
 Verify(ShiftRight(1,100000), 0);
 Verify(ShiftLeft(4,-1), 2);
 Verify(ShiftRight(4,-1), 8);
+Verify(ShiftLeft(1,-2147483648), 0);
+Verify(ShiftRight(-5,-1), -10);
