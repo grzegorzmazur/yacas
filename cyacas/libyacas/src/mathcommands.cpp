@@ -242,6 +242,8 @@ void LispUnList(LispEnvironment& aEnvironment, int aStackTop)
              1,
              aEnvironment,
              aStackTop);
+    // UnList({}) would yield (), an application with no function
+    CheckArg(subList->Nixed(), 1, aEnvironment, aStackTop);
     InternalTail(RESULT, ARGUMENT(1));
 }
 

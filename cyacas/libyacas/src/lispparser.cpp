@@ -39,6 +39,10 @@ void LispParser::ParseAtom(LispPtr& aResult, const LispString* aToken)
     if (aToken == iEnvironment.iBracketOpen->String()) {
         LispPtr subList;
         ParseList(subList);
+        // () has no function, so it is not a yacas expression; in listed
+        // mode ParseList() has already turned it into (List)
+        if (!subList)
+            throw LispErrInvalidExpression("()");
         aResult = LispSubList::New(subList);
         return;
     }

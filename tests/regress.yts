@@ -664,3 +664,13 @@ Verify(TrapError(Insert({a},3,x), "err"), "err");
 Verify(TrapError(Insert({1},5,2), "err"), "err");
 Verify(TrapError(Replace({1},5,2), "err"), "err");
 Verify(TrapError(Replace(f(a,b),4,x), "err"), "err");
+
+// Ticket 382
+Verify(TrapError(UnList({}), "err"), "err");
+Verify(TrapError(FromString("()") LispRead(), "err"), "err");
+Verify(TrapError(FromString("(f () a)") LispRead(), "err"), "err");
+Verify(UnList({f, a}), Hold(f(a)));
+Verify(UnList({f}), Hold(f()));
+Verify(FromString("()") LispReadListed(), {});
+Verify(FromString("(f () a)") LispReadListed(), {f, {}, a});
+Verify(Tail({a}), {});
