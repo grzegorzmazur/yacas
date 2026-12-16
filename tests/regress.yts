@@ -674,3 +674,14 @@ Verify(UnList({f}), Hold(f()));
 Verify(FromString("()") LispReadListed(), {});
 Verify(FromString("(f () a)") LispReadListed(), {f, {}, a});
 Verify(Tail({a}), {});
+
+// Ticket 384
+Verify(Nth({a,b,c},2), b);
+Verify(Nth({a,b,c},+2), b);
+Verify(TrapError(Nth({1},2147483647), "err"), "err");
+Verify(TrapError(Nth({1},2147483648), "err"), "err");
+Verify(TrapError(Nth({1},99999999999999), "err"), "err");
+Verify(TrapError(Nth({1},-99999999999999), "err"), "err");
+Verify(TrapError(N(Pi,99999999999), "err"), "err");
+Verify(TrapError(StringMid'Get(1,99999999999999,"abc"), "err"), "err");
+Verify(TrapError(Array'Create(99999999999999,0), "err"), "err");

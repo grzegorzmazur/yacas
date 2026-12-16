@@ -15,6 +15,7 @@
 #include "yacas/stringio.h"
 #include "yacas/tokenizer.h"
 
+#include <charconv>
 #include <sstream>
 
 bool InternalIsList(const LispEnvironment& env, const LispPtr& aPtr)
@@ -60,12 +61,25 @@ std::string InternalUnstringify(const std::string& s)
 
 int InternalAsciiToInt(const LispString& aString)
 {
-    const char* ptr = aString.c_str();
+    // An optional sign followed by decimal digits, and nothing else; checked
+    // and converted in one pass. std::from_chars accepts '-' but not '+'.
+    const char* first = aString.data();
+    const char* const last = first + aString.size();
 
-    if (!IsNumber(ptr, false))
+    if (first != last && *first == '+') {
+        ++first;
+        if (first == last || *first == '-')
+            throw LispErrInvalidArg();
+    }
+
+    int value;
+    const auto [ptr, ec] = std::from_chars(first, last, value);
+
+    // not an integer, trailing characters, or outside the range of int
+    if (ec != std::errc() || ptr != last)
         throw LispErrInvalidArg();
 
-    return std::stoi(aString);
+    return value;
 }
 
 bool IsNumber(const std::string& s, bool aAllowFloat)
