@@ -352,8 +352,13 @@ InternalDelete(LispEnvironment& aEnvironment, int aStackTop, int aDestructive)
     CheckArg(ind > 0, 2, aEnvironment, aStackTop);
 
     LispIterator iter(copied);
-    while (--ind >= 0)
+    while (--ind >= 0) {
+        if (!iter.getObj()) {
+            ShowStack(aEnvironment);
+            throw LispErrListNotLongEnough();
+        }
         ++iter;
+    }
     if (!iter.getObj()) {
         ShowStack(aEnvironment);
         throw LispErrListNotLongEnough();
@@ -405,8 +410,10 @@ InternalInsert(LispEnvironment& aEnvironment, int aStackTop, int aDestructive)
     CheckArg(ind > 0, 2, aEnvironment, aStackTop);
 
     LispIterator iter(copied);
-    while (--ind >= 0)
+    while (--ind >= 0) {
+        CheckArg(iter.getObj(), 2, aEnvironment, aStackTop);
         ++iter;
+    }
     LispPtr toInsert(ARGUMENT(3));
     toInsert->Nixed() = (iter.getObj());
     (*iter) = (toInsert);
@@ -446,8 +453,10 @@ InternalReplace(LispEnvironment& aEnvironment, int aStackTop, int aDestructive)
     CheckArg(ind > 0, 2, aEnvironment, aStackTop);
 
     LispIterator iter(copied);
-    while (--ind >= 0)
+    while (--ind >= 0) {
+        CheckArg(iter.getObj(), 2, aEnvironment, aStackTop);
         ++iter;
+    }
     LispPtr toInsert(ARGUMENT(3));
     CheckArg(iter.getObj(), 2, aEnvironment, aStackTop);
 
