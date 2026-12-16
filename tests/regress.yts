@@ -650,3 +650,17 @@ Verify(ShiftLeft(4,-1), 2);
 Verify(ShiftRight(4,-1), 8);
 Verify(ShiftLeft(1,-2147483648), 0);
 Verify(ShiftRight(-5,-1), -10);
+
+// Ticket 377
+Verify(Delete({a,b,c},2), {a,c});
+Verify(Insert({a,b},2,x), {a,x,b});
+Verify(Insert({a},2,x), {a,x});
+Verify(Replace({a,b},2,x), {a,x});
+Verify(TrapError(Delete({a},2), "err"), "err");
+Verify(TrapError(Delete({a},3), "err"), "err");
+Verify(TrapError(Delete({},2), "err"), "err");
+Verify(TrapError(DestructiveDelete({1},5), "err"), "err");
+Verify(TrapError(Insert({a},3,x), "err"), "err");
+Verify(TrapError(Insert({1},5,2), "err"), "err");
+Verify(TrapError(Replace({1},5,2), "err"), "err");
+Verify(TrapError(Replace(f(a,b),4,x), "err"), "err");
