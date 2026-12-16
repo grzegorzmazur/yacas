@@ -685,3 +685,10 @@ Verify(TrapError(Nth({1},-99999999999999), "err"), "err");
 Verify(TrapError(N(Pi,99999999999), "err"), "err");
 Verify(TrapError(StringMid'Get(1,99999999999999,"abc"), "err"), "err");
 Verify(TrapError(Array'Create(99999999999999,0), "err"), "err");
+
+// Ticket 386
+Verify(TrapError(FromBase(16,"zz"), "err"), "err");
+Verify(TrapError(FromString(CharString(255)) Read(), "err"), "err");
+Verify(TrapError(Array'Create(-1,0), "err"), "err");
+Verify(FromBase(16,"ff"), 255);
+Verify(TrapError(Check(False, "Argument", "custom"), "err"), "err");
