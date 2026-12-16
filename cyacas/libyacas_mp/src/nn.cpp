@@ -224,6 +224,11 @@ namespace yacas {
 
         void NN::shift_right(unsigned n)
         {
+            if (n / LIMB_BITS >= _limbs.size()) {
+                _limbs.clear();
+                return;
+            }
+
             if (n >= LIMB_BITS) {
                 _limbs.erase(_limbs.begin(), _limbs.begin() + n / LIMB_BITS);
                 n %= LIMB_BITS;

@@ -9,6 +9,7 @@
 #include "yacas/standard.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -517,7 +518,13 @@ void BigNumber::ShiftLeft(const BigNumber& aX, int aNrToShift)
 
     BecomeInt();
 
-    *_zz <<= aNrToShift;
+    // widen before negating: -INT_MIN does not fit in int
+    const auto n =
+        static_cast<unsigned>(std::abs(static_cast<long long>(aNrToShift)));
+    if (aNrToShift < 0)
+        *_zz >>= n;
+    else
+        *_zz <<= n;
 }
 
 void BigNumber::ShiftRight(const BigNumber& aX, int aNrToShift)
@@ -527,7 +534,13 @@ void BigNumber::ShiftRight(const BigNumber& aX, int aNrToShift)
 
     BecomeInt();
 
-    *_zz >>= aNrToShift;
+    // widen before negating: -INT_MIN does not fit in int
+    const auto n =
+        static_cast<unsigned>(std::abs(static_cast<long long>(aNrToShift)));
+    if (aNrToShift < 0)
+        *_zz <<= n;
+    else
+        *_zz >>= n;
 }
 
 void BigNumber::BitAnd(const BigNumber& aX, const BigNumber& aY)

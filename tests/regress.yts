@@ -643,3 +643,10 @@ Verify(TrapError(FastPower(0,-1), "err"), "err");
 Verify(TrapError(FastPower(10,400), "err"), "err");
 Verify(TrapError(FastArcSin(2), "err"), "err");
 Verify(FastLog(1), 0);
+
+// Ticket 374
+Verify(ShiftRight(1,100000), 0);
+Verify(ShiftLeft(4,-1), 2);
+Verify(ShiftRight(4,-1), 8);
+Verify(ShiftLeft(1,-2147483648), 0);
+Verify(ShiftRight(-5,-1), -10);
