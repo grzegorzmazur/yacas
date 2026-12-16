@@ -50,6 +50,8 @@ void CYacas::Evaluate(const std::string& aExpression)
 
     LispPtr result;
 
+    InputStatus inputStatus = env.iInputStatus;
+
     try {
         LispPtr lispexpr;
         // printf("Input: [%s]\n",aExpression);
@@ -98,6 +100,8 @@ void CYacas::Evaluate(const std::string& aExpression)
         env.Protect(percent);
     } catch (const LispError& error) {
         HandleError(error, env, env.iErrorOutput);
+        // after the message, which names the place of the error
+        env.iInputStatus.RestoreFrom(inputStatus);
     }
 
     env.iStack.resize(stackTop);

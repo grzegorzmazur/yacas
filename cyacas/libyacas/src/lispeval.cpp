@@ -45,6 +45,27 @@ void LispEvaluatorBase::ShowStack(LispEnvironment& aEnvironment,
 
 // Eval: evaluates an expression. The result of this operation must
 // be a unique (copied) element! Eg. its Nixed might be set...
+namespace {
+    // Counts one level of evaluation depth for as long as it lives, so the
+    // depth is restored also when an error propagates out of Eval() (and is
+    // caught by TrapError, for instance).
+    class EvalDepthGuard {
+    public:
+        explicit EvalDepthGuard(LispEnvironment& aEnvironment) :
+            iEnvironment(aEnvironment)
+        {
+            ++iEnvironment.iEvalDepth;
+        }
+        ~EvalDepthGuard() { --iEnvironment.iEvalDepth; }
+
+        EvalDepthGuard(const EvalDepthGuard&) = delete;
+        EvalDepthGuard& operator=(const EvalDepthGuard&) = delete;
+
+    private:
+        LispEnvironment& iEnvironment;
+    };
+}
+
 void BasicEvaluator::Eval(LispEnvironment& aEnvironment,
                           LispPtr& aResult,
                           LispPtr& aExpression)
@@ -57,7 +78,7 @@ void BasicEvaluator::Eval(LispEnvironment& aEnvironment,
         throw LispErrUserInterrupt();
     }
 
-    aEnvironment.iEvalDepth++;
+    const EvalDepthGuard depth(aEnvironment);
     if (aEnvironment.iEvalDepth >= aEnvironment.iMaxEvalDepth) {
         ShowStack(aEnvironment, aEnvironment.CurrentOutput());
         throw LispErrMaxRecurseDepthReached();
@@ -69,17 +90,17 @@ void BasicEvaluator::Eval(LispEnvironment& aEnvironment,
     if (str) {
         if (str->front() == '\"') {
             aResult = aExpression->Copy();
-            goto FINISH;
+            return;
         }
 
         LispPtr val;
         aEnvironment.GetVariable(str, val);
         if (!!val) {
             aResult = (val->Copy());
-            goto FINISH;
+            return;
         }
         aResult = (aExpression->Copy());
-        goto FINISH;
+        return;
     }
 
     {
@@ -94,7 +115,7 @@ void BasicEvaluator::Eval(LispEnvironment& aEnvironment,
                             aEnvironment.CoreCommands().find(head->String());
                         if (i != aEnvironment.CoreCommands().end()) {
                             i->second.Evaluate(aResult, aEnvironment, *subList);
-                            goto FINISH;
+                            return;
                         }
                     }
 
@@ -103,23 +124,21 @@ void BasicEvaluator::Eval(LispEnvironment& aEnvironment,
                         userFunc = GetUserFunction(aEnvironment, subList);
                         if (userFunc) {
                             userFunc->Evaluate(aResult, aEnvironment, *subList);
-                            goto FINISH;
+                            return;
                         }
                     }
                 } else {
                     LispPtr oper((*subList));
                     LispPtr args2((*subList)->Nixed());
                     InternalApplyPure(oper, args2, aResult, aEnvironment);
-                    goto FINISH;
+                    return;
                 }
                 ReturnUnEvaluated(aResult, *subList, aEnvironment);
-                goto FINISH;
+                return;
             }
         }
         aResult = (aExpression->Copy());
     }
-FINISH:
-    aEnvironment.iEvalDepth--;
 }
 
 void ShowExpression(LispString& outString,
@@ -297,7 +316,13 @@ void TracedStackEvaluator::Eval(LispEnvironment& aEnvironment,
             }
         }
     }
-    BasicEvaluator::Eval(aEnvironment, aResult, aExpression);
+    try {
+        BasicEvaluator::Eval(aEnvironment, aResult, aExpression);
+    } catch (...) {
+        if (str)
+            PopFrame();
+        throw;
+    }
     if (str) {
         PopFrame();
     }
@@ -327,7 +352,6 @@ REENTER:
 
     if (!errorOutput.str().empty()) {
         aEnvironment.CurrentOutput() << errorOutput.str();
-        aEnvironment.iEvalDepth = 0;
         goto REENTER;
     }
 
@@ -342,7 +366,6 @@ REENTER:
 
     if (!errorOutput.str().empty()) {
         aEnvironment.CurrentOutput() << errorOutput.str();
-        aEnvironment.iEvalDepth = 0;
         aEnvironment.iDebugger->Error(aEnvironment);
         goto REENTER;
     }

@@ -705,3 +705,29 @@ Verify(TrapError(Check(False, "Argument", "custom"), "err"), "err");
   Verify([ Local(r); r := Builtin'Precision'Set(100000000); Builtin'Precision'Set(p); r; ], True);
   Verify(Builtin'Precision'Get(), p);
 ];
+
+// Ticket 400
+[
+  Local(i, f);
+  // errors caught by TrapError must not leak evaluation depth
+  For(i := 0, i < 3000, i++) TrapError(MathMod(1, 0), "");
+  Verify(1 + 1, 2);
+  // a legal deep recursion still works afterwards
+  RuleBase("regress'depth", {n});
+  Rule("regress'depth", 1, 1, n = 0) 0;
+  Rule("regress'depth", 1, 2, True) regress'depth(n - 1) + 1;
+  Verify(regress'depth(100), 100);
+  // the input status (file name in error messages) is restored after errors
+  f := CurrentFile();
+  TrapError(FromString("1;") Check(False, "a", "b"), "");
+  Verify(CurrentFile(), f);
+  TrapError(Load("regress-no-such-file.ys"), "");
+  Verify(CurrentFile(), f);
+  TrapError(FromFile("regress-no-such-file.ys") Read(), "");
+  Verify(CurrentFile(), f);
+  TrapError(PatchLoad("regress-no-such-file.ys"), "");
+  Verify(CurrentFile(), f);
+  // CustomEval removes its debugger also when an error ends it
+  TrapError(CustomEval(True, True, CustomEval'Stop(), MathMod(1, 0)), "");
+  Verify(TrapError(CustomEval'Expression(), "none"), "none");
+];

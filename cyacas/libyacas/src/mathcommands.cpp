@@ -1239,10 +1239,15 @@ void LispCheck(LispEnvironment& aEnvironment, int aStackTop)
 
 void LispTrapError(LispEnvironment& aEnvironment, int aStackTop)
 {
+    InputStatus inputStatus = aEnvironment.iInputStatus;
+
     try {
         InternalEval(aEnvironment, RESULT, ARGUMENT(1));
     } catch (const LispError& error) {
+        // the message names the place of the error, so restore the input
+        // status of a Load(), FromString() etc. ended by the error only now
         HandleError(error, aEnvironment, aEnvironment.iErrorOutput);
+        aEnvironment.iInputStatus.RestoreFrom(inputStatus);
     }
 
     if (!aEnvironment.iErrorOutput.str().empty()) {
@@ -1738,12 +1743,21 @@ void LispCustomEval(LispEnvironment& aEnvironment, int aStackTop)
         delete aEnvironment.iDebugger;
     aEnvironment.iDebugger =
         new DefaultDebugger(ARGUMENT(1), ARGUMENT(2), ARGUMENT(3));
+
+    // remove the debugger also when an error ends the evaluation
+    struct DebuggerRemove {
+        LispEnvironment& env;
+        ~DebuggerRemove()
+        {
+            delete env.iDebugger;
+            env.iDebugger = nullptr;
+        }
+    } const remove{aEnvironment};
+
     LispLocalEvaluator local(aEnvironment, new TracedEvaluator);
     aEnvironment.iDebugger->Start();
     InternalEval(aEnvironment, RESULT, ARGUMENT(4));
     aEnvironment.iDebugger->Finish();
-    delete aEnvironment.iDebugger;
-    aEnvironment.iDebugger = nullptr;
 }
 
 void LispCustomEvalExpression(LispEnvironment& aEnvironment, int aStackTop)
