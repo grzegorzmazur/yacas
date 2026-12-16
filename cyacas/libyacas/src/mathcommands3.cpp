@@ -366,8 +366,11 @@ void LispFastIsPrime(LispEnvironment& aEnvironment, int aStackTop)
     {                                                                          \
         RefPtr<BigNumber> x;                                                   \
         GetNumber(x, aEnvironment, aStackTop, 1);                              \
+        const double r = PlatformName(x->Double());                            \
+        if (!std::isfinite(r))                                                 \
+            throw LispErrInvalidArg();                                         \
         std::ostringstream buf;                                                \
-        buf << std::setprecision(53) << PlatformName(x->Double());             \
+        buf << std::setprecision(53) << r;                                     \
         BigNumber* z =                                                         \
             new BigNumber(buf.str(), aEnvironment.BinaryPrecision());          \
         RESULT = (new LispNumber(z));                                          \
@@ -379,9 +382,11 @@ void LispFastIsPrime(LispEnvironment& aEnvironment, int aStackTop)
         RefPtr<BigNumber> x, y;                                                \
         GetNumber(x, aEnvironment, aStackTop, 1);                              \
         GetNumber(y, aEnvironment, aStackTop, 2);                              \
+        const double r = PlatformName(x->Double(), y->Double());               \
+        if (!std::isfinite(r))                                                 \
+            throw LispErrInvalidArg();                                         \
         std::ostringstream buf;                                                \
-        buf << std::setprecision(53)                                           \
-            << PlatformName(x->Double(), y->Double());                         \
+        buf << std::setprecision(53) << r;                                     \
         BigNumber* z =                                                         \
             new BigNumber(buf.str(), aEnvironment.BinaryPrecision());          \
         RESULT = (new LispNumber(z));                                          \
