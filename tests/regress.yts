@@ -692,3 +692,16 @@ Verify(TrapError(FromString(CharString(255)) Read(), "err"), "err");
 Verify(TrapError(Array'Create(-1,0), "err"), "err");
 Verify(FromBase(16,"ff"), 255);
 Verify(TrapError(Check(False, "Argument", "custom"), "err"), "err");
+
+// Ticket 387
+[
+  Local(p);
+  p := Builtin'Precision'Get();
+  Verify(TrapError(Builtin'Precision'Set(1000000000), "err"), "err");
+  Verify(TrapError(Builtin'Precision'Set(2147483647), "err"), "err");
+  Verify(TrapError(N(Pi, 1000000000), "err"), "err");
+  Verify(Builtin'Precision'Get(), p);
+  // the limit itself is accepted; restore at once, everything is slow there
+  Verify([ Local(r); r := Builtin'Precision'Set(100000000); Builtin'Precision'Set(p); r; ], True);
+  Verify(Builtin'Precision'Get(), p);
+];

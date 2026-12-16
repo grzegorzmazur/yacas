@@ -1543,7 +1543,7 @@ calculations with arbitrary precision.
 
    set the precision
 
-   {n} -- integer, new value of precision
+   {n} -- integer, new value of precision, between 1 and 100000000
 
    This command sets the number of decimal digits to be used in
    calculations.  All subsequent floating point operations will allow
