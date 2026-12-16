@@ -738,3 +738,15 @@ Verify(MathGcd(6, 4.0), 2);
 Verify(MathGcd(12, 18), 6);
 Verify(MathGcd(0, 1e400), 10^400);
 Verify(TrapError(MathGcd(1.5, 2), "err"), "err");
+
+// Ticket 402
+// a computed number as the name: rejected, without reading freed memory
+// (the read is only visible to AddressSanitizer)
+Verify(TrapError(MacroSet(1 + 2, 5), "err"), "err");
+Verify(TrapError(MacroSet(-1, 0), "err"), "err");
+[
+  Local(regress'name);
+  Verify(MacroSet(regress'name, 7), True);
+  Verify(MacroSet(Hold(regress'name), 8), True);
+  Verify(regress'name, 8);
+];
