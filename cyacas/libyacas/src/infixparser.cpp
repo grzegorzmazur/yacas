@@ -370,7 +370,7 @@ void InfixPrinter::Print(const LispPtr& aExpression,
     }
 
     LispPtr* subList = aExpression->SubList();
-    if (!subList) {
+    if (!subList || !*subList) {
         throw LispErrUnprintableToken();
     } else {
         const std::size_t length = InternalListLength(*subList);
