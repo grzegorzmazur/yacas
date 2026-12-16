@@ -417,7 +417,10 @@ namespace yacas {
             if (is_zero())
                 return 1;
 
-            const unsigned n = ((no_bits() + 1) * 646456993) >> 31;
+            // 646456993 / 2^31 ~ log10(2); multiply in 64 bits, since
+            // unsigned long is only 32 bits wide on Windows
+            const unsigned n = static_cast<unsigned>(
+                (static_cast<Limb2>(no_bits() + 1) * 646456993) >> 31);
 
             NN t = TEN;
             t.pow(n);
