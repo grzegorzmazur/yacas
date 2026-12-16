@@ -738,3 +738,9 @@ Verify(MathGcd(6, 4.0), 2);
 Verify(MathGcd(12, 18), 6);
 Verify(MathGcd(0, 1e400), 10^400);
 Verify(TrapError(MathGcd(1.5, 2), "err"), "err");
+
+// Ticket 407
+Verify(GenericTypeName(Array'Create(1, 0)), "Array");
+Verify(TrapError(GenericTypeName(1), "err"), "err");
+Verify(TrapError(GenericTypeName(a), "err"), "err");
+Verify(TrapError(GenericTypeName({}), "err"), "err");

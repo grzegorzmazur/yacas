@@ -1554,6 +1554,7 @@ void LispGenericTypeName(LispEnvironment& aEnvironment, int aStackTop)
 {
     LispPtr evaluated(ARGUMENT(1));
     CheckArg(evaluated, 1, aEnvironment, aStackTop);
+    CheckArg(evaluated->Generic(), 1, aEnvironment, aStackTop);
 
     const char* name = evaluated->Generic()->TypeName();
     RESULT = (LispAtom::New(aEnvironment, name));
