@@ -787,3 +787,35 @@ Verify(FromString("a+b;") Read(), Hold(a+b));
 // nesting goes through arrays)
 Verify([Local(x, i); x := a; For(i := 0, i < 200000, i++) x := {x}; x := 0; True;], True);
 Verify([Local(x, i); x := a; For(i := 0, i < 200000, i++) x := {Array'Create(1, x)}; x := 0; True;], True);
+
+// Ticket 420
+// deeply nested expressions give either the right result or an error,
+// depending on how much stack each level takes on the platform, but don't
+// overflow the stack
+Verify([
+    Local(x, y, z, s, t, i, r);
+    x := a;
+    y := a;
+    z := a;
+    For(i := 0, i < 200000, i++) [x := {x}; y := {y};];
+    // nested as heads, so that FullForm doesn't indent the output
+    For(i := 0, i < 200000, i++) z := UnList({z});
+    s := "(";
+    t := ")";
+    For(i := 0, i < 18, i++) [s := s : s; t := t : t;];
+    r := {
+        TrapError(IsString(ToString() FullForm(z)), "err"),
+        TrapError(IsString(ToString() Write(x)), "err"),
+        TrapError(x = y, "err"),
+        TrapError(Not(StrictTotalOrder(x, y)), "err"),
+        TrapError([Subst(a, b) x; True;], "err"),
+        TrapError([Pattern'Create(x, True); True;], "err"),
+        TrapError(FromString(s : "a" : t : ";") Read() = a, "err"),
+        TrapError([FromString(s : "a" : t) LispRead(); True;], "err")
+    };
+    // also when MaxEvalDepth allows deeper evaluation than the stack does
+    MaxEvalDepth(100000000);
+    r := Append(r, TrapError([Eval(x); True;], "err"));
+    MaxEvalDepth(1000);
+    Select({{v}, Not(v = True Or v = "err")}, r);
+], {});

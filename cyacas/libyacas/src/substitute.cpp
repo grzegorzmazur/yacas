@@ -1,6 +1,7 @@
 #include "yacas/substitute.h"
 #include "yacas/lispatom.h"
 #include "yacas/lispeval.h"
+#include "yacas/stackguard.h"
 #include "yacas/standard.h"
 
 // Subst, Substitute, FullSubstitute
@@ -13,6 +14,8 @@ void InternalSubstitute(LispPtr& aTarget,
     if (!aBehaviour.Matches(aTarget, aSource)) {
         LispPtr* oldList = object->SubList();
         if (oldList) {
+            CheckStack();
+
             LispPtr newList;
             LispPtr* next = &newList;
             while (!!(*oldList)) {
