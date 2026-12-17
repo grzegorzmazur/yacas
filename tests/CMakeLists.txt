@@ -69,6 +69,12 @@ if (ENABLE_CYACAS_CONSOLE)
             add_test (NAME cyacas-${_test} WORKING_DIRECTORY ${PROJECT_SOURCE_DIR} COMMAND "tests/test-yacas" "'$<TARGET_FILE:yacas>' -pc --rootdir scripts" "tests" "${_test}")
         endif ()
     endforeach ()
+
+    if (UNIX)
+        # reading standard input through the console (StdUserInput, #413)
+        add_test (NAME cyacas-stdin COMMAND sh -c "printf 'Echo({1, Read()});\\nx+y;\\n' | '$<TARGET_FILE:yacas>' -pc --rootdir '${PROJECT_SOURCE_DIR}/scripts'")
+        set_tests_properties (cyacas-stdin PROPERTIES PASS_REGULAR_EXPRESSION "1 x\\+y")
+    endif ()
 endif ()
 
 if (ENABLE_JYACAS)
