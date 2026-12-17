@@ -2065,8 +2065,8 @@ static void InternalNewRulePattern(LispEnvironment& aEnvironment,
     arity = InternalAsciiToInt(*ar->String());
 
     // The precedence
-    CheckArg(ar, 3, aEnvironment, aStackTop);
-    CheckArg(ar->String(), 3, aEnvironment, aStackTop);
+    CheckArg(pr, 3, aEnvironment, aStackTop);
+    CheckArg(pr->String(), 3, aEnvironment, aStackTop);
     precedence = InternalAsciiToInt(*pr->String());
 
     // Finally define the rule base
