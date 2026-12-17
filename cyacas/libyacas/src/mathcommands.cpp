@@ -65,11 +65,13 @@ static void InternalSetVar(LispEnvironment& aEnvironment,
                            bool aMacroMode,
                            bool aGlobalLazyVariable)
 {
+    // in macro mode the name is evaluated first; keep the result alive while
+    // varstring is in use, since a computed number owns its string
+    LispPtr name;
     const LispString* varstring = nullptr;
     if (aMacroMode) {
-        LispPtr result;
-        InternalEval(aEnvironment, result, ARGUMENT(1));
-        varstring = result->String();
+        InternalEval(aEnvironment, name, ARGUMENT(1));
+        varstring = name->String();
     } else {
         varstring = ARGUMENT(1)->String();
     }
@@ -2063,8 +2065,8 @@ static void InternalNewRulePattern(LispEnvironment& aEnvironment,
     arity = InternalAsciiToInt(*ar->String());
 
     // The precedence
-    CheckArg(ar, 3, aEnvironment, aStackTop);
-    CheckArg(ar->String(), 3, aEnvironment, aStackTop);
+    CheckArg(pr, 3, aEnvironment, aStackTop);
+    CheckArg(pr->String(), 3, aEnvironment, aStackTop);
     precedence = InternalAsciiToInt(*pr->String());
 
     // Finally define the rule base
