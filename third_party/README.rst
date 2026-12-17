@@ -14,3 +14,5 @@ Third-party libraries
 * vis.js
   * https://github.com/almende/vis/archive/v4.21.0.zip
 
+* Rubi 4.17.3 (rule-based integrator), in ``rubi/``
+  * https://github.com/RuleBasedIntegration/Rubi/tree/4.17.3.0
