@@ -37,34 +37,76 @@ LispSubList* LispSubList::New(LispObject* aSubList)
     return new LispSubList(aSubList);
 }
 
-// A destructor for lists that is less taxing for stacks :-)
-// Eg. deleting a list deletes the entire sublist also, in
-// a tail-recursive way...
+// Deleting a list deletes its elements, and an element that is itself a list
+// deletes its own elements, so deleting nested lists recurses once per level
+// of nesting, which overflows the stack when the nesting is deep enough. The
+// recursion is therefore cut off at max_release_depth: a list deleted at that
+// depth puts its nodes in a queue and deletes them one by one, and a list
+// deleted meanwhile (the node itself, or one held by e.g. an array that is
+// being deleted) only adds its own nodes to the queue.
+namespace {
+    constexpr unsigned max_release_depth = 64;
+
+    struct ReleaseState {
+        unsigned depth = 0;
+        LispPtr* queue = nullptr;
+    };
+
+    thread_local ReleaseState release_state;
+
+    // Delete the nodes of aList one by one, as long as no other list refers
+    // to them; the rest is shared, so dropping our reference to it deletes
+    // nothing.
+    void Release(LispPtr& aList)
+    {
+        while (!!aList && aList->use_count() == 1) {
+            LispPtr node = aList;
+            aList = node->Nixed();
+            node->Nixed() = nullptr;
+            // deleting the node may add nodes to the queue, and aList may be
+            // the queue: don't assign to aList while the node is deleted
+            node = nullptr;
+        }
+        aList = nullptr;
+    }
+
+    // Move the nodes of aList that no other list refers to to the front of
+    // aQueue; dropping our reference to the rest deletes nothing.
+    void Enqueue(LispPtr& aList, LispPtr& aQueue)
+    {
+        LispObject* last = nullptr;
+        for (LispObject* p = aList; p && p->use_count() == 1; p = p->Nixed())
+            last = p;
+
+        if (last) {
+            // in this order nothing is deleted here
+            last->Nixed() = aQueue;
+            aQueue = aList;
+        }
+
+        aList = nullptr;
+    }
+}
+
 LispSubList::~LispSubList()
 {
-    if (!!iSubList) {
-        LispPtr next;
-        LispIterator iter(iSubList);
-        bool busy = (iter.getObj()->use_count() == 1);
-        while (busy) // while there are things to delete...
-        {
-            // TODO: woof -- fix this ugliness!
-            LispPtr nextToDelete;
-            // Make sure "next" holds the tail of the list
-            nextToDelete = (iter.getObj()->Nixed());
-            // Separate out the current element...
-            if (iter.getObj()->use_count() ==
-                1) { // Destructive operation only if necessary...
-                iter.getObj()->Nixed() = (nullptr);
-                // And delete it.
-                (*iter) = (nullptr);
-            } else
-                busy = false;
-            next = (nextToDelete);
-            iter = next;
-            if (!iter.getObj())
-                busy = false;
-        }
+    if (!iSubList)
+        return;
+
+    ReleaseState& state = release_state;
+
+    if (state.depth < max_release_depth) {
+        ++state.depth;
+        Release(iSubList);
+        --state.depth;
+    } else if (state.queue) {
+        Enqueue(iSubList, *state.queue);
+    } else {
+        LispPtr queue;
+        state.queue = &queue;
+        Enqueue(iSubList, queue);
+        Release(queue);
+        state.queue = nullptr;
     }
 }
 
