@@ -23,9 +23,7 @@ StdFileInput::StdFileInput(std::istream& stream, InputStatus& aStatus) :
 
 StdFileInput::StdFileInput(LispLocalFile& file, InputStatus& aStatus) :
     LispInput(aStatus),
-    _stream(file.stream),
-    _position(0),
-    _cp_ready(false)
+    _stream(file.stream)
 {
 }
 
