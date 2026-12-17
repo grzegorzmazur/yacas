@@ -37,9 +37,9 @@ private:
     void _get() const;
 
     std::istream& _stream;
-    std::size_t _position;
-    mutable bool _cp_ready;
-    mutable char32_t _cp;
+    std::size_t _position = 0;
+    mutable bool _cp_ready = false;
+    mutable char32_t _cp = 0;
 };
 
 class StdUserInput final: public StdFileInput {

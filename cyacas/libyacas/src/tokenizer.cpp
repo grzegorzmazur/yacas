@@ -9,6 +9,18 @@
 namespace {
     static const char symbolics[] = "~`!@#$^&*-=+:<>?/\\|";
 
+    // The input is decoded into code points, which may be far beyond the
+    // range of unsigned char: std::isspace and std::isdigit are undefined
+    // there, and passing a code point to IsSymbolic(char) truncates it (so
+    // that U+222B was read as '+'). Spaces, digits and operator characters
+    // are all ASCII.
+    bool IsAsciiSpace(char32_t c) { return c == ' ' || (c >= '\t' && c <= '\r'); }
+    bool IsAsciiDigit(char32_t c) { return c >= '0' && c <= '9'; }
+    bool IsSymbolicCodePoint(char32_t c)
+    {
+        return c < 0x80 && IsSymbolic(static_cast<char>(c));
+    }
+
     // Ll and Lu categories combined
     // see http://www.fileformat.info/info/unicode/category/index.htm
     static const std::unordered_set<std::uint32_t> letters = {
@@ -491,7 +503,7 @@ bool IsAlNum(uint32_t c)
 bool IsAlNum(std::uint32_t c)
 #endif
 {
-    return IsAlpha(c) || std::isdigit(c);
+    return IsAlpha(c) || IsAsciiDigit(c);
 }
 
 std::string LispTokenizer::NextToken(LispInput& aInput)
@@ -510,7 +522,7 @@ std::string LispTokenizer::NextToken(LispInput& aInput)
 
         c = aInput.Next();
 
-        if (std::isspace(c))
+        if (IsAsciiSpace(c))
             continue;
 
         // parse comments
@@ -555,7 +567,7 @@ std::string LispTokenizer::NextToken(LispInput& aInput)
         return std::string(1, c);
 
     // parse . or ..
-    if (c == '.' && !std::isdigit(aInput.Peek())) {
+    if (c == '.' && !IsAsciiDigit(aInput.Peek())) {
         std::string token;
         token.push_back(c);
         while (aInput.Peek() == '.')
@@ -609,10 +621,10 @@ std::string LispTokenizer::NextToken(LispInput& aInput)
     }
 
     // parse operators
-    if (IsSymbolic(c)) {
+    if (IsSymbolicCodePoint(c)) {
         std::string op;
         op.push_back(c);
-        while (IsSymbolic(aInput.Peek()))
+        while (IsSymbolicCodePoint(aInput.Peek()))
             op.push_back(aInput.Next());
         return op;
     }
@@ -627,16 +639,16 @@ std::string LispTokenizer::NextToken(LispInput& aInput)
     }
 
     // parse numbers
-    if (std::isdigit(c) || c == '.') {
+    if (IsAsciiDigit(c) || c == '.') {
         std::string number;
         number.push_back(c);
 
-        while (std::isdigit(aInput.Peek()))
+        while (IsAsciiDigit(aInput.Peek()))
             number.push_back(aInput.Next());
 
         if (aInput.Peek() == '.') {
             number.push_back(aInput.Next());
-            while (std::isdigit(aInput.Peek()))
+            while (IsAsciiDigit(aInput.Peek()))
                 number.push_back(aInput.Next());
         }
 
@@ -644,7 +656,7 @@ std::string LispTokenizer::NextToken(LispInput& aInput)
             number.push_back(aInput.Next());
             if (aInput.Peek() == '-' || aInput.Peek() == '+')
                 number.push_back(aInput.Next());
-            while (std::isdigit(aInput.Peek()))
+            while (IsAsciiDigit(aInput.Peek()))
                 number.push_back(aInput.Next());
         }
 
