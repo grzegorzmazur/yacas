@@ -1089,16 +1089,8 @@ void YacasBuiltinPrecisionSet(LispEnvironment& aEnvironment, int aStackTop)
     CheckArg(index, 1, aEnvironment, aStackTop);
     CheckArg(index->String(), 1, aEnvironment, aStackTop);
 
-    // Floats are sized in int arithmetic as precision * bits per digit (at
-    // most 6, for base 36) plus two words, see WordDigits() in anumber.cpp,
-    // and SetPrecision() keeps the precision in bits (< 4 per digit) in an
-    // int as well.
-    constexpr long long max_precision = 100'000'000;
-    static_assert(max_precision * 6 + 2 * static_cast<long long>(WordBits) <= INT_MAX);
-    static_assert(max_precision * 4 <= INT_MAX);
-
     int ind = InternalAsciiToInt(*index->String());
-    CheckArg(ind > 0 && ind <= max_precision, 1, aEnvironment, aStackTop);
+    CheckArg(ind > 0 && ind <= ANumberMaxPrecision, 1, aEnvironment, aStackTop);
     aEnvironment.SetPrecision(ind);
     InternalTrue(aEnvironment, RESULT);
 }

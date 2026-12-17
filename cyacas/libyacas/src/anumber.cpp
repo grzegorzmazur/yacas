@@ -134,7 +134,11 @@ int WordDigits(int aPrecision, int aBase)
     // typing -6.23, which for sufficiently low precision got read as 6.229999
     // The original thought was that one word should be enough. This  will have
     // to be examined more closely.
-    return (aPrecision * bitsPerBase + 2 * WordBits) / WordBits;
+    // in 64 bits, so that no precision can overflow the product
+    return static_cast<int>(
+        (static_cast<long long>(aPrecision) * bitsPerBase +
+         2 * static_cast<long long>(WordBits)) /
+        static_cast<long long>(WordBits));
     // return (aPrecision*bitsPerBase+WordBits)/WordBits;
 }
 

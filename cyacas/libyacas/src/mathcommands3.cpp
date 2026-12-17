@@ -255,10 +255,20 @@ void LispSetExactBits(LispEnvironment& aEnvironment, int aStackTop)
     RefPtr<BigNumber> y;
     GetNumber(x, aEnvironment, aStackTop, 1);
     GetNumber(y, aEnvironment, aStackTop, 2);
-    BigNumber* z = new BigNumber(*x);
     // do nothing for integers
-    if (!(z->IsInt()))
-        z->Precision((long)(y->Double())); // segfaults unless y is defined?
+    if (x->IsInt()) {
+        RESULT = (new LispNumber(new BigNumber(*x)));
+        return;
+    }
+    // the number of bits, within the limit Builtin'Precision'Set has in digits
+    const double bits = y->Double();
+    CheckArg(bits >= INT_MIN &&
+                 bits <= digits_to_bits(ANumberMaxPrecision, 10),
+             2,
+             aEnvironment,
+             aStackTop);
+    BigNumber* z = new BigNumber(*x);
+    z->Precision(static_cast<int>(bits));
     RESULT = (new LispNumber(z));
 }
 

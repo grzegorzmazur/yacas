@@ -764,6 +764,11 @@ Verify(TrapError(MacroSet(-1, 0), "err"), "err");
   Verify(regress'name, 8);
 ];
 
+// Ticket 414
+Verify(TrapError(MathSetExactBits(1.5, 2147483647), "err"), "err");
+Verify(TrapError(MathSetExactBits(1.5, 1e30), "err"), "err");
+Verify(IsNumber(MathSetExactBits(1.5, 100)), True);
+Verify(MathSetExactBits(7, 2147483647), 7);
 // Ticket 412
 // code points that are neither letters nor ASCII are rejected, not truncated
 // to a char (U+222B was read as '+', U+2A2F as '/', U+4E2D as '-')

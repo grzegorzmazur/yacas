@@ -3,6 +3,7 @@
 
 #include <cassert>
 #include <cctype>
+#include <climits>
 #include <string>
 #include <vector>
 
@@ -23,6 +24,14 @@ typedef std::int64_t PlatSignedDoubleWord;
 
 #define WordBits  (8*sizeof(PlatWord))
 #define WordBase  (((PlatDoubleWord)1)<<WordBits)
+
+// The largest precision, in decimal digits, a float may be given (by
+// Builtin'Precision'Set, or as bits by MathSetExactBits). Sizes derived from
+// the precision are kept in int, e.g. WordDigits() and the binary precision
+// (below 4 bits per digit); the limit keeps them far from overflowing.
+constexpr int ANumberMaxPrecision = 100'000'000;
+static_assert(ANumberMaxPrecision * 6LL + 2 * static_cast<long long>(WordBits) <= INT_MAX);
+static_assert(ANumberMaxPrecision * 4LL <= INT_MAX);
 
 /* Class ANumber represents an arbitrary precision number. it is
  * basically an array of PlatWord objects, with the first element
