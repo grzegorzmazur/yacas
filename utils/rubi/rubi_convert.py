@@ -6,9 +6,13 @@ usage:
   rubi_convert.py fullform [ROOT]    print every Int definition in FullForm,
                                      one per line, in load order
   rubi_convert.py utilities [ROOT]   the same for the utility functions
+  rubi_convert.py tests SUITE OUT [--sample N] [--seed S]
+                                     convert the test suite checked out in
+                                     SUITE to a TSV file OUT in yacas syntax;
+                                     with --sample, about N problems
 
-ROOT defaults to third_party/rubi. Emitting yacas code is not done yet
-(issue #425).
+ROOT defaults to third_party/rubi. Emitting yacas code for the rules is not
+done yet (issue #425).
 """
 
 import collections
@@ -111,7 +115,32 @@ def stats(root):
             print('  ' + n)
 
 
+def tests(argv):
+    import argparse
+    import rubi_tests as rt
+    ap = argparse.ArgumentParser(prog='rubi_convert.py tests')
+    ap.add_argument('suite')
+    ap.add_argument('out')
+    ap.add_argument('--sample', type=int)
+    ap.add_argument('--seed', type=int, default=1)
+    a = ap.parse_args(argv)
+    commit = rt.suite_commit(a.suite)
+    if commit != rt.PINNED_COMMIT:
+        print('warning: suite is at %s, not the pinned %s' % (commit, rt.PINNED_COMMIT), file=sys.stderr)
+    try:
+        problems = rt.read_suite(a.suite)
+        chosen = rt.sample(problems, a.sample, a.seed) if a.sample else problems
+        rows = [rt.to_row(p) for p in chosen]
+    except rt.SuiteError as exc:
+        sys.exit('error: %s' % exc)
+    rt.write_tsv(rows, a.out)
+    print('%d of %d problems from %d files written to %s'
+          % (len(rows), len(problems), len(set(p.file for p in problems)), a.out))
+
+
 def main(argv):
+    if len(argv) >= 2 and argv[1] == 'tests':
+        return tests(argv[2:])
     if len(argv) < 2 or argv[1] not in ('stats', 'fullform', 'utilities'):
         sys.exit(__doc__)
     root = argv[2] if len(argv) > 2 else rs.DEFAULT_ROOT
