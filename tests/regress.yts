@@ -781,3 +781,9 @@ Verify(FromString("a<=b;") Read(), Hold(a<=b));
 // DefaultTokenizer(), so switch back before anything else is read)
 Verify(FromString("<a>é∞</a>") [Local(t); XmlTokenizer(); ReadToken(); t := String(ReadToken()); DefaultTokenizer(); t;], "é∞");
 Verify(FromString("a+b;") Read(), Hold(a+b));
+
+// Ticket 419
+// deleting deeply nested lists doesn't overflow the stack (also when the
+// nesting goes through arrays)
+Verify([Local(x, i); x := a; For(i := 0, i < 200000, i++) x := {x}; x := 0; True;], True);
+Verify([Local(x, i); x := a; For(i := 0, i < 200000, i++) x := {Array'Create(1, x)}; x := 0; True;], True);
