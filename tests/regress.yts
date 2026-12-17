@@ -787,3 +787,24 @@ Verify(FromString("a+b;") Read(), Hold(a+b));
 // nesting goes through arrays)
 Verify([Local(x, i); x := a; For(i := 0, i < 200000, i++) x := {x}; x := 0; True;], True);
 Verify([Local(x, i); x := a; For(i := 0, i < 200000, i++) x := {Array'Create(1, x)}; x := 0; True;], True);
+
+// Ticket 367
+// the one-argument Function() and Macro() take the declaration apart without
+// evaluating it, so a variable named like a parameter doesn't replace the
+// parameter (with l1 a list, loading Add failed; with val a number, Add got a
+// parameter named after its value)
+Verify([
+    Local(l1, l2);
+    l1 := {3, 7};
+    l2 := 5;
+    Function() Regress367F(l1, l2);
+    Function() Regress367G(l1, l2, ...);
+    Macro() Regress367M(l1, l2);
+    Macro() Regress367N(l1, l2, ...);
+    {
+        RuleBaseArgList("Regress367F", 2) = Hold({l1, l2}),
+        RuleBaseArgList("Regress367G", 2) = Hold({l1, l2}),
+        RuleBaseArgList("Regress367M", 2) = Hold({l1, l2}),
+        RuleBaseArgList("Regress367N", 2) = Hold({l1, l2})
+    };
+], {True, True, True, True});
