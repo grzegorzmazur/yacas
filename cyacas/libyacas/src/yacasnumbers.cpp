@@ -142,7 +142,8 @@ GcdInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment)
     a.BecomeInt();
     b.BecomeInt();
 
-    BigNumber* res = new BigNumber(mp::gcd(*i1->_zz, *i2->_zz));
+    // a and b, not the arguments: those may be floats with integer values
+    BigNumber* res = new BigNumber(mp::gcd(*a._zz, *b._zz));
     return new LispNumber(res);
 }
 
