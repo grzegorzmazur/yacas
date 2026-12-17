@@ -763,3 +763,16 @@ Verify(TrapError(MacroSet(-1, 0), "err"), "err");
   Verify(MacroSet(Hold(regress'name), 8), True);
   Verify(regress'name, 8);
 ];
+
+// Ticket 412
+// code points that are neither letters nor ASCII are rejected, not truncated
+// to a char (U+222B was read as '+', U+2A2F as '/', U+4E2D as '-')
+Verify(TrapError(FromString("x∫y;") Read(), "err"), "err");
+Verify(TrapError(FromString("x⨯y;") Read(), "err"), "err");
+Verify(TrapError(FromString("x中y;") Read(), "err"), "err");
+Verify(FromString("αβ+γ;") Read(), Hold(αβ+γ));
+Verify(FromString("a<=b;") Read(), Hold(a<=b));
+// the XML tokenizer keeps non-ASCII text intact (it stays selected until
+// DefaultTokenizer(), so switch back before anything else is read)
+Verify(FromString("<a>é∞</a>") [Local(t); XmlTokenizer(); ReadToken(); t := String(ReadToken()); DefaultTokenizer(); t;], "é∞");
+Verify(FromString("a+b;") Read(), Hold(a+b));
