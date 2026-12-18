@@ -55,12 +55,16 @@ set (YACAS_TESTS
   trace.yts
   transforms.yts)
 
+# tests of features that only cyacas has
+set (YACAS_CYACAS_TESTS
+  rubiform.yts)
 
-install (FILES ${YACAS_TESTS} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/yacas/tests COMPONENT app)
+
+install (FILES ${YACAS_TESTS} ${YACAS_CYACAS_TESTS} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/yacas/tests COMPONENT app)
 install (PROGRAMS ${TEST_YACAS_CMD} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/yacas/tests COMPONENT app)
 
 if (ENABLE_CYACAS_CONSOLE)
-    foreach (_test ${YACAS_TESTS})
+    foreach (_test ${YACAS_TESTS} ${YACAS_CYACAS_TESTS})
         if (WIN32)
             add_test (NAME cyacas-${_test} WORKING_DIRECTORY ${PROJECT_SOURCE_DIR} COMMAND "tests/test-yacas.bat" "$<TARGET_FILE:yacas> -pc --rootdir scripts" "tests" "${_test}")
         elseif (APPLE)

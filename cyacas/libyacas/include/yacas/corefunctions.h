@@ -267,6 +267,12 @@ CORE_KERNEL_FUNCTION("DebugFile",LispDebugFile,1,YacasEvaluator::Function | Yaca
 CORE_KERNEL_FUNCTION("DebugLine",LispDebugLine,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
 
 //
+// Rubi integration engine (issue #421)
+//
+CORE_KERNEL_FUNCTION("ToRubiForm",LispToRubiForm,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("FromRubiForm",LispFromRubiForm,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
+
+//
 // Information functions
 //
 CORE_KERNEL_FUNCTION("Interpreter",interpreter,0,YacasEvaluator::Function | YacasEvaluator::Fixed)
