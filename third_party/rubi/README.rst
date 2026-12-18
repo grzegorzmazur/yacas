@@ -23,7 +23,7 @@ Contents
 
 ``IntegrationRules/``
     The 199 rule files that ``Rubi.m`` loads, in upstream's directory
-    layout: about 7,400 ``Int`` definitions.
+    layout: 7,391 ``Int`` definitions.
 ``IntegrationUtilityFunctions.m``
     Rubi's utility functions.
 ``Rubi.m``
@@ -79,7 +79,8 @@ Format notes
 * The rule files were written by the Mathematica front end from Albert's
   notebooks: definitions span several lines, are separated by blank lines
   and ``(* ::Code:: *)`` markers, and some rules are commented out.
-* The integration variable is ``x_``, not ``x_Symbol`` as in 4.16.
+* The integration variable is ``x_Symbol`` in 7,272 rules and plain ``x_``
+  in 119.
 * ``u \[Star] v`` is 4.17's inert multiplication (``Star`` in the utility
   functions); it replaces 4.16's ``Dist``.
 * 22 rules are wrapped in ``If[TrueQ[$LoadShowSteps], ...]``.
