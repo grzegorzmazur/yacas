@@ -7,6 +7,8 @@
 #include "yacas/numbers.h"
 #include "yacas/standard.h"
 
+#include <algorithm>
+
 #define RESULT aEnvironment.iStack[aStackTop]
 #define ARGUMENT(i) aEnvironment.iStack[aStackTop + i]
 
@@ -67,7 +69,10 @@ bool RubiSame(const LispPtr& a, const LispPtr& b)
 RubiMatcher::RubiMatcher(LispEnvironment& env) :
     env_(env),
     Pattern_(env.HashTable().LookUp("Pattern")),
+    Plus_(env.HashTable().LookUp("Plus")),
+    Times_(env.HashTable().LookUp("Times")),
     Blank_(env.HashTable().LookUp("Blank")),
+    Optional_(env.HashTable().LookUp("Optional")),
     Rational_(env.HashTable().LookUp("Rational")),
     Complex_(env.HashTable().LookUp("Complex")),
     Integer_(env.HashTable().LookUp("Integer")),
@@ -186,6 +191,11 @@ bool RubiMatcher::matchCall(const LispPtr& p, const LispPtr& e, const Next& k)
     const LispPtr* sub = e->SubList();
     if (!sub || !*sub)
         return false;
+
+    const LispString* h = headName(p);
+    if ((h == Plus_ || h == Times_) && headName(e) == h)
+        return matchOrderless(h, arguments(p), arguments(e), k);
+
     const Args ps = elements(p);
     const Args es = elements(e);
     if (ps.size() != es.size())
@@ -203,24 +213,162 @@ bool RubiMatcher::matchSequence(const Args& ps, const Args& es, std::size_t i, c
     return match(ps[i], es[i], [&] { return matchSequence(ps, es, i + 1, k); });
 }
 
+// ---------------------------------------------------------------- orderless
+
+// whether p can match a call of h with several arguments: Blank() or
+// Blank(h), named or not
+bool RubiMatcher::canTakeSeveral(const LispString* h, const LispPtr& p) const
+{
+    LispPtr q = p;
+    while (headName(q) == Pattern_) {
+        const Args as = arguments(q);
+        if (as.size() != 2)
+            break;
+        q = as[1];
+    }
+    if (headName(q) != Blank_)
+        return false;
+    const Args bs = arguments(q);
+    return bs.empty() || (bs.size() == 1 && !bs[0]->SubList() && bs[0]->String() == h);
+}
+
+// The arguments es of a Plus or Times (head h) are shared out among the
+// pattern arguments ps, every one of them used once. Pattern arguments take
+// their share from left to right; a pattern argument that can match a call
+// of h (see canTakeSeveral) can take several arguments, as h(...) of them.
+// Shares are tried from the smallest, and among those of a size in the
+// order of the arguments; the last pattern argument takes what is left. For
+// x_ + y_ against a + b + c this gives Mathematica's order (see the
+// ReplaceList documentation): {a, b+c}, {b, a+c}, {c, a+b}, {a+b, c},
+// {a+c, b}, {b+c, a}.
+bool RubiMatcher::matchOrderless(const LispString* h, const Args& ps, const Args& es, const Next& k)
+{
+    if (ps.size() > es.size())
+        return false;
+    // fail fast: a pattern argument that is a call of g (not a pattern) only
+    // matches an argument that is a call of g
+    for (const LispPtr& p : ps) {
+        const LispString* g = headName(p);
+        if (!g || g == Pattern_ || g == Blank_ || g == Optional_)
+            continue;
+        if (std::none_of(es.begin(), es.end(), [&](const LispPtr& e) { return headName(e) == g; }))
+            return false;
+    }
+    std::vector<bool> used(es.size(), false);
+    return share(h, ps, 0, es, used, k);
+}
+
+bool RubiMatcher::share(const LispString* h, const Args& ps, std::size_t i, const Args& es,
+                        std::vector<bool>& used, const Next& k)
+{
+    std::vector<std::size_t> left;
+    for (std::size_t j = 0; j < es.size(); ++j)
+        if (!used[j])
+            left.push_back(j);
+
+    const std::size_t patternsLeft = ps.size() - i;
+    if (left.size() < patternsLeft)
+        return false;
+
+    const bool several = canTakeSeveral(h, ps[i]);
+    const bool last = patternsLeft == 1;
+    if (last && left.size() > 1 && !several)
+        return false;
+
+    const std::size_t smallest = last ? left.size() : 1;
+    const std::size_t largest = several ? left.size() - (patternsLeft - 1) : 1;
+
+    std::vector<std::size_t> pick;
+    for (std::size_t size = smallest; size <= largest; ++size) {
+        // combinations of size indices into left, in lexicographic order
+        pick.resize(size);
+        for (std::size_t j = 0; j < size; ++j)
+            pick[j] = j;
+        for (;;) {
+            Args part;
+            for (std::size_t j : pick)
+                part.push_back(es[left[j]]);
+            const LispPtr e = size == 1 ? part[0] : call(h, part);
+            for (std::size_t j : pick)
+                used[left[j]] = true;
+            const bool found = match(ps[i], e, [&] {
+                return last ? k() : share(h, ps, i + 1, es, used, k);
+            });
+            for (std::size_t j : pick)
+                used[left[j]] = false;
+            if (found)
+                return true;
+
+            // next combination
+            std::size_t j = size;
+            while (j > 0 && pick[j - 1] == left.size() - size + j - 1)
+                --j;
+            if (j == 0)
+                break;
+            ++pick[j - 1];
+            for (std::size_t m = j; m < size; ++m)
+                pick[m] = pick[m - 1] + 1;
+        }
+    }
+    return false;
+}
+
+LispPtr RubiMatcher::call(const LispString* h, const Args& as)
+{
+    LispObject* first = LispAtom::New(env_, *h);
+    LispPtr* tail = &first->Nixed();
+    for (const LispPtr& a : as) {
+        *tail = a->Copy();
+        tail = &(*tail)->Nixed();
+    }
+    return LispPtr(LispSubList::New(first));
+}
+
+namespace {
+
+// {{name, value}, ...}
+LispPtr bindingList(LispEnvironment& env, const RubiMatcher::Bindings& bindings)
+{
+    LispObject* list = env.iList->Copy();
+    LispPtr* tail = &list->Nixed();
+    for (const RubiMatcher::Binding& b : bindings) {
+        LispObject* pair = env.iList->Copy();
+        pair->Nixed() = LispAtom::New(env, *b.name);
+        pair->Nixed()->Nixed() = b.value->Copy();
+        *tail = LispSubList::New(pair);
+        tail = &(*tail)->Nixed();
+    }
+    return LispPtr(LispSubList::New(list));
+}
+
+} // namespace
+
 // RubiMatch(pattern, expression): the bindings of the first match as a list
 // of {name, value} pairs, or False
 void LispRubiMatch(LispEnvironment& aEnvironment, int aStackTop)
 {
     RubiMatcher matcher(aEnvironment);
     RubiMatcher::Bindings bindings;
-    if (!matcher.Match(ARGUMENT(1), ARGUMENT(2), bindings)) {
+    if (matcher.Match(ARGUMENT(1), ARGUMENT(2), bindings))
+        RESULT = bindingList(aEnvironment, bindings);
+    else
         RESULT = aEnvironment.iFalse->Copy();
-        return;
-    }
+}
 
+// RubiMatchList(pattern, expression): the bindings of every match, in the
+// order the matcher tries them
+void LispRubiMatchList(LispEnvironment& aEnvironment, int aStackTop)
+{
+    RubiMatcher matcher(aEnvironment);
+    std::vector<LispPtr> all;
+    matcher.Match(ARGUMENT(1), ARGUMENT(2), [&](const RubiMatcher::Bindings& b) {
+        all.push_back(bindingList(aEnvironment, b));
+        return false;
+    });
     LispObject* list = aEnvironment.iList->Copy();
     LispPtr* tail = &list->Nixed();
-    for (const RubiMatcher::Binding& b : bindings) {
-        LispObject* pair = aEnvironment.iList->Copy();
-        pair->Nixed() = LispAtom::New(aEnvironment, *b.name);
-        pair->Nixed()->Nixed() = b.value->Copy();
-        *tail = LispSubList::New(pair);
+    for (const LispPtr& m : all) {
+        *tail = m;
         tail = &(*tail)->Nixed();
     }
     RESULT = LispSubList::New(list);
