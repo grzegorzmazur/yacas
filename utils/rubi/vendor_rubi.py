@@ -12,19 +12,13 @@ Rubi/IntegrationRules that Rubi.m does not load are left out and listed.
 """
 
 import os
-import re
 import shutil
 import subprocess
 import sys
 
-LOAD_RE = re.compile(r'LoadRules\[FileNameJoin\[\{("[^}]*)\}\]\]')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-
-def load_list(rubi_m):
-    with open(rubi_m, encoding='ascii') as f:
-        src = f.read()
-    return [os.path.join(*re.findall(r'"([^"]*)"', c)) + '.m'
-            for c in LOAD_RE.findall(src)]
+from rubi_source import load_list     # noqa: E402
 
 
 def main():
