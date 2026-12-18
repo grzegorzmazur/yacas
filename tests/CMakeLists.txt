@@ -58,7 +58,8 @@ set (YACAS_TESTS
 # tests of features that only cyacas has
 set (YACAS_CYACAS_TESTS
   rubicanonical.yts
-  rubiform.yts)
+  rubiform.yts
+  rubimatch.yts)
 
 
 install (FILES ${YACAS_TESTS} ${YACAS_CYACAS_TESTS} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/yacas/tests COMPONENT app)
