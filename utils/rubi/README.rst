@@ -25,6 +25,10 @@ only.
     Checks a converted suite with a yacas binary: every expression parses,
     and converted expressions evaluate to the same numbers as the originals.
 
+``check_rubiform.py TSV [--evaluate]``
+    Round-trips a converted suite through the engine form
+    (``ToRubiForm``/``FromRubiForm``, issue #428) with a yacas binary.
+
 Modules:
 
 ``mparse.py``
