@@ -16,6 +16,12 @@ Function("RubiMatch'Of", {p, e})
 HoldArg("RubiMatch'Of", p);
 HoldArg("RubiMatch'Of", e);
 
+// bindings of every match, in the order the matcher tries them
+Function("RubiMatch'ListOf", {p, e})
+  RubiMatch'Show(RubiMatchList(RubiCanonical(ToRubiForm(p)), RubiCanonical(ToRubiForm(e))));
+HoldArg("RubiMatch'ListOf", p);
+HoldArg("RubiMatch'ListOf", e);
+
 // the same with the pattern in Lisp syntax, which can write compound heads
 Function("RubiMatch'Lisp", {p, e})
   RubiMatch'Show(RubiMatch(RubiCanonical(FromString(p) LispRead()), RubiCanonical(ToRubiForm(e))));
@@ -108,3 +114,44 @@ Verify(RubiMatch'Of(Pattern(F, Blank())^Pattern(u, Blank()), Exp(x)), "{{F,E},{u
 Verify(RubiMatch'Of(Pattern(F, Blank())^Pattern(u, Blank()), 2^x), "{{F,2},{u,x}}");
 Verify(RubiMatch'Of(Derivative(Pattern(n, Blank()), Pattern(f, Blank()), Pattern(x, Blank())), Derivative(1, g, y)),
        "{{n,1},{f,g},{x,y}}");
+
+Testing("RubiMatch flat and orderless");
+// arguments in any order; the first try fails
+Verify(RubiMatch'Of(Pattern(x, Blank())^2 + Pattern(y, Blank()), a + b^2), "{{x,b},{y,a}}");
+Verify(RubiMatch'Of(Pattern(x, Blank())^2 + Pattern(y, Blank())^2, a + b), "False");
+Verify(RubiMatch'Of(Pattern(x, Blank()) + Pattern(y, Blank()), a), "False");
+Verify(RubiMatch'Of(Pattern(x, Blank()) + Pattern(y, Blank()) + Pattern(z, Blank()), a + b), "False");
+Verify(RubiMatch'Of(Pattern(x, Blank()) + Pattern(y, Blank()), a*b), "False");
+// one pattern argument takes several arguments
+Verify(RubiMatch'Of(Pattern(a, Blank())*Pattern(u, Blank()), 2*x*y), "{{a,2},{u,Times(x,y)}}");
+Verify(RubiMatch'Of(Pattern(a, Blank())*Pattern(x, Blank())^Pattern(n, Blank()), 2*b*y^3),
+       "{{a,Times(2,b)},{x,y},{n,3}}");
+Verify(RubiMatch'Of(Pattern(u, Blank())*Sin(Pattern(v, Blank())), 2*x*Sin(y)), "{{u,Times(2,x)},{v,y}}");
+Verify(RubiMatch'Of(Pattern(x, Blank()) + Sin(Pattern(y, Blank())), a + b + Sin(c)), "{{x,Plus(a,b)},{y,c}}");
+// only Blank() and Blank(h) of the same head take several
+Verify(RubiMatch'Of(Pattern(n, Blank(Integer))*Pattern(u, Blank()), 3*x*y), "{{n,3},{u,Times(x,y)}}");
+Verify(RubiMatch'Of(Pattern(n, Blank(Integer))*Pattern(u, Blank()), x*y), "False");
+Verify(RubiMatch'Of(Pattern(u, Blank(Times)) + Pattern(v, Blank()), a*b + c + d), "{{u,Times(a,b)},{v,Plus(c,d)}}");
+Verify(RubiMatch'Of(Pattern(u, Blank(Plus))*Pattern(v, Blank()), a*b*c), "False");
+// (v_Times comes before Sin(u_) in canonical order, so it is bound first)
+Verify(RubiMatch'Of(Sin(Pattern(u, Blank()))*Pattern(v, Blank(Times)), a*b*Sin(x)), "{{v,Times(a,b)},{u,x}}");
+// a pattern argument with a head no argument has
+Verify(RubiMatch'Of(Pattern(a, Blank())*Pattern(b, Blank())*Sin(Pattern(c, Blank())), p*q*r*s*t*u*v*w*y*z), "False");
+// a variable bound before the sum or product
+Verify(RubiMatch'Of(f(Pattern(x, Blank()), Pattern(x, Blank()) + Pattern(y, Blank())), f(b, a + b)), "{{x,b},{y,a}}");
+Verify(RubiMatch'Of(f(Pattern(x, Blank()), Pattern(x, Blank())*Pattern(y, Blank())), f(b*c, a*b*c)),
+       "{{x,Times(b,c)},{y,a}}");
+Verify(RubiMatch'Of(f(Pattern(x, Blank()), Pattern(x, Blank()) + Pattern(y, Blank())), f(d, a + b)), "False");
+// a Rubi rule's left-hand side
+Verify(RubiMatch'Of(Int(Pattern(u, Blank())*(Pattern(a, Blank()) + Pattern(b, Blank())*Pattern(x, Blank()))^Pattern(m, Blank()),
+                        Pattern(x, Blank(Symbol))),
+                    Int(x^2*(1 + 2*x)^3, x)),
+       "{{u,Power(x,2)},{a,1},{b,2},{x,x},{m,3}}");
+// the order of the matches, from the documentation of ReplaceList
+Verify(RubiMatch'ListOf(Pattern(x, Blank()) + Pattern(y, Blank()), a + b + c),
+       "{{{x,a},{y,Plus(b,c)}},{{x,b},{y,Plus(a,c)}},{{x,c},{y,Plus(a,b)}},{{x,Plus(a,b)},{y,c}},{{x,Plus(a,c)},{y,b}},{{x,Plus(b,c)},{y,a}}}");
+Verify(RubiMatch'ListOf(Pattern(x, Blank())*Pattern(y, Blank())*Pattern(z, Blank()), a*b*c),
+       "{{{x,a},{y,b},{z,c}},{{x,a},{y,c},{z,b}},{{x,b},{y,a},{z,c}},{{x,b},{y,c},{z,a}},{{x,c},{y,a},{z,b}},{{x,c},{y,b},{z,a}}}");
+Verify(RubiMatch'ListOf(Pattern(x, Blank())^2 + Pattern(y, Blank()), a + b^2), "{{{x,b},{y,a}}}");
+Verify(RubiMatch'ListOf(Pattern(x, Blank())^2 + Pattern(y, Blank())^2, a + b), "{}");
+Verify(RubiMatch'ListOf(f(Pattern(x, Blank())), f(a)), "{{{x,a}}}");

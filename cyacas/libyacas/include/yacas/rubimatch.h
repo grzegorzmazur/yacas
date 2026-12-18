@@ -2,8 +2,8 @@
 #define YACAS_RUBIMATCH_H
 
 /// \file
-/// Pattern matching for the Rubi engine (issue #430; flat/orderless
-/// matching, optional arguments and conditions follow in #431-#433).
+/// Pattern matching for the Rubi engine (issues #430 and #431; optional
+/// arguments and conditions follow in #432 and #433).
 ///
 /// Patterns are engine-form expressions (yacas/rubiform.h) in Mathematica's
 /// FullForm:
@@ -21,6 +21,12 @@
 ///   ((Pattern F (Blank)) x) in yacas's Lisp syntax). A call pattern never
 ///   matches an atom, and only a call with head Rational or Complex matches
 ///   an exact number.
+/// - Plus and Times are flat and orderless: a pattern h(p1, ..., pk) with
+///   h = Plus or Times matches h(e1, ..., en) when the arguments e can be
+///   shared out among the p, each p taking at least one and each e going
+///   to exactly one p. A p that is Blank() or Blank(h), named or not, can
+///   take several arguments and is matched against h of them: a_*u_
+///   matches 2*x*y with a = 2, u = x*y.
 ///
 /// The matcher works on expressions as they are: canonical form
 /// (yacas/rubicanonical.h) is the caller's business, for the pattern as
@@ -28,9 +34,15 @@
 /// left-hand side of a rule when the rule is defined.
 ///
 /// Matching backtracks: Match with a continuation offers the matches one
-/// by one, in a fixed order, until the continuation accepts one. Without
-/// flat/orderless matching a pattern matches an expression in at most one
-/// way, so this matters from #431 on.
+/// by one until the continuation accepts one. The order is Mathematica's,
+/// as far as it is known: arguments of a call are matched from the left;
+/// in Plus and Times the pattern arguments (in canonical order) take their
+/// share from the left, each trying single arguments first, in their
+/// order, then pairs, triples and so on, and the last one takes the rest.
+/// For x_ + y_ against a + b + c that is {a, b+c}, {b, a+c}, {c, a+b},
+/// {a+b, c}, {a+c, b}, {b+c, a}, as in the documentation of ReplaceList.
+/// The order decides which match a rule uses when its condition holds for
+/// several.
 
 #include "lispobject.h"
 #include "lispstring.h"
@@ -68,6 +80,12 @@ private:
     bool matchPattern(const LispString* name, const LispPtr& p, const LispPtr& e, const Next& k);
     bool matchCall(const LispPtr& p, const LispPtr& e, const Next& k);
     bool matchSequence(const std::vector<LispPtr>& ps, const std::vector<LispPtr>& es, std::size_t i, const Next& k);
+    bool matchOrderless(const LispString* h, const std::vector<LispPtr>& ps, const std::vector<LispPtr>& es,
+                        const Next& k);
+    bool share(const LispString* h, const std::vector<LispPtr>& ps, std::size_t i, const std::vector<LispPtr>& es,
+               std::vector<bool>& used, const Next& k);
+    bool canTakeSeveral(const LispString* h, const LispPtr& p) const;
+    LispPtr call(const LispString* h, const std::vector<LispPtr>& as);
 
     bool hasHead(const LispPtr& e, const LispPtr& h) const;
     bool isAtomicNumber(const LispPtr& e) const;
@@ -76,7 +94,10 @@ private:
 
     LispEnvironment& env_;
     const LispString* Pattern_;
+    const LispString* Plus_;
+    const LispString* Times_;
     const LispString* Blank_;
+    const LispString* Optional_;
     const LispString* Rational_;
     const LispString* Complex_;
     const LispString* Integer_;
