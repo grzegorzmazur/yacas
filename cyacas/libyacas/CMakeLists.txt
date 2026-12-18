@@ -37,7 +37,8 @@ set (SOURCES
   src/yacasnumbers.cpp
   src/numbers.cpp
   src/platmath.cpp
-  src/lisphash.cpp)
+  src/lisphash.cpp
+  src/rubiform.cpp)
 
 set (HEADERS
   include/yacas/anumber.h
@@ -76,6 +77,7 @@ set (HEADERS
   include/yacas/platfileio.h
   include/yacas/platmath.h
   include/yacas/refcount.h
+  include/yacas/rubiform.h
   include/yacas/standard.h
   include/yacas/standard.inl
   include/yacas/stringio.h

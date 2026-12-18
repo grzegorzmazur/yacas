@@ -1,0 +1,108 @@
+// ToRubiForm/FromRubiForm: the Rubi engine's expression form (issue #428)
+
+// text of an expression, without the space Write may put in front
+Function("RubiForm'Show", {e})
+[
+  Local(s);
+  s := ToString() Write(e);
+  While(Length(s) > 0 And StringMid'Get(1, 1, s) = " ") s := StringMid'Get(2, Length(s) - 1, s);
+  s;
+];
+
+// engine form of an unevaluated expression, as text
+Function("RubiForm'Text", {e}) RubiForm'Show(ToRubiForm(e));
+HoldArg("RubiForm'Text", e);
+
+// converting back and forth gives the engine form back
+Function("RubiForm'RoundTrip", {e})
+[
+  Local(r);
+  r := ToRubiForm(e);
+  Equals(ToRubiForm(FromRubiForm(r)), r);
+];
+HoldArg("RubiForm'RoundTrip", e);
+
+Testing("ToRubiForm arithmetic");
+Verify(RubiForm'Text(a+b+c), "Plus(a,b,c)");
+Verify(RubiForm'Text(a+(b+c)), "Plus(a,b,c)");
+Verify(RubiForm'Text(a-b), "Plus(a,Times(-1,b))");
+Verify(RubiForm'Text(a-b-c), "Plus(a,Times(-1,b),Times(-1,c))");
+Verify(RubiForm'Text(-a), "Times(-1,a)");
+Verify(RubiForm'Text(-a*b), "Times(-1,a,b)");
+Verify(RubiForm'Text(a-2*b), "Plus(a,Times(-2,b))");
+Verify(RubiForm'Text(+a), "a");
+Verify(RubiForm'Text(a*(b*c)), "Times(a,b,c)");
+Verify(RubiForm'Text(a/b), "Times(a,Power(b,-1))");
+Verify(RubiForm'Text(a*b/c), "Times(a,b,Power(c,-1))");
+Verify(RubiForm'Text(a/(b*c^2)), "Times(a,Power(b,-1),Power(c,-2))");
+Verify(RubiForm'Text(1/x), "Power(x,-1)");
+Verify(RubiForm'Text(-x^2), "Times(-1,Power(x,2))");
+Verify(RubiForm'Text(x^(-2)), "Power(x,-2)");
+Verify(RubiForm'Text(Sqrt(x)), "Power(x,Rational(1,2))");
+Verify(RubiForm'Text(1/Sqrt(x)), "Power(x,Rational(-1,2))");
+Verify(RubiForm'Text(Exp(u)), "Power(E,u)");
+Verify(RubiForm'Text(Exp(1)), "E");
+
+Testing("ToRubiForm numbers");
+Verify(RubiForm'Text(1/2), "Rational(1,2)");
+Verify(RubiForm'Text(4/6), "Rational(2,3)");
+Verify(RubiForm'Text(-4/6), "Rational(-2,3)");
+Verify(RubiForm'Text(4/(-6)), "Rational(-2,3)");
+Verify(RubiForm'Text(6/3), "2");
+Verify(RubiForm'Text(x/2), "Times(x,Rational(1,2))");
+Verify(RubiForm'Text(-3), "-3");
+Verify(RubiForm'Text(0.5*x), "Times(0.5,x)");
+Verify(RubiForm'Text(I), "Complex(0,1)");
+Verify(RubiForm'Text(Complex(1/2,-1)), "Complex(Rational(1,2),-1)");
+Verify(RubiForm'Text(a/0), "Times(a,Power(0,-1))");
+
+Testing("ToRubiForm names");
+Verify(RubiForm'Text(Sec(x)), "Sec(x)");
+Verify(RubiForm'Text(Ln(x)), "Ln(x)");
+Verify(RubiForm'Text(E*x), "Times(Rubi'Var'E,x)");
+Verify(RubiForm'Text(Pi), "Pi");
+Verify(RubiForm'Text((a+b)!), "Factorial(Plus(a,b))");
+Verify(RubiForm'Text(Deriv(x) f(x)), "Derivative(1,f,x)");
+Verify(RubiForm'Text(Deriv(x,2) f(x)), "Derivative(2,f,x)");
+Verify(RubiForm'Text(Deriv(x) f(x,y)), "Deriv(x)f(x,y)");
+Verify(RubiForm'Text({a-b, c/d}), "{Plus(a,Times(-1,b)),Times(c,Power(d,-1))}");
+
+Testing("ToRubiForm of evaluated expressions");
+Verify(RubiForm'Show(ToRubiForm(Sec(x))), "Power(Cos(x),-1)");
+Verify(RubiForm'Show(ToRubiForm(3+2*I)), "Complex(3,2)");
+Verify(RubiForm'Show(ToRubiForm(-a)), "Times(-1,a)");
+
+Testing("FromRubiForm");
+Verify(FromRubiForm(ToRubiForm(Hold(a-b))), Hold(a-b));
+Verify(FromRubiForm(ToRubiForm(Hold(a-b-c))), Hold(a-b-c));
+Verify(FromRubiForm(ToRubiForm(Hold(-a))), Hold(-a));
+Verify(FromRubiForm(ToRubiForm(Hold(a*b/c))), Hold((a*b)/c));
+Verify(FromRubiForm(ToRubiForm(Hold(x^(-2)))), Hold(1/x^2));
+Verify(FromRubiForm(ToRubiForm(Hold(Sqrt(x)))), Hold(Sqrt(x)));
+Verify(FromRubiForm(ToRubiForm(Hold(1/Sqrt(x)))), Hold(1/Sqrt(x)));
+Verify(FromRubiForm(ToRubiForm(Hold(Exp(u)))), Hold(Exp(u)));
+Verify(FromRubiForm(ToRubiForm(Hold(Exp(1)))), Hold(Exp(1)));
+Verify(FromRubiForm(ToRubiForm(Hold(E*x))), Hold(E*x));
+Verify(FromRubiForm(ToRubiForm(Hold(Deriv(x) f(x)))), Hold(Deriv(x) f(x)));
+Verify(FromRubiForm(ToRubiForm(Hold(Deriv(x,2) f(x)))), Hold(Deriv(x,2) f(x)));
+Verify(FromRubiForm(ToRubiForm(Hold(Sec(x)^3))), Hold(Sec(x)^3));
+Verify(FromRubiForm(ToRubiForm(Hold((a+b)!))), Hold((a+b)!));
+
+Testing("RubiForm round trips");
+Verify(RubiForm'RoundTrip(a-b-c), True);
+Verify(RubiForm'RoundTrip(2*x - 3*y + 4), True);
+Verify(RubiForm'RoundTrip(a - 1/2*b), True);
+Verify(RubiForm'RoundTrip(x*(1/2)), True);
+Verify(RubiForm'RoundTrip(-(a+b)/(c*d^3)), True);
+Verify(RubiForm'RoundTrip(x^(-1)*y), True);
+Verify(RubiForm'RoundTrip(2^(-1)*y), True);
+Verify(RubiForm'RoundTrip(-3/4*x^(-1/2)), True);
+Verify(RubiForm'RoundTrip(0.5*x - 2.5), True);
+Verify(RubiForm'RoundTrip(3 + 2*I), True);
+Verify(RubiForm'RoundTrip(Integrate(x) x^2), True);
+Verify(RubiForm'RoundTrip(Exp(-x)*Sin(2*x)/Sqrt(1 - x^2)), True);
+Verify(RubiForm'RoundTrip((a*x)^(-1)), True);
+Verify(RubiForm'RoundTrip((x^2)^(-1)), True);
+Verify(RubiForm'RoundTrip(-1/(4*n^2)), True);
+Verify(RubiForm'RoundTrip(-1/(2*b*(a + b*x)^2)), True);
+Verify(ToRubiForm(FromRubiForm(ToRubiForm(-1/(4*n^2)))) = ToRubiForm(-1/(4*n^2)), True);
