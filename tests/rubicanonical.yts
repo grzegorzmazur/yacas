@@ -1,0 +1,176 @@
+// RubiCanonical and RubiOrder: the Rubi engine's canonical evaluator (issue #429)
+
+// text of an expression, without the space Write may put in front
+Function("RubiCanonical'Show", {e})
+[
+  Local(s);
+  s := ToString() Write(e);
+  While(Length(s) > 0 And StringMid'Get(1, 1, s) = " ") s := StringMid'Get(2, Length(s) - 1, s);
+  s;
+];
+
+// canonical form of an unevaluated yacas expression, as text
+Function("RubiCanonical'Of", {e}) RubiCanonical'Show(RubiCanonical(ToRubiForm(e)));
+HoldArg("RubiCanonical'Of", e);
+
+// canonical form of an engine expression, as text
+Function("RubiCanonical'Raw", {e}) RubiCanonical'Show(RubiCanonical(e));
+
+Testing("RubiCanonical flattening and numeric folding");
+Verify(RubiCanonical'Raw(Plus(a, Plus(b, c))), "Plus(a,b,c)");
+Verify(RubiCanonical'Raw(Times(a, Times(b, c))), "Times(a,b,c)");
+Verify(RubiCanonical'Raw(Plus(x)), "x");
+Verify(RubiCanonical'Raw(Plus()), "0");
+Verify(RubiCanonical'Raw(Times()), "1");
+Verify(RubiCanonical'Raw(Rational(2, 4)), "Rational(1,2)");
+Verify(RubiCanonical'Raw(Rational(4, 2)), "2");
+Verify(RubiCanonical'Of(1 + 2 + x), "Plus(3,x)");
+Verify(RubiCanonical'Of(2*x*3), "Times(6,x)");
+Verify(RubiCanonical'Of(1/2 + 1/3), "Rational(5,6)");
+Verify(RubiCanonical'Of(1*x), "x");
+Verify(RubiCanonical'Of(0*x), "0");
+Verify(RubiCanonical'Of(2*x + 3*x), "Times(5,x)");
+Verify(RubiCanonical'Of(a + b + a), "Plus(Times(2,a),b)");
+Verify(RubiCanonical'Of(x - x), "0");
+Verify(RubiCanonical'Of(1 + x - 1), "x");
+Verify(RubiCanonical'Of(2*a*b - b*a), "Times(a,b)");
+Verify(RubiCanonical'Of(Sqrt(2)*x + Sqrt(2)*x), "Times(2,Power(2,Rational(1,2)),x)");
+Verify(RubiCanonical'Of(x/Sqrt(2) + x/Sqrt(2) + Sqrt(2)*x), "Times(2,Power(2,Rational(1,2)),x)");
+Verify(RubiCanonical'Of(Sqrt(2)*x + x), "Plus(x,Times(Power(2,Rational(1,2)),x))");
+Verify(RubiCanonical'Of(-(a + b)), "Plus(Times(-1,a),Times(-1,b))");
+Verify(RubiCanonical'Of(-2*(a + b)), "Times(-2,Plus(a,b))");
+Verify(RubiCanonical'Of(I*I), "-1");
+Verify(RubiCanonical'Of((1 + I)*(1 - I)), "2");
+Verify(RubiCanonical'Of(1/2 + I/3), "Complex(Rational(1,2),Rational(1,3))");
+Verify(RubiCanonical'Of(0.5*x + 0.5*x), "Times(1.,x)");
+Verify(RubiCanonical'Of(2.5 + 1/2), "3.");
+Verify(RubiCanonical'Of(f(1/2 + 1/2, x*x)), "f(1,Power(x,2))");
+
+Testing("RubiCanonical x*x");
+Verify(RubiCanonical'Of(x*x), "Power(x,2)");
+Verify(RubiCanonical'Of(x*x^2), "Power(x,3)");
+Verify(RubiCanonical'Of(x^a*x^b), "Power(x,Plus(a,b))");
+Verify(RubiCanonical'Of(x*x^a), "Power(x,Plus(1,a))");
+Verify(RubiCanonical'Of(Sqrt(x)*Sqrt(x)), "x");
+Verify(RubiCanonical'Of(x/x), "1");
+Verify(RubiCanonical'Of(Sqrt(x)/x), "Power(x,Rational(-1,2))");
+Verify(RubiCanonical'Of(a*b*a), "Times(Power(a,2),b)");
+Verify(RubiCanonical'Of(Exp(1)*Exp(x)), "Power(E,Plus(1,x))");
+Verify(RubiCanonical'Of(Sqrt(a*b)*Sqrt(a*b)*a), "Times(Power(a,2),b)");
+
+Testing("RubiCanonical powers of products and powers");
+Verify(RubiCanonical'Of((a*b)^2), "Times(Power(a,2),Power(b,2))");
+Verify(RubiCanonical'Of((a*b)^(-1)), "Times(Power(a,-1),Power(b,-1))");
+Verify(RubiCanonical'Of((a*b)^n), "Power(Times(a,b),n)");
+Verify(RubiCanonical'Of((a*b)^(1/2)), "Power(Times(a,b),Rational(1,2))");
+Verify(RubiCanonical'Of((x^a)^2), "Power(x,Times(2,a))");
+Verify(RubiCanonical'Of((x^2)^n), "Power(Power(x,2),n)");
+Verify(RubiCanonical'Of((x^2)^(1/2)), "Power(Power(x,2),Rational(1,2))");
+Verify(RubiCanonical'Of((x^(1/2))^(1/3)), "Power(x,Rational(1,6))");
+Verify(RubiCanonical'Of((x^(1/2))^n), "Power(x,Times(Rational(1,2),n))");
+Verify(RubiCanonical'Of((1/x)^(1/2)), "Power(Power(x,-1),Rational(1,2))");
+Verify(RubiCanonical'Of((2*x)^2), "Times(4,Power(x,2))");
+Verify(RubiCanonical'Of(Sqrt(4*x)), "Times(2,Power(x,Rational(1,2)))");
+Verify(RubiCanonical'Of(Sqrt(2*x)), "Times(Power(2,Rational(1,2)),Power(x,Rational(1,2)))");
+Verify(RubiCanonical'Of(Sqrt(x/2)), "Times(Power(2,Rational(-1,2)),Power(x,Rational(1,2)))");
+Verify(RubiCanonical'Of(Sqrt(-2*x)), "Times(Power(2,Rational(1,2)),Power(Times(-1,x),Rational(1,2)))");
+Verify(RubiCanonical'Of(Sqrt(-x)), "Power(Times(-1,x),Rational(1,2))");
+Verify(RubiCanonical'Of(Sqrt(I*x)), "Power(Times(Complex(0,1),x),Rational(1,2))");
+Verify(RubiCanonical'Of(x^0), "1");
+Verify(RubiCanonical'Of(x^1), "x");
+Verify(RubiCanonical'Of(1^x), "1");
+Verify(RubiCanonical'Of(0^2), "0");
+Verify(RubiCanonical'Raw(Power(0, -1)), "Power(0,-1)");
+Verify(RubiCanonical'Raw(Power(0, 0)), "Power(0,0)");
+
+Testing("RubiCanonical exact roots of rationals");
+Verify(RubiCanonical'Of(12^(1/2)), "Times(2,Power(3,Rational(1,2)))");
+Verify(RubiCanonical'Of(8^(1/3)), "2");
+Verify(RubiCanonical'Of(24^(1/3)), "Times(2,Power(3,Rational(1,3)))");
+Verify(RubiCanonical'Of(2^(5/2)), "Times(4,Power(2,Rational(1,2)))");
+Verify(RubiCanonical'Of(2^(-5/2)), "Times(Rational(1,4),Power(2,Rational(-1,2)))");
+Verify(RubiCanonical'Of(18^(3/2)), "Times(54,Power(2,Rational(1,2)))");
+Verify(RubiCanonical'Of((1/2)^(1/2)), "Power(2,Rational(-1,2))");
+Verify(RubiCanonical'Of((3/4)^(1/2)), "Times(Rational(1,2),Power(3,Rational(1,2)))");
+Verify(RubiCanonical'Of((2/3)^(1/2)), "Power(Rational(2,3),Rational(1,2))");
+Verify(RubiCanonical'Of((3/8)^(1/2)), "Times(Rational(1,2),Power(Rational(3,2),Rational(1,2)))");
+Verify(RubiCanonical'Of(Sqrt(1000006000009)), "1000003");
+Verify(RubiCanonical'Of(Sqrt(2000012000018)), "Times(1000003,Power(2,Rational(1,2)))");
+Verify(RubiCanonical'Of(Sqrt(2)/2), "Power(2,Rational(-1,2))");
+Verify(RubiCanonical'Of(2/Sqrt(2)), "Power(2,Rational(1,2))");
+Verify(RubiCanonical'Of(2*Sqrt(2)), "Times(2,Power(2,Rational(1,2)))");
+Verify(RubiCanonical'Of(Sqrt(3)/6), "Times(Rational(1,2),Power(3,Rational(-1,2)))");
+Verify(RubiCanonical'Of(Sqrt(6)/2), "Power(Rational(3,2),Rational(1,2))");
+Verify(RubiCanonical'Of(Sqrt(2)*Sqrt(3)), "Power(6,Rational(1,2))");
+Verify(RubiCanonical'Of(Sqrt(2)*Sqrt(6)), "Times(2,Power(3,Rational(1,2)))");
+Verify(RubiCanonical'Of(1/(Sqrt(2)*Sqrt(3))), "Power(6,Rational(-1,2))");
+Verify(RubiCanonical'Of(2^(1/2)*2^(1/3)), "Power(2,Rational(5,6))");
+Verify(RubiCanonical'Of(2^(1/3)*3^(2/3)), "Times(Power(2,Rational(1,3)),Power(3,Rational(2,3)))");
+Verify(RubiCanonical'Of(Sqrt(-1)), "Complex(0,1)");
+Verify(RubiCanonical'Of(Sqrt(-4)), "Complex(0,2)");
+Verify(RubiCanonical'Of(Sqrt(-8)), "Times(Complex(0,2),Power(2,Rational(1,2)))");
+Verify(RubiCanonical'Of(Sqrt(-1/2)), "Times(Complex(0,1),Power(2,Rational(-1,2)))");
+Verify(RubiCanonical'Of((-8)^(1/3)), "Times(2,Power(-1,Rational(1,3)))");
+Verify(RubiCanonical'Of((-16)^(1/3)), "Times(2,Power(-2,Rational(1,3)))");
+Verify(RubiCanonical'Of((-2)^(1/3)), "Power(-2,Rational(1,3))");
+Verify(RubiCanonical'Of((-2)^(4/3)), "Times(-2,Power(-2,Rational(1,3)))");
+Verify(RubiCanonical'Of((-1)^(2/3)), "Power(-1,Rational(2,3))");
+Verify(RubiCanonical'Of((-1)^(4/3)), "Times(-1,Power(-1,Rational(1,3)))");
+Verify(RubiCanonical'Of((-1)^(-1/3)), "Times(-1,Power(-1,Rational(2,3)))");
+Verify(RubiCanonical'Of((-1)^(3/2)), "Complex(0,-1)");
+Verify(RubiCanonical'Of((-1)^(1/3)*(-1)^(1/3)), "Power(-1,Rational(2,3))");
+Verify(RubiCanonical'Of((1/2)^x), "Power(2,Times(-1,x))");
+Verify(RubiCanonical'Of(2*2^x), "Power(2,Plus(1,x))");
+Verify(RubiCanonical'Of(-4*2^x), "Times(-1,Power(2,Plus(2,x)))");
+Verify(RubiCanonical'Of(2^x/4), "Power(2,Plus(-2,x))");
+Verify(RubiCanonical'Of(3*2^x), "Times(3,Power(2,x))");
+Verify(RubiCanonical'Of(20*2^x*5^x), "Times(Power(2,Plus(2,x)),Power(5,Plus(1,x)))");
+Verify(RubiCanonical'Of(Sqrt(2)*2^x), "Power(2,Plus(Rational(1,2),x))");
+Verify(RubiCanonical'Of(2.0^3), "8.");
+Verify(RubiCanonical'Of(2.0^(1/2)), "Power(2.0,Rational(1,2))");
+
+Testing("RubiCanonical powers of I");
+Verify(RubiCanonical'Of(I^2), "-1");
+Verify(RubiCanonical'Of(I^3), "Complex(0,-1)");
+Verify(RubiCanonical'Of(I^4), "1");
+Verify(RubiCanonical'Of(I^(-1)), "Complex(0,-1)");
+Verify(RubiCanonical'Of(1/I), "Complex(0,-1)");
+Verify(RubiCanonical'Of((2*I)^2), "-4");
+Verify(RubiCanonical'Of((1 + I)^2), "Complex(0,2)");
+Verify(RubiCanonical'Of(1/(1 + I)), "Complex(Rational(1,2),Rational(-1,2))");
+Verify(RubiCanonical'Of(Sqrt(I)), "Power(-1,Rational(1,4))");
+Verify(RubiCanonical'Of(I^(1/3)), "Power(-1,Rational(1,6))");
+Verify(RubiCanonical'Of(Sqrt(-I)), "Times(-1,Power(-1,Rational(3,4)))");
+Verify(RubiCanonical'Of(I*Sqrt(2)/2), "Times(Complex(0,1),Power(2,Rational(-1,2)))");
+
+Testing("RubiCanonical order");
+Verify(RubiCanonical'Of(b + a), "Plus(a,b)");
+Verify(RubiCanonical'Of(B + b + A + a), "Plus(a,A,b,B)");
+Verify(RubiCanonical'Of(x^2 + x + 1), "Plus(1,x,Power(x,2))");
+Verify(RubiCanonical'Of(x*y + x^2), "Plus(Power(x,2),Times(x,y))");
+Verify(RubiCanonical'Of(z^2 + y*z + x*z + y^2 + x*y + x^2),
+       "Plus(Power(x,2),Times(x,y),Power(y,2),Times(x,z),Times(y,z),Power(z,2))");
+Verify(RubiCanonical'Of(x*y^2 + x^2*y + y^3 + x^3),
+       "Plus(Power(x,3),Times(Power(x,2),y),Times(x,Power(y,2)),Power(y,3))");
+Verify(RubiCanonical'Of(c + a*b), "Plus(Times(a,b),c)");
+Verify(RubiCanonical'Of(a*c + b), "Plus(b,Times(a,c))");
+Verify(RubiCanonical'Of(Sin(x) + 2*Cos(x)), "Plus(Times(2,Cos(x)),Sin(x))");
+Verify(RubiCanonical'Of(x + Sqrt(x)), "Plus(Power(x,Rational(1,2)),x)");
+Verify(RubiCanonical'Of(Sin(a) + z), "Plus(z,Sin(a))");
+Verify(RubiCanonical'Of((1 + x)^2 + x), "Plus(x,Power(Plus(1,x),2))");
+Verify(RubiCanonical'Of(x*(x - 1)), "Times(Plus(-1,x),x)");
+Verify(RubiCanonical'Of(x*(x + 1)), "Times(x,Plus(1,x))");
+Verify(RubiCanonical'Of((c + d*x)*(a + b*x)), "Times(Plus(a,Times(b,x)),Plus(c,Times(d,x)))");
+Verify(RubiCanonical'Of(y*Exp(x)), "Times(Power(E,x),y)");
+Verify(RubiCanonical'Of(Sqrt(2) + 2), "Plus(2,Power(2,Rational(1,2)))");
+Verify(RubiCanonical'Of(Sec(x) + EllipticF(u, m)), "Plus(EllipticF(u,m),Sec(x))");
+Verify(RubiCanonical'Of(g(x) + f(x, y)), "Plus(f(x,y),g(x))");
+Verify(RubiCanonical'Of(f(b) + f(a, c)), "Plus(f(b),f(a,c))");
+Verify(RubiCanonical'Raw(Plus(Derivative(1, f, x), g(x))), "Plus(g(x),Derivative(1,f,x))");
+Verify(RubiOrder(x, x), 0);
+Verify(RubiOrder(x, y), -1);
+Verify(RubiOrder(y, x), 1);
+Verify(RubiOrder(2, x), -1);
+Verify(RubiOrder(Complex(0, 1), 1), -1);
+Verify(RubiOrder(1, 1.), -1);
+Verify(RubiOrder(Power(x, 2), Times(x, y)), -1);

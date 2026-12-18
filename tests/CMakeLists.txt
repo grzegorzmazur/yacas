@@ -57,6 +57,7 @@ set (YACAS_TESTS
 
 # tests of features that only cyacas has
 set (YACAS_CYACAS_TESTS
+  rubicanonical.yts
   rubiform.yts)
 
 
