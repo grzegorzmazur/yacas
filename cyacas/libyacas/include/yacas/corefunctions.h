@@ -273,6 +273,7 @@ CORE_KERNEL_FUNCTION("ToRubiForm",LispToRubiForm,1,YacasEvaluator::Function | Ya
 CORE_KERNEL_FUNCTION("FromRubiForm",LispFromRubiForm,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
 CORE_KERNEL_FUNCTION("RubiCanonical",LispRubiCanonical,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
 CORE_KERNEL_FUNCTION("RubiOrder",LispRubiOrder,2,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("RubiMatch",LispRubiMatch,2,YacasEvaluator::Function | YacasEvaluator::Fixed)
 
 //
 // Information functions

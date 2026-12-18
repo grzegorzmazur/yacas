@@ -39,7 +39,8 @@ set (SOURCES
   src/platmath.cpp
   src/lisphash.cpp
   src/rubiform.cpp
-  src/rubicanonical.cpp)
+  src/rubicanonical.cpp
+  src/rubimatch.cpp)
 
 set (HEADERS
   include/yacas/anumber.h
@@ -80,6 +81,7 @@ set (HEADERS
   include/yacas/refcount.h
   include/yacas/rubicanonical.h
   include/yacas/rubiform.h
+  include/yacas/rubimatch.h
   include/yacas/standard.h
   include/yacas/standard.inl
   include/yacas/stringio.h
