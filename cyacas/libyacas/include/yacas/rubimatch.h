@@ -2,8 +2,7 @@
 #define YACAS_RUBIMATCH_H
 
 /// \file
-/// Pattern matching for the Rubi engine (issues #430-#432; conditions
-/// follow in #433).
+/// Pattern matching for the Rubi engine (issues #430-#433).
 ///
 /// Patterns are engine-form expressions (yacas/rubiform.h) in Mathematica's
 /// FullForm:
@@ -36,6 +35,12 @@
 ///   matches x, 3*x and (2 + x)^5. Rubi's rules use x_. in just these three
 ///   places (40,702 times) and no explicit defaults; elsewhere an Optional
 ///   is only matched as present.
+/// - Condition(p, test) matches what p matches when the test, given the
+///   bindings so far, holds; the matcher asks the Test it was made with
+///   (yacas/rubieval.h supplies one). Without a Test it never matches.
+///   Rubi's left-hand sides have no conditions, but patterns in their
+///   conditions (MatchQ) do. A condition that fails makes the matcher try
+///   the next match, as in Mathematica.
 ///
 /// The matcher works on expressions as they are: canonical form
 /// (yacas/rubicanonical.h) is the caller's business, for the pattern as
@@ -76,7 +81,10 @@ public:
     /// false to ask for the next one.
     using Continuation = std::function<bool(const Bindings&)>;
 
-    explicit RubiMatcher(LispEnvironment& env);
+    /// Decides the test of a Condition pattern, given the bindings so far.
+    using Test = std::function<bool(const LispPtr& test, const Bindings&)>;
+
+    explicit RubiMatcher(LispEnvironment& env, Test test = nullptr);
 
     /// The first match of aPattern against aExpression: whether there is
     /// one, its bindings (in the order the variables were bound) in aOut.
@@ -110,12 +118,14 @@ private:
     const LispPtr* bound(const LispString* name) const;
 
     LispEnvironment& env_;
+    Test test_;
     const LispString* Pattern_;
     const LispString* Plus_;
     const LispString* Times_;
     const LispString* Blank_;
     const LispString* Optional_;
     const LispString* Power_;
+    const LispString* Condition_;
     const LispString* Rational_;
     const LispString* Complex_;
     const LispString* Integer_;

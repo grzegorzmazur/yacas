@@ -9,9 +9,6 @@
 
 #include <algorithm>
 
-#define RESULT aEnvironment.iStack[aStackTop]
-#define ARGUMENT(i) aEnvironment.iStack[aStackTop + i]
-
 namespace {
 
 using Args = std::vector<LispPtr>;
@@ -66,14 +63,16 @@ bool RubiSame(const LispPtr& a, const LispPtr& b)
     return !ia.getObj() && !ib.getObj();
 }
 
-RubiMatcher::RubiMatcher(LispEnvironment& env) :
+RubiMatcher::RubiMatcher(LispEnvironment& env, Test test) :
     env_(env),
+    test_(std::move(test)),
     Pattern_(env.HashTable().LookUp("Pattern")),
     Plus_(env.HashTable().LookUp("Plus")),
     Times_(env.HashTable().LookUp("Times")),
     Blank_(env.HashTable().LookUp("Blank")),
     Optional_(env.HashTable().LookUp("Optional")),
     Power_(env.HashTable().LookUp("Power")),
+    Condition_(env.HashTable().LookUp("Condition")),
     Rational_(env.HashTable().LookUp("Rational")),
     Complex_(env.HashTable().LookUp("Complex")),
     Integer_(env.HashTable().LookUp("Integer")),
@@ -165,6 +164,10 @@ bool RubiMatcher::match(const LispPtr& p, const LispPtr& e, const Next& k)
             return hasHead(e, as[0]) && k();
     } else if (isOptional(p)) {
         return match(arguments(p)[0], e, k);
+    } else if (h == Condition_) {
+        const Args as = arguments(p);
+        if (as.size() == 2)
+            return test_ && match(as[0], e, [&] { return test_(as[1], bindings_) && k(); });
     }
 
     const LispPtr* sub = p->SubList();
@@ -279,12 +282,12 @@ bool RubiMatcher::mayMatchOtherHeads(const LispPtr& p) const
 }
 
 // whether p can match a call of h with several arguments: Blank() or
-// Blank(h), named or optional or not
+// Blank(h), named, optional or with a condition or not
 bool RubiMatcher::canTakeSeveral(const LispString* h, const LispPtr& p) const
 {
     LispPtr q = p;
     for (;;) {
-        if (isOptional(q)) {
+        if (isOptional(q) || (headName(q) == Condition_ && arguments(q).size() == 2)) {
             q = arguments(q)[0];
             continue;
         }
@@ -319,7 +322,7 @@ bool RubiMatcher::matchOrderless(const LispString* h, const Args& ps, const Args
     // matches an argument that is a call of g
     for (const LispPtr& p : ps) {
         const LispString* g = headName(p);
-        if (!g || g == Pattern_ || g == Blank_ || g == Optional_ || mayMatchOtherHeads(p))
+        if (!g || g == Pattern_ || g == Blank_ || g == Optional_ || g == Condition_ || mayMatchOtherHeads(p))
             continue;
         if (std::none_of(es.begin(), es.end(), [&](const LispPtr& e) { return headName(e) == g; }))
             return false;
@@ -401,54 +404,4 @@ LispPtr RubiMatcher::call(const LispString* h, const Args& as)
         tail = &(*tail)->Nixed();
     }
     return LispPtr(LispSubList::New(first));
-}
-
-namespace {
-
-// {{name, value}, ...}
-LispPtr bindingList(LispEnvironment& env, const RubiMatcher::Bindings& bindings)
-{
-    LispObject* list = env.iList->Copy();
-    LispPtr* tail = &list->Nixed();
-    for (const RubiMatcher::Binding& b : bindings) {
-        LispObject* pair = env.iList->Copy();
-        pair->Nixed() = LispAtom::New(env, *b.name);
-        pair->Nixed()->Nixed() = b.value->Copy();
-        *tail = LispSubList::New(pair);
-        tail = &(*tail)->Nixed();
-    }
-    return LispPtr(LispSubList::New(list));
-}
-
-} // namespace
-
-// RubiMatch(pattern, expression): the bindings of the first match as a list
-// of {name, value} pairs, or False
-void LispRubiMatch(LispEnvironment& aEnvironment, int aStackTop)
-{
-    RubiMatcher matcher(aEnvironment);
-    RubiMatcher::Bindings bindings;
-    if (matcher.Match(ARGUMENT(1), ARGUMENT(2), bindings))
-        RESULT = bindingList(aEnvironment, bindings);
-    else
-        RESULT = aEnvironment.iFalse->Copy();
-}
-
-// RubiMatchList(pattern, expression): the bindings of every match, in the
-// order the matcher tries them
-void LispRubiMatchList(LispEnvironment& aEnvironment, int aStackTop)
-{
-    RubiMatcher matcher(aEnvironment);
-    std::vector<LispPtr> all;
-    matcher.Match(ARGUMENT(1), ARGUMENT(2), [&](const RubiMatcher::Bindings& b) {
-        all.push_back(bindingList(aEnvironment, b));
-        return false;
-    });
-    LispObject* list = aEnvironment.iList->Copy();
-    LispPtr* tail = &list->Nixed();
-    for (const LispPtr& m : all) {
-        *tail = m;
-        tail = &(*tail)->Nixed();
-    }
-    RESULT = LispSubList::New(list);
 }
