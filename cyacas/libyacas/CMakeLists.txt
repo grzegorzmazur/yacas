@@ -41,7 +41,8 @@ set (SOURCES
   src/rubiform.cpp
   src/rubicanonical.cpp
   src/rubimatch.cpp
-  src/rubieval.cpp)
+  src/rubieval.cpp
+  src/rubirules.cpp)
 
 set (HEADERS
   include/yacas/anumber.h
@@ -84,6 +85,7 @@ set (HEADERS
   include/yacas/rubiform.h
   include/yacas/rubieval.h
   include/yacas/rubimatch.h
+  include/yacas/rubirules.h
   include/yacas/standard.h
   include/yacas/standard.inl
   include/yacas/stringio.h

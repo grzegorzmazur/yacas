@@ -1,0 +1,479 @@
+// Rule files, the rule store and dispatch for the Rubi engine; see
+// yacas/rubirules.h.
+
+#include "yacas/rubirules.h"
+
+#include "yacas/lispatom.h"
+#include "yacas/lispenvironment.h"
+#include "yacas/lisperror.h"
+#include "yacas/platfileio.h"
+#include "yacas/rubicanonical.h"
+#include "yacas/rubieval.h"
+#include "yacas/standard.h"
+
+#include <algorithm>
+#include <cctype>
+#include <fstream>
+#include <map>
+#include <memory>
+#include <sstream>
+#include <unordered_set>
+#include <vector>
+
+#define RESULT aEnvironment.iStack[aStackTop]
+#define ARGUMENT(i) aEnvironment.iStack[aStackTop + i]
+
+namespace {
+
+using Args = std::vector<LispPtr>;
+
+Args elements(const LispPtr& e)
+{
+    Args out;
+    if (LispPtr* sub = e->SubList())
+        for (LispIterator it(*sub); it.getObj(); ++it)
+            out.push_back(*it);
+    return out;
+}
+
+Args arguments(const LispPtr& e)
+{
+    Args out = elements(e);
+    if (!out.empty())
+        out.erase(out.begin());
+    return out;
+}
+
+const LispString* headName(const LispPtr& e)
+{
+    const LispPtr* sub = e->SubList();
+    if (!sub || !*sub)
+        return nullptr;
+    return (*sub)->String();
+}
+
+LispPtr list(const Args& xs)
+{
+    LispObject* first = xs.empty() ? nullptr : xs[0]->Copy();
+    LispPtr* tail = first ? &first->Nixed() : nullptr;
+    for (std::size_t i = 1; i < xs.size(); ++i) {
+        *tail = xs[i]->Copy();
+        tail = &(*tail)->Nixed();
+    }
+    return LispPtr(LispSubList::New(first));
+}
+
+// ================================================================ FullForm
+
+class Reader {
+public:
+    Reader(LispEnvironment& env, const std::string& text) : env_(env), s_(text) {}
+
+    bool atEnd()
+    {
+        skip();
+        return i_ >= s_.size();
+    }
+
+    LispPtr read()
+    {
+        skip();
+        LispPtr e = primary();
+        for (;;) {
+            skip();
+            if (peek() != '[')
+                return e;
+            ++i_;
+            Args xs{e};
+            skip();
+            if (peek() != ']') {
+                xs.push_back(read());
+                skip();
+                while (peek() == ',') {
+                    ++i_;
+                    xs.push_back(read());
+                    skip();
+                }
+            }
+            expect(']');
+            e = list(xs);
+        }
+    }
+
+private:
+    char peek() const { return i_ < s_.size() ? s_[i_] : '\0'; }
+
+    [[noreturn]] void fail(const std::string& what) const
+    {
+        throw LispErrGeneric("RubiFromFullForm: " + what + " at character " + std::to_string(i_ + 1));
+    }
+
+    void expect(char c)
+    {
+        skip();
+        if (peek() != c)
+            fail(std::string("expected ") + c);
+        ++i_;
+    }
+
+    // white space and (* nested *) comments
+    void skip()
+    {
+        for (;;) {
+            while (i_ < s_.size() && std::isspace(static_cast<unsigned char>(s_[i_])))
+                ++i_;
+            if (s_.compare(i_, 2, "(*") != 0)
+                return;
+            int depth = 0;
+            do {
+                if (s_.compare(i_, 2, "(*") == 0) {
+                    ++depth;
+                    i_ += 2;
+                } else if (s_.compare(i_, 2, "*)") == 0) {
+                    --depth;
+                    i_ += 2;
+                } else if (i_ < s_.size()) {
+                    ++i_;
+                } else {
+                    fail("unterminated comment");
+                }
+            } while (depth > 0);
+        }
+    }
+
+    static bool symbolChar(char c)
+    {
+        return std::isalnum(static_cast<unsigned char>(c)) || c == '$' || c == '`' || c == '\'';
+    }
+
+    LispPtr primary()
+    {
+        const char c = peek();
+        const std::size_t start = i_;
+        if (c == '"') {
+            ++i_;
+            while (i_ < s_.size() && s_[i_] != '"')
+                i_ += s_[i_] == '\\' ? 2 : 1;
+            if (i_ >= s_.size())
+                fail("unterminated string");
+            ++i_;
+            return LispPtr(LispAtom::New(env_, s_.substr(start, i_ - start)));
+        }
+        if (std::isdigit(static_cast<unsigned char>(c)) || c == '.'
+            || ((c == '-' || c == '+') && i_ + 1 < s_.size()
+                && (std::isdigit(static_cast<unsigned char>(s_[i_ + 1])) || s_[i_ + 1] == '.'))) {
+            std::string number(1, c);
+            ++i_;
+            while (std::isdigit(static_cast<unsigned char>(peek())) || peek() == '.')
+                number += s_[i_++];
+            if (s_.compare(i_, 2, "*^") == 0) {
+                i_ += 2;
+                number += 'e';
+                if (peek() == '-' || peek() == '+')
+                    number += s_[i_++];
+                while (std::isdigit(static_cast<unsigned char>(peek())))
+                    number += s_[i_++];
+            }
+            if (!IsNumber(number, true))
+                fail("bad number " + number);
+            return LispPtr(LispAtom::New(env_, number));
+        }
+        if (std::isalpha(static_cast<unsigned char>(c)) || c == '$') {
+            while (symbolChar(peek()))
+                ++i_;
+            return LispPtr(LispAtom::New(env_, s_.substr(start, i_ - start)));
+        }
+        fail(c ? std::string("unexpected ") + c : "unexpected end");
+    }
+
+    LispEnvironment& env_;
+    const std::string& s_;
+    std::size_t i_ = 0;
+};
+
+// =================================================================== store
+
+struct Rule {
+    long order;
+    std::string name;
+    LispPtr lhs;
+    LispPtr rhs;
+    std::vector<const LispString*> needs;
+    unsigned long hits = 0;
+};
+
+using Rules = std::vector<std::shared_ptr<Rule>>;
+
+struct Pending {
+    std::string file;
+    std::vector<const LispString*> triggers;
+};
+
+struct RuleSet {
+    // replaced, not changed, when rules are added: a dispatch in progress
+    // keeps going through the rules it started with
+    std::shared_ptr<const Rules> rules = std::make_shared<Rules>();
+    std::vector<Pending> pending;
+};
+
+using Store = std::map<const LispString*, RuleSet>;
+
+Store& storeOf(LispEnvironment& env)
+{
+    static std::map<const LispEnvironment*, Store> stores;
+    return stores[&env];
+}
+
+struct Names {
+    const LispString *Optional, *Pattern, *Condition, *Blank, *Plus, *Times, *Power, *Rational, *Complex, *RubiRule;
+
+    explicit Names(LispEnvironment& env)
+    {
+        auto name = [&env](const char* s) { return env.HashTable().LookUp(s); };
+        Optional = name("Optional");
+        Pattern = name("Pattern");
+        Condition = name("Condition");
+        Blank = name("Blank");
+        Plus = name("Plus");
+        Times = name("Times");
+        Power = name("Power");
+        Rational = name("Rational");
+        Complex = name("Complex");
+        RubiRule = name("RubiRule");
+    }
+};
+
+// the functions that anything p matches contains (see Prefilter)
+void required(const Names& n, const LispPtr& p, std::vector<const LispString*>& out)
+{
+    if (!p->SubList())
+        return;
+    const LispString* h = headName(p);
+    const Args as = arguments(p);
+    if (h == n.Optional || h == n.Blank || h == n.Rational || h == n.Complex)
+        return;
+    if (h == n.Pattern) {
+        if (as.size() == 2)
+            required(n, as[1], out);
+        return;
+    }
+    if (h == n.Condition) {
+        if (!as.empty())
+            required(n, as[0], out);
+        return;
+    }
+    if (h && h != n.Plus && h != n.Times && h != n.Power && std::find(out.begin(), out.end(), h) == out.end())
+        out.push_back(h);
+    for (std::size_t i = 0; i < as.size(); ++i) {
+        if (headName(as[i]) == n.Optional)
+            continue;
+        required(n, as[i], out);
+    }
+}
+
+void heads(const LispPtr& e, std::unordered_set<const LispString*>& out)
+{
+    if (!e->SubList())
+        return;
+    if (const LispString* h = headName(e))
+        out.insert(h);
+    for (const LispPtr& a : elements(e))
+        heads(a, out);
+}
+
+std::string readFile(LispEnvironment& env, const std::string& name)
+{
+    const std::string path = InternalFindFile(name, env.iInputDirectories);
+    std::ifstream in(path.empty() ? name : path);
+    if (!in)
+        throw LispErrFileNotFound();
+    std::ostringstream text;
+    text << in.rdbuf();
+    return text.str();
+}
+
+std::string unquote(const LispPtr& e)
+{
+    const LispString* s = e->String();
+    if (!s || s->size() < 2 || (*s)[0] != '"')
+        throw LispErrNotString();
+    return InternalUnstringify(*s);
+}
+
+const LispString* symbol(const LispPtr& e)
+{
+    if (e->SubList() || !e->String())
+        throw LispErrInvalidArg();
+    return e->String();
+}
+
+} // namespace
+
+LispPtr RubiFromFullForm(LispEnvironment& aEnvironment, const std::string& aText)
+{
+    Reader reader(aEnvironment, aText);
+    LispPtr e = reader.read();
+    if (!reader.atEnd())
+        throw LispErrGeneric("RubiFromFullForm: text after the expression");
+    return e;
+}
+
+std::size_t RubiDefineRules(LispEnvironment& aEnvironment, const std::string& aText)
+{
+    const Names n(aEnvironment);
+    Store& store = storeOf(aEnvironment);
+    std::map<const LispString*, Rules> added;
+
+    Reader reader(aEnvironment, aText);
+    std::size_t count = 0;
+    while (!reader.atEnd()) {
+        const LispPtr record = reader.read();
+        const Args as = arguments(record);
+        if (headName(record) != n.RubiRule || as.size() != 4)
+            throw LispErrGeneric("RubiDefineRules: expected RubiRule[order, name, lhs, rhs]");
+        const BigNumber* order = as[0]->Number(aEnvironment.Precision());
+        if (as[0]->SubList() || !order || !order->IsInt())
+            throw LispErrGeneric("RubiDefineRules: the order is not an integer");
+
+        auto rule = std::make_shared<Rule>();
+        rule->order = std::stol(*as[0]->String());
+        rule->name = unquote(as[1]);
+        RubiCanonical(aEnvironment, rule->lhs, as[2]);
+        rule->rhs = as[3];
+        const LispString* f = headName(rule->lhs);
+        if (!f)
+            throw LispErrGeneric("RubiDefineRules: the left-hand side of " + rule->name + " is not a call");
+        for (const LispPtr& a : arguments(rule->lhs))
+            required(n, a, rule->needs);
+        added[f].push_back(rule);
+        ++count;
+    }
+
+    for (auto& [f, rules] : added) {
+        RuleSet& set = store[f];
+        auto merged = std::make_shared<Rules>(*set.rules);
+        merged->insert(merged->end(), rules.begin(), rules.end());
+        std::stable_sort(merged->begin(), merged->end(),
+                         [](const auto& a, const auto& b) { return a->order < b->order; });
+        set.rules = merged;
+    }
+    return count;
+}
+
+bool RubiHasRules(LispEnvironment& aEnvironment, const LispString* f)
+{
+    const Store& store = storeOf(aEnvironment);
+    const auto it = store.find(f);
+    return it != store.end() && (!it->second.rules->empty() || !it->second.pending.empty());
+}
+
+std::optional<LispPtr> RubiDispatch(LispEnvironment& aEnvironment, RubiEvaluator& aEvaluator,
+                                    const LispPtr& aExpression)
+{
+    const LispString* f = headName(aExpression);
+    Store& store = storeOf(aEnvironment);
+    const auto it = store.find(f);
+    if (it == store.end())
+        return std::nullopt;
+
+    std::unordered_set<const LispString*> present;
+    for (const LispPtr& a : arguments(aExpression))
+        heads(a, present);
+
+    // read the files this expression may need
+    std::vector<std::string> files;
+    auto& pending = it->second.pending;
+    for (auto p = pending.begin(); p != pending.end();) {
+        const bool needed = p->triggers.empty()
+                            || std::any_of(p->triggers.begin(), p->triggers.end(),
+                                           [&](const LispString* g) { return present.count(g) > 0; });
+        if (needed) {
+            files.push_back(p->file);
+            p = pending.erase(p);
+        } else {
+            ++p;
+        }
+    }
+    for (const std::string& file : files)
+        RubiDefineRules(aEnvironment, readFile(aEnvironment, file));
+
+    const std::shared_ptr<const Rules> rules = store[f].rules;
+    for (const auto& rule : *rules) {
+        if (!std::all_of(rule->needs.begin(), rule->needs.end(),
+                         [&](const LispString* g) { return present.count(g) > 0; }))
+            continue;
+        if (auto r = aEvaluator.Apply(rule->lhs, rule->rhs, aExpression)) {
+            ++rule->hits;
+            return r;
+        }
+    }
+    return std::nullopt;
+}
+
+// ================================================================ builtins
+
+// RubiFromFullForm(text)
+void LispRubiFromFullForm(LispEnvironment& aEnvironment, int aStackTop)
+{
+    RESULT = RubiFromFullForm(aEnvironment, unquote(ARGUMENT(1)));
+}
+
+// RubiDefineRules(text): the number of rules defined
+void LispRubiDefineRules(LispEnvironment& aEnvironment, int aStackTop)
+{
+    RESULT = LispAtom::New(aEnvironment, std::to_string(RubiDefineRules(aEnvironment, unquote(ARGUMENT(1)))));
+}
+
+// RubiLoadRules(file): the number of rules defined
+void LispRubiLoadRules(LispEnvironment& aEnvironment, int aStackTop)
+{
+    const std::string text = readFile(aEnvironment, unquote(ARGUMENT(1)));
+    RESULT = LispAtom::New(aEnvironment, std::to_string(RubiDefineRules(aEnvironment, text)));
+}
+
+// RubiDeclareRules(file, f, {g, ...}): read file when f(...) with one of the
+// g in it is first dispatched
+void LispRubiDeclareRules(LispEnvironment& aEnvironment, int aStackTop)
+{
+    Pending p;
+    p.file = unquote(ARGUMENT(1));
+    const LispString* f = symbol(ARGUMENT(2));
+    if (headName(ARGUMENT(3)) != aEnvironment.iList->String())
+        throw LispErrNotList();
+    for (const LispPtr& g : arguments(ARGUMENT(3)))
+        p.triggers.push_back(symbol(g));
+    storeOf(aEnvironment)[f].pending.push_back(p);
+    RESULT = aEnvironment.iTrue->Copy();
+}
+
+// RubiRuleCount(f): the number of rules of f read so far
+void LispRubiRuleCount(LispEnvironment& aEnvironment, int aStackTop)
+{
+    const Store& store = storeOf(aEnvironment);
+    const auto it = store.find(symbol(ARGUMENT(1)));
+    const std::size_t n = it == store.end() ? 0 : it->second.rules->size();
+    RESULT = LispAtom::New(aEnvironment, std::to_string(n));
+}
+
+// RubiRuleHits(f): {{name, hits}, ...} for the rules of f that applied, in
+// rule order
+void LispRubiRuleHits(LispEnvironment& aEnvironment, int aStackTop)
+{
+    Args xs{LispPtr(aEnvironment.iList->Copy())};
+    const Store& store = storeOf(aEnvironment);
+    const auto it = store.find(symbol(ARGUMENT(1)));
+    if (it != store.end())
+        for (const auto& rule : *it->second.rules)
+            if (rule->hits)
+                xs.push_back(list({LispPtr(aEnvironment.iList->Copy()),
+                                   LispPtr(LispAtom::New(aEnvironment, "\"" + rule->name + "\"")),
+                                   LispPtr(LispAtom::New(aEnvironment, std::to_string(rule->hits)))}));
+    RESULT = list(xs);
+}
+
+// RubiClearRules(f): forget the rules of f, read and declared
+void LispRubiClearRules(LispEnvironment& aEnvironment, int aStackTop)
+{
+    storeOf(aEnvironment).erase(symbol(ARGUMENT(1)));
+    RESULT = aEnvironment.iTrue->Copy();
+}
