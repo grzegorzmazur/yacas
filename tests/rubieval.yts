@@ -1,0 +1,137 @@
+// RubiEvaluate and RubiApply: evaluation and rule application for the Rubi
+// engine (issue #433)
+
+// text of an expression, without the space Write may put in front
+Function("RubiEval'Show", {e})
+[
+  Local(s);
+  s := ToString() Write(e);
+  While(Length(s) > 0 And StringMid'Get(1, 1, s) = " ") s := StringMid'Get(2, Length(s) - 1, s);
+  s;
+];
+
+// a yacas expression, in engine form, evaluated
+Function("RubiEval'Of", {e}) RubiEval'Show(RubiEvaluate(ToRubiForm(e)));
+HoldArg("RubiEval'Of", e);
+
+// the rule l :> r applied to e: {result} or {}. The left-hand side and e are
+// made canonical, the right-hand side is left as it is (as Mathematica does
+// with lhs := rhs)
+Function("RubiEval'Apply", {l, r, e})
+  RubiEval'Show(RubiApply(RubiCanonical(ToRubiForm(l)), ToRubiForm(r), RubiCanonical(ToRubiForm(e))));
+HoldArg("RubiEval'Apply", l);
+HoldArg("RubiEval'Apply", r);
+HoldArg("RubiEval'Apply", e);
+
+// yacas functions the engine calls for PosTest, Twice, Boom, FreeQ and NeQ
+Function("Rubi'PosTest", {u}) IsNumber(u) And u > 0;
+Function("Rubi'Twice", {u}) Times(2, u);
+Function("Rubi'Boom", {}) Check(False, "Boom was evaluated");
+Function("Rubi'FreeQ", {u, x}) IsFreeOf(x, u);
+Function("Rubi'NeQ", {u, v}) Not(Equals(u, v));
+Function("Rubi'Loop", {u}) Loop(u);
+
+Testing("RubiEvaluate built-in functions");
+Verify(RubiEval'Of(Plus(1, 2, x, x)), "Plus(3,Times(2,x))");
+Verify(RubiEval'Of(f(x*x, 1 + 1)), "f(Power(x,2),2)");
+Verify(RubiEval'Of(And(True, SameQ(a, a))), "True");
+Verify(RubiEval'Of(And(True, False)), "False");
+Verify(RubiEval'Of(And(True, foo)), "foo");
+// yacas writes And and Not as operators
+Verify(RubiEval'Of(And(foo, bar, True)), "foo And bar");
+Verify(RubiEval'Of(Or(False, foo)), "foo");
+Verify(RubiEval'Of(Or(False, False)), "False");
+Verify(RubiEval'Of(Not(True)), "False");
+Verify(RubiEval'Of(Not(foo)), "Not foo");
+Verify(RubiEval'Of(If(True, 1, 2)), "1");
+Verify(RubiEval'Of(If(SameQ(a, b), 1, 2)), "2");
+Verify(RubiEval'Of(If(foo, 1, 2)), "If(foo,1,2)");
+Verify(RubiEval'Of(If(foo, 1, 2, 3)), "3");
+Verify(RubiEval'Of(TrueQ(foo)), "False");
+Verify(RubiEval'Of(SameQ(a + b, b + a)), "True");
+Verify(RubiEval'Of(UnsameQ(a + b, b + a)), "False");
+Verify(RubiEval'Of({x*x, 2*x - x}), "{Power(x,2),x}");
+Verify(RubiEval'Of(With({Set(q, 1 + 1)}, q*x)), "Times(2,x)");
+Verify(RubiEval'Of(With({Set(q, 2), Set(r, q)}, {q, r})), "{2,q}");
+Verify(RubiEval'Of(Module({Set(t, 3)}, CompoundExpression(Set(t, t*t), t + 1))), "10");
+Verify(RubiEval'Of(Module({t}, t)), "t$1");
+Verify(RubiEval'Of(MatchQ(3*y, Optional(Pattern(a, Blank()))*y)), "True");
+Verify(RubiEval'Of(MatchQ(3*z, Optional(Pattern(a, Blank()))*y)), "False");
+Verify(RubiEval'Of(Condition(x, Boom())), "Condition(x,Boom())");
+
+Testing("RubiEvaluate calls of yacas functions");
+Verify(RubiEval'Of(PosTest(2)), "True");
+Verify(RubiEval'Of(PosTest(-1)), "False");
+Verify(RubiEval'Of(PosTest(1, 2)), "PosTest(1,2)");
+Verify(RubiEval'Of(Twice(3*x)), "Times(6,x)");
+// the argument is not evaluated by yacas again: Sec(x) stays
+Verify(RubiEval'Of(Twice(Sec(x))), "Times(2,Sec(x))");
+Verify(RubiEval'Of(Sec(x + x)), "Sec(Times(2,x))");
+// a function that returns its own call runs into MaxEvalDepth
+Verify(TrapError(RubiEvaluate(Loop(1)), "too deep"), "too deep");
+// And and Or stop at the first False or True
+Verify(RubiEval'Of(And(False, Boom())), "False");
+Verify(RubiEval'Of(Or(SameQ(a, a), Boom())), "True");
+
+Testing("RubiMatch conditions in patterns");
+Verify(RubiEval'Of(MatchQ(3*y, Condition(Optional(Pattern(a, Blank()))*y, PosTest(a)))), "True");
+Verify(RubiEval'Of(MatchQ(-3*y, Condition(Optional(Pattern(a, Blank()))*y, PosTest(a)))), "False");
+// the condition fails for the first match, holds for the second
+Verify(RubiEval'Show(RubiMatch(RubiCanonical(ToRubiForm(Hold(Condition(Pattern(x, Blank()) + Pattern(y, Blank()), PosTest(y))))),
+                               RubiCanonical(ToRubiForm(Hold(3 + a))))),
+       "{{x,a},{y,3}}");
+Verify(RubiEval'Show(RubiMatch(RubiCanonical(ToRubiForm(Hold(Condition(Pattern(x, Blank()) + Pattern(y, Blank()), PosTest(y))))),
+                               RubiCanonical(ToRubiForm(Hold(a + b))))),
+       "False");
+// a condition on one argument of a sum
+Verify(RubiEval'Show(RubiMatch(RubiCanonical(ToRubiForm(Hold(Condition(Pattern(x, Blank()), PosTest(x)) + Pattern(y, Blank())))),
+                               RubiCanonical(ToRubiForm(Hold(a + b + 2))))),
+       "{{x,2},{y,Plus(a,b)}}");
+
+Testing("RubiApply conditions");
+Verify(RubiEval'Apply(f(Pattern(x, Blank())), {x}, f(a)), "{{a}}");
+Verify(RubiEval'Apply(f(Pattern(x, Blank())), {x}, g(a)), "{}");
+// Mathematica's example: the condition only holds for the second assignment
+Verify(RubiEval'Apply(f(Pattern(x, Blank()) + Pattern(y, Blank())), Condition({x, y}, SameQ(x, b)), f(a + b)), "{{b,a}}");
+Verify(RubiEval'Apply(f(Pattern(x, Blank()) + Pattern(y, Blank())), Condition({x, y}, SameQ(x, c)), f(a + b)), "{}");
+Verify(RubiEval'Apply(f(Pattern(x, Blank()) + Pattern(y, Blank())), Condition({x, y}, PosTest(y)), f(3 + a)), "{{a,3}}");
+// the right-hand side is only evaluated when the condition holds
+Verify(RubiEval'Apply(f(Pattern(x, Blank())), Condition(Boom(), SameQ(x, b)), f(a)), "{}");
+
+Testing("RubiApply With and Module");
+Verify(RubiEval'Apply(f(Pattern(x, Blank())), With({Set(q, x + 1)}, Condition({x, q}, SameQ(q, 3))), f(2)), "{{2,3}}");
+Verify(RubiEval'Apply(f(Pattern(x, Blank())), With({Set(q, x + 1)}, Condition({x, q}, SameQ(q, 3))), f(1)), "{}");
+// a condition inside With that fails for the first assignment
+Verify(RubiEval'Apply(f(Pattern(x, Blank()) + Pattern(y, Blank())), With({Set(s, 2*x)}, Condition({x, y}, SameQ(s, 2*b))), f(a + b)),
+       "{{b,a}}");
+// Rubi's shapes: lhs :> With[..., rhs /; test] /; test
+Verify(RubiEval'Apply(f(Pattern(x, Blank())), Condition(With({Set(q, x^2)}, Condition({q}, SameQ(q, 4))), PosTest(x)), f(2)), "{{4}}");
+Verify(RubiEval'Apply(f(Pattern(x, Blank())), Condition(With({Set(q, x^2)}, Condition({q}, SameQ(q, 4))), PosTest(x)), f(-2)), "{}");
+Verify(RubiEval'Apply(f(Pattern(x, Blank())), Condition(With({Set(q, x^2)}, Condition({q}, SameQ(q, 4))), PosTest(x)), f(3)), "{}");
+Verify(RubiEval'Apply(f(Pattern(x, Blank())), Module({t}, CompoundExpression(Set(t, x*x), {t, x})), f(y)), "{{Power(y,2),y}}");
+Verify(RubiEval'Apply(f(Pattern(x, Blank())), Module({Set(t, x + 1)}, Condition(t, SameQ(t, 3))), f(2)), "{3}");
+Verify(RubiEval'Apply(f(Pattern(x, Blank())), Module({Set(t, x + 1)}, Condition(t, SameQ(t, 3))), f(5)), "{}");
+
+Testing("RubiApply a rule of Rubi's");
+// Int[(a_.+b_.*x_)^m_, x_Symbol] := (a+b*x)^(m+1)/(b*(m+1)) /; FreeQ[{a,b,m},x] && NeQ[m,-1]
+// with FreeQ and NeQ as yacas stand-ins
+Verify(RubiEval'Apply(Int((Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank()))*Pattern(x, Blank()))^Pattern(m, Blank()),
+                          Pattern(x, Blank(Symbol))),
+                      Condition((a + b*x)^(m + 1)/(b*(m + 1)), And(FreeQ({a, b, m}, x), NeQ(m, -1))),
+                      Int((2 + 3*x)^5, x)),
+       "{Times(Rational(1,18),Power(Plus(2,Times(3,x)),6))}");
+Verify(RubiEval'Apply(Int((Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank()))*Pattern(x, Blank()))^Pattern(m, Blank()),
+                          Pattern(x, Blank(Symbol))),
+                      Condition((a + b*x)^(m + 1)/(b*(m + 1)), And(FreeQ({a, b, m}, x), NeQ(m, -1))),
+                      Int((a + b*y)^n, y)),
+       "{Times(Power(b,-1),Power(Plus(1,n),-1),Power(Plus(a,Times(b,y)),Plus(1,n)))}");
+Verify(RubiEval'Apply(Int((Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank()))*Pattern(x, Blank()))^Pattern(m, Blank()),
+                          Pattern(x, Blank(Symbol))),
+                      Condition((a + b*x)^(m + 1)/(b*(m + 1)), And(FreeQ({a, b, m}, x), NeQ(m, -1))),
+                      Int(1/(2 + 3*x), x)),
+       "{}");
+Verify(RubiEval'Apply(Int((Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank()))*Pattern(x, Blank()))^Pattern(m, Blank()),
+                          Pattern(x, Blank(Symbol))),
+                      Condition((a + b*x)^(m + 1)/(b*(m + 1)), And(FreeQ({a, b, m}, x), NeQ(m, -1))),
+                      Int((2 + 3*x)^x, x)),
+       "{}");

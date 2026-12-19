@@ -40,7 +40,8 @@ set (SOURCES
   src/lisphash.cpp
   src/rubiform.cpp
   src/rubicanonical.cpp
-  src/rubimatch.cpp)
+  src/rubimatch.cpp
+  src/rubieval.cpp)
 
 set (HEADERS
   include/yacas/anumber.h
@@ -81,6 +82,7 @@ set (HEADERS
   include/yacas/refcount.h
   include/yacas/rubicanonical.h
   include/yacas/rubiform.h
+  include/yacas/rubieval.h
   include/yacas/rubimatch.h
   include/yacas/standard.h
   include/yacas/standard.inl
