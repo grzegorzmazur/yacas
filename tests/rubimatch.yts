@@ -155,3 +155,63 @@ Verify(RubiMatch'ListOf(Pattern(x, Blank())*Pattern(y, Blank())*Pattern(z, Blank
 Verify(RubiMatch'ListOf(Pattern(x, Blank())^2 + Pattern(y, Blank()), a + b^2), "{{{x,b},{y,a}}}");
 Verify(RubiMatch'ListOf(Pattern(x, Blank())^2 + Pattern(y, Blank())^2, a + b), "{}");
 Verify(RubiMatch'ListOf(f(Pattern(x, Blank())), f(a)), "{{{x,a}}}");
+
+Testing("RubiMatch optional arguments");
+// in Times: present, or 1
+Verify(RubiMatch'Of(Optional(Pattern(b, Blank()))*Pattern(x, Blank()), 3*y), "{{b,3},{x,y}}");
+Verify(RubiMatch'Of(Optional(Pattern(b, Blank()))*Pattern(x, Blank()), y), "{{b,1},{x,y}}");
+Verify(RubiMatch'Of(Optional(Pattern(b, Blank()))*Pattern(x, Blank()), 3), "{{b,1},{x,3}}");
+Verify(RubiMatch'Of(Optional(Pattern(b, Blank()))*Pattern(x, Blank()), -y), "{{b,-1},{x,y}}");
+Verify(RubiMatch'Of(Optional(Pattern(a, Blank()))*Sin(Pattern(u, Blank())), 2*b*Sin(x)), "{{a,Times(2,b)},{u,x}}");
+Verify(RubiMatch'Of(Optional(Pattern(a, Blank()))*Sin(Pattern(u, Blank())), Sin(x)), "{{a,1},{u,x}}");
+Verify(RubiMatch'Of(Optional(Pattern(a, Blank()))*Sin(Pattern(u, Blank())), Cos(x)), "False");
+// in Plus: present, or 0
+Verify(RubiMatch'Of(Optional(Pattern(a, Blank())) + Pattern(x, Blank()), y), "{{a,0},{x,y}}");
+Verify(RubiMatch'Of(Optional(Pattern(a, Blank())) + Pattern(x, Blank()), 2 + y), "{{a,2},{x,y}}");
+Verify(RubiMatch'Of(Optional(Pattern(a, Blank())) + Pattern(x, Blank())^2, y^2), "{{a,0},{x,y}}");
+Verify(RubiMatch'Of(Optional(Pattern(a, Blank())) + Pattern(x, Blank())^2, 1 + y^2), "{{a,1},{x,y}}");
+Verify(RubiMatch'Of(Optional(Pattern(a, Blank())) + Pattern(x, Blank())^2, y), "False");
+// as the exponent of Power: present, or 1
+Verify(RubiMatch'Of(Pattern(x, Blank())^Optional(Pattern(m, Blank())), y^3), "{{x,y},{m,3}}");
+Verify(RubiMatch'Of(Pattern(x, Blank())^Optional(Pattern(m, Blank())), y), "{{x,y},{m,1}}");
+Verify(RubiMatch'Of(Pattern(x, Blank())^Optional(Pattern(m, Blank())), 1/y), "{{x,y},{m,-1}}");
+Verify(RubiMatch'Of(Pattern(x, Blank())^Optional(Pattern(m, Blank())), 1/2), "{{x,Rational(1,2)},{m,1}}");
+Verify(RubiMatch'Of(Sin(Pattern(x, Blank()))^Optional(Pattern(m, Blank())), Sin(y)), "{{x,y},{m,1}}");
+Verify(RubiMatch'Of(Sin(Pattern(x, Blank()))^Optional(Pattern(m, Blank())), Cos(y)), "False");
+// an explicit default, Mathematica's x_:d
+Verify(RubiMatch'Of(Optional(Pattern(c, Blank()), 5) + Pattern(x, Blank()), y), "{{c,5},{x,y}}");
+Verify(RubiMatch'Of(Pattern(x, Blank())^Optional(Pattern(m, Blank()), 2), y), "{{x,y},{m,2}}");
+// a default has to agree with the variable's other occurrences
+Verify(RubiMatch'Of(f(Optional(Pattern(a, Blank())) + Pattern(x, Blank()), Pattern(a, Blank())), f(y, 0)), "{{a,0},{x,y}}");
+Verify(RubiMatch'Of(f(Optional(Pattern(a, Blank())) + Pattern(x, Blank()), Pattern(a, Blank())), f(y, 1)), "False");
+Verify(RubiMatch'Of(f(Optional(Pattern(a, Blank())) + Pattern(x, Blank()), Pattern(a, Blank())), f(1 + y, 1)), "{{a,1},{x,y}}");
+// several together: (a_. + b_.*x_)^m_.
+Verify(RubiMatch'Of((Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank()))*Pattern(x, Blank()))^Optional(Pattern(m, Blank())), x),
+       "{{a,0},{b,1},{x,x},{m,1}}");
+Verify(RubiMatch'Of((Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank()))*Pattern(x, Blank()))^Optional(Pattern(m, Blank())), 3*x),
+       "{{a,0},{b,3},{x,x},{m,1}}");
+Verify(RubiMatch'Of((Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank()))*Pattern(x, Blank()))^Optional(Pattern(m, Blank())), (2 + x)^5),
+       "{{a,2},{b,1},{x,x},{m,5}}");
+Verify(RubiMatch'Of((Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank()))*Pattern(x, Blank()))^Optional(Pattern(m, Blank())), 1/(2 + 3*x)),
+       "{{a,2},{b,3},{x,x},{m,-1}}");
+Verify(RubiMatch'Of((Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank()))*Pattern(x, Blank()))^Optional(Pattern(m, Blank())), x^2),
+       "{{a,0},{b,1},{x,x},{m,2}}");
+Verify(RubiMatch'Of(Int(Pattern(u, Blank())*(Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank()))*Pattern(x, Blank()))^Optional(Pattern(m, Blank())),
+                        Pattern(x, Blank(Symbol))),
+                    Int(x^2*(1 + x), x)),
+       "{{u,Power(x,2)},{a,1},{b,1},{x,x},{m,1}}");
+Verify(RubiMatch'Of(Int((Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank()))*Pattern(x, Blank()))^Optional(Pattern(m, Blank())),
+                        Pattern(x, Blank(Symbol))),
+                    Int(5*x^3, x)),
+       "False");
+Verify(RubiMatch'Of(Int(Optional(Pattern(u, Blank()))*(Pattern(a, Blank()) + Optional(Pattern(b, Blank()))*Pattern(x, Blank())^Optional(Pattern(n, Blank())))^Optional(Pattern(p, Blank())),
+                        Pattern(x, Blank(Symbol))),
+                    Int(x*(1 - x^2)^(1/2), x)),
+       "{{u,x},{a,1},{b,-1},{x,x},{n,2},{p,Rational(1,2)}}");
+// present before left out
+Verify(RubiMatch'ListOf(Optional(Pattern(a, Blank()))*Pattern(x, Blank()), 2*y),
+       "{{{a,2},{x,y}},{{a,y},{x,2}},{{a,1},{x,Times(2,y)}}}");
+Verify(RubiMatch'ListOf(Pattern(x, Blank())^Optional(Pattern(m, Blank())), y^3),
+       "{{{x,y},{m,3}},{{x,Power(y,3)},{m,1}}}");
+Verify(RubiMatch'ListOf(Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank())), y),
+       "{{{a,y},{b,0}},{{a,0},{b,y}}}");

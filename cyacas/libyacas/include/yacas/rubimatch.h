@@ -2,8 +2,8 @@
 #define YACAS_RUBIMATCH_H
 
 /// \file
-/// Pattern matching for the Rubi engine (issues #430 and #431; optional
-/// arguments and conditions follow in #432 and #433).
+/// Pattern matching for the Rubi engine (issues #430-#432; conditions
+/// follow in #433).
 ///
 /// Patterns are engine-form expressions (yacas/rubiform.h) in Mathematica's
 /// FullForm:
@@ -27,6 +27,15 @@
 ///   to exactly one p. A p that is Blank() or Blank(h), named or not, can
 ///   take several arguments and is matched against h of them: a_*u_
 ///   matches 2*x*y with a = 2, u = x*y.
+/// - Optional(p) (Mathematica's p.) and Optional(p, d) (p:d) match what p
+///   matches, or can be left out, p then matching the default: d, or 0 as
+///   an argument of Plus, 1 as an argument of Times and as the exponent of
+///   Power. A sum or product pattern with optional arguments matches
+///   anything else as a sum or product of one argument, and x_^m_. matches
+///   anything that is not a power as x with m = 1. So (a_. + b_.*x_)^m_.
+///   matches x, 3*x and (2 + x)^5. Rubi's rules use x_. in just these three
+///   places (40,702 times) and no explicit defaults; elsewhere an Optional
+///   is only matched as present.
 ///
 /// The matcher works on expressions as they are: canonical form
 /// (yacas/rubicanonical.h) is the caller's business, for the pattern as
@@ -41,6 +50,9 @@
 /// order, then pairs, triples and so on, and the last one takes the rest.
 /// For x_ + y_ against a + b + c that is {a, b+c}, {b, a+c}, {c, a+b},
 /// {a+b, c}, {a+c, b}, {b+c, a}, as in the documentation of ReplaceList.
+/// An optional argument is tried present before it is left out: a_.*y_
+/// against 2*x gives {a, y} = {2, x}, then {x, 2}, then {1, 2*x}, and
+/// y_^n_. against x^2 gives {x, 2} before {x^2, 1}.
 /// The order decides which match a rule uses when its condition holds for
 /// several.
 
@@ -79,12 +91,17 @@ private:
     bool match(const LispPtr& p, const LispPtr& e, const Next& k);
     bool matchPattern(const LispString* name, const LispPtr& p, const LispPtr& e, const Next& k);
     bool matchCall(const LispPtr& p, const LispPtr& e, const Next& k);
+    bool matchArguments(const LispPtr& p, const LispPtr& e, const Next& k);
+    bool matchDefault(const LispPtr& p, const LispPtr& d, const Next& k);
     bool matchSequence(const std::vector<LispPtr>& ps, const std::vector<LispPtr>& es, std::size_t i, const Next& k);
     bool matchOrderless(const LispString* h, const std::vector<LispPtr>& ps, const std::vector<LispPtr>& es,
                         const Next& k);
     bool share(const LispString* h, const std::vector<LispPtr>& ps, std::size_t i, const std::vector<LispPtr>& es,
                std::vector<bool>& used, const Next& k);
     bool canTakeSeveral(const LispString* h, const LispPtr& p) const;
+    bool isOptional(const LispPtr& p) const;
+    std::size_t required(const std::vector<LispPtr>& ps, std::size_t i) const;
+    bool mayMatchOtherHeads(const LispPtr& p) const;
     LispPtr call(const LispString* h, const std::vector<LispPtr>& as);
 
     bool hasHead(const LispPtr& e, const LispPtr& h) const;
@@ -98,12 +115,15 @@ private:
     const LispString* Times_;
     const LispString* Blank_;
     const LispString* Optional_;
+    const LispString* Power_;
     const LispString* Rational_;
     const LispString* Complex_;
     const LispString* Integer_;
     const LispString* Real_;
     const LispString* String_;
     const LispString* Symbol_;
+    LispPtr zero_;
+    LispPtr one_;
     Bindings bindings_;
 };
 
