@@ -73,12 +73,15 @@ RubiMatcher::RubiMatcher(LispEnvironment& env) :
     Times_(env.HashTable().LookUp("Times")),
     Blank_(env.HashTable().LookUp("Blank")),
     Optional_(env.HashTable().LookUp("Optional")),
+    Power_(env.HashTable().LookUp("Power")),
     Rational_(env.HashTable().LookUp("Rational")),
     Complex_(env.HashTable().LookUp("Complex")),
     Integer_(env.HashTable().LookUp("Integer")),
     Real_(env.HashTable().LookUp("Real")),
     String_(env.HashTable().LookUp("String")),
-    Symbol_(env.HashTable().LookUp("Symbol"))
+    Symbol_(env.HashTable().LookUp("Symbol")),
+    zero_(LispAtom::New(env, "0")),
+    one_(LispAtom::New(env, "1"))
 {
 }
 
@@ -160,6 +163,8 @@ bool RubiMatcher::match(const LispPtr& p, const LispPtr& e, const Next& k)
             return k();
         if (as.size() == 1)
             return hasHead(e, as[0]) && k();
+    } else if (isOptional(p)) {
+        return match(arguments(p)[0], e, k);
     }
 
     const LispPtr* sub = p->SubList();
@@ -188,14 +193,37 @@ bool RubiMatcher::matchPattern(const LispString* name, const LispPtr& p, const L
 
 bool RubiMatcher::matchCall(const LispPtr& p, const LispPtr& e, const Next& k)
 {
+    const LispString* h = headName(p);
+
+    if (h == Plus_ || h == Times_) {
+        const Args ps = arguments(p);
+        if (headName(e) == h)
+            return matchOrderless(h, ps, arguments(e), k);
+        // with optional arguments, anything else is a sum or product of one
+        if (std::any_of(ps.begin(), ps.end(), [this](const LispPtr& q) { return isOptional(q); }))
+            return matchOrderless(h, ps, Args{e}, k);
+        return false;
+    }
+
+    // x_^m_. : a power, or anything else as its base with m = 1
+    if (h == Power_) {
+        const Args ps = arguments(p);
+        if (ps.size() == 2 && isOptional(ps[1])) {
+            if (headName(e) == Power_ && matchArguments(p, e, k))
+                return true;
+            return match(ps[0], e, [&] { return matchDefault(ps[1], one_, k); });
+        }
+    }
+
+    return matchArguments(p, e, k);
+}
+
+// a call against a call with as many arguments, head and arguments in order
+bool RubiMatcher::matchArguments(const LispPtr& p, const LispPtr& e, const Next& k)
+{
     const LispPtr* sub = e->SubList();
     if (!sub || !*sub)
         return false;
-
-    const LispString* h = headName(p);
-    if ((h == Plus_ || h == Times_) && headName(e) == h)
-        return matchOrderless(h, arguments(p), arguments(e), k);
-
     const Args ps = elements(p);
     const Args es = elements(e);
     if (ps.size() != es.size())
@@ -215,12 +243,53 @@ bool RubiMatcher::matchSequence(const Args& ps, const Args& es, std::size_t i, c
 
 // ---------------------------------------------------------------- orderless
 
+bool RubiMatcher::isOptional(const LispPtr& p) const
+{
+    if (headName(p) != Optional_)
+        return false;
+    const std::size_t n = arguments(p).size();
+    return n == 1 || n == 2;
+}
+
+// Optional(q) or Optional(q, d) left out: q matches its default, d or the
+// default of the context
+bool RubiMatcher::matchDefault(const LispPtr& p, const LispPtr& d, const Next& k)
+{
+    const Args as = arguments(p);
+    return match(as[0], as.size() == 2 ? as[1] : d, k);
+}
+
+// the pattern arguments from i on that cannot be left out
+std::size_t RubiMatcher::required(const Args& ps, std::size_t i) const
+{
+    return static_cast<std::size_t>(
+        std::count_if(ps.begin() + static_cast<std::ptrdiff_t>(i), ps.end(),
+                      [this](const LispPtr& p) { return !isOptional(p); }));
+}
+
+// whether a call pattern can match something with another head: a sum,
+// product or power pattern with optional arguments
+bool RubiMatcher::mayMatchOtherHeads(const LispPtr& p) const
+{
+    const LispString* h = headName(p);
+    const Args as = arguments(p);
+    if (h == Plus_ || h == Times_)
+        return std::any_of(as.begin(), as.end(), [this](const LispPtr& q) { return isOptional(q); });
+    return h == Power_ && as.size() == 2 && isOptional(as[1]);
+}
+
 // whether p can match a call of h with several arguments: Blank() or
-// Blank(h), named or not
+// Blank(h), named or optional or not
 bool RubiMatcher::canTakeSeveral(const LispString* h, const LispPtr& p) const
 {
     LispPtr q = p;
-    while (headName(q) == Pattern_) {
+    for (;;) {
+        if (isOptional(q)) {
+            q = arguments(q)[0];
+            continue;
+        }
+        if (headName(q) != Pattern_)
+            break;
         const Args as = arguments(q);
         if (as.size() != 2)
             break;
@@ -240,16 +309,17 @@ bool RubiMatcher::canTakeSeveral(const LispString* h, const LispPtr& p) const
 // order of the arguments; the last pattern argument takes what is left. For
 // x_ + y_ against a + b + c this gives Mathematica's order (see the
 // ReplaceList documentation): {a, b+c}, {b, a+c}, {c, a+b}, {a+b, c},
-// {a+c, b}, {b+c, a}.
+// {a+c, b}, {b+c, a}. An optional pattern argument takes no share, and its
+// default (0 in Plus, 1 in Times), after every share it could take.
 bool RubiMatcher::matchOrderless(const LispString* h, const Args& ps, const Args& es, const Next& k)
 {
-    if (ps.size() > es.size())
+    if (required(ps, 0) > es.size())
         return false;
     // fail fast: a pattern argument that is a call of g (not a pattern) only
     // matches an argument that is a call of g
     for (const LispPtr& p : ps) {
         const LispString* g = headName(p);
-        if (!g || g == Pattern_ || g == Blank_ || g == Optional_)
+        if (!g || g == Pattern_ || g == Blank_ || g == Optional_ || mayMatchOtherHeads(p))
             continue;
         if (std::none_of(es.begin(), es.end(), [&](const LispPtr& e) { return headName(e) == g; }))
             return false;
@@ -266,20 +336,30 @@ bool RubiMatcher::share(const LispString* h, const Args& ps, std::size_t i, cons
         if (!used[j])
             left.push_back(j);
 
-    const std::size_t patternsLeft = ps.size() - i;
-    if (left.size() < patternsLeft)
+    if (i == ps.size())
+        return left.empty() && k();
+
+    const std::size_t needed = required(ps, i + 1);
+    const bool optional = isOptional(ps[i]);
+    if (left.size() < needed + (optional ? 0 : 1))
         return false;
 
+    const auto next = [&] { return share(h, ps, i + 1, es, used, k); };
     const bool several = canTakeSeveral(h, ps[i]);
-    const bool last = patternsLeft == 1;
-    if (last && left.size() > 1 && !several)
-        return false;
+    const bool last = i + 1 == ps.size();
 
-    const std::size_t smallest = last ? left.size() : 1;
-    const std::size_t largest = several ? left.size() - (patternsLeft - 1) : 1;
+    // the sizes of the shares to try
+    std::size_t smallest = 1;
+    std::size_t largest = 0;
+    if (last) {
+        smallest = left.size();
+        largest = left.size() == 1 || several ? left.size() : 0;
+    } else {
+        largest = several ? left.size() - needed : std::min<std::size_t>(1, left.size() - needed);
+    }
 
     std::vector<std::size_t> pick;
-    for (std::size_t size = smallest; size <= largest; ++size) {
+    for (std::size_t size = smallest; size >= 1 && size <= largest; ++size) {
         // combinations of size indices into left, in lexicographic order
         pick.resize(size);
         for (std::size_t j = 0; j < size; ++j)
@@ -291,9 +371,7 @@ bool RubiMatcher::share(const LispString* h, const Args& ps, std::size_t i, cons
             const LispPtr e = size == 1 ? part[0] : call(h, part);
             for (std::size_t j : pick)
                 used[left[j]] = true;
-            const bool found = match(ps[i], e, [&] {
-                return last ? k() : share(h, ps, i + 1, es, used, k);
-            });
+            const bool found = match(ps[i], e, next);
             for (std::size_t j : pick)
                 used[left[j]] = false;
             if (found)
@@ -310,7 +388,8 @@ bool RubiMatcher::share(const LispString* h, const Args& ps, std::size_t i, cons
                 pick[m] = pick[m - 1] + 1;
         }
     }
-    return false;
+
+    return optional && matchDefault(ps[i], h == Plus_ ? zero_ : one_, next);
 }
 
 LispPtr RubiMatcher::call(const LispString* h, const Args& as)

@@ -1188,6 +1188,14 @@ LispPtr Canonicalizer::eval(const LispPtr& e)
     for (const LispPtr& a : args(e))
         as.push_back(eval(a));
 
+    // Rational(-1, 1 + 0) is a number once its arguments are
+    if (h == Rational_ || h == Complex_) {
+        LispPtr r = make(h, as);
+        if (auto n = numeric(r))
+            return expr(*n);
+        return r;
+    }
+
     if (h == Plus_)
         return plus(as);
     if (h == Times_)
@@ -1277,7 +1285,7 @@ int Canonicalizer::order(const LispPtr& a, const LispPtr& b)
         return numberOrder(ca, cb);
     }
 
-    if (ha == Power_ || hb == Power_) {
+    if (is(a, Power_, 2) || is(b, Power_, 2)) {
         auto [ba, ea] = baseExp(a);
         auto [bb, eb] = baseExp(b);
         if (int c = order(ba, bb))
