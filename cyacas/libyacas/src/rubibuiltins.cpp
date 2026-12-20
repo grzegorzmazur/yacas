@@ -9,10 +9,13 @@
 #include "yacas/lispeval.h"
 #include "yacas/numbers.h"
 #include "yacas/rubieval.h"
+#include "yacas/rubicanonical.h"
 #include "yacas/rubiform.h"
 #include "yacas/rubimatch.h"
 #include "yacas/rubinumeric.h"
 
+#include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <functional>
@@ -240,6 +243,27 @@ private:
     // ------------------------------------------------------------ functions
 
     Result possibleZeroQ(const LispPtr& u);
+    Result lists(const std::string& f, const Args& xs);
+    Result numbers(const std::string& f, const Args& xs);
+    LispPtr replaceAll(const LispPtr& e, const Args& rules);
+    std::optional<LispPtr> replacePart(const LispPtr& e, const Args& path, std::size_t i, const LispPtr& x);
+    bool matches(const LispPtr& form, const LispPtr& e)
+    {
+        return ev_.Match(form, e, [](const RubiMatcher::Bindings&) { return true; });
+    }
+    bool isTrue(const LispPtr& e) const { return !e->SubList() && e->String() == env_.iTrue->String(); }
+    std::optional<long> smallInteger(const LispPtr& e) const
+    {
+        if (!isInteger(e) || e->String()->size() > 9)
+            return std::nullopt;
+        return std::stol(*e->String());
+    }
+    LispPtr fromQ(const Q& q) const
+    {
+        if (q.d == ZZ(1))
+            return atom(q.n.to_string());
+        return make("Rational", {atom(q.n.to_string()), atom(q.d.to_string())});
+    }
     Result comparison(const std::string& f, const Args& xs);
     Result equal(const LispPtr& a, const LispPtr& b);
     Result numeric(const LispPtr& u);
@@ -332,6 +356,10 @@ Result Builtins::call(const std::string& f, const Args& xs)
     }
     if (f == "Part" && n >= 2)
         return part(xs[0], Args(xs.begin() + 1, xs.end()));
+    if (auto r = lists(f, xs))
+        return r;
+    if (auto r = numbers(f, xs))
+        return r;
     // Rubi's own, where its definitions need what the engine doesn't have
     if (f == "IntegersQ")
         return boolean(all(xs, [&](const LispPtr& x) { return isInteger(x); }));
@@ -344,6 +372,442 @@ Result Builtins::call(const std::string& f, const Args& xs)
             auto q = exact(x);
             return isRational(x) && q && q->d == ZZ(2);
         }));
+    return std::nullopt;
+}
+
+// lists and expressions as lists (#484)
+Result Builtins::lists(const std::string& f, const Args& xs)
+{
+    const std::size_t n = xs.size();
+    if (f == "Identity" && n == 1)
+        return xs[0];
+    if (f == "ListQ" && n == 1) {
+        const LispString* h = head(xs[0]);
+        return boolean(h && *h == "List");
+    }
+    if (f == "AtomQ" && n == 1)
+        return boolean(isAtom(xs[0]));
+    if (f == "LeafCount" && n == 1) {
+        std::function<long(const LispPtr&)> count = [&](const LispPtr& e) -> long {
+            if (!e->SubList())
+                return 1;
+            long c = 0;
+            for (const LispPtr& x : elements(e))
+                c += count(x);
+            return c;
+        };
+        return atom(std::to_string(count(xs[0])));
+    }
+    if (f == "Unique" && n <= 1) {
+        static std::atomic<unsigned long> counter{0};
+        std::string name = "$";
+        if (n == 1 && !xs[0]->SubList() && xs[0]->String()) {
+            name = *xs[0]->String();
+            if (name.size() >= 2 && name.front() == '"')
+                name = name.substr(1, name.size() - 2);
+        }
+        return atom(name + "$" + std::to_string(++counter));
+    }
+    if ((f == "Order") && n == 2) {
+        const int o = RubiOrder(env_, xs[0], xs[1]);
+        return atom(o < 0 ? "1" : o > 0 ? "-1" : "0");
+    }
+    if (f == "OrderedQ" && n == 1 && !isAtom(xs[0])) {
+        const Args es = args(xs[0]);
+        for (std::size_t i = 0; i + 1 < es.size(); ++i)
+            if (RubiOrder(env_, es[i], es[i + 1]) > 0)
+                return boolean(false);
+        return boolean(true);
+    }
+    // Map(f, e), Scan(f, e) and Apply(f, e): f of e's arguments; an atom is
+    // left alone
+    if ((f == "Map" || f == "Scan" || f == "Apply") && n == 2) {
+        const LispPtr& fn = xs[0];
+        const LispPtr& e = xs[1];
+        if (isAtom(e))
+            return f == "Scan" ? atom("Null") : e;
+        const Args es = elements(e);
+        if (f == "Apply")
+            return ev_.Call(fn, Args(es.begin() + 1, es.end()));
+        if (f == "Scan") {
+            try {
+                for (std::size_t i = 1; i < es.size(); ++i)
+                    ev_.Call(fn, {es[i]});
+            } catch (const RubiReturn& r) {
+                return r.value;
+            }
+            return atom("Null");
+        }
+        Args ys{es[0]};
+        for (std::size_t i = 1; i < es.size(); ++i)
+            ys.push_back(ev_.Call(fn, {es[i]}));
+        return ev_.Evaluate(list(ys));
+    }
+    // the rest work on a compound expression's arguments, whatever its head
+    if (n == 0 || isAtom(xs[0]))
+        return std::nullopt;
+    const LispPtr& e = xs[0];
+    const Args es = elements(e);
+    const LispPtr h = es[0];
+    const Args as(es.begin() + 1, es.end());
+    auto rebuild = [&](const Args& ys) {
+        Args zs{h};
+        zs.insert(zs.end(), ys.begin(), ys.end());
+        return ev_.Evaluate(list(zs));
+    };
+    if ((f == "Append" || f == "Prepend") && n == 2) {
+        Args ys = as;
+        if (f == "Append")
+            ys.push_back(xs[1]);
+        else
+            ys.insert(ys.begin(), xs[1]);
+        return rebuild(ys);
+    }
+    if (f == "Reverse" && n == 1)
+        return rebuild(Args(as.rbegin(), as.rend()));
+    if (f == "Drop" && n == 2) {
+        long from = 0, to = -1; // the positions to drop, 0-based, inclusive
+        const long size = static_cast<long>(as.size());
+        if (auto k = smallInteger(xs[1])) {
+            if (*k >= 0) {
+                from = 0;
+                to = std::min(*k, size) - 1;
+            } else {
+                from = std::max(0L, size + *k);
+                to = size - 1;
+            }
+        } else if (head(xs[1]) && *head(xs[1]) == "List") {
+            const Args ks = args(xs[1]);
+            auto a = ks.size() >= 1 ? smallInteger(ks[0]) : std::nullopt;
+            auto b = ks.size() == 2 ? smallInteger(ks[1]) : a;
+            if (!a || !b || ks.size() > 2)
+                return std::nullopt;
+            auto position = [&](long k) { return k > 0 ? k - 1 : size + k; };
+            from = position(*a);
+            to = position(*b);
+            if (from < 0 || to >= size)
+                return std::nullopt;
+        } else
+            return std::nullopt;
+        Args ys;
+        for (long i = 0; i < size; ++i)
+            if (i < from || i > to)
+                ys.push_back(as[static_cast<std::size_t>(i)]);
+        return rebuild(ys);
+    }
+    if (f == "Flatten" && (n == 1 || n == 2)) {
+        long levels = 1000000;
+        if (n == 2) {
+            auto k = smallInteger(xs[1]);
+            if (!k)
+                return std::nullopt;
+            levels = *k;
+        }
+        Args ys;
+        std::function<void(const LispPtr&, long)> flatten = [&](const LispPtr& x, long level) {
+            const LispString* hx = head(x);
+            if (level < levels && hx && head(e) && hx == head(e)) {
+                for (const LispPtr& y : args(x))
+                    flatten(y, level + 1);
+            } else
+                ys.push_back(x);
+        };
+        for (const LispPtr& a : as)
+            flatten(a, 0);
+        return rebuild(ys);
+    }
+    if (f == "Sort" && (n == 1 || n == 2)) {
+        Args ys = as;
+        if (n == 1)
+            std::stable_sort(ys.begin(), ys.end(),
+                             [&](const LispPtr& a, const LispPtr& b) { return RubiOrder(env_, a, b) < 0; });
+        else
+            std::stable_sort(ys.begin(), ys.end(),
+                             [&](const LispPtr& a, const LispPtr& b) { return isTrue(ev_.Call(xs[1], {a, b})); });
+        Args zs{h};
+        zs.insert(zs.end(), ys.begin(), ys.end());
+        return list(zs);
+    }
+    if (f == "MemberQ" && n == 2) {
+        for (const LispPtr& a : as)
+            if (matches(xs[1], a))
+                return boolean(true);
+        return boolean(false);
+    }
+    if (f == "DeleteCases" && n >= 2 && n <= 4) {
+        long most = -1;
+        if (n == 4) {
+            auto k = smallInteger(xs[3]);
+            if (!k)
+                return std::nullopt;
+            most = *k;
+        }
+        Args ys;
+        for (const LispPtr& a : as) {
+            if (most != 0 && matches(xs[1], a)) {
+                if (most > 0)
+                    --most;
+                continue;
+            }
+            ys.push_back(a);
+        }
+        return rebuild(ys);
+    }
+    if (f == "Select" && (n == 2 || n == 3)) {
+        long most = -1;
+        if (n == 3) {
+            auto k = smallInteger(xs[2]);
+            if (!k)
+                return std::nullopt;
+            most = *k;
+        }
+        Args ys;
+        for (const LispPtr& a : as) {
+            if (most == 0)
+                break;
+            if (isTrue(ev_.Call(xs[1], {a}))) {
+                ys.push_back(a);
+                if (most > 0)
+                    --most;
+            }
+        }
+        return rebuild(ys);
+    }
+    if (f == "ReplaceAll" && n == 2) {
+        const LispString* hr = head(xs[1]);
+        const Args rules = hr && *hr == "List" ? args(xs[1]) : Args{xs[1]};
+        for (const LispPtr& r : rules) {
+            const LispString* k = head(r);
+            if (!k || (*k != "Rule" && *k != "RuleDelayed") || args(r).size() != 2)
+                return std::nullopt;
+        }
+        return ev_.Evaluate(replaceAll(e, rules));
+    }
+    if (f == "ReplacePart" && (n == 2 || n == 3)) {
+        // ReplacePart(e, pos -> x), ReplacePart(e, {pos -> x, ...}), ReplacePart(e, x, pos)
+        std::vector<std::pair<LispPtr, LispPtr>> changes;
+        if (n == 3)
+            changes.emplace_back(xs[2], xs[1]);
+        else {
+            const LispString* hr = head(xs[1]);
+            const Args rules = hr && *hr == "List" ? args(xs[1]) : Args{xs[1]};
+            for (const LispPtr& r : rules) {
+                const LispString* k = head(r);
+                if (!k || (*k != "Rule" && *k != "RuleDelayed") || args(r).size() != 2)
+                    return std::nullopt;
+                changes.emplace_back(args(r)[0], args(r)[1]);
+            }
+        }
+        LispPtr r = e;
+        for (const auto& [pos, x] : changes) {
+            const LispString* hp = head(pos);
+            const Args path = hp && *hp == "List" ? args(pos) : Args{pos};
+            auto changed = replacePart(r, path, 0, x);
+            if (!changed)
+                return std::nullopt;
+            r = *changed;
+        }
+        return ev_.Evaluate(r);
+    }
+    return std::nullopt;
+}
+
+// e with the rules applied to the largest subexpressions they match
+LispPtr Builtins::replaceAll(const LispPtr& e, const Args& rules)
+{
+    for (const LispPtr& r : rules) {
+        const Args lr = args(r);
+        std::optional<LispPtr> result;
+        ev_.Match(lr[0], e, [&](const RubiMatcher::Bindings& b) {
+            result = ev_.Substitute(lr[1], b);
+            return true;
+        });
+        if (result)
+            return *result;
+    }
+    if (isAtom(e))
+        return e;
+    Args ys;
+    for (const LispPtr& x : elements(e))
+        ys.push_back(replaceAll(x, rules));
+    return list(ys);
+}
+
+std::optional<LispPtr> Builtins::replacePart(const LispPtr& e, const Args& path, std::size_t i, const LispPtr& x)
+{
+    if (i == path.size())
+        return x;
+    auto k = smallInteger(path[i]);
+    if (!k || isAtom(e))
+        return std::nullopt;
+    Args es = elements(e);
+    long p = *k < 0 ? static_cast<long>(es.size()) + *k : *k;
+    if (p < 0 || p >= static_cast<long>(es.size()))
+        return std::nullopt;
+    auto changed = replacePart(es[static_cast<std::size_t>(p)], path, i + 1, x);
+    if (!changed)
+        return std::nullopt;
+    es[static_cast<std::size_t>(p)] = *changed;
+    return list(es);
+}
+
+// numbers (#484)
+Result Builtins::numbers(const std::string& f, const Args& xs)
+{
+    const std::size_t n = xs.size();
+    if ((f == "Max" || f == "Min") && n >= 1) {
+        Args all;
+        for (const LispPtr& x : xs) {
+            const LispString* h = head(x);
+            if (h && *h == "List") {
+                for (const LispPtr& y : args(x))
+                    all.push_back(y);
+            } else
+                all.push_back(x);
+        }
+        if (all.empty())
+            return std::nullopt;
+        LispPtr best = all[0];
+        for (std::size_t i = 1; i < all.size(); ++i) {
+            const auto o = order(all[i], best);
+            if (!o)
+                return std::nullopt;
+            if (f == "Max" ? *o > 0 : *o < 0)
+                best = all[i];
+        }
+        if (all.size() == 1 && !order(best, best))
+            return std::nullopt;
+        return best;
+    }
+    if ((f == "GCD" || f == "LCM") && n >= 1) {
+        std::vector<Q> qs;
+        for (const LispPtr& x : xs) {
+            auto q = exact(x);
+            if (!q)
+                return std::nullopt;
+            qs.push_back(*q);
+        }
+        // gcd(a/b, c/d) = gcd(a, c)/lcm(b, d), lcm the other way round
+        auto gcd = [](ZZ a, ZZ b) {
+            ZZ g = yacas::mp::gcd(a, b);
+            if (g.is_negative())
+                g.neg();
+            return g;
+        };
+        auto lcm = [&](const ZZ& a, const ZZ& b) {
+            if (a.is_zero() || b.is_zero())
+                return ZZ(0);
+            ZZ p = a;
+            p *= b;
+            if (p.is_negative())
+                p.neg();
+            p /= gcd(a, b);
+            return p;
+        };
+        const bool isGcd = f == "GCD";
+        ZZ num = qs[0].n, den = qs[0].d;
+        if (num.is_negative())
+            num.neg();
+        for (std::size_t i = 1; i < qs.size(); ++i) {
+            num = isGcd ? gcd(num, qs[i].n) : lcm(num, qs[i].n);
+            den = isGcd ? lcm(den, qs[i].d) : gcd(den, qs[i].d);
+        }
+        ZZ g = gcd(num, den);
+        if (!g.is_zero() && !(g == ZZ(1))) {
+            num /= g;
+            den /= g;
+        }
+        return fromQ(Q{num, den});
+    }
+    if ((f == "IntegerPart" || f == "FractionalPart") && n == 1) {
+        auto q = exact(xs[0]);
+        if (!q)
+            return std::nullopt;
+        ZZ i = q->n;
+        i /= q->d; // truncates towards zero
+        if (f == "IntegerPart")
+            return atom(i.to_string());
+        ZZ r = i;
+        r *= q->d;
+        ZZ m = q->n;
+        r.neg();
+        m += r;
+        ZZ g = yacas::mp::gcd(m, q->d);
+        if (g.is_negative())
+            g.neg();
+        ZZ d = q->d;
+        if (!g.is_zero() && !(g == ZZ(1))) {
+            m /= g;
+            d /= g;
+        }
+        return fromQ(Q{m, d});
+    }
+    if (f == "Mod" && n == 2) {
+        auto a = exact(xs[0]);
+        auto b = exact(xs[1]);
+        if (!a || !b || b->n.is_zero() || !(a->d == ZZ(1)) || !(b->d == ZZ(1)))
+            return std::nullopt;
+        ZZ r = a->n;
+        r %= b->n;
+        if (!r.is_zero() && r.is_negative() != b->n.is_negative())
+            r += b->n;
+        return atom(r.to_string());
+    }
+    if (f == "CoprimeQ" && n >= 2) {
+        for (std::size_t i = 0; i < n; ++i)
+            for (std::size_t j = i + 1; j < n; ++j) {
+                if (!isInteger(xs[i]) || !isInteger(xs[j]))
+                    return boolean(false);
+                ZZ g = yacas::mp::gcd(ZZ(std::string_view(*xs[i]->String())), ZZ(std::string_view(*xs[j]->String())));
+                if (g.is_negative())
+                    g.neg();
+                if (!(g == ZZ(1)))
+                    return boolean(false);
+            }
+        return boolean(true);
+    }
+    if (f == "Sign" && n == 1) {
+        const auto o = order(xs[0], atom("0"));
+        if (!o)
+            return std::nullopt;
+        return atom(std::to_string(*o));
+    }
+    if (f == "FactorInteger" && n == 1) {
+        auto q = exact(xs[0]);
+        if (!q)
+            return std::nullopt;
+        // factors of numbers that fit in 64 bits, by trial division
+        auto fits = [](const ZZ& z) { return z.no_bits() < 63; };
+        if (!fits(q->n) || !fits(q->d))
+            return std::nullopt;
+        std::map<unsigned long long, long> powers;
+        auto factor = [&](unsigned long long m, long sign) {
+            for (unsigned long long p = 2; p * p <= m; p += p == 2 ? 1 : 2)
+                while (m % p == 0) {
+                    powers[p] += sign;
+                    m /= p;
+                }
+            if (m > 1)
+                powers[m] += sign;
+        };
+        std::string ns = q->n.to_string();
+        const bool negative = !ns.empty() && ns[0] == '-';
+        if (negative)
+            ns.erase(0, 1);
+        const unsigned long long num = std::stoull(ns), den = std::stoull(q->d.to_string());
+        if (num == 0)
+            return make("List", {make("List", {atom("0"), atom("1")})});
+        factor(num, 1);
+        factor(den, -1);
+        Args pairs;
+        if (negative)
+            pairs.push_back(make("List", {atom("-1"), atom("1")}));
+        if (powers.empty() && !negative)
+            pairs.push_back(make("List", {atom("1"), atom("1")}));
+        for (const auto& [p, k] : powers)
+            pairs.push_back(make("List", {atom(std::to_string(p)), atom(std::to_string(k))}));
+        return make("List", pairs);
+    }
     return std::nullopt;
 }
 
@@ -500,7 +964,12 @@ std::optional<LispPtr> RubiBuiltin(LispEnvironment& aEnvironment, RubiEvaluator&
         for (const char* s : {"PossibleZeroQ", "Quiet", "Refine", "Equal", "Unequal", "Greater", "Less",
                               "GreaterEqual", "LessEqual", "IntegerQ", "NumberQ", "NumericQ", "EvenQ", "OddQ",
                               "Head", "N", "Re", "Im", "Abs", "Conjugate", "FreeQ", "Length", "First", "Last",
-                              "Rest", "Most", "Part", "IntegersQ", "FractionQ", "RationalQ", "HalfIntegerQ"})
+                              "Rest", "Most", "Part", "IntegersQ", "FractionQ", "RationalQ", "HalfIntegerQ",
+                              // #484
+                              "Map", "Apply", "Scan", "Select", "MemberQ", "DeleteCases", "ReplaceAll", "ReplacePart",
+                              "Append", "Prepend", "Drop", "Flatten", "Sort", "Reverse", "Order", "OrderedQ", "ListQ",
+                              "AtomQ", "LeafCount", "Identity", "Unique", "Max", "Min", "GCD", "LCM", "IntegerPart",
+                              "FractionalPart", "FactorInteger", "CoprimeQ", "Mod", "Sign"})
             m[s] = true;
         return m;
     }();

@@ -7,11 +7,13 @@
 #include "yacas/lisperror.h"
 #include "yacas/lispeval.h"
 #include "yacas/lispuserfunc.h"
+#include "yacas/numbers.h"
 #include "yacas/rubibuiltins.h"
 #include "yacas/rubicanonical.h"
 #include "yacas/rubirules.h"
 #include "yacas/standard.h"
 
+#include <cctype>
 #include <string>
 
 #define RESULT aEnvironment.iStack[aStackTop]
@@ -88,6 +90,30 @@ RubiEvaluator::RubiEvaluator(LispEnvironment& env) : env_(env)
     True_ = name("True");
     False_ = name("False");
     Null_ = name("Null");
+    Function_ = name("Function");
+    Slot_ = name("Slot");
+    Catch_ = name("Catch");
+    Throw_ = name("Throw");
+    Return_ = name("Return");
+    Do_ = name("Do");
+    While_ = name("While");
+    Switch_ = name("Switch");
+    Sum_ = name("Sum");
+    Product_ = name("Product");
+    Reap_ = name("Reap");
+    Sow_ = name("Sow");
+    AppendTo_ = name("AppendTo");
+    HoldForm_ = name("HoldForm");
+    Defer_ = name("Defer");
+    Unevaluated_ = name("Unevaluated");
+    RuleDelayed_ = name("RuleDelayed");
+    TimeConstrained_ = name("TimeConstrained");
+    Print_ = name("Print");
+}
+
+LispPtr RubiEvaluator::Fresh(const std::string& name)
+{
+    return LispPtr(LispAtom::New(env_, name + "$" + std::to_string(++fresh_)));
 }
 
 LispPtr RubiEvaluator::call(const LispPtr& h, const Args& as) const
@@ -165,7 +191,11 @@ std::optional<LispPtr> RubiEvaluator::Apply(const LispPtr& aLhs, const LispPtr& 
         return std::nullopt;
     if (aCommit)
         aCommit();
-    return Evaluate(*body);
+    try {
+        return Evaluate(*body);
+    } catch (const RubiReturn& r) {
+        return r.value;
+    }
 }
 
 // what the right-hand side of a rule evaluates, with its conditions checked
@@ -198,7 +228,7 @@ LispPtr RubiEvaluator::scope(const LispString* h, const LispPtr& locals, const L
             b.push_back(RubiMatcher::Binding{name, Evaluate(sv[1])});
             continue;
         }
-        LispPtr local(LispAtom::New(env_, *name + "$" + std::to_string(++fresh_)));
+        LispPtr local = Fresh(*name);
         if (set)
             values_[local->String()] = Evaluate(sv[1]);
         b.push_back(RubiMatcher::Binding{name, local});
@@ -278,12 +308,16 @@ LispPtr RubiEvaluator::Evaluate(const LispPtr& e)
         Args xs;
         for (const LispPtr& a : as)
             xs.push_back(Evaluate(a));
-        return call(Evaluate(*sub), xs);
+        if (headName(*sub) == Function_)
+            return function(*sub, xs);
+        return Call(Evaluate(*sub), xs);
     }
 
     // held arguments
-    if (h == Condition_ || h == Hold_)
+    if (h == Condition_ || h == Hold_ || h == Function_ || h == HoldForm_ || h == Defer_ || h == Unevaluated_)
         return e;
+    if (auto r = construct(h, as, e))
+        return *r;
     if (h == Pattern_ && as.size() == 2)
         return call(h, {as[0], Evaluate(as[1])});
     if (h == And_ || h == Or_)
@@ -317,7 +351,26 @@ LispPtr RubiEvaluator::Evaluate(const LispPtr& e)
     Args xs;
     for (const LispPtr& a : as)
         xs.push_back(Evaluate(a));
+    return apply(h, xs);
+}
 
+LispPtr RubiEvaluator::Call(const LispPtr& f, const Args& xs)
+{
+    if (!f->SubList() && f->String())
+        return apply(f->String(), xs);
+    if (headName(f) == Function_)
+        return function(f, xs);
+    return call(f, xs);
+}
+
+// h(xs), the arguments evaluated
+LispPtr RubiEvaluator::apply(const LispString* h, const Args& xs)
+{
+    if (h == Sow_ && !xs.empty()) {
+        if (!sown_.empty())
+            sown_.back().push_back(xs[0]);
+        return xs[0];
+    }
     if (h == Not_ && xs.size() == 1) {
         if (isTrue(xs[0]) || isFalse(xs[0]))
             return boolean(isFalse(xs[0]));
@@ -328,7 +381,7 @@ LispPtr RubiEvaluator::Evaluate(const LispPtr& e)
     if ((h == SameQ_ || h == UnsameQ_) && xs.size() == 2)
         return boolean(RubiSame(xs[0], xs[1]) == (h == SameQ_));
     if (h == MatchQ_ && xs.size() == 2)
-        return boolean(Match(xs[1], xs[0], [](const Bindings&) { return true; }));
+        return boolean(Match(xs[1], xs[0], [&](const Bindings&) { return true; }));
     if (h == Plus_ || h == Times_ || h == Power_ || h == Rational_ || h == Complex_) {
         LispPtr r;
         RubiCanonical(env_, r, call(h, xs));
@@ -342,6 +395,203 @@ LispPtr RubiEvaluator::Evaluate(const LispPtr& e)
         if (auto r = RubiDispatch(env_, *this, call(h, xs)))
             return *r;
     return delegate(h, xs);
+}
+
+// ------------------------------------------------- language constructs
+
+namespace {
+
+// e with the slots #n of Function(body) filled in, not those of a nested
+// Function
+LispPtr slots(const LispPtr& e, const Args& xs, const LispString* Function_, const LispString* Slot_)
+{
+    LispPtr* sub = e->SubList();
+    if (!sub || !*sub)
+        return e;
+    const LispString* h = headName(e);
+    if (h == Function_)
+        return e;
+    const Args es = elements(e);
+    if (h == Slot_ && es.size() == 2 && !es[1]->SubList()) {
+        const std::string& n = *es[1]->String();
+        const std::size_t k = n.size() < 6 && !n.empty() && std::isdigit(static_cast<unsigned char>(n[0])) ? std::stoul(n) : 0;
+        if (k >= 1 && k <= xs.size())
+            return xs[k - 1];
+        return e;
+    }
+    Args ys;
+    for (const LispPtr& x : es)
+        ys.push_back(slots(x, xs, Function_, Slot_));
+    return list(ys);
+}
+
+} // namespace
+
+// a pure function applied to evaluated arguments
+LispPtr RubiEvaluator::function(const LispPtr& f, const Args& xs)
+{
+    const Args fa = arguments(f);
+    if (fa.size() == 1)
+        return Evaluate(slots(fa[0], xs, Function_, Slot_));
+    if (fa.size() < 2)
+        return call(f, xs);
+    Args params = headName(fa[0]) == List_ ? arguments(fa[0]) : Args{fa[0]};
+    Bindings b;
+    for (std::size_t i = 0; i < params.size() && i < xs.size(); ++i)
+        if (!params[i]->SubList())
+            b.push_back(RubiMatcher::Binding{params[i]->String(), xs[i]});
+    return Evaluate(Substitute(fa[1], b));
+}
+
+// run body for each value of an iterator {n}, {i, max}, {i, min, max} or
+// {i, min, max, step} with integer bounds; false when it is none of these
+bool RubiEvaluator::iterate(const LispPtr& spec, const std::function<void(const Bindings&)>& body)
+{
+    if (headName(spec) != List_)
+        return false;
+    const Args s = arguments(spec);
+    Args bounds;
+    for (std::size_t i = s.size() == 1 ? 0 : 1; i < s.size(); ++i)
+        bounds.push_back(Evaluate(s[i]));
+    auto integer = [this](const LispPtr& x) -> std::optional<long long> {
+        if (x->SubList() || !x->String())
+            return std::nullopt;
+        const BigNumber* n = x->Number(env_.Precision());
+        if (!n || !n->IsInt() || x->String()->size() > 15)
+            return std::nullopt;
+        return std::stoll(*x->String());
+    };
+    std::vector<long long> v;
+    for (const LispPtr& b : bounds) {
+        auto n = integer(b);
+        if (!n)
+            return false;
+        v.push_back(*n);
+    }
+    long long from = 1, to = 0, step = 1;
+    if (v.size() == 1)
+        to = v[0];
+    else if (v.size() == 2 || v.size() == 3) {
+        from = v[0];
+        to = v[1];
+        if (v.size() == 3)
+            step = v[2];
+    } else
+        return false;
+    if (s.size() > 1 && s[0]->SubList())
+        return false;
+    if (step == 0 || (to - from) / step > 1000000)
+        throw LispErrGeneric("Rubi: too many iterations");
+    for (long long k = from; step > 0 ? k <= to : k >= to; k += step) {
+        Bindings b;
+        if (s.size() > 1)
+            b.push_back(RubiMatcher::Binding{s[0]->String(), LispPtr(LispAtom::New(env_, std::to_string(k)))});
+        body(b);
+    }
+    return true;
+}
+
+// the constructs that hold some of their arguments
+std::optional<LispPtr> RubiEvaluator::construct(const LispString* h, const Args& as, const LispPtr& e)
+{
+    const LispPtr null(LispAtom::New(env_, *Null_));
+    if (h == RuleDelayed_ && as.size() == 2)
+        return call(h, {Evaluate(as[0]), as[1]});
+    if (h == Catch_ && as.size() == 1) {
+        try {
+            return Evaluate(as[0]);
+        } catch (const RubiThrow& t) {
+            return t.value;
+        }
+    }
+    if (h == Throw_ && as.size() == 1)
+        throw RubiThrow{Evaluate(as[0])};
+    if (h == Return_ && as.size() <= 1)
+        throw RubiReturn{as.empty() ? null : Evaluate(as[0])};
+    if (h == TimeConstrained_ && !as.empty())
+        return Evaluate(as[0]);
+    if (h == Print_)
+        return null;
+    if (h == Do_ && as.size() >= 2) {
+        try {
+            // nested iterators: the first is the outermost, and later ones
+            // may use its variable
+            std::function<bool(const Bindings&, std::size_t)> loop = [&](const Bindings& outer, std::size_t i) -> bool {
+                if (i == as.size()) {
+                    Evaluate(Substitute(as[0], outer));
+                    return true;
+                }
+                return iterate(Substitute(as[i], outer), [&](const Bindings& b) {
+                    Bindings all = outer;
+                    all.insert(all.end(), b.begin(), b.end());
+                    if (!loop(all, i + 1))
+                        throw LispErrGeneric("Rubi: Do with an iterator it can't run");
+                });
+            };
+            if (!loop(Bindings{}, 1))
+                return e;
+        } catch (const RubiReturn& r) {
+            return r.value;
+        }
+        return null;
+    }
+    if (h == While_ && (as.size() == 1 || as.size() == 2)) {
+        try {
+            for (long n = 0; isTrue(Evaluate(as[0])); ++n) {
+                if (n > 10000000)
+                    throw LispErrGeneric("Rubi: While does not end");
+                if (as.size() == 2)
+                    Evaluate(as[1]);
+            }
+        } catch (const RubiReturn& r) {
+            return r.value;
+        }
+        return null;
+    }
+    if (h == Switch_ && as.size() >= 3 && as.size() % 2 == 1) {
+        const LispPtr v = Evaluate(as[0]);
+        for (std::size_t i = 1; i + 1 < as.size(); i += 2)
+            if (Match(as[i], v, [](const Bindings&) { return true; }))
+                return Evaluate(as[i + 1]);
+        Args ys{v};
+        ys.insert(ys.end(), as.begin() + 1, as.end());
+        return call(h, ys);
+    }
+    if ((h == Sum_ || h == Product_) && as.size() == 2) {
+        Args terms;
+        if (!iterate(as[1], [&](const Bindings& b) { terms.push_back(Evaluate(Substitute(as[0], b))); }))
+            return call(h, {as[0], as[1]});
+        LispPtr r;
+        RubiCanonical(env_, r, call(h == Sum_ ? Plus_ : Times_, terms));
+        return r;
+    }
+    if (h == Reap_ && as.size() == 1) {
+        sown_.emplace_back();
+        LispPtr r;
+        try {
+            r = Evaluate(as[0]);
+        } catch (...) {
+            sown_.pop_back();
+            throw;
+        }
+        const Args got = sown_.back();
+        sown_.pop_back();
+        return call(List_, {r, got.empty() ? call(List_, {}) : call(List_, {call(List_, got)})});
+    }
+    if (h == AppendTo_ && as.size() == 2 && !as[0]->SubList()) {
+        LispPtr s = as[0];
+        // a Module local has been renamed; its value is under the new name
+        const LispPtr current = Evaluate(s);
+        const LispPtr x = Evaluate(as[1]);
+        Args es = elements(current);
+        if (es.empty())
+            return std::nullopt;
+        es.push_back(x);
+        const LispPtr v = list(es);
+        values_[s->String()] = v;
+        return v;
+    }
+    return std::nullopt;
 }
 
 // ================================================================= builtins
@@ -389,7 +639,13 @@ void LispRubiMatchList(LispEnvironment& aEnvironment, int aStackTop)
 void LispRubiEvaluate(LispEnvironment& aEnvironment, int aStackTop)
 {
     RubiEvaluator evaluator(aEnvironment);
-    RESULT = evaluator.Evaluate(ARGUMENT(1))->Copy();
+    try {
+        RESULT = evaluator.Evaluate(ARGUMENT(1))->Copy();
+    } catch (const RubiThrow&) {
+        throw LispErrGeneric("Rubi: Throw without a Catch");
+    } catch (const RubiReturn& r) {
+        RESULT = r.value->Copy();
+    }
 }
 
 // RubiApply(lhs, rhs, expression): {result} when the rule lhs :> rhs
@@ -397,7 +653,12 @@ void LispRubiEvaluate(LispEnvironment& aEnvironment, int aStackTop)
 void LispRubiApply(LispEnvironment& aEnvironment, int aStackTop)
 {
     RubiEvaluator evaluator(aEnvironment);
-    const std::optional<LispPtr> r = evaluator.Apply(ARGUMENT(1), ARGUMENT(2), ARGUMENT(3));
+    std::optional<LispPtr> r;
+    try {
+        r = evaluator.Apply(ARGUMENT(1), ARGUMENT(2), ARGUMENT(3));
+    } catch (const RubiThrow&) {
+        throw LispErrGeneric("Rubi: Throw without a Catch");
+    }
     Args xs{LispPtr(aEnvironment.iList->Copy())};
     if (r)
         xs.push_back(*r);

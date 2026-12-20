@@ -62,6 +62,7 @@ set (YACAS_CYACAS_TESTS
   rubiutilities.yts
   rubieval.yts
   rubiform.yts
+  rubilanguage.yts
   rubimatch.yts
   rubirules.yts)
 
