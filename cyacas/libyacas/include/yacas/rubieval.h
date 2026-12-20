@@ -39,8 +39,7 @@
 ///   yacas does not evaluate it again (it would turn Sec(x) into 1/Cos(x)).
 ///   The result is evaluated again. This is where Rubi's utility functions
 ///   (#436-#442) plug in. Without a Rubi'f, or when it returns unevaluated,
-///   f(...) stays as it is. Before that, when f has rules of the engine's
-///   own (yacas/rubirules.h), the first that applies gives the result;
+///   f(...) stays as it is;
 /// - symbols are themselves; Module's locals have their values.
 /// Nesting deeper than yacas's MaxEvalDepth raises an error.
 
