@@ -165,6 +165,8 @@ set (YACAS_SCRIPTS
     scripts/random.rep/code.ys.def
     scripts/rational.rep/code.ys
     scripts/rational.rep/code.ys.def
+    scripts/rubi.rep/code.ys
+    scripts/rubi.rep/code.ys.def
     scripts/simplify.rep/code.ys
     scripts/simplify.rep/code.ys.def
     scripts/simplify.rep/factorial.ys

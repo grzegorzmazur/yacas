@@ -284,6 +284,9 @@ CORE_KERNEL_FUNCTION("RubiDeclareRules",LispRubiDeclareRules,3,YacasEvaluator::F
 CORE_KERNEL_FUNCTION("RubiRuleCount",LispRubiRuleCount,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
 CORE_KERNEL_FUNCTION("RubiRuleHits",LispRubiRuleHits,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
 CORE_KERNEL_FUNCTION("RubiClearRules",LispRubiClearRules,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("RubiTrackSteps",LispRubiTrackSteps,3,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("RubiStepCount",LispRubiStepCount,0,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("RubiStepLog",LispRubiStepLog,0,YacasEvaluator::Function | YacasEvaluator::Fixed)
 
 //
 // Information functions

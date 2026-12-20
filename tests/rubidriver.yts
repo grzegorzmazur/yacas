@@ -1,0 +1,87 @@
+// The Rubi integrator's driver, RubiIntegrate and RubiSteps (issue #435),
+// on the rules of section 1.1.1 (linear binomials) and the sum rule of 1.4.1
+
+// text of an expression, without the space Write may put in front
+Function("RubiDriver'Show", {e})
+[
+  Local(s);
+  s := ToString() Write(e);
+  While(Length(s) > 0 And StringMid'Get(1, 1, s) = " ") s := StringMid'Get(2, Length(s) - 1, s);
+  s;
+];
+
+// only these rule files, declared as the driver does for all of them
+Use("rubi.rep/rules.ys");
+Rubi'RulesDeclared := True;
+ForEach(file, Rubi'RuleFiles)
+  If(Contains({"rubi.rep/rules/values.m", "rubi.rep/rules/1.1.1.1.m", "rubi.rep/rules/1.1.1.2.m",
+               "rubi.rep/rules/1.1.1.3.m", "rubi.rep/rules/1.1.1.4.m", "rubi.rep/rules/1.4.1.m"}, file[1]),
+     RubiDeclareRules(file[1], Int, file[2]));
+
+// stand-ins for the utility functions these integrals need, until Rubi's
+// own are there (#436-#442); they take and give engine form
+Function("Rubi'FreeQ", {u, x})
+  If(IsList(x), [Local(r); r := True; ForEach(y, x) r := r And IsFreeOf(y, u); r;], IsFreeOf(x, u));
+Function("Rubi'EqQ", {u, v}) Equals(RubiEvaluate(UnList({Plus, u, UnList({Times, -1, v})})), 0);
+Function("Rubi'NeQ", {u, v}) Not(Rubi'EqQ(u, v));
+Function("Rubi'IntegerQ", {u}) IsInteger(u);
+Function("Rubi'IGtQ", {u, n}) IsInteger(u) And u > n;
+Function("Rubi'ILtQ", {u, n}) IsInteger(u) And u < n;
+Function("Rubi'Simp", {u, x}) u;
+Function("Rubi'Star", {u, v}) RubiEvaluate(UnList({Times, u, v}));
+Function("Rubi'Identity", {u}) u;
+Function("Rubi'RemoveContent", {u, x}) u;
+Function("Rubi'SumQ", {u}) Not(IsAtom(u)) And Type(u) = "Plus";
+Function("Rubi'IntSum", {u, x}) UnList(Concat({Plus}, MapSingle({{t}, UnList({Int, t, x})}, Tail(Listify(u)))));
+
+Testing("RubiIntegrate");
+Verify(RubiDriver'Show(RubiIntegrate(x) x^2), "x^3/3");
+Verify(RubiDriver'Show(RubiIntegrate(x) 3/x), "3*Ln(x)");
+Verify(RubiDriver'Show(RubiIntegrate(x) c), "c*x");
+Verify(RubiDriver'Show(RubiIntegrate(x) (2 + 3*x)^5), "(3*x+2)^6/18");
+Verify(RubiDriver'Show(RubiIntegrate(x) 1/(2 + 3*x)), "Ln(3*x+2)/3");
+Verify(RubiDriver'Show(RubiIntegrate(x) (a + b*x)^m), "(a+b*x)^(m+1)/(b*(m+1))");
+Verify(RubiDriver'Show(RubiIntegrate(x) (a + b*x)^(2/3)), "(3*(a+b*x)^(5/3))/(5*b)");
+Verify(RubiDriver'Show(RubiIntegrate(x) 1 + 2*x + 3*x^2), "x+x^2+x^3");
+Verify(RubiDriver'Show(RubiIntegrate(x) 1/((a + b*x)*(c + d*x))), "Ln(a+b*x)/(b*c-a*d)-Ln(c+d*x)/(b*c-a*d)");
+Verify(Simplify((D(x) RubiIntegrate(x) 1/((a + b*x)*(c + d*x))) - 1/((a + b*x)*(c + d*x))), 0);
+// other variables, also ones the driver uses itself
+Verify(RubiDriver'Show(RubiIntegrate(y) y^2), "y^3/3");
+Verify(RubiDriver'Show(RubiIntegrate(f) f^2), "f^3/3");
+Verify(RubiDriver'Show(RubiIntegrate(x) f*x), "(x^2*f)/2");
+
+Testing("RubiIntegrate failing");
+// no rule for Sin here; the integrand as yacas evaluated it
+Verify(RubiDriver'Show(RubiIntegrate(x) Sin(x)), "Integrate(x)Sin(x)");
+Verify(RubiDriver'Show(RubiIntegrate(x) 1 + Sin(x)), "Integrate(x)Sin(x)+1");
+// not a variable
+Verify(RubiDriver'Show(RubiIntegrate(2) x), "Integrate(2)x");
+Verify(RubiDriver'Show(RubiIntegrate(Sin(x)) x), "Integrate(Sin(x))x");
+// rules that give Unintegrable or CannotIntegrate
+Verify(RubiDefineRules("RubiRule[0, \"u\", Int[RubiDriver'U[Pattern[x, Blank[]]], Pattern[x, Blank[Symbol]]], Unintegrable[RubiDriver'U[x], x]]
+                        RubiRule[0, \"c\", Int[RubiDriver'C[Pattern[x, Blank[]]], Pattern[x, Blank[Symbol]]], CannotIntegrate[RubiDriver'C[x], x]]"), 2);
+Verify(RubiDriver'Show(RubiIntegrate(x) RubiDriver'U(x)), "Integrate(x)RubiDriver'U(x)");
+Verify(RubiDriver'Show(RubiIntegrate(x) x + RubiDriver'C(x)), "Integrate(x)x+RubiDriver'C(x)");
+
+Testing("RubiSteps");
+Verify(RubiDriver'Show(RubiSteps(x) 3/x), "{{\"1.1.1.1 (a+b x)^m:109\",3/x}}");
+Verify(RubiDriver'Show(RubiSteps(x) 1 + 2*x + 3*x^2),
+       "{{\"1.4.1 Algebraic function simplification:78\",1+2*x+3*x^2},{\"1.1.1.1 (a+b x)^m:201\",1},{\"1.1.1.1 (a+b x)^m:115\",2*x},{\"1.1.1.1 (a+b x)^m:115\",3*x^2}}");
+Verify(RubiDriver'Show(RubiSteps(x) 1/((a + b*x)*(c + d*x))),
+       "{{\"1.1.1.2 (a+b x)^m (c+d x)^n:108\",1/(a+b*x)/(c+d*x)},{\"1.1.1.1 (a+b x)^m:153\",1/(a+b*x)},{\"1.1.1.1 (a+b x)^m:153\",1/(c+d*x)}}");
+// the steps of a failed integration, as far as it went
+Verify(RubiSteps(x) Sin(x), {});
+Verify(RubiDriver'Show(RubiSteps(x) x^2 + Sin(x)),
+       "{{\"1.4.1 Algebraic function simplification:78\",x^2+Sin(x)},{\"1.1.1.1 (a+b x)^m:115\",x^2}}");
+Verify(RubiSteps(2) x, {});
+
+Testing("RubiIntegrate step limit");
+Rubi'StepLimit := 3;
+Verify(RubiDriver'Show(RubiIntegrate(x) 1 + 2*x + 3*x^2), "Integrate(x)2*x+3*x^2+1");
+Verify(Length(RubiSteps(x) 1 + 2*x + 3*x^2), 3);
+// one step: (a+b*x)^m with m = 1
+Verify(RubiDriver'Show(RubiIntegrate(x) 1 + 2*x), "(2*x+1)^2/4");
+Rubi'StepLimit := 0;
+Verify(RubiDriver'Show(RubiIntegrate(x) 1 + 2*x + 3*x^2), "x+x^2+x^3");
+// the engine is left without a limit
+Verify(RubiStepCount(), 0);

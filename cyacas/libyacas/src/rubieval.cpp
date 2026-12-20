@@ -149,17 +149,26 @@ bool RubiEvaluator::Match(const LispPtr& aPattern, const LispPtr& aExpression,
     return matcher.Match(aPattern, aExpression, aAccept);
 }
 
-std::optional<LispPtr> RubiEvaluator::Apply(const LispPtr& aLhs, const LispPtr& aRhs, const LispPtr& aExpression)
+std::optional<LispPtr> RubiEvaluator::Apply(const LispPtr& aLhs, const LispPtr& aRhs, const LispPtr& aExpression,
+                                            const std::function<void()>& aCommit)
 {
-    std::optional<LispPtr> result;
+    // the result is evaluated once the matcher is done: evaluating it inside
+    // the matcher's continuation would keep the matcher's frames on the
+    // stack for every rule applied within
+    std::optional<LispPtr> body;
     Match(aLhs, aExpression, [&](const Bindings& b) {
-        result = rightHandSide(Substitute(aRhs, b));
-        return result.has_value();
+        body = rightHandSide(Substitute(aRhs, b));
+        return body.has_value();
     });
-    return result;
+    if (!body)
+        return std::nullopt;
+    if (aCommit)
+        aCommit();
+    return Evaluate(*body);
 }
 
-// the right-hand side of a rule, nothing when one of its conditions fails
+// what the right-hand side of a rule evaluates, with its conditions checked
+// and its locals put in; nothing when one of the conditions fails
 std::optional<LispPtr> RubiEvaluator::rightHandSide(const LispPtr& r)
 {
     const LispString* h = headName(r);
@@ -171,7 +180,7 @@ std::optional<LispPtr> RubiEvaluator::rightHandSide(const LispPtr& r)
     }
     if ((h == With_ || h == Module_ || h == Block_) && as.size() == 2 && headName(as[0]) == List_)
         return rightHandSide(scope(h, as[0], as[1]));
-    return Evaluate(r);
+    return r;
 }
 
 // the body of With, Module or Block with its locals put in
@@ -235,21 +244,21 @@ LispPtr RubiEvaluator::delegate(const LispString* h, const Args& as)
 
 LispPtr RubiEvaluator::Evaluate(const LispPtr& e)
 {
+    // nesting counts together with yacas's own (the engine calls yacas
+    // functions, which may call the engine)
     struct Depth {
-        int& d;
-        explicit Depth(int& dd, int limit) : d(dd)
+        LispEnvironment& env;
+        explicit Depth(LispEnvironment& e) : env(e)
         {
-            if (++d > limit) {
-                d = 0;
+            if (++env.iEvalDepth >= env.iMaxEvalDepth) {
+                --env.iEvalDepth;
                 throw LispErrMaxRecurseDepthReached();
             }
         }
-        ~Depth()
-        {
-            if (d > 0)
-                --d;
-        }
-    } depth(depth_, env_.iMaxEvalDepth);
+        ~Depth() { --env.iEvalDepth; }
+        Depth(const Depth&) = delete;
+        Depth& operator=(const Depth&) = delete;
+    } depth(env_);
 
     LispPtr* sub = e->SubList();
     if (!sub) {

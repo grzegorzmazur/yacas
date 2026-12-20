@@ -1,0 +1,95 @@
+/* Rubi, the rule-based integrator: the driver (issue #435).
+ *
+ * RubiIntegrate(x) f integrates f with Rubi's rules: it turns f into the
+ * engine's form (ToRubiForm), evaluates Int(f, x) with the engine
+ * (RubiEvaluate), turns the result back (FromRubiForm) and evaluates it with
+ * yacas. When the rules fail - no rule applies, the result still holds Int,
+ * Unintegrable or CannotIntegrate, or a limit is reached - it returns
+ * Integrate(x) f unevaluated.
+ *
+ * Limits: at most Rubi'StepLimit rules applied (10000 when it is not set to
+ * a positive integer), and the engine's nesting depth, MaxEvalDepth. Within
+ * one integration the engine remembers the integrals it has done, so an
+ * integral that comes up again costs nothing; it still counts its steps.
+ *
+ * RubiSteps(x) f gives the steps of the same integration, also when it
+ * fails: {{rule, integrand}, ...} in the order the rules applied, rule being
+ * the rule's name (its file and line in Rubi's sources) and integrand what it
+ * applied to, in yacas's form but not evaluated.
+ *
+ * The rules (rubi.rep/rules.ys, written by utils/rubi/rubi_convert.py) are
+ * declared with the engine the first time either function runs, and read
+ * when an integrand needs them. Rubi's utility functions are yacas functions
+ * named Rubi'<name> (see RubiEvaluate).
+ */
+
+// local names unlike any in an integrand: the result is evaluated here
+LocalSymbols(x, f, log, limit, r, y, steps, step, file, found, a, e, names) [
+
+10 # (RubiIntegrate(_x)(_f)) <-- Rubi'Integrate(x, f);
+10 # (RubiSteps(_x)(_f)) <-- Rubi'Steps(x, f);
+
+// declare the rule files with the engine, unless that was done
+Function("Rubi'Init", {})
+[
+  If(Not(Rubi'RulesDeclared = True),
+  [
+    Use("rubi.rep/rules.ys");
+    ForEach(file, Rubi'RuleFiles) RubiDeclareRules(file[1], Int, file[2]);
+    Rubi'RulesDeclared := True;
+  ]);
+];
+
+// whether e is a call of one of the functions names (strings), or contains one
+Function("Rubi'HasHead", {e, names})
+[
+  Local(found);
+  found := False;
+  If(Not(IsAtom(e)),
+  [
+    found := Contains(names, Type(e));
+    ForEach(a, Tail(Listify(e))) If(Not(found), found := Rubi'HasHead(a, names));
+  ]);
+  found;
+];
+
+// run the engine on Int(f, x), counting steps and logging them when log is
+// True: {r, steps}, r being {result} when the rules gave one and {} when
+// they did not, steps RubiStepLog()
+Function("Rubi'Run", {x, f, log})
+[
+  Local(limit, r, steps);
+  Rubi'Init();
+  limit := If(IsPositiveInteger(Rubi'StepLimit), Rubi'StepLimit, 10000);
+  RubiTrackSteps(Int, limit, log);
+  r := TrapError({RubiEvaluate(UnList({Int, ToRubiForm(f), ToRubiForm(x)}))}, {});
+  steps := RubiStepLog();
+  RubiTrackSteps(False, 0, False);
+  If(r != {} And Rubi'HasHead(r[1], {"Int", "Unintegrable", "CannotIntegrate"}), r := {});
+  {r, steps};
+];
+
+Function("Rubi'Integrate", {x, f})
+[
+  Local(r, y);
+  r := If(IsAtom(x) And Not(IsNumber(x)) And Not(IsString(x)), Rubi'Run(x, f, False)[1], {});
+  If(r = {},
+    `Hold(Integrate(@x)(@f)),
+    [
+      y := FromRubiForm(r[1]);
+      TrapError(Eval(y), y);
+    ]);
+];
+
+Function("Rubi'Steps", {x, f})
+[
+  Local(steps);
+  steps := {};
+  If(IsAtom(x) And Not(IsNumber(x)) And Not(IsString(x)),
+  [
+    ForEach(step, Rubi'Run(x, f, True)[2]) DestructiveAppend(steps, {step[1], FromRubiForm(step[2][1])});
+  ]);
+  steps;
+];
+
+]; // LocalSymbols

@@ -43,6 +43,18 @@
 /// (see Prefilter), or be empty when one of its rules requires none.
 ///
 /// Each rule counts how often it applied.
+///
+/// Steps. RubiTrackSteps(f, limit, log) makes the rules of f that apply from
+/// then on count as steps, as Rubi counts the integration rules (Int) that
+/// apply. A step counts when the rule's match and conditions succeeded,
+/// before its result is evaluated, so steps come in the order the rules
+/// applied. After limit steps (0: no limit) an error is raised. With log
+/// True, RubiStepLog() gives {{name, expression}, ...}, each rule with what
+/// it applied to. Without, the results of f(...) are remembered (none when
+/// no rule applied) together with the steps they took: f(...) coming up
+/// again gives the same result at once and counts the same steps. Reading
+/// or clearing rules forgets the results. RubiTrackSteps(False, 0, False)
+/// stops all this; RubiStepCount() gives the steps so far.
 
 #include "lispobject.h"
 

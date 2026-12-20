@@ -43,10 +43,13 @@
 ///   own (yacas/rubirules.h), the first that applies gives the result;
 /// - symbols are themselves; Module's locals have their values, and so do
 ///   symbols that RubiValue records (yacas/rubirules.h) gave one.
-/// Nesting deeper than yacas's MaxEvalDepth raises an error.
+/// Nesting deeper than yacas's MaxEvalDepth, counted together with yacas's
+/// own evaluation (the engine and yacas functions can call each other),
+/// raises an error.
 
 #include "rubimatch.h"
 
+#include <functional>
 #include <map>
 #include <optional>
 
@@ -57,7 +60,10 @@ public:
     LispPtr Evaluate(const LispPtr& aExpression);
 
     /// The result of the rule aLhs :> aRhs on aExpression, if it applies.
-    std::optional<LispPtr> Apply(const LispPtr& aLhs, const LispPtr& aRhs, const LispPtr& aExpression);
+    /// aCommit, when given, is called once the rule applies, before its
+    /// result is evaluated: after the match and every condition succeeded.
+    std::optional<LispPtr> Apply(const LispPtr& aLhs, const LispPtr& aRhs, const LispPtr& aExpression,
+                                 const std::function<void()>& aCommit = {});
 
     /// RubiMatcher::Match, with conditions in the pattern decided by this
     /// evaluator.
@@ -80,7 +86,6 @@ private:
     LispEnvironment& env_;
     std::map<const LispString*, LispPtr> values_; // of Module's locals
     unsigned long fresh_ = 0;
-    int depth_ = 0;
 
     const LispString *Plus_, *Times_, *Power_, *Rational_, *Complex_;
     const LispString *And_, *Or_, *Not_, *If_, *TrueQ_, *SameQ_, *UnsameQ_, *MatchQ_;

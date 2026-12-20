@@ -97,6 +97,40 @@ Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("$RubiRules`Flag"))), "2");
 Verify(RubiClearRules(k), True);
 Verify(TrapError(RubiDefineRules("RubiValue[f[x], 1]"), "error"), "error");
 
+// RubiTrackSteps (issue #435): G(n) is the n-th Fibonacci number, with a
+// rule whose condition fails before the others
+Testing("RubiTrackSteps");
+Verify(RubiDefineRules("RubiRule[0, \"never\", G[Pattern[n, Blank[]]], Condition[n, False]]
+                        RubiRule[1, \"g0\", G[0], 0]
+                        RubiRule[2, \"g1\", G[1], 1]
+                        RubiRule[3, \"gn\", G[Pattern[n, Blank[Integer]]], Plus[G[Plus[n, -1]], G[Plus[n, -2]]]]"), 4);
+Verify(RubiTrackSteps(G, 0, True), True);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("G[3]"))), "2");
+// in the order the rules applied; the failed condition is no step
+Verify(RubiRules'Show(RubiStepLog()),
+       "{{\"gn\",G(3)},{\"gn\",G(2)},{\"g1\",G(1)},{\"g0\",G(0)},{\"g1\",G(1)}}");
+Verify(RubiStepCount(), 5);
+// without the log, results are remembered: G(25) takes 25 evaluations
+// instead of 242785, and counts the same steps
+Verify(RubiTrackSteps(G, 0, False), True);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("G[25]"))), "75025");
+Verify(RubiStepCount(), 242785);
+Verify(RubiStepLog(), {});
+// steps of remembered results count against the limit too
+Verify(RubiTrackSteps(G, 1000, False), True);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("G[12]"))), "144");
+Verify(RubiStepCount(), 465);
+Verify(TrapError(RubiEvaluate(RubiFromFullForm("G[13]")), "limit"), "limit");
+Verify(RubiTrackSteps(G, 3, True), True);
+Verify(TrapError(RubiEvaluate(RubiFromFullForm("G[3]")), "limit"), "limit");
+Verify(Length(RubiStepLog()), 3);
+// stopped: nothing counted
+Verify(RubiTrackSteps(False, 0, False), True);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("G[10]"))), "55");
+Verify(RubiStepCount(), 0);
+Verify(TrapError(RubiTrackSteps(G, -1, False), "error"), "error");
+Verify(RubiClearRules(G), True);
+
 // Rubi's rules as utils/rubi/rubi_convert.py writes them (issue #425)
 Testing("Rubi's rule files");
 Load("rubi.rep/rules.ys");
