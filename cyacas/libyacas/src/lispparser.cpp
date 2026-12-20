@@ -3,6 +3,7 @@
 #include "yacas/lispatom.h"
 #include "yacas/lispenvironment.h"
 #include "yacas/lisperror.h"
+#include "yacas/stackguard.h"
 
 LispParser::LispParser(LispTokenizer& aTokenizer,
                        LispInput& aInput,
@@ -31,6 +32,8 @@ void LispParser::Parse(LispPtr& aResult)
 
 void LispParser::ParseAtom(LispPtr& aResult, const LispString* aToken)
 {
+    CheckStack();
+
     // if token is empty string, return null pointer (no expression)
     if (aToken->empty())
         return;
@@ -98,6 +101,8 @@ void LispPrinter::PrintExpression(const LispPtr& aExpression,
                                   LispEnvironment& aEnvironment,
                                   int aDepth)
 {
+    CheckStack();
+
     const LispPtr* iter = &aExpression;
     int item = 0;
     while (!!(*iter)) {

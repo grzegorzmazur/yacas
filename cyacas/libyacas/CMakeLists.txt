@@ -17,6 +17,7 @@ set (SOURCES
   src/lispuserfunc.cpp
   src/mathcommands.cpp
   src/mathuserfunc.cpp
+  src/stackguard.cpp
   src/standard.cpp
   src/stdfileio.cpp
   src/arggetter.cpp
@@ -76,6 +77,7 @@ set (HEADERS
   include/yacas/platfileio.h
   include/yacas/platmath.h
   include/yacas/refcount.h
+  include/yacas/stackguard.h
   include/yacas/standard.h
   include/yacas/standard.inl
   include/yacas/stringio.h
