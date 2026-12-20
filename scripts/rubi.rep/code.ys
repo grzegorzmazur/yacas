@@ -35,6 +35,7 @@ Function("Rubi'Init", {})
   If(Not(Rubi'RulesDeclared = True),
   [
     Use("rubi.rep/rules.ys");
+    Use("rubi.rep/utilities.ys");
     ForEach(file, Rubi'RuleFiles) RubiDeclareRules(file[1], Int, file[2]);
     Rubi'RulesDeclared := True;
   ]);

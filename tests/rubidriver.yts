@@ -14,24 +14,18 @@ Function("RubiDriver'Show", {e})
 Use("rubi.rep/rules.ys");
 Rubi'RulesDeclared := True;
 ForEach(file, Rubi'RuleFiles)
-  If(Contains({"rubi.rep/rules/values.m", "rubi.rep/rules/1.1.1.1.m", "rubi.rep/rules/1.1.1.2.m",
+  If(Contains({"rubi.rep/rules/values.m", "rubi.rep/rules/utilities.m", "rubi.rep/rules/1.1.1.1.m", "rubi.rep/rules/1.1.1.2.m",
                "rubi.rep/rules/1.1.1.3.m", "rubi.rep/rules/1.1.1.4.m", "rubi.rep/rules/1.4.1.m"}, file[1]),
      RubiDeclareRules(file[1], Int, file[2]));
 
+Use("rubi.rep/utilities.ys");
+
 // stand-ins for the utility functions these integrals need, until Rubi's
-// own are there (#436-#442); they take and give engine form
-Function("Rubi'FreeQ", {u, x})
-  If(IsList(x), [Local(r); r := True; ForEach(y, x) r := r And IsFreeOf(y, u); r;], IsFreeOf(x, u));
-Function("Rubi'EqQ", {u, v}) Equals(RubiEvaluate(UnList({Plus, u, UnList({Times, -1, v})})), 0);
-Function("Rubi'NeQ", {u, v}) Not(Rubi'EqQ(u, v));
-Function("Rubi'IntegerQ", {u}) IsInteger(u);
-Function("Rubi'IGtQ", {u, n}) IsInteger(u) And u > n;
-Function("Rubi'ILtQ", {u, n}) IsInteger(u) And u < n;
+// own are there (#437-#442); they take and give engine form
 Function("Rubi'Simp", {u, x}) u;
 Function("Rubi'Star", {u, v}) RubiEvaluate(UnList({Times, u, v}));
 Function("Rubi'Identity", {u}) u;
 Function("Rubi'RemoveContent", {u, x}) u;
-Function("Rubi'SumQ", {u}) Not(IsAtom(u)) And Type(u) = "Plus";
 Function("Rubi'IntSum", {u, x}) UnList(Concat({Plus}, MapSingle({{t}, UnList({Int, t, x})}, Tail(Listify(u)))));
 
 Testing("RubiIntegrate");

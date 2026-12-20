@@ -7,6 +7,7 @@
 #include "yacas/lisperror.h"
 #include "yacas/lispeval.h"
 #include "yacas/lispuserfunc.h"
+#include "yacas/rubibuiltins.h"
 #include "yacas/rubicanonical.h"
 #include "yacas/rubirules.h"
 #include "yacas/standard.h"
@@ -335,6 +336,8 @@ LispPtr RubiEvaluator::Evaluate(const LispPtr& e)
     }
     if (h == List_)
         return call(h, xs);
+    if (auto r = RubiBuiltin(env_, *this, h, xs))
+        return *r;
     if (RubiHasRules(env_, h))
         if (auto r = RubiDispatch(env_, *this, call(h, xs)))
             return *r;

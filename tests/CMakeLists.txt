@@ -59,6 +59,7 @@ set (YACAS_TESTS
 set (YACAS_CYACAS_TESTS
   rubicanonical.yts
   rubidriver.yts
+  rubiutilities.yts
   rubieval.yts
   rubiform.yts
   rubimatch.yts

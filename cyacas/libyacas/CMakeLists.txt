@@ -42,7 +42,9 @@ set (SOURCES
   src/rubicanonical.cpp
   src/rubimatch.cpp
   src/rubieval.cpp
-  src/rubirules.cpp)
+  src/rubirules.cpp
+  src/rubibuiltins.cpp
+  src/rubinumeric.cpp)
 
 set (HEADERS
   include/yacas/anumber.h
@@ -81,10 +83,12 @@ set (HEADERS
   include/yacas/platfileio.h
   include/yacas/platmath.h
   include/yacas/refcount.h
+  include/yacas/rubibuiltins.h
   include/yacas/rubicanonical.h
   include/yacas/rubiform.h
   include/yacas/rubieval.h
   include/yacas/rubimatch.h
+  include/yacas/rubinumeric.h
   include/yacas/rubirules.h
   include/yacas/standard.h
   include/yacas/standard.inl

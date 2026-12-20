@@ -34,13 +34,15 @@
 ///   (of a symbol, for Module's locals), With, Module, Block, and MatchQ
 ///   (with conditions in the pattern). Condition, and the name in
 ///   Pattern(name, p), are held;
-/// - any other call f(...) goes to the yacas function Rubi'f when there is
-///   one, with its arguments as they are: each is wrapped in Hold, so that
-///   yacas does not evaluate it again (it would turn Sec(x) into 1/Cos(x)).
-///   The result is evaluated again. This is where Rubi's utility functions
-///   (#436-#442) plug in. Without a Rubi'f, or when it returns unevaluated,
-///   f(...) stays as it is. Before that, when f has rules of the engine's
-///   own (yacas/rubirules.h), the first that applies gives the result;
+/// - any other call f(...), its arguments evaluated, is tried in turn by:
+///   Mathematica's built-in functions (yacas/rubibuiltins.h); the engine's
+///   rules for f (yacas/rubirules.h), the first that applies; the yacas
+///   function Rubi'f, when there is one, with its arguments as they are:
+///   each is wrapped in Hold, so that yacas does not evaluate it again (it
+///   would turn Sec(x) into 1/Cos(x)), and the result evaluated again. When
+///   none of them gives a value, f(...) stays as it is. Rubi's utility
+///   functions are rules (rubi.rep/rules/utilities.m), built-ins or yacas
+///   functions (rubi.rep/utilities.ys);
 /// - symbols are themselves; Module's locals have their values, and so do
 ///   symbols that RubiValue records (yacas/rubirules.h) gave one.
 /// Nesting deeper than yacas's MaxEvalDepth, counted together with yacas's
