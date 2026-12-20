@@ -1,0 +1,2 @@
+# Byte-for-byte copies of upstream files (mostly CRLF); never convert line endings.
+* -text
