@@ -6,6 +6,7 @@
 
 Rubi'RuleFiles := {
   {"rubi.rep/rules/values.m", {}},
+  {"rubi.rep/rules/utilities.m", {}},
   {"rubi.rep/rules/1.1.1.1.m", {}},
   {"rubi.rep/rules/1.1.1.2.m", {}},
   {"rubi.rep/rules/1.1.1.3.m", {}},

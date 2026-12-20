@@ -1,0 +1,13 @@
+/* Rubi's utility functions written in yacas (issue #436 and on).
+ *
+ * The engine runs most of Rubi's utility functions from their own
+ * definitions (rubi.rep/rules/utilities.m) and has Mathematica's built-in
+ * functions in C++ (yacas/rubibuiltins.h). What is here stands in for
+ * functions the engine can't run yet. Each is a yacas function named
+ * Rubi'<name> that takes and gives engine form (see RubiEvaluate); rules
+ * for <name>, once there, come first.
+ */
+
+// Rubi's TogetherSimplify brings u over a common denominator and simplifies
+// it (#441); PosQ uses it. Until then: u as it is.
+Function("Rubi'TogetherSimplify", {u}) u;

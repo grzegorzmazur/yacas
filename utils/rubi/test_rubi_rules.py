@@ -132,6 +132,20 @@ class TestConversion(unittest.TestCase):
         self.assertEqual(self.files['3.1.5'][2], ['Ln', 'PolyLog'])
         self.assertEqual(len(any_file), 82)
 
+    def test_utilities(self):
+        text = rr.utilities()
+        defined = {}
+        for _, e in parse_statements(text):
+            self.assertEqual(e.head, Symbol('RubiRule'))
+            f = e.args[2].head.name
+            defined.setdefault(f, []).append(e.args[0])
+        self.assertEqual(sorted(defined), sorted(rr.UTILITIES))
+        # numbered per function, in source order
+        for f, orders in defined.items():
+            self.assertEqual(orders, list(range(1, len(orders) + 1)), f)
+        self.assertEqual(len(defined['GtQ']), 2)
+        self.assertIn('Or[Quiet[PossibleZeroQ[Plus[u, Times[-1, v]]]], SameQ[Refine[Equal[u, v]], True]]', text)
+
     def test_committed_files_are_current(self):
         out = os.path.join(REPO, 'scripts', 'rubi.rep')
         if not os.path.isdir(out):

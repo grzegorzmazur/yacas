@@ -134,12 +134,13 @@ Verify(RubiClearRules(G), True);
 // Rubi's rules as utils/rubi/rubi_convert.py writes them (issue #425)
 Testing("Rubi's rule files");
 Load("rubi.rep/rules.ys");
-Verify(Length(Rubi'RuleFiles), 200);
+Verify(Length(Rubi'RuleFiles), 201);
 Verify(Rubi'RuleFiles[1], {"rubi.rep/rules/values.m", {}});
 RubiRules'Count := 0;
 ForEach(RubiRules'File, Rubi'RuleFiles) RubiRules'Count := RubiRules'Count + RubiLoadRules(RubiRules'File[1]);
-// the Int rules and IntLinearQ, IntBinomialQ (three) and IntQuadraticQ
-Verify(RubiRules'Count, 7396);
+// the Int rules, IntLinearQ, IntBinomialQ (three) and IntQuadraticQ, and 26
+// definitions of utility functions
+Verify(RubiRules'Count, 7422);
 Verify(RubiRuleCount(Int), 7391);
 Verify({RubiRuleCount(IntLinearQ), RubiRuleCount(IntBinomialQ), RubiRuleCount(IntQuadraticQ)}, {1, 3, 1});
 Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("$UseGamma"))), "False");
