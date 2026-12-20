@@ -254,7 +254,10 @@ LispPtr RubiEvaluator::Evaluate(const LispPtr& e)
     LispPtr* sub = e->SubList();
     if (!sub) {
         const auto it = values_.find(e->String());
-        return it == values_.end() ? e : it->second;
+        if (it != values_.end())
+            return it->second;
+        const LispPtr* v = RubiValueOf(env_, e->String());
+        return v ? *v : e;
     }
     if (!*sub)
         return e;

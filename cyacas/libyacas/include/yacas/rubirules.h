@@ -12,12 +12,16 @@
 /// 1, so the engine reads this itself. A file is a sequence of records
 ///
 ///     RubiRule[order, "name", lhs, rhs]
+///     RubiValue[symbol, value]
 ///
-/// one per rule: order is the rule's position in Rubi's load order (an
+/// A RubiRule is a rule: order is its position in Rubi's load order (an
 /// integer), name what the step display and the hit counts show. The rule
 /// belongs to the head of lhs (Int for Rubi's integration rules, or any
 /// other function), and lhs is made canonical when the rule is read, as
-/// Mathematica evaluates the left-hand side of lhs := rhs.
+/// Mathematica evaluates the left-hand side of lhs := rhs. A RubiValue gives
+/// a symbol a value (made canonical), as symbol = value does in Mathematica:
+/// where the evaluator meets the symbol, it uses the value. Rubi's rules are
+/// in scripts/rubi.rep/rules, written by utils/rubi/rubi_convert.py rules.
 ///
 /// Dispatch. When the evaluator (yacas/rubieval.h) meets f(...) and f has
 /// rules, it tries them in order, from the smallest order number, and the
@@ -52,8 +56,12 @@ class RubiEvaluator;
 /// The expression written in aText, in FullForm syntax.
 LispPtr RubiFromFullForm(LispEnvironment& aEnvironment, const std::string& aText);
 
-/// Define the rules of the RubiRule records in aText; how many there were.
+/// Define the rules of the RubiRule records in aText, and the values of its
+/// RubiValue records; how many rules there were.
 std::size_t RubiDefineRules(LispEnvironment& aEnvironment, const std::string& aText);
+
+/// The value a RubiValue record gave aSymbol, if any.
+const LispPtr* RubiValueOf(LispEnvironment& aEnvironment, const LispString* aSymbol);
 
 /// Whether f has rules, read or not.
 bool RubiHasRules(LispEnvironment& aEnvironment, const LispString* f);

@@ -10,9 +10,11 @@ usage:
                                      convert the test suite checked out in
                                      SUITE to a TSV file OUT in yacas syntax;
                                      with --sample, about N problems
+  rubi_convert.py rules [OUT] [--root ROOT]
+                                     write the rules in the engine's format
+                                     under OUT (default scripts/rubi.rep)
 
-ROOT defaults to third_party/rubi. Emitting yacas code for the rules is not
-done yet (issue #425).
+ROOT defaults to third_party/rubi.
 """
 
 import collections
@@ -20,6 +22,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from mparse import Expr, Real, Symbol, fullform      # noqa: E402
 import rubi_source as rs                              # noqa: E402
@@ -115,6 +118,17 @@ def stats(root):
             print('  ' + n)
 
 
+def write_rules(argv):
+    import argparse
+    import rubi_rules
+    ap = argparse.ArgumentParser(prog='rubi_convert.py rules')
+    ap.add_argument('out', nargs='?', default=os.path.join(REPO, 'scripts', 'rubi.rep'))
+    ap.add_argument('--root', default=rs.DEFAULT_ROOT)
+    a = ap.parse_args(argv)
+    files, count = rubi_rules.write(a.out, a.root)
+    print('%d rules in %d files written to %s' % (count, files, a.out))
+
+
 def tests(argv):
     import argparse
     import rubi_tests as rt
@@ -141,6 +155,8 @@ def tests(argv):
 def main(argv):
     if len(argv) >= 2 and argv[1] == 'tests':
         return tests(argv[2:])
+    if len(argv) >= 2 and argv[1] == 'rules':
+        return write_rules(argv[2:])
     if len(argv) < 2 or argv[1] not in ('stats', 'fullform', 'utilities'):
         sys.exit(__doc__)
     root = argv[2] if len(argv) > 2 else rs.DEFAULT_ROOT

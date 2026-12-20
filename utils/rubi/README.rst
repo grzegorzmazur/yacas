@@ -21,6 +21,17 @@ only.
     Converts Rubi's test suite to a TSV file in yacas syntax (issue #426);
     see ``tests/rubi/README.rst``.
 
+``rubi_convert.py rules [OUT]``
+    Writes the rules in the engine's rule-file format (issue #425) under
+    ``OUT``, by default ``scripts/rubi.rep``, where the generated files are
+    committed: ``rules/<number>.m`` for each rule file of Rubi (its ``Int``
+    rules, numbered in Rubi's load order, and its other definitions),
+    ``rules/values.m`` for the values the rule files assign, and
+    ``rules.ys``, which lists the files in load order with the functions
+    that lazy loading waits for (``RubiDeclareRules``). Rerun it after
+    changing the converter or the vendored Rubi;
+    ``test_rubi_rules.py`` fails while the committed files are out of date.
+
 ``check_tests.py syntax|numeric``
     Checks a converted suite with a yacas binary: every expression parses,
     and converted expressions evaluate to the same numbers as the originals.
@@ -41,6 +52,11 @@ Modules:
 ``yacas_print.py``
     Prints FullForm trees as yacas expressions: names, bracketing for
     yacas's operator precedences.
+
+``rubi_rules.py``
+    Rubi's names and shapes in the engine's (``Log`` to ``Ln``, ``Sqrt`` and
+    ``Exp`` to ``Power``, ...), the functions a rule requires, the rule
+    files.
 
 ``rubi_tests.py``
     Reads the test suite, picks the CI sample, writes the TSV file.
