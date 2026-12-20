@@ -43,7 +43,6 @@ set (SOURCES
   src/rubimatch.cpp
   src/rubieval.cpp
   src/rubirules.cpp)
-  src/rubieval.cpp)
 
 set (HEADERS
   include/yacas/anumber.h
