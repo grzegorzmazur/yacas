@@ -727,8 +727,9 @@ Verify(TrapError(Check(False, "Argument", "custom"), "err"), "err");
   Verify(CurrentFile(), f);
   TrapError(PatchLoad("regress-no-such-file.ys"), "");
   Verify(CurrentFile(), f);
-  // CustomEval removes its debugger also when an error ends it
-  TrapError(CustomEval(True, True, CustomEval'Stop(), MathMod(1, 0)), "");
+  // CustomEval removes its debugger also when an error ends it (ToString:
+  // CustomEval prints the error, and a test must print nothing when it passes)
+  ToString() TrapError(CustomEval(True, True, CustomEval'Stop(), MathMod(1, 0)), "");
   Verify(TrapError(CustomEval'Expression(), "none"), "none");
 ];
 
