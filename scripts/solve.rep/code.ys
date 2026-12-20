@@ -165,6 +165,10 @@ LocalSymbols(x)
 /* Tries to solve by reduction strategy */
 /* Returns Failed if this doesn't work, and the solution otherwise */
 
+// var2 stands for the reduced unknown; LocalSymbols keeps it apart from
+// a user's variable of the same name
+LocalSymbols(var2)
+[
 10 # Solve'Reduce(_expr, _var) <--
 [
   Local(context, expr2, var2, res, sol, sol2, i);
@@ -200,6 +204,7 @@ LocalSymbols(x)
            ]);
      ]);
   res;
+];
 ];
 
 /********** Solve'Context **********/

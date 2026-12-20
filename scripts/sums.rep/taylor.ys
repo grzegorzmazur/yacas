@@ -417,6 +417,10 @@ Taylor'LPS'Coeffs(_lps, _n1, _n2) <--
 10 # Taylor'LPS'NormalizeExpr(_var, - _e1)
    <-- Taylor'LPS'ScalarMult(-1, Taylor'LPS'Construct(var, e1));
 
+// e3 is a placeholder for Where; LocalSymbols keeps it apart from a user's
+// variable of the same name
+LocalSymbols(e3)
+[
 10 # Taylor'LPS'NormalizeExpr(_var, _e1 - _e2)
    <-- (Taylor'LPS'Add(Taylor'LPS'Construct(var, e1),
                        Taylor'LPS'Construct(var, e3))
@@ -455,6 +459,7 @@ Taylor'LPS'Coeffs(_lps, _n1, _n2) <--
    <-- (Taylor'LPS'Multiply(Taylor'LPS'Construct(var, Sin(x)),
                             Taylor'LPS'Construct(var, e3))
         Where e3 == Taylor'LPS'Inverse(Taylor'LPS'Construct(var, Cos(x))));
+];
 
 LocalSymbols(res) 
 [

@@ -53,7 +53,8 @@ set (YACAS_TESTS
   tensors.yts
   tr.yts
   trace.yts
-  transforms.yts)
+  transforms.yts
+  uservars.yts)
 
 
 install (FILES ${YACAS_TESTS} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/yacas/tests COMPONENT app)

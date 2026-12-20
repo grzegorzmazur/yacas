@@ -47,7 +47,8 @@ Rule("DefinePattern",4,10,True)
   DefLoadFunction(patternoper);
   If(Not(RuleBaseDefined(patternoper,arity)),
      [
-      MacroRuleBase(patternoper,MakeVector(arg,arity));
+      // the parameters are called arg1, arg2, ... (Hold: not a variable arg)
+      MacroRuleBase(patternoper,MakeVector(Hold(arg),arity));
      ]
     );
   Set(patt,Pattern'Create(patternvars,postpredicate));

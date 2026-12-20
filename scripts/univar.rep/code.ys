@@ -311,7 +311,11 @@ Function("MakeUni",{expression}) MakeUni(expression,UniVarList(expression));
 /* Convert normal form to univariate expression */
 RuleBase("MakeUni",{expression,var});
 
-5 # MakeUni(_expr,{}) <-- UniVariate(dummyvar,0,{expression});
+// the variable of a constant is a symbol that no user's variable can share
+LocalSymbols(dummyvar)
+[
+  5 # MakeUni(_expr,{}) <-- UniVariate(dummyvar,0,{expression});
+];
 6 # MakeUni(_expr,var_IsList) <--
 [
   Local(result,item);
