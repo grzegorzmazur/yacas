@@ -44,7 +44,8 @@ set (SOURCES
   src/rubieval.cpp
   src/rubirules.cpp
   src/rubibuiltins.cpp
-  src/rubinumeric.cpp)
+  src/rubinumeric.cpp
+  src/rubipolynomial.cpp)
 
 set (HEADERS
   include/yacas/anumber.h
@@ -89,6 +90,7 @@ set (HEADERS
   include/yacas/rubieval.h
   include/yacas/rubimatch.h
   include/yacas/rubinumeric.h
+  include/yacas/rubipolynomial.h
   include/yacas/rubirules.h
   include/yacas/standard.h
   include/yacas/standard.inl
