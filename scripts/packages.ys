@@ -52,6 +52,7 @@ Defun(DefFileList,{}) {
     "radsimp.rep/code.ys",
     "random.rep/code.ys",
     "rational.rep/code.ys",
+    "rubi.rep/code.ys",
     "simplify.rep/code.ys",
     "simplify.rep/factorial.ys",
     "solve.rep/code.ys",

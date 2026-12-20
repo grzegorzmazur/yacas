@@ -12,11 +12,13 @@
 #include "yacas/standard.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cctype>
 #include <fstream>
 #include <map>
 #include <memory>
 #include <sstream>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -224,6 +226,49 @@ Store& storeOf(LispEnvironment& env)
     return stores[&env];
 }
 
+// what RubiTrackSteps asked for: which function's rules count as steps,
+// the limit, the log, and the memo table of that function's results
+struct Tracking {
+    const LispString* f = nullptr;
+    long limit = 0;
+    bool log = false;
+    long steps = 0;
+    std::vector<std::pair<std::string, LispPtr>> entries;
+    // by the expression's text: the result (none when no rule applied) and
+    // the steps it took
+    std::unordered_map<std::string, std::pair<std::optional<LispPtr>, long>> memo;
+};
+
+Tracking& trackingOf(LispEnvironment& env)
+{
+    static std::map<const LispEnvironment*, Tracking> tracking;
+    return tracking[&env];
+}
+
+void countSteps(Tracking& t, long n)
+{
+    t.steps += n;
+    if (t.limit > 0 && t.steps > t.limit)
+        throw LispErrGeneric("Rubi: more than " + std::to_string(t.limit) + " steps");
+}
+
+// the text of an expression, as the memo table's key
+void key(const LispPtr& e, std::string& out)
+{
+    if (LispPtr* sub = e->SubList()) {
+        out += '(';
+        for (LispIterator it(*sub); it.getObj(); ++it) {
+            key(*it, out);
+            out += ' ';
+        }
+        out += ')';
+    } else if (const LispString* s = e->String()) {
+        out += *s;
+    } else {
+        out += "#" + std::to_string(reinterpret_cast<std::uintptr_t>(e.ptr()));
+    }
+}
+
 // the values RubiValue records give symbols
 std::map<const LispString*, LispPtr>& valuesOf(LispEnvironment& env)
 {
@@ -332,6 +377,8 @@ std::size_t RubiDefineRules(LispEnvironment& aEnvironment, const std::string& aT
     const Names n(aEnvironment);
     Store& store = storeOf(aEnvironment);
     std::map<const LispString*, Rules> added;
+    // results remembered may not hold with the new rules
+    trackingOf(aEnvironment).memo.clear();
 
     Reader reader(aEnvironment, aText);
     std::size_t count = 0;
@@ -396,6 +443,19 @@ std::optional<LispPtr> RubiDispatch(LispEnvironment& aEnvironment, RubiEvaluator
     if (it == store.end())
         return std::nullopt;
 
+    Tracking& t = trackingOf(aEnvironment);
+    const bool tracked = f == t.f;
+    const bool memo = tracked && !t.log;
+    std::string k;
+    if (memo) {
+        key(aExpression, k);
+        if (const auto m = t.memo.find(k); m != t.memo.end()) {
+            countSteps(t, m->second.second);
+            return m->second.first;
+        }
+    }
+    const long before = t.steps;
+
     std::unordered_set<const LispString*> present;
     for (const LispPtr& a : arguments(aExpression))
         heads(a, present);
@@ -418,16 +478,27 @@ std::optional<LispPtr> RubiDispatch(LispEnvironment& aEnvironment, RubiEvaluator
         RubiDefineRules(aEnvironment, readFile(aEnvironment, file));
 
     const std::shared_ptr<const Rules> rules = store[f].rules;
+    std::optional<LispPtr> result;
     for (const auto& rule : *rules) {
         if (!std::all_of(rule->needs.begin(), rule->needs.end(),
                          [&](const LispString* g) { return present.count(g) > 0; }))
             continue;
-        if (auto r = aEvaluator.Apply(rule->lhs, rule->rhs, aExpression)) {
+        const auto step = [&] {
+            if (!tracked)
+                return;
+            countSteps(t, 1);
+            if (t.log)
+                t.entries.emplace_back(rule->name, aExpression);
+        };
+        if ((result = aEvaluator.Apply(rule->lhs, rule->rhs, aExpression, step))) {
             ++rule->hits;
-            return r;
+            break;
         }
     }
-    return std::nullopt;
+    // tracking may have changed meanwhile: a rule can call RubiTrackSteps
+    if (memo && t.f == f && !t.log)
+        t.memo[k] = {result, t.steps - before};
+    return result;
 }
 
 // ================================================================ builtins
@@ -495,5 +566,41 @@ void LispRubiRuleHits(LispEnvironment& aEnvironment, int aStackTop)
 void LispRubiClearRules(LispEnvironment& aEnvironment, int aStackTop)
 {
     storeOf(aEnvironment).erase(symbol(ARGUMENT(1)));
+    trackingOf(aEnvironment).memo.clear();
     RESULT = aEnvironment.iTrue->Copy();
+}
+
+// RubiTrackSteps(f, limit, log): count the rules of f that apply from now
+// on, raise an error after limit of them (none for 0), log them when log is
+// True, and remember f's results; RubiTrackSteps(False, 0, False) stops
+void LispRubiTrackSteps(LispEnvironment& aEnvironment, int aStackTop)
+{
+    Tracking& t = trackingOf(aEnvironment);
+    t = Tracking();
+    const LispPtr& f = ARGUMENT(1);
+    if (!f->SubList() && f->String() != aEnvironment.iFalse->String())
+        t.f = symbol(f);
+    const BigNumber* limit = ARGUMENT(2)->Number(aEnvironment.Precision());
+    if (ARGUMENT(2)->SubList() || !limit || !limit->IsInt() || limit->Sign() < 0)
+        throw LispErrGeneric("RubiTrackSteps: the limit is not a nonnegative integer");
+    t.limit = std::stol(*ARGUMENT(2)->String());
+    t.log = !ARGUMENT(3)->SubList() && ARGUMENT(3)->String() == aEnvironment.iTrue->String();
+    RESULT = aEnvironment.iTrue->Copy();
+}
+
+// RubiStepCount(): the steps since RubiTrackSteps
+void LispRubiStepCount(LispEnvironment& aEnvironment, int aStackTop)
+{
+    RESULT = LispAtom::New(aEnvironment, std::to_string(trackingOf(aEnvironment).steps));
+}
+
+// RubiStepLog(): {{name, expression}, ...}, the steps since RubiTrackSteps
+// with log True, in the order the rules applied
+void LispRubiStepLog(LispEnvironment& aEnvironment, int aStackTop)
+{
+    Args xs{LispPtr(aEnvironment.iList->Copy())};
+    for (const auto& [name, e] : trackingOf(aEnvironment).entries)
+        xs.push_back(list({LispPtr(aEnvironment.iList->Copy()), LispPtr(LispAtom::New(aEnvironment, "\"" + name + "\"")),
+                           e}));
+    RESULT = list(xs);
 }
