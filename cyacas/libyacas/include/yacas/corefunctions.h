@@ -277,6 +277,13 @@ CORE_KERNEL_FUNCTION("RubiMatch",LispRubiMatch,2,YacasEvaluator::Function | Yaca
 CORE_KERNEL_FUNCTION("RubiMatchList",LispRubiMatchList,2,YacasEvaluator::Function | YacasEvaluator::Fixed)
 CORE_KERNEL_FUNCTION("RubiEvaluate",LispRubiEvaluate,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
 CORE_KERNEL_FUNCTION("RubiApply",LispRubiApply,3,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("RubiFromFullForm",LispRubiFromFullForm,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("RubiDefineRules",LispRubiDefineRules,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("RubiLoadRules",LispRubiLoadRules,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("RubiDeclareRules",LispRubiDeclareRules,3,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("RubiRuleCount",LispRubiRuleCount,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("RubiRuleHits",LispRubiRuleHits,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("RubiClearRules",LispRubiClearRules,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
 
 //
 // Information functions

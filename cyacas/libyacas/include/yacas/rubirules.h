@@ -1,0 +1,65 @@
+#ifndef YACAS_RUBIRULES_H
+#define YACAS_RUBIRULES_H
+
+/// \file
+/// Rule files, the rule store and dispatch for the Rubi engine (issue #434).
+///
+/// Rule files. Rules are written in Mathematica's FullForm syntax, with the
+/// engine's names (yacas/rubiform.h): f[x, y], compound heads such as
+/// Pattern[F, Blank[]][x], integers (-1), reals (2.5, 1.5*^-10), strings,
+/// symbols (letters, digits, $, ` and '), and (* comments *). yacas syntax
+/// cannot write compound heads, and yacas's Lisp reader splits -1 into - and
+/// 1, so the engine reads this itself. A file is a sequence of records
+///
+///     RubiRule[order, "name", lhs, rhs]
+///
+/// one per rule: order is the rule's position in Rubi's load order (an
+/// integer), name what the step display and the hit counts show. The rule
+/// belongs to the head of lhs (Int for Rubi's integration rules, or any
+/// other function), and lhs is made canonical when the rule is read, as
+/// Mathematica evaluates the left-hand side of lhs := rhs.
+///
+/// Dispatch. When the evaluator (yacas/rubieval.h) meets f(...) and f has
+/// rules, it tries them in order, from the smallest order number, and the
+/// first one that applies (yacas/rubieval.h, RubiEvaluator::Apply) gives the
+/// result. When none applies, the evaluator goes on as for a function
+/// without rules. Rules can be loaded in any sequence: they are kept sorted
+/// by order, so lazy loading does not change which rule wins.
+///
+/// Prefilter. A rule's left-hand side names functions that any expression it
+/// matches has to contain: every call in the pattern that is not optional,
+/// not a pattern construct and not Plus, Times, Power, Rational or Complex
+/// (those can disappear: x_^m_. matches x). Rules whose functions the
+/// expression lacks are skipped without matching.
+///
+/// Lazy loading. RubiDeclareRules(file, f, {g, ...}) registers a rule file
+/// for f without reading it; it is read the first time f(...) is dispatched
+/// with one of the functions g in it, or with anything when the list is
+/// empty. The list should hold every function a rule in the file requires
+/// (see Prefilter), or be empty when one of its rules requires none.
+///
+/// Each rule counts how often it applied.
+
+#include "lispobject.h"
+
+#include <optional>
+#include <string>
+
+class LispEnvironment;
+class LispString;
+class RubiEvaluator;
+
+/// The expression written in aText, in FullForm syntax.
+LispPtr RubiFromFullForm(LispEnvironment& aEnvironment, const std::string& aText);
+
+/// Define the rules of the RubiRule records in aText; how many there were.
+std::size_t RubiDefineRules(LispEnvironment& aEnvironment, const std::string& aText);
+
+/// Whether f has rules, read or not.
+bool RubiHasRules(LispEnvironment& aEnvironment, const LispString* f);
+
+/// The result of the first of aExpression's head's rules that applies.
+std::optional<LispPtr> RubiDispatch(LispEnvironment& aEnvironment, RubiEvaluator& aEvaluator,
+                                    const LispPtr& aExpression);
+
+#endif

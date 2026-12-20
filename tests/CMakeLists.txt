@@ -60,11 +60,14 @@ set (YACAS_CYACAS_TESTS
   rubicanonical.yts
   rubieval.yts
   rubiform.yts
-  rubimatch.yts)
+  rubimatch.yts
+  rubirules.yts)
 
 
 install (FILES ${YACAS_TESTS} ${YACAS_CYACAS_TESTS} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/yacas/tests COMPONENT app)
 install (PROGRAMS ${TEST_YACAS_CMD} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/yacas/tests COMPONENT app)
+# rule files rubirules.yts reads, as tests/rubi/... from the directory the tests run in
+install (FILES rubi/test-rules-linear.m rubi/test-rules-sin.m rubi/test-rules-first.m DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/yacas/tests/rubi COMPONENT app)
 
 if (ENABLE_CYACAS_CONSOLE)
     foreach (_test ${YACAS_TESTS} ${YACAS_CYACAS_TESTS})
