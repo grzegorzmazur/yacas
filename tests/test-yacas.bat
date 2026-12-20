@@ -41,6 +41,10 @@ set SCRIPTDIR=%2
 shift
 shift
 
+rem ctest runs several tests at once, so the temporary files are named after
+rem the (first) test script, plus a random number
+set TAG=%~n1-%RANDOM%
+
 set "SCRIPTS="
 
 :parse
@@ -55,12 +59,9 @@ set FAILED_TESTS=
 set FAILURES=0
 set TOTALTESTS=0
 
-set PID=123
-
-set TESTFILE=%TEMP%\test-yacas.%PID%
-set TIMEFILE=%TEMP%\time-yacas.%PID%
-set VERSIONF=%TEMP%\version-yacas-%PID%.ys
-set VERSIONF=%VERSIONF:\=/%
+set TESTFILE=%TEMP%\test-yacas-%TAG%.txt
+set VERSIONW=%TEMP%\version-yacas-%TAG%.ys
+set VERSIONF=%VERSIONW:\=/%
 set LOGFILE=yacas-logfile.txt
 echo Print(Version()); > %VERSIONF%
 
@@ -102,11 +103,15 @@ for %%s in (%SCRIPTS%) do (
     if exist %TESTFILE% del %TESTFILE%
 
     %CMD% !f! > %TESTFILE% 2>&1
-	
-	
+	set status=!errorlevel!
+
 	for %%A in (%TESTFILE%) do set size=%%~zA
 
-	if !size! equ 0 (
+	if !status! neq 0 (
+		set /a fail+=1
+		echo FAILED: exit status !status!
+		type %TESTFILE%
+	) else if !size! equ 0 (
 		set /a succ+=1
 		echo OK!
 	) else (
@@ -123,6 +128,9 @@ for %%s in (%SCRIPTS%) do (
 		)
 	)
 )
+
+if exist "%TESTFILE%" del "%TESTFILE%"
+if exist "%VERSIONW%" del "%VERSIONW%"
 
 echo Tests succeeded: %succ%
 echo Tests failed: %fail%

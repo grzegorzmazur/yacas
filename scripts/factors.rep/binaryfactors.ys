@@ -1,6 +1,9 @@
 
 
-LocalSymbols(lastcoef,OrdBuild, AddFoundSolutionSingle , AddFoundSolution, Fct, MkfactD)
+// p and q are symbols shared by the functions below (e.g. OrdBuild builds a
+// polynomial in p that BinaryFactors evaluates); renaming them keeps a
+// user's variable of the same name out
+LocalSymbols(lastcoef,OrdBuild, AddFoundSolutionSingle , AddFoundSolution, Fct, MkfactD, p, q)
 [
 
 LastCoef(_vector,_p) <-- 
