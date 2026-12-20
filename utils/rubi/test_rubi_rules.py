@@ -135,11 +135,23 @@ class TestConversion(unittest.TestCase):
     def test_utilities(self):
         text = rr.utilities()
         defined = {}
+        values = 0
         for _, e in parse_statements(text):
+            if e.head == Symbol('RubiValue'):
+                values += 1
+                continue
             self.assertEqual(e.head, Symbol('RubiRule'))
             f = e.args[2].head.name
             defined.setdefault(f, []).append(e.args[0])
-        self.assertEqual(sorted(defined), sorted(rr.UTILITIES))
+        # what the rules use, and UTILITIES, with what they use
+        for f in rr.UTILITIES + ['Simp', 'Star', 'Subst', 'Rt', 'Coeff', 'ExpandIntegrand', 'NormalizeIntegrand']:
+            self.assertIn(f, defined)
+        for f in rr.HAND_PORTED:
+            self.assertNotIn(f, defined)
+        self.assertEqual(len(defined), 276)
+        self.assertEqual(sum(len(v) for v in defined.values()), 674)
+        self.assertEqual(values, 9)
+        self.assertIn('RubiValue[$TrigFunctions, List[Sin, Cos, Tan, Cot, Sec, Csc]]', text)
         # numbered per function, in source order
         for f, orders in defined.items():
             self.assertEqual(orders, list(range(1, len(orders) + 1)), f)

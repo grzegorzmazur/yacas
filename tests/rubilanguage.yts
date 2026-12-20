@@ -117,3 +117,62 @@ Verify(RubiDefineRules("RubiRule[1, \"r\", RubiLanguage'R[Pattern[x, Blank[]]], 
 Verify(RubiLanguage'Show("List[RubiLanguage'R[1], RubiLanguage'R[a]]"), "{int,other}");
 Verify(RubiClearRules(RubiLanguage'R), True);
 Verify(TrapError(RubiEvaluate(RubiFromFullForm("Do[Null, List[i, 1, 10000000]]")), "error"), "error");
+
+// (#437)
+Testing("arithmetic on lists");
+Verify(RubiLanguage'Show("Times[List[1, 2], List[a, b]]"), "{a,Times(2,b)}");
+Verify(RubiLanguage'Show("Plus[List[a, b], 1]"), "{Plus(1,a),Plus(1,b)}");
+Verify(RubiLanguage'Show("Power[List[a, b], 2]"), "{Power(a,2),Power(b,2)}");
+Verify(RubiLanguage'Show("Times[List[a, b], List[c]]"), "Times({a,b},{c})");
+
+Testing("a symbol whose value is a function");
+Verify(RubiDefineRules("RubiValue[RubiLanguage`Square, Function[Power[Slot[1], 2]]]"), 0);
+Verify(RubiLanguage'Show("RubiLanguage`Square[Plus[a, 1]]"), "Power(Plus(1,a),2)");
+Verify(RubiLanguage'Show("Module[List[Set[f, Function[Times[2, Slot[1]]]]], f[a]]"), "Times(2,a)");
+
+Testing("sequences");
+Verify(RubiLanguage'Show("f[a, Sequence[b, c], d]"), "f(a,b,c,d)");
+Verify(RubiLanguage'Show("List[Sequence[]]"), "{}");
+Verify(RubiDefineRules("RubiRule[1, \"r\", RubiLanguage'G[Pattern[x, Blank[]], Pattern[ys, BlankSequence[]]], List[x, List[ys]]]"), 1);
+Verify(RubiLanguage'Show("RubiLanguage'G[a, b, c]"), "{a,{b,c}}");
+Verify(RubiLanguage'Show("RubiLanguage'G[a, b]"), "{a,{b}}");
+Verify(RubiLanguage'Show("RubiLanguage'G[a]"), "RubiLanguage'G(a)");
+Verify(RubiClearRules(RubiLanguage'G), True);
+
+// Rubi declares ReapList HoldFirst: Sow in its argument is reaped by it
+Testing("ReapList holds its argument");
+Verify(RubiDefineRules("RubiRule[1, \"r\", ReapList[Pattern[u, Blank[]]], With[List[Set[lst, Part[Reap[u], 2]]], If[SameQ[lst, List[]], lst, Part[lst, 1]]]]"), 1);
+Verify(RubiLanguage'Show("ReapList[Do[Sow[Times[2, ii]], List[ii, 3]]]"), "{2,4,6}");
+Verify(RubiLanguage'Show("ReapList[Null]"), "{}");
+Verify(RubiClearRules(ReapList), True);
+
+Testing("SameQ and UnsameQ of several arguments");
+Verify(RubiLanguage'Show("SameQ[a, a, a]"), "True");
+Verify(RubiLanguage'Show("SameQ[a, a, b]"), "False");
+Verify(RubiLanguage'Show("Apply[SameQ, List[a, Power[a, 2], Power[a, 3]]]"), "False");
+Verify(RubiLanguage'Show("SameQ[a]"), "True");
+Verify(RubiLanguage'Show("UnsameQ[a, b, c]"), "True");
+Verify(RubiLanguage'Show("UnsameQ[a, b, a]"), "False");
+
+// a rule's locals don't capture symbols of a pattern variable's value
+// (Mathematica renames them): here the f, k, v and w of the integrand
+Testing("locals and pattern variables' values");
+Verify(RubiDefineRules("RubiRule[1, \"r\", RubiLanguage'W[Pattern[u, Blank[]]], With[List[Set[f, g[u]]], h[f, u]]]"), 1);
+Verify(RubiLanguage'Show("RubiLanguage'W[Plus[f, 1]]"), "h(g(Plus(1,f)),Plus(1,f))");
+Verify(RubiDefineRules("RubiRule[1, \"r\", RubiLanguage'M[Pattern[u, Blank[]]], Module[List[Set[v, 2]], List[v, u]]]"), 1);
+Verify(RubiLanguage'Show("RubiLanguage'M[v]"), "{2,v}");
+Verify(RubiDefineRules("RubiRule[1, \"r\", RubiLanguage'S[Pattern[u, Blank[]]], Sum[Times[k, u], List[k, 1, 2]]]"), 1);
+Verify(RubiLanguage'Show("RubiLanguage'S[k]"), "Times(3,k)");
+Verify(RubiDefineRules("RubiRule[1, \"r\", RubiLanguage'F[Pattern[u, Blank[]]], Map[Function[w, List[w, u]], List[1, 2]]]"), 1);
+Verify(RubiLanguage'Show("RubiLanguage'F[w]"), "{{1,w},{2,w}}");
+// a With value is outside the scope: With({u = u + 1}, ...) is the pattern variable's u
+Verify(RubiDefineRules("RubiRule[1, \"r\", RubiLanguage'P[Pattern[u, Blank[]]], With[List[Set[u, Plus[u, 1]]], Times[2, u]]]"), 1);
+Verify(RubiLanguage'Show("RubiLanguage'P[a]"), "Times(2,Plus(1,a))");
+Verify(RubiDefineRules("RubiValue[RubiLanguage`G, Function[List[u], With[List[Set[v, Power[u, 2]]], List[v, u]]]]"), 0);
+Verify(RubiLanguage'Show("RubiLanguage`G[v]"), "{Power(v,2),v}");
+ForEach(f, {RubiLanguage'W, RubiLanguage'M, RubiLanguage'S, RubiLanguage'F, RubiLanguage'P}) RubiClearRules(f);
+
+// Condition evaluates its pattern, not its test (#437)
+Testing("Condition's pattern is evaluated");
+Verify(RubiLanguage'Show("MatchQ[Power[Plus[a, x], 2], Condition[Power[Pattern[v, Blank[]], Plus[1, 1]], FreeQ[v, y]]]"), "True");
+Verify(RubiLanguage'Show("Condition[Plus[1, 1], Plus[2, 3]]"), "Condition(2,Plus(2,3))");

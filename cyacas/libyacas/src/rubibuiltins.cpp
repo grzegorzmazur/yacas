@@ -292,13 +292,28 @@ Result Builtins::call(const std::string& f, const Args& xs)
         return possibleZeroQ(xs[0]);
     if ((f == "Quiet" || f == "Refine") && (n == 1 || n == 2))
         return xs[0];
-    if (f == "Equal" && n == 2)
-        return equal(xs[0], xs[1]);
-    if (f == "Unequal" && n == 2) {
-        Result r = equal(xs[0], xs[1]);
-        if (r)
-            return boolean((*r)->String() == env_.iFalse->String());
-        return std::nullopt;
+    // Equal(e1, e2, ...): each equal to the next; Unequal(e1, e2, ...): no
+    // two equal
+    if (f == "Equal" && n >= 1) {
+        bool all = true;
+        for (std::size_t i = 0; i + 1 < n; ++i) {
+            const Result r = equal(xs[i], xs[i + 1]);
+            if (r && (*r)->String() == env_.iFalse->String())
+                return boolean(false);
+            all = all && r;
+        }
+        return all ? Result(boolean(true)) : std::nullopt;
+    }
+    if (f == "Unequal" && n >= 1) {
+        bool all = true;
+        for (std::size_t i = 0; i < n; ++i)
+            for (std::size_t j = i + 1; j < n; ++j) {
+                const Result r = equal(xs[i], xs[j]);
+                if (r && (*r)->String() == env_.iTrue->String())
+                    return boolean(false);
+                all = all && r;
+            }
+        return all ? Result(boolean(true)) : std::nullopt;
     }
     if ((f == "Greater" || f == "Less" || f == "GreaterEqual" || f == "LessEqual") && n >= 2)
         return comparison(f, xs);
@@ -444,6 +459,16 @@ Result Builtins::lists(const std::string& f, const Args& xs)
             ys.push_back(ev_.Call(fn, {es[i]}));
         return ev_.Evaluate(list(ys));
     }
+    if (f == "ReplaceAll" && n == 2) {
+        const LispString* hr = head(xs[1]);
+        const Args rules = hr && *hr == "List" ? args(xs[1]) : Args{xs[1]};
+        for (const LispPtr& r : rules) {
+            const LispString* k = head(r);
+            if (!k || (*k != "Rule" && *k != "RuleDelayed") || args(r).size() != 2)
+                return std::nullopt;
+        }
+        return ev_.Evaluate(replaceAll(xs[0], rules));
+    }
     // the rest work on a compound expression's arguments, whatever its head
     if (n == 0 || isAtom(xs[0]))
         return std::nullopt;
@@ -573,16 +598,6 @@ Result Builtins::lists(const std::string& f, const Args& xs)
             }
         }
         return rebuild(ys);
-    }
-    if (f == "ReplaceAll" && n == 2) {
-        const LispString* hr = head(xs[1]);
-        const Args rules = hr && *hr == "List" ? args(xs[1]) : Args{xs[1]};
-        for (const LispPtr& r : rules) {
-            const LispString* k = head(r);
-            if (!k || (*k != "Rule" && *k != "RuleDelayed") || args(r).size() != 2)
-                return std::nullopt;
-        }
-        return ev_.Evaluate(replaceAll(e, rules));
     }
     if (f == "ReplacePart" && (n == 2 || n == 3)) {
         // ReplacePart(e, pos -> x), ReplacePart(e, {pos -> x, ...}), ReplacePart(e, x, pos)
@@ -824,7 +839,10 @@ Result Builtins::possibleZeroQ(const LispPtr& u)
     case RubiZero::Unknown:
         break;
     }
-    // yacas's Simplify, when the numbers can't tell
+    // yacas's Simplify, when the numbers can't tell. Should it fail, u is
+    // not known to be zero; the message it left is dropped, since TrapError
+    // takes any message for an error of what it evaluates
+    const std::string messages = env_.iErrorOutput.str();
     try {
         LispPtr y, r;
         FromRubiForm(env_, y, u);
@@ -832,6 +850,9 @@ Result Builtins::possibleZeroQ(const LispPtr& u)
         env_.iEvaluator->Eval(env_, r, c);
         return boolean(!r->SubList() && r->String() && *r->String() == "0");
     } catch (const LispError&) {
+        env_.iErrorOutput.str("");
+        env_.iErrorOutput.clear();
+        env_.iErrorOutput << messages;
         return boolean(false);
     }
 }
@@ -974,7 +995,7 @@ std::optional<LispPtr> RubiBuiltin(LispEnvironment& aEnvironment, RubiEvaluator&
                               // #486
                               "Expand", "Distribute", "Coefficient", "CoefficientList", "Exponent", "PolynomialQ",
                               "Numerator", "Denominator", "Together", "PolynomialQuotient", "PolynomialRemainder",
-                              "PolynomialQuotientRemainder"})
+                              "PolynomialQuotientRemainder", "Apart", "Simplify", "FullSimplify"})
             m[s] = true;
         return m;
     }();

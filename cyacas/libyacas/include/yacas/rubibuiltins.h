@@ -13,7 +13,8 @@
 ///   yacas's Simplify(u) = 0.
 /// - Equal, Unequal, Greater, Less, GreaterEqual, LessEqual: exact numbers
 ///   exactly, numeric expressions (Sqrt(2), Pi) numerically; Equal(u, u)
-///   is True.
+///   is True. With several arguments, Equal and the comparisons hold for
+///   each argument and the next, Unequal for any two.
 /// - IntegerQ, NumberQ, NumericQ, EvenQ, OddQ, Head, N, Re, Im, Abs,
 ///   Conjugate (of numbers), First, Rest, Last, Most, Length, Part, FreeQ
 ///   (form an expression or a pattern; heads count), Quiet, Refine (the
