@@ -54,6 +54,9 @@ Rule("Macro",3,2048,True)
 
 /// shorthand function declarations
 RuleBase("Function",{oper});
+// the declaration is taken apart, not evaluated: evaluating it would replace
+// parameter names that happen to be variables with their values
+HoldArg("Function",oper);
 // function with variable number of arguments: Function() f(x,y, ...)
 Rule("Function",1,2047,
 	And(IsFunction(oper), GreaterThan(Length(oper), 1), Equals( MathNth(oper, Length(oper)), Atom("...") ))
@@ -82,6 +85,7 @@ Rule("Function",1,2048,
 
 
 RuleBase("Macro",{oper});
+HoldArg("Macro",oper);
 // macro with variable number of arguments: Macro() f(x,y, ...)
 Rule("Macro",1,2047,
 	And(IsFunction(oper), GreaterThan(Length(oper), 1), Equals( MathNth(oper, Length(oper)), Atom("...") ))
