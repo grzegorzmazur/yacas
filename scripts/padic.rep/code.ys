@@ -8,11 +8,16 @@
  or univariate polynomial arguments.
 */
 
-10 # PAdicExpand(_x,_y) <--
+// p is a placeholder for y; LocalSymbols keeps it apart from a user's
+// variable of the same name
+LocalSymbols(p)
 [
-  Local(coefs);
-  coefs:=PAdicExpandInternal(x,y);
-  Subst(p,y)Add(coefs*(p^(0 .. Length(coefs)-1)));
+  10 # PAdicExpand(_x,_y) <--
+  [
+    Local(coefs);
+    coefs:=PAdicExpandInternal(x,y);
+    Subst(p,y)Add(coefs*(p^(0 .. Length(coefs)-1)));
+  ];
 ];
  
 10 # PAdicExpandInternal(0,_y) <-- {};

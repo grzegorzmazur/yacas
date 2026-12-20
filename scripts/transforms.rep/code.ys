@@ -24,6 +24,11 @@
 // didn't match, return unevaled
 100 # LapTran(_var1,_var2, _expr )	<-- `Hold(LaplaceTransform(@var1,@var2,@expr));
 
+// LapTranDef and the declarations below share the symbols t, s, c and n;
+// LocalSymbols renames them, so that a variable of the same name doesn't get
+// into the rules when this file is loaded
+LocalSymbols(t, s, c, n)
+[
 LapTranDef(_in,_out) <--
 [
   Local(i,o);
@@ -61,3 +66,4 @@ LapTranDef( Ln(_t),			-(gamma+Ln(s))/s);
 LapTranDef( Ln(_t)^2,			Pi^2/(6*s)+(gamma+Ln(s))/s );
 LapTranDef( Erf(_t),			Exp(s^2/4)*Erfc(s/2)/s );
 LapTranDef( Erf(Sqrt(_t)),		1/(Sqrt(s+1)*s) );
+];

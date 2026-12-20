@@ -839,3 +839,37 @@ Verify([
     MaxEvalDepth(1000);
     Select({{v}, Not(v = True Or v = "err")}, r);
 ], {});
+
+// Ticket 458
+// library functions don't take the value of a user's variable that is named
+// like a symbol they use internally; the cases that happen when a library
+// file is loaded are in uservars.yts, which needs a fresh session
+Verify([
+    Local(before, after);
+    before := {Factor(w^3 - w), Apart(1/(w^2 - 1), w), PAdicExpand(1234, 10),
+               Solve(ArcTan(w^4) == Pi/4, w), FactorialSimplify((h-g+2)! / (h-g)!),
+               Taylor2(w, 0, 4) w/(Exp(w)-1), N(BesselJ(0, 0.5)), N(FresnelSin(0.5)),
+               N(PolyLog(2, 0.5))};
+    p := 7; q := 5; dummyvar := 7; var2 := 7; i := 7; e3 := 7; k := 7; c := 7;
+    after := {Factor(w^3 - w), Apart(1/(w^2 - 1), w), PAdicExpand(1234, 10),
+              Solve(ArcTan(w^4) == Pi/4, w), FactorialSimplify((h-g+2)! / (h-g)!),
+              Taylor2(w, 0, 4) w/(Exp(w)-1), N(BesselJ(0, 0.5)), N(FresnelSin(0.5)),
+              N(PolyLog(2, 0.5))};
+    Clear(p, q, dummyvar, var2, i, e3, k, c);
+    after = before;
+], True);
+Verify([
+    Local(f);
+    aaa := 7; n := 7;
+    f := OdeSolve(y'' + y == 0);
+    Clear(aaa, n);
+    Type(f);
+], "+");
+Verify([
+    Local(r);
+    arg := {1};
+    10 # Regress458F(_w) <-- w + 1;
+    r := Regress458F(3);
+    Clear(arg);
+    r;
+], 4);

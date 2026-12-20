@@ -140,7 +140,7 @@ ApproxInfSum((x/2)^(2*k+c[1])/(k! * Gamma(k+c[1]+1) ),0,x,{n} );
 // ApproxInfSum((-1)^k*(x/2)^(2*k+c[1])/(k! * Gamma(k+c[1]+1) ),1,x,{n} );
 
 Function("ApproxInfSum",{expr,start,x})[
-	ApproxInfSum(expr,start,x,{0});
+	`ApproxInfSum(@expr,start,x,{0});
 ];
 
 /// FIXME this has a roundoff problem when InNumericMode()=True
@@ -180,6 +180,10 @@ Function("ApproxInfSum",{expr,start,x,c})
 
   result;
 ];
+
+// the term is evaluated for each k, with k, x and c local, so it is held
+// (evaluating it at the call would use variables called k or c)
+HoldArg("ApproxInfSum",expr);
 
 /////////////////////////////////////////////////
 /// Error and complementary error functions
@@ -368,6 +372,10 @@ The function has real values for real $x >= -Exp(-1)$. (This point is a logarith
 ];
 */
 
+// k is the parameter of the term function; LocalSymbols keeps it apart from a
+// user's variable of the same name
+LocalSymbols(k)
+[
 20 # PolyLog(_n,_x)_(InNumericMode() And x > 0 And x < 1) <--
 [	// use Taylor series x^(k+1)/(k+1)^n, converges for -1<x<1
 	Local(prec, result, terms);
@@ -381,6 +389,7 @@ The function has real values for real $x >= -Exp(-1)$. (This point is a logarith
 	result := x*SumTaylorNum(x, {{k}, 1/(k+1)^n}, terms);
 	Builtin'Precision'Set(prec);
 	RoundTo(result, prec);
+];
 ];
 
 // This is really slow for x <= 3
