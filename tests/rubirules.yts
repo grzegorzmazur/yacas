@@ -87,3 +87,26 @@ Verify(RubiRuleCount(Int), 0);
 Verify(RubiRules'Of(Int(x^2, x)), "Int(Power(x,2),x)");
 Verify(TrapError(RubiDefineRules("RubiRule[1, \"bad\", x]"), "error"), "error");
 Verify(TrapError(RubiDefineRules("RubiRule[a, \"bad\", f[x], x]"), "error"), "error");
+
+Testing("RubiValue");
+Verify(RubiDefineRules("RubiValue[$RubiRules`Flag, False] RubiRule[1, \"k\", k[], If[$RubiRules`Flag, 1, 2]]"), 1);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("$RubiRules`Flag"))), "False");
+Verify(RubiRules'Of(k()), "2");
+Verify(RubiDefineRules("RubiValue[$RubiRules`Flag, Plus[1, 1]]"), 0);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("$RubiRules`Flag"))), "2");
+Verify(RubiClearRules(k), True);
+Verify(TrapError(RubiDefineRules("RubiValue[f[x], 1]"), "error"), "error");
+
+// Rubi's rules as utils/rubi/rubi_convert.py writes them (issue #425)
+Testing("Rubi's rule files");
+Load("rubi.rep/rules.ys");
+Verify(Length(Rubi'RuleFiles), 200);
+Verify(Rubi'RuleFiles[1], {"rubi.rep/rules/values.m", {}});
+RubiRules'Count := 0;
+ForEach(RubiRules'File, Rubi'RuleFiles) RubiRules'Count := RubiRules'Count + RubiLoadRules(RubiRules'File[1]);
+// the Int rules and IntLinearQ, IntBinomialQ (three) and IntQuadraticQ
+Verify(RubiRules'Count, 7396);
+Verify(RubiRuleCount(Int), 7391);
+Verify({RubiRuleCount(IntLinearQ), RubiRuleCount(IntBinomialQ), RubiRuleCount(IntQuadraticQ)}, {1, 3, 1});
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("$UseGamma"))), "False");
+Verify(RubiClearRules(Int), True);

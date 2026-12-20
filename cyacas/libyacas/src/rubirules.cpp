@@ -224,8 +224,16 @@ Store& storeOf(LispEnvironment& env)
     return stores[&env];
 }
 
+// the values RubiValue records give symbols
+std::map<const LispString*, LispPtr>& valuesOf(LispEnvironment& env)
+{
+    static std::map<const LispEnvironment*, std::map<const LispString*, LispPtr>> values;
+    return values[&env];
+}
+
 struct Names {
-    const LispString *Optional, *Pattern, *Condition, *Blank, *Plus, *Times, *Power, *Rational, *Complex, *RubiRule;
+    const LispString *Optional, *Pattern, *Condition, *Blank, *Plus, *Times, *Power, *Rational, *Complex, *RubiRule,
+        *RubiValue;
 
     explicit Names(LispEnvironment& env)
     {
@@ -240,6 +248,7 @@ struct Names {
         Rational = name("Rational");
         Complex = name("Complex");
         RubiRule = name("RubiRule");
+        RubiValue = name("RubiValue");
     }
 };
 
@@ -329,8 +338,12 @@ std::size_t RubiDefineRules(LispEnvironment& aEnvironment, const std::string& aT
     while (!reader.atEnd()) {
         const LispPtr record = reader.read();
         const Args as = arguments(record);
+        if (headName(record) == n.RubiValue && as.size() == 2 && !as[0]->SubList()) {
+            RubiCanonical(aEnvironment, valuesOf(aEnvironment)[as[0]->String()], as[1]);
+            continue;
+        }
         if (headName(record) != n.RubiRule || as.size() != 4)
-            throw LispErrGeneric("RubiDefineRules: expected RubiRule[order, name, lhs, rhs]");
+            throw LispErrGeneric("RubiDefineRules: expected RubiRule[order, name, lhs, rhs] or RubiValue[symbol, value]");
         const BigNumber* order = as[0]->Number(aEnvironment.Precision());
         if (as[0]->SubList() || !order || !order->IsInt())
             throw LispErrGeneric("RubiDefineRules: the order is not an integer");
@@ -358,6 +371,13 @@ std::size_t RubiDefineRules(LispEnvironment& aEnvironment, const std::string& aT
         set.rules = merged;
     }
     return count;
+}
+
+const LispPtr* RubiValueOf(LispEnvironment& aEnvironment, const LispString* aSymbol)
+{
+    const auto& values = valuesOf(aEnvironment);
+    const auto it = values.find(aSymbol);
+    return it == values.end() ? nullptr : &it->second;
 }
 
 bool RubiHasRules(LispEnvironment& aEnvironment, const LispString* f)

@@ -41,7 +41,8 @@
 ///   (#436-#442) plug in. Without a Rubi'f, or when it returns unevaluated,
 ///   f(...) stays as it is. Before that, when f has rules of the engine's
 ///   own (yacas/rubirules.h), the first that applies gives the result;
-/// - symbols are themselves; Module's locals have their values.
+/// - symbols are themselves; Module's locals have their values, and so do
+///   symbols that RubiValue records (yacas/rubirules.h) gave one.
 /// Nesting deeper than yacas's MaxEvalDepth raises an error.
 
 #include "rubimatch.h"
