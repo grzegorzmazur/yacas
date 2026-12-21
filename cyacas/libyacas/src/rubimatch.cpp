@@ -71,6 +71,9 @@ RubiMatcher::RubiMatcher(LispEnvironment& env, Test test) :
     Times_(env.HashTable().LookUp("Times")),
     Blank_(env.HashTable().LookUp("Blank")),
     Optional_(env.HashTable().LookUp("Optional")),
+    BlankSequence_(env.HashTable().LookUp("BlankSequence")),
+    BlankNullSequence_(env.HashTable().LookUp("BlankNullSequence")),
+    Sequence_(env.HashTable().LookUp("Sequence")),
     Power_(env.HashTable().LookUp("Power")),
     Condition_(env.HashTable().LookUp("Condition")),
     Rational_(env.HashTable().LookUp("Rational")),
@@ -162,6 +165,16 @@ bool RubiMatcher::match(const LispPtr& p, const LispPtr& e, const Next& k)
             return k();
         if (as.size() == 1)
             return hasHead(e, as[0]) && k();
+    } else if (h == BlankSequence_ || h == BlankNullSequence_) {
+        // against Sequence(...) of the arguments it takes (see matchArguments)
+        const Args as = arguments(p);
+        if (as.size() > 1 || headName(e) != Sequence_)
+            return false;
+        if (as.size() == 1)
+            for (const LispPtr& x : arguments(e))
+                if (!hasHead(x, as[0]))
+                    return false;
+        return k();
     } else if (isOptional(p)) {
         return match(arguments(p)[0], e, k);
     } else if (h == Condition_) {
@@ -229,12 +242,35 @@ bool RubiMatcher::matchArguments(const LispPtr& p, const LispPtr& e, const Next&
         return false;
     const Args ps = elements(p);
     const Args es = elements(e);
-    if (ps.size() != es.size())
-        return false;
     // a number only matches a call with its own head, Rational or Complex
     if (isAtomicNumber(e) && (ps[0]->SubList() || ps[0]->String() != es[0]->String()))
         return false;
-    return matchSequence(ps, es, 0, k);
+    // a last argument x__ or x___ takes the arguments left, as Sequence(...)
+    if (const std::size_t least = sequenceMinimum(ps.back()); least != std::size_t(-1)) {
+        const std::size_t fixed = ps.size() - 1;
+        if (es.size() < fixed + least)
+            return false;
+        const Args front(ps.begin(), ps.end() - 1);
+        const Args first(es.begin(), es.begin() + static_cast<std::ptrdiff_t>(fixed));
+        const Args rest(es.begin() + static_cast<std::ptrdiff_t>(fixed), es.end());
+        const LispPtr seq = call(Sequence_, rest);
+        return matchSequence(front, first, 0, [&] { return match(ps.back(), seq, k); });
+    }
+    if (ps.size() == es.size())
+        return matchSequence(ps, es, 0, k);
+    // trailing optional arguments with defaults may be left out: f(x_, y_:0)
+    if (ps.size() < es.size())
+        return false;
+    for (std::size_t i = es.size(); i < ps.size(); ++i)
+        if (!isOptional(ps[i]) || arguments(ps[i]).size() != 2)
+            return false;
+    const Args present(ps.begin(), ps.begin() + static_cast<std::ptrdiff_t>(es.size()));
+    std::function<bool(std::size_t)> defaults = [&](std::size_t i) -> bool {
+        if (i == ps.size())
+            return k();
+        return matchDefault(ps[i], ps[i], [&] { return defaults(i + 1); });
+    };
+    return matchSequence(present, es, 0, [&] { return defaults(es.size()); });
 }
 
 bool RubiMatcher::matchSequence(const Args& ps, const Args& es, std::size_t i, const Next& k)
@@ -252,6 +288,21 @@ bool RubiMatcher::isOptional(const LispPtr& p) const
         return false;
     const std::size_t n = arguments(p).size();
     return n == 1 || n == 2;
+}
+
+// 1 for x__ (BlankSequence), 0 for x___ (BlankNullSequence), named or
+// not; -1 for any other pattern
+std::size_t RubiMatcher::sequenceMinimum(const LispPtr& p) const
+{
+    LispPtr q = p;
+    if (headName(q) == Pattern_ && arguments(q).size() == 2)
+        q = arguments(q)[1];
+    const LispString* h = headName(q);
+    if (h == BlankSequence_)
+        return 1;
+    if (h == BlankNullSequence_)
+        return 0;
+    return std::size_t(-1);
 }
 
 // Optional(q) or Optional(q, d) left out: q matches its default, d or the
@@ -313,7 +364,9 @@ bool RubiMatcher::canTakeSeveral(const LispString* h, const LispPtr& p) const
 // x_ + y_ against a + b + c this gives Mathematica's order (see the
 // ReplaceList documentation): {a, b+c}, {b, a+c}, {c, a+b}, {a+b, c},
 // {a+c, b}, {b+c, a}. An optional pattern argument takes no share, and its
-// default (0 in Plus, 1 in Times), after every share it could take.
+// default (0 in Plus, 1 in Times), after every share it could take. Shares
+// too small for the pattern arguments after them to take the rest are not
+// tried.
 bool RubiMatcher::matchOrderless(const LispString* h, const Args& ps, const Args& es, const Next& k)
 {
     if (required(ps, 0) > es.size())
@@ -359,6 +412,15 @@ bool RubiMatcher::share(const LispString* h, const Args& ps, std::size_t i, cons
         largest = left.size() == 1 || several ? left.size() : 0;
     } else {
         largest = several ? left.size() - needed : std::min<std::size_t>(1, left.size() - needed);
+        // when the pattern arguments after this one take one argument each
+        // at most, this one must leave no more than there are of them: the
+        // other shares can't match, and there are exponentially many
+        if (several && std::none_of(ps.begin() + static_cast<std::ptrdiff_t>(i + 1), ps.end(),
+                                    [&](const LispPtr& q) { return canTakeSeveral(h, q); })) {
+            const std::size_t after = ps.size() - i - 1;
+            if (left.size() > after)
+                smallest = std::max<std::size_t>(smallest, left.size() - after);
+        }
     }
 
     std::vector<std::size_t> pick;

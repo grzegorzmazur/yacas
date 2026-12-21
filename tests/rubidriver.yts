@@ -1,5 +1,6 @@
 // The Rubi integrator's driver, RubiIntegrate and RubiSteps (issue #435),
-// on the rules of section 1.1.1 (linear binomials) and the sum rule of 1.4.1
+// on the rules of section 1.1.1 (linear binomials), the sum rule of 1.4.1 and
+// Rubi's utility functions
 
 // text of an expression, without the space Write may put in front
 Function("RubiDriver'Show", {e})
@@ -19,14 +20,6 @@ ForEach(file, Rubi'RuleFiles)
      RubiDeclareRules(file[1], Int, file[2]));
 
 Use("rubi.rep/utilities.ys");
-
-// stand-ins for the utility functions these integrals need, until Rubi's
-// own are there (#437-#442); they take and give engine form
-Function("Rubi'Simp", {u, x}) u;
-Function("Rubi'Star", {u, v}) RubiEvaluate(UnList({Times, u, v}));
-Function("Rubi'Identity", {u}) u;
-Function("Rubi'RemoveContent", {u, x}) u;
-Function("Rubi'IntSum", {u, x}) UnList(Concat({Plus}, MapSingle({{t}, UnList({Int, t, x})}, Tail(Listify(u)))));
 
 Testing("RubiIntegrate");
 Verify(RubiDriver'Show(RubiIntegrate(x) x^2), "x^3/3");
@@ -59,20 +52,22 @@ Verify(RubiDriver'Show(RubiIntegrate(x) x + RubiDriver'C(x)), "Integrate(x)x+Rub
 
 Testing("RubiSteps");
 Verify(RubiDriver'Show(RubiSteps(x) 3/x), "{{\"1.1.1.1 (a+b x)^m:109\",3/x}}");
+// Rubi's IntSum integrates monomials without a step
 Verify(RubiDriver'Show(RubiSteps(x) 1 + 2*x + 3*x^2),
-       "{{\"1.4.1 Algebraic function simplification:78\",1+2*x+3*x^2},{\"1.1.1.1 (a+b x)^m:201\",1},{\"1.1.1.1 (a+b x)^m:115\",2*x},{\"1.1.1.1 (a+b x)^m:115\",3*x^2}}");
+       "{{\"1.4.1 Algebraic function simplification:78\",1+2*x+3*x^2}}");
 Verify(RubiDriver'Show(RubiSteps(x) 1/((a + b*x)*(c + d*x))),
        "{{\"1.1.1.2 (a+b x)^m (c+d x)^n:108\",1/(a+b*x)/(c+d*x)},{\"1.1.1.1 (a+b x)^m:153\",1/(a+b*x)},{\"1.1.1.1 (a+b x)^m:153\",1/(c+d*x)}}");
 // the steps of a failed integration, as far as it went
 Verify(RubiSteps(x) Sin(x), {});
 Verify(RubiDriver'Show(RubiSteps(x) x^2 + Sin(x)),
-       "{{\"1.4.1 Algebraic function simplification:78\",x^2+Sin(x)},{\"1.1.1.1 (a+b x)^m:115\",x^2}}");
+       "{{\"1.4.1 Algebraic function simplification:78\",x^2+Sin(x)}}");
 Verify(RubiSteps(2) x, {});
 
 Testing("RubiIntegrate step limit");
-Rubi'StepLimit := 3;
-Verify(RubiDriver'Show(RubiIntegrate(x) 1 + 2*x + 3*x^2), "Integrate(x)2*x+3*x^2+1");
-Verify(Length(RubiSteps(x) 1 + 2*x + 3*x^2), 3);
+Rubi'StepLimit := 2;
+// three steps
+Verify(RubiDriver'Show(RubiIntegrate(x) 1/((a + b*x)*(c + d*x))), "Integrate(x)1/((a+b*x)*(c+d*x))");
+Verify(Length(RubiSteps(x) 1/((a + b*x)*(c + d*x))), 2);
 // one step: (a+b*x)^m with m = 1
 Verify(RubiDriver'Show(RubiIntegrate(x) 1 + 2*x), "(2*x+1)^2/4");
 Rubi'StepLimit := 0;

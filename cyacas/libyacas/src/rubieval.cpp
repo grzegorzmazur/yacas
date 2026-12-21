@@ -109,6 +109,8 @@ RubiEvaluator::RubiEvaluator(LispEnvironment& env) : env_(env)
     RuleDelayed_ = name("RuleDelayed");
     TimeConstrained_ = name("TimeConstrained");
     Print_ = name("Print");
+    Sequence_ = name("Sequence");
+    ReapList_ = name("ReapList");
 }
 
 LispPtr RubiEvaluator::Fresh(const std::string& name)
@@ -304,16 +306,37 @@ LispPtr RubiEvaluator::Evaluate(const LispPtr& e)
 
     const Args as = arguments(e);
     const LispString* h = (*sub)->String();
-    if (!h) {
+    // the arguments evaluated, Sequence(...) spliced in; the first held
+    auto evaluated = [&](bool holdFirst) {
         Args xs;
-        for (const LispPtr& a : as)
-            xs.push_back(Evaluate(a));
+        for (std::size_t i = 0; i < as.size(); ++i) {
+            if (holdFirst && i == 0) {
+                xs.push_back(as[0]);
+                continue;
+            }
+            const LispPtr v = Evaluate(as[i]);
+            if (headName(v) == Sequence_) {
+                const Args vs = arguments(v);
+                xs.insert(xs.end(), vs.begin(), vs.end());
+            } else {
+                xs.push_back(v);
+            }
+        }
+        return xs;
+    };
+
+    if (!h) {
+        const Args xs = evaluated(false);
         if (headName(*sub) == Function_)
             return function(*sub, xs);
         return Call(Evaluate(*sub), xs);
     }
 
-    // held arguments
+    // held arguments. Condition is HoldAll in Mathematica, yet its pattern
+    // is evaluated afterwards: MatchQ(u, a_.*v_^Expon(u, x) /; test) has the
+    // exponent's value in the pattern
+    if (h == Condition_ && as.size() == 2)
+        return call(h, {Evaluate(as[0]), as[1]});
     if (h == Condition_ || h == Hold_ || h == Function_ || h == HoldForm_ || h == Defer_ || h == Unevaluated_)
         return e;
     if (auto r = construct(h, as, e))
@@ -348,10 +371,7 @@ LispPtr RubiEvaluator::Evaluate(const LispPtr& e)
         return v;
     }
 
-    Args xs;
-    for (const LispPtr& a : as)
-        xs.push_back(Evaluate(a));
-    return apply(h, xs);
+    return apply(h, evaluated(h == ReapList_));
 }
 
 LispPtr RubiEvaluator::Call(const LispPtr& f, const Args& xs)
@@ -366,6 +386,13 @@ LispPtr RubiEvaluator::Call(const LispPtr& f, const Args& xs)
 // h(xs), the arguments evaluated
 LispPtr RubiEvaluator::apply(const LispString* h, const Args& xs)
 {
+    // a symbol whose value is a function: f = Function(...); f(x)
+    {
+        const auto it = values_.find(h);
+        const LispPtr* v = it != values_.end() ? &it->second : RubiValueOf(env_, h);
+        if (v && ((*v)->SubList() || (*v)->String() != h))
+            return Call(*v, xs);
+    }
     if (h == Sow_ && !xs.empty()) {
         if (!sown_.empty())
             sown_.back().push_back(xs[0]);
@@ -378,10 +405,46 @@ LispPtr RubiEvaluator::apply(const LispString* h, const Args& xs)
     }
     if (h == TrueQ_ && xs.size() == 1)
         return boolean(isTrue(xs[0]));
-    if ((h == SameQ_ || h == UnsameQ_) && xs.size() == 2)
-        return boolean(RubiSame(xs[0], xs[1]) == (h == SameQ_));
+    // SameQ(e1, e2, ...): all the same; UnsameQ(e1, e2, ...): no two the same
+    if (h == SameQ_) {
+        for (std::size_t i = 1; i < xs.size(); ++i)
+            if (!RubiSame(xs[0], xs[i]))
+                return boolean(false);
+        return boolean(true);
+    }
+    if (h == UnsameQ_) {
+        for (std::size_t i = 0; i < xs.size(); ++i)
+            for (std::size_t j = i + 1; j < xs.size(); ++j)
+                if (RubiSame(xs[i], xs[j]))
+                    return boolean(false);
+        return boolean(true);
+    }
     if (h == MatchQ_ && xs.size() == 2)
         return boolean(Match(xs[1], xs[0], [&](const Bindings&) { return true; }));
+    if (h == Plus_ || h == Times_ || h == Power_) {
+        // arithmetic threads over lists, as Mathematica's Listable
+        // functions do: Times({1, 2}, {a, b}) is {a, 2*b}
+        std::size_t n = 0;
+        bool lists = false;
+        for (const LispPtr& x : xs)
+            if (headName(x) == List_) {
+                const std::size_t m = arguments(x).size();
+                if (lists && m != n)
+                    return call(h, xs);
+                lists = true;
+                n = m;
+            }
+        if (lists) {
+            Args ys;
+            for (std::size_t i = 0; i < n; ++i) {
+                Args zs;
+                for (const LispPtr& x : xs)
+                    zs.push_back(headName(x) == List_ ? arguments(x)[i] : x);
+                ys.push_back(apply(h, zs));
+            }
+            return call(List_, ys);
+        }
+    }
     if (h == Plus_ || h == Times_ || h == Power_ || h == Rational_ || h == Complex_) {
         LispPtr r;
         RubiCanonical(env_, r, call(h, xs));

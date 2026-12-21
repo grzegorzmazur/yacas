@@ -215,3 +215,27 @@ Verify(RubiMatch'ListOf(Pattern(x, Blank())^Optional(Pattern(m, Blank())), y^3),
        "{{{x,y},{m,3}},{{x,Power(y,3)},{m,1}}}");
 Verify(RubiMatch'ListOf(Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank())), y),
        "{{{a,y},{b,0}},{{a,0},{b,y}}}");
+
+// trailing arguments with defaults may be left out: f(x_, y_:False) (#437)
+Testing("RubiMatch optional arguments with defaults");
+Verify(RubiMatch'Of(f(Pattern(x, Blank()), Optional(Pattern(y, Blank()), False)), f(a)), "{{x,a},{y,False}}");
+Verify(RubiMatch'Of(f(Pattern(x, Blank()), Optional(Pattern(y, Blank()), False)), f(a, b)), "{{x,a},{y,b}}");
+Verify(RubiMatch'Of(f(Pattern(x, Blank()), Optional(Pattern(y, Blank()), 0), Optional(Pattern(z, Blank()), 1)), f(a)), "{{x,a},{y,0},{z,1}}");
+Verify(RubiMatch'Of(f(Pattern(x, Blank()), Optional(Pattern(y, Blank()))), f(a)), "False");
+Verify(RubiMatch'Of(f(Pattern(x, Blank()), Pattern(y, Blank())), f(a)), "False");
+
+// a last argument x__ or x___ takes the arguments left (#437)
+Testing("RubiMatch sequence patterns");
+Verify(RubiMatch'Of(f(Pattern(x, Blank()), Pattern(y, BlankSequence())), f(a, b, c)), "{{x,a},{y,Sequence(b,c)}}");
+Verify(RubiMatch'Of(f(Pattern(y, BlankSequence())), f(a)), "{{y,Sequence(a)}}");
+Verify(RubiMatch'Of(f(Pattern(x, Blank()), Pattern(y, BlankSequence())), f(a)), "False");
+Verify(RubiMatch'Of(f(Pattern(x, Blank()), Pattern(y, BlankNullSequence())), f(a)), "{{x,a},{y,Sequence()}}");
+Verify(RubiMatch'Of(f(Pattern(y, BlankSequence(Integer))), f(1, 2)), "{{y,Sequence(1,2)}}");
+Verify(RubiMatch'Of(f(Pattern(y, BlankSequence(Integer))), f(1, a)), "False");
+
+// e_ / u_ against a product of many factors: e_ takes all but one, without
+// trying the 2^20 smaller shares first (#437)
+Testing("RubiMatch shares too small are not tried");
+Verify(RubiMatch'Of(Pattern(e, Blank())*Power(Pattern(u, Blank()), -1),
+                    a1*a2*a3*a4*a5*a6*a7*a8*a9*a10*a11*a12*a13*a14*a15*a16*a17*a18*a19*a20/(1 + x)),
+       "{{e,Times(a1,a10,a11,a12,a13,a14,a15,a16,a17,a18,a19,a2,a20,a3,a4,a5,a6,a7,a8,a9)},{u,Plus(1,x)}}");

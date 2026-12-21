@@ -35,6 +35,12 @@
 ///   matches x, 3*x and (2 + x)^5. Rubi's rules use x_. in just these three
 ///   places (40,702 times) and no explicit defaults; elsewhere an Optional
 ///   is only matched as present.
+/// - The last argument of a call (not of Plus or Times) may be a sequence
+///   pattern: BlankSequence() (Mathematica's __) or BlankNullSequence()
+///   (___), with a head or not, named or not. It takes the arguments left,
+///   one or more (none or more), as Sequence(...); the evaluator splices a
+///   Sequence into the arguments of a call. Rubi's utility functions use
+///   seq__ once, in AbsurdNumberGCD[seq__].
 /// - Condition(p, test) matches what p matches when the test, given the
 ///   bindings so far, holds; the matcher asks the Test it was made with
 ///   (yacas/rubieval.h supplies one). Without a Test it never matches.
@@ -108,6 +114,7 @@ private:
                std::vector<bool>& used, const Next& k);
     bool canTakeSeveral(const LispString* h, const LispPtr& p) const;
     bool isOptional(const LispPtr& p) const;
+    std::size_t sequenceMinimum(const LispPtr& p) const;
     std::size_t required(const std::vector<LispPtr>& ps, std::size_t i) const;
     bool mayMatchOtherHeads(const LispPtr& p) const;
     LispPtr call(const LispString* h, const std::vector<LispPtr>& as);
@@ -124,6 +131,9 @@ private:
     const LispString* Times_;
     const LispString* Blank_;
     const LispString* Optional_;
+    const LispString* BlankSequence_;
+    const LispString* BlankNullSequence_;
+    const LispString* Sequence_;
     const LispString* Power_;
     const LispString* Condition_;
     const LispString* Rational_;

@@ -28,12 +28,13 @@
 ///
 /// Evaluation goes from the leaves up:
 /// - Plus, Times, Power, Rational and Complex are made canonical
-///   (yacas/rubicanonical.h);
+///   (yacas/rubicanonical.h); Plus, Times and Power thread over lists;
 /// - built in: And and Or (left to right, stopping at the first False or
 ///   True), Not, If, TrueQ, SameQ, UnsameQ, List, CompoundExpression, Set
 ///   (of a symbol, for Module's locals), With, Module, Block, and MatchQ
-///   (with conditions in the pattern). Condition, and the name in
-///   Pattern(name, p), are held;
+///   (with conditions in the pattern). The test of Condition(p, test), and
+///   the name in Pattern(name, p), are held (p is evaluated, as in
+///   Mathematica, where Condition evaluates its first argument after all);
 /// - any other call f(...), its arguments evaluated, is tried in turn by:
 ///   Mathematica's built-in functions (yacas/rubibuiltins.h); the engine's
 ///   rules for f (yacas/rubirules.h), the first that applies; the yacas
@@ -44,7 +45,8 @@
 ///   functions are rules (rubi.rep/rules/utilities.m), built-ins or yacas
 ///   functions (rubi.rep/utilities.ys);
 /// - symbols are themselves; Module's locals have their values, and so do
-///   symbols that RubiValue records (yacas/rubirules.h) gave one.
+///   symbols that RubiValue records (yacas/rubirules.h) gave one. A call
+///   f(...) of such a symbol is a call of its value.
 ///
 /// Mathematica's language constructs (issue #484), with its holding:
 /// - Function(body) with Slot(n) (#n), Function(x, body), Function({x, ...},
@@ -55,7 +57,11 @@
 ///   the right-hand side of a rule (the rule gives v), Scan, Do and While;
 /// - Do(body, {i, a, b}) and the like, While(test, body), Switch(e, form,
 ///   value, ...) (forms are patterns), Sum and Product (integer bounds),
-///   Reap and Sow, AppendTo(s, e) of a local s;
+///   Reap and Sow, AppendTo(s, e) of a local s; ReapList (a Rubi utility)
+///   holds its argument, as Rubi declares;
+/// - Sequence(...) in the evaluated arguments of a call is spliced into
+///   them, so a sequence pattern x__ (yacas/rubimatch.h) put into f(x) gives
+///   f with those arguments;
 /// - Hold, HoldForm, Defer, Unevaluated hold their argument; RuleDelayed its
 ///   right-hand side; TimeConstrained(e, ...) is e (no limit); Print does
 ///   nothing.
@@ -132,7 +138,7 @@ private:
     const LispString *Condition_, *Pattern_, *Hold_, *True_, *False_, *Null_;
     const LispString *Function_, *Slot_, *Catch_, *Throw_, *Return_, *Do_, *While_, *Switch_, *Sum_, *Product_;
     const LispString *Reap_, *Sow_, *AppendTo_, *HoldForm_, *Defer_, *Unevaluated_, *RuleDelayed_;
-    const LispString *TimeConstrained_, *Print_;
+    const LispString *TimeConstrained_, *Print_, *Sequence_, *ReapList_;
 };
 
 #endif

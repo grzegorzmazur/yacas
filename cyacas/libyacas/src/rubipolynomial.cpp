@@ -12,7 +12,9 @@
 #include "yacas/rubimatch.h"
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <utility>
 
@@ -177,6 +179,24 @@ private:
     std::pair<LispPtr, LispPtr> fraction(const LispPtr& u);
     std::pair<LispPtr, LispPtr> together(const LispPtr& e);
     Result division(const LispPtr& u, const LispPtr& v, const LispPtr& x);
+    Result apart(const LispPtr& u, const LispPtr& x);
+    std::optional<LispPtr> variable(const LispPtr& u);
+    LispPtr replace(const LispPtr& e, const LispPtr& x, const LispPtr& v) const
+    {
+        if (RubiSame(e, x))
+            return v;
+        if (!e->SubList())
+            return e;
+        Args ys;
+        for (const LispPtr& y : elements(e))
+            ys.push_back(replace(y, x, v));
+        return list(ys);
+    }
+    LispPtr fractionOf(const LispPtr& u)
+    {
+        auto [n, d] = together(u);
+        return isOne(d) ? n : eval("Times", {n, make("Power", {d, atom("-1")})});
+    }
 
     LispEnvironment& env_;
     RubiEvaluator& ev_;
@@ -488,6 +508,188 @@ Result Polynomials::division(const LispPtr& u, const LispPtr& v, const LispPtr& 
     return make("List", {poly(q, static_cast<long>(q.size())), poly(*r, dv)});
 }
 
+// ------------------------------------------------------------- partial fractions
+
+// the variable Apart(u) decomposes in: the one symbol every factor of the
+// denominator that is not a number has
+std::optional<LispPtr> Polynomials::variable(const LispPtr& u)
+{
+    const LispPtr d = together(u).second;
+    std::optional<std::vector<std::string>> common;
+    for (const LispPtr& f : factors(d)) {
+        if (isInteger(f))
+            continue;
+        std::vector<std::string> names;
+        std::function<void(const LispPtr&)> scan = [&](const LispPtr& e) {
+            if (!e->SubList()) {
+                if (e->String() && !e->Number(env_.Precision()) && (*e->String())[0] != '"')
+                    names.push_back(*e->String());
+                return;
+            }
+            for (const LispPtr& y : args(e))
+                scan(y);
+        };
+        scan(f);
+        std::sort(names.begin(), names.end());
+        names.erase(std::unique(names.begin(), names.end()), names.end());
+        if (!common)
+            common = names;
+        else {
+            std::vector<std::string> both;
+            std::set_intersection(common->begin(), common->end(), names.begin(), names.end(), std::back_inserter(both));
+            common = both;
+        }
+    }
+    if (!common || common->size() != 1)
+        return std::nullopt;
+    return atom(common->front());
+}
+
+// partial fractions in x of a rational function whose denominator is a
+// product of powers of linear factors in x; anything else as it is.
+//
+// The part of linear factor L = c0 + c1 x to the power k comes from the
+// Taylor coefficients of u L^k at the root of L. Linear factors elsewhere,
+// above or below, give theirs by the binomial series of (alpha + c t)^p,
+// alpha the factor at the root: kept as one factor, such as (b c - a d)/b,
+// it makes coefficients like Mathematica's.
+Result Polynomials::apart(const LispPtr& u, const LispPtr& x)
+{
+    auto [num, den] = together(u);
+    if (!occurs(den, x) || !polynomialQ(num, form(x)))
+        return u;
+    // linear factors with their exponents, the rest of the numerator, and
+    // the constants
+    struct Linear {
+        LispPtr base;
+        long power;
+        LispPtr c0, c1;
+    };
+    std::vector<Linear> linears;
+    Args constants, others;
+    auto linear = [&](const LispPtr& f, long sign) -> bool {
+        LispPtr b = f;
+        long k = 1;
+        if (is(f, "Power") && args(f).size() == 2) {
+            auto m = smallInteger(args(f)[1]);
+            if (!m || *m < 1)
+                return false;
+            b = args(f)[0];
+            k = *m;
+        }
+        auto cs = collect(b, x);
+        if (!cs)
+            return false;
+        for (const auto& [e, c] : *cs)
+            if (!isZero(e) && !isOne(e))
+                return false;
+        linears.push_back({b, sign * k, *coefficient(b, x, atom("0")), *coefficient(b, x, atom("1"))});
+        return true;
+    };
+    for (const LispPtr& f : factors(num)) {
+        if (!occurs(f, x))
+            constants.push_back(f);
+        else if (!linear(f, 1))
+            others.push_back(f);
+    }
+    for (const LispPtr& f : factors(den)) {
+        if (!occurs(f, x))
+            constants.push_back(make("Power", {f, atom("-1")}));
+        else if (!linear(f, -1))
+            return u;
+    }
+    const LispPtr scale = constants.empty() ? atom("1") : eval("Times", constants);
+    const LispPtr other = others.empty() ? atom("1") : eval("Times", others);
+    Args terms;
+
+    // the polynomial part, when the numerator's degree is at least the
+    // denominator's
+    long up = 0, down = 0;
+    for (const Linear& l : linears)
+        (l.power > 0 ? up : down) += std::abs(l.power);
+    auto otherDegree = smallInteger(*exponent(other, x, nullptr));
+    if (!otherDegree)
+        return u;
+    if (up + *otherDegree >= down) {
+        Args ns{other}, ds;
+        for (const Linear& l : linears)
+            (l.power > 0 ? ns : ds).push_back(make("Power", {l.base, atom(std::to_string(std::abs(l.power)))}));
+        auto qr = division(expand(eval("Times", ns), nullptr), expand(eval("Times", ds), nullptr), x);
+        if (!qr)
+            return u;
+        terms.push_back(eval("Times", {scale, args(*qr)[0]}));
+    }
+
+    auto binomial = [](long p, long m) {
+        // C(p, m) for any integer p
+        long double r = 1;
+        for (long i = 1; i <= m; ++i)
+            r = r * static_cast<long double>(p - i + 1) / static_cast<long double>(i);
+        return static_cast<long long>(std::llround(r));
+    };
+    auto integer = [&](long long v) { return atom(std::to_string(v)); };
+    auto product = [&](const Args& a, const Args& b, long order) {
+        Args c;
+        for (long m = 0; m < order; ++m) {
+            Args sum;
+            for (long l = 0; l <= m; ++l)
+                sum.push_back(make("Times", {a[static_cast<std::size_t>(l)], b[static_cast<std::size_t>(m - l)]}));
+            c.push_back(eval("Plus", sum));
+        }
+        return c;
+    };
+    for (std::size_t i = 0; i < linears.size(); ++i) {
+        const Linear& L = linears[i];
+        if (L.power > 0)
+            continue;
+        const long k = -L.power;
+        const LispPtr root = fractionOf(eval("Times", {atom("-1"), L.c0, make("Power", {L.c1, atom("-1")})}));
+        // Taylor coefficients at the root, x = root + t, to order k - 1, of
+        // the other factors: polynomial ones by their coefficients
+        Args h(static_cast<std::size_t>(k), atom("0"));
+        h[0] = atom("1");
+        if (!isOne(other)) {
+            auto cs = collect(other, x);
+            if (!cs)
+                return u;
+            Args s;
+            for (long j = 0; j < k; ++j) {
+                Args sum;
+                for (const auto& [e, c] : *cs) {
+                    auto m = smallInteger(e);
+                    if (!m || *m < 0)
+                        return u;
+                    if (*m == j)
+                        sum.push_back(c);
+                    else if (*m > j)
+                        sum.push_back(make("Times", {integer(binomial(*m, j)), c, make("Power", {root, integer(*m - j)})}));
+                }
+                s.push_back(sum.empty() ? atom("0") : fractionOf(eval("Plus", sum)));
+            }
+            h = s;
+        }
+        // linear ones by the binomial series
+        for (std::size_t j = 0; j < linears.size(); ++j) {
+            if (j == i)
+                continue;
+            const Linear& M = linears[j];
+            const LispPtr alpha = fractionOf(ev_.Evaluate(replace(M.base, x, root)));
+            if (isZero(alpha))
+                return u;
+            Args s;
+            for (long m = 0; m < k; ++m)
+                s.push_back(eval("Times", {integer(binomial(M.power, m)), make("Power", {M.c1, integer(m)}),
+                                           make("Power", {alpha, integer(M.power - m)})}));
+            h = product(h, s, k);
+        }
+        // h_j t^j/(c1^k t^k) with t = L/c1: h_j c1^-j / L^(k-j)
+        for (long j = 0; j < k; ++j)
+            terms.push_back(eval("Times", {scale, h[static_cast<std::size_t>(j)], make("Power", {L.c1, integer(-j)}),
+                                           make("Power", {L.base, integer(j - k)})}));
+    }
+    return eval("Plus", terms);
+}
+
 // ------------------------------------------------------------------ calls
 
 Result Polynomials::call(const std::string& f, const Args& xs)
@@ -542,6 +744,34 @@ Result Polynomials::call(const std::string& f, const Args& xs)
     if (f == "Together" && n == 1) {
         auto [num, den] = together(xs[0]);
         return isOne(den) ? num : eval("Times", {num, make("Power", {den, atom("-1")})});
+    }
+    if ((f == "Simplify" || f == "FullSimplify") && n >= 1) {
+        // the smallest of u, Expand(u) and Together(u) by leaf count; a
+        // start on Mathematica's Simplify (#441)
+        std::function<long(const LispPtr&)> leaves = [&](const LispPtr& e) -> long {
+            if (!e->SubList())
+                return 1;
+            long c = 0;
+            for (const LispPtr& y : elements(e))
+                c += leaves(y);
+            return c;
+        };
+        LispPtr best = xs[0];
+        long size = leaves(best);
+        for (const LispPtr& c : {expand(xs[0], nullptr), fractionOf(xs[0])}) {
+            const long s = leaves(c);
+            if (s < size) {
+                best = c;
+                size = s;
+            }
+        }
+        return best;
+    }
+    if (f == "Apart" && (n == 1 || n == 2)) {
+        auto x = n == 2 ? std::optional<LispPtr>(xs[1]) : variable(xs[0]);
+        if (!x)
+            return xs[0];
+        return apart(xs[0], *x);
     }
     if ((f == "PolynomialQuotient" || f == "PolynomialRemainder" || f == "PolynomialQuotientRemainder") && n == 3) {
         auto qr = division(xs[0], xs[1], xs[2]);

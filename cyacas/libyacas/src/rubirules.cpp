@@ -277,7 +277,7 @@ std::map<const LispString*, LispPtr>& valuesOf(LispEnvironment& env)
 }
 
 struct Names {
-    const LispString *Optional, *Pattern, *Condition, *Blank, *Plus, *Times, *Power, *Rational, *Complex, *RubiRule,
+    const LispString *Optional, *Pattern, *Condition, *Blank, *BlankSequence, *BlankNullSequence, *Plus, *Times, *Power, *Rational, *Complex, *RubiRule,
         *RubiValue;
 
     explicit Names(LispEnvironment& env)
@@ -287,6 +287,8 @@ struct Names {
         Pattern = name("Pattern");
         Condition = name("Condition");
         Blank = name("Blank");
+        BlankSequence = name("BlankSequence");
+        BlankNullSequence = name("BlankNullSequence");
         Plus = name("Plus");
         Times = name("Times");
         Power = name("Power");
@@ -304,7 +306,8 @@ void required(const Names& n, const LispPtr& p, std::vector<const LispString*>& 
         return;
     const LispString* h = headName(p);
     const Args as = arguments(p);
-    if (h == n.Optional || h == n.Blank || h == n.Rational || h == n.Complex)
+    if (h == n.Optional || h == n.Blank || h == n.BlankSequence || h == n.BlankNullSequence || h == n.Rational
+        || h == n.Complex)
         return;
     if (h == n.Pattern) {
         if (as.size() == 2)
@@ -361,6 +364,121 @@ const LispString* symbol(const LispPtr& e)
     return e->String();
 }
 
+// ================================================================ locals
+
+// The local variables of With, Module, Function, Sum, Product, Do and Table
+// in a rule's right-hand side or a value get names no expression has (x
+// becomes x$), as Mathematica renames them when a pattern variable's value
+// would otherwise be captured: in With({f = g(u)}, h(f, u)) with u = e + f*x,
+// the integrand's f must stay f. The values of With's and Module's locals
+// are outside the scope, and keep their names.
+class Renamer {
+public:
+    explicit Renamer(LispEnvironment& env) : env_(env)
+    {
+        auto name = [&env](const char* s) { return env.HashTable().LookUp(s); };
+        With_ = name("With");
+        Module_ = name("Module");
+        Function_ = name("Function");
+        Sum_ = name("Sum");
+        Product_ = name("Product");
+        Do_ = name("Do");
+        Table_ = name("Table");
+        List_ = name("List");
+        Set_ = name("Set");
+    }
+
+    LispPtr operator()(const LispPtr& e)
+    {
+        if (!e->SubList())
+            return e;
+        Args es = elements(e);
+        if (es.empty())
+            return e;
+        const LispString* h = headName(e);
+        if ((h == With_ || h == Module_) && es.size() == 3 && headName(es[1]) == List_) {
+            Map m;
+            Args spec{es[1]->SubList() ? elements(es[1])[0] : es[1]};
+            for (const LispPtr& v : arguments(es[1])) {
+                if (headName(v) == Set_ && arguments(v).size() == 2 && !arguments(v)[0]->SubList()) {
+                    const Args sv = arguments(v);
+                    spec.push_back(list({elements(v)[0], local(m, sv[0]), (*this)(sv[1])}));
+                } else if (!v->SubList() && v->String()) {
+                    spec.push_back(local(m, v));
+                } else {
+                    spec.push_back((*this)(v));
+                }
+            }
+            return list({es[0], list(spec), (*this)(rename(es[2], m))});
+        }
+        if (h == Function_ && es.size() == 3) {
+            Map m;
+            LispPtr params;
+            if (!es[1]->SubList() && es[1]->String()) {
+                params = local(m, es[1]);
+            } else if (headName(es[1]) == List_) {
+                Args ps{elements(es[1])[0]};
+                for (const LispPtr& v : arguments(es[1]))
+                    ps.push_back(!v->SubList() && v->String() ? local(m, v) : v);
+                params = list(ps);
+            } else {
+                return list({es[0], es[1], (*this)(es[2])});
+            }
+            return list({es[0], params, (*this)(rename(es[2], m))});
+        }
+        if ((h == Sum_ || h == Product_ || h == Do_ || h == Table_) && es.size() >= 3) {
+            // iterators {i, ...}: i is local to the body and later iterators
+            Map m;
+            Args out{es[0], es[1]};
+            for (std::size_t i = 2; i < es.size(); ++i) {
+                LispPtr it = rename(es[i], m);
+                if (headName(it) == List_) {
+                    Args is = elements(it);
+                    if (is.size() >= 2 && !is[1]->SubList() && is[1]->String()) {
+                        is[1] = local(m, is[1]);
+                        it = list(is);
+                    }
+                }
+                out.push_back((*this)(it));
+            }
+            out[1] = (*this)(rename(es[1], m));
+            return list(out);
+        }
+        for (std::size_t i = 0; i < es.size(); ++i)
+            es[i] = (*this)(es[i]);
+        return list(es);
+    }
+
+private:
+    using Map = std::vector<std::pair<const LispString*, LispPtr>>;
+
+    LispPtr local(Map& m, const LispPtr& v)
+    {
+        LispPtr r(LispAtom::New(env_, *v->String() + "$"));
+        m.emplace_back(v->String(), r);
+        return r;
+    }
+
+    static LispPtr rename(const LispPtr& e, const Map& m)
+    {
+        if (m.empty())
+            return e;
+        if (!e->SubList()) {
+            for (auto it = m.rbegin(); it != m.rend(); ++it)
+                if (it->first == e->String())
+                    return it->second;
+            return e;
+        }
+        Args es = elements(e);
+        for (LispPtr& x : es)
+            x = rename(x, m);
+        return es.empty() ? e : list(es);
+    }
+
+    LispEnvironment& env_;
+    const LispString *With_, *Module_, *Function_, *Sum_, *Product_, *Do_, *Table_, *List_, *Set_;
+};
+
 } // namespace
 
 LispPtr RubiFromFullForm(LispEnvironment& aEnvironment, const std::string& aText)
@@ -381,12 +499,13 @@ std::size_t RubiDefineRules(LispEnvironment& aEnvironment, const std::string& aT
     trackingOf(aEnvironment).memo.clear();
 
     Reader reader(aEnvironment, aText);
+    Renamer renamer(aEnvironment);
     std::size_t count = 0;
     while (!reader.atEnd()) {
         const LispPtr record = reader.read();
         const Args as = arguments(record);
         if (headName(record) == n.RubiValue && as.size() == 2 && !as[0]->SubList()) {
-            RubiCanonical(aEnvironment, valuesOf(aEnvironment)[as[0]->String()], as[1]);
+            RubiCanonical(aEnvironment, valuesOf(aEnvironment)[as[0]->String()], renamer(as[1]));
             continue;
         }
         if (headName(record) != n.RubiRule || as.size() != 4)
@@ -399,7 +518,7 @@ std::size_t RubiDefineRules(LispEnvironment& aEnvironment, const std::string& aT
         rule->order = std::stol(*as[0]->String());
         rule->name = unquote(as[1]);
         RubiCanonical(aEnvironment, rule->lhs, as[2]);
-        rule->rhs = as[3];
+        rule->rhs = renamer(as[3]);
         const LispString* f = headName(rule->lhs);
         if (!f)
             throw LispErrGeneric("RubiDefineRules: the left-hand side of " + rule->name + " is not a call");

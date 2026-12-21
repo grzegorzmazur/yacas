@@ -73,3 +73,19 @@ Verify(RubiPolynomial'Show("PolynomialQuotientRemainder[Plus[Power[x, 3], 1], Pl
 Verify(RubiPolynomial'Show("PolynomialQuotientRemainder[Plus[Times[a, Power[x, 2]], Times[b, x], c], Plus[Times[d, x], e], x]"), "{Plus(Times(b,Power(d,-1)),Times(-1,a,Power(d,-2),e),Times(a,Power(d,-1),x)),Plus(c,Times(-1,b,Power(d,-1),e),Times(a,Power(d,-2),Power(e,2)))}");
 Verify(RubiPolynomial'Show("PolynomialQuotient[Plus[a, x], 2, x]"), "Plus(Times(Rational(1,2),a),Times(Rational(1,2),x))");
 Verify(RubiPolynomial'Show("PolynomialQuotient[x, Power[x, 2], x]"), "0");
+// (#437)
+Testing("Apart, linear factors");
+Verify(RubiPolynomial'Show("Apart[Times[Power[x, -4], Power[Plus[a, Times[b, x]], -2]], x]"),
+       "Plus(Times(Power(a,-2),Power(x,-4)),Times(-2,Power(a,-3),b,Power(x,-3)),Times(3,Power(a,-4),Power(b,2),Power(x,-2)),Times(-4,Power(a,-5),Power(b,3),Power(x,-1)),Times(Power(a,-4),Power(b,4),Power(Plus(a,Times(b,x)),-2)),Times(4,Power(a,-5),Power(b,4),Power(Plus(a,Times(b,x)),-1)))");
+// the variable: the one in every factor of the denominator
+Verify(RubiPolynomial'Show("Apart[Times[Power[x, -4], Power[Plus[a, Times[b, x]], -2]]]"),
+       RubiPolynomial'Show("Apart[Times[Power[x, -4], Power[Plus[a, Times[b, x]], -2]], x]"));
+Verify(RubiPolynomial'Show("Apart[Times[Power[Plus[a, Times[b, x]], -1], Power[Plus[c, Times[d, x]], -1]], x]"),
+       "Plus(Times(b,Power(Plus(Times(b,c),Times(-1,a,d)),-1),Power(Plus(a,Times(b,x)),-1)),Times(d,Power(Plus(Times(-1,b,c),Times(a,d)),-1),Power(Plus(c,Times(d,x)),-1)))");
+Verify(RubiPolynomial'Show("Apart[Times[Power[Plus[a, Times[b, x]], -2], Power[Plus[c, Times[d, x]], -3]], x]"),
+       "Plus(Times(Power(b,3),Power(Plus(Times(b,c),Times(-1,a,d)),-3),Power(Plus(a,Times(b,x)),-2)),Times(-3,Power(b,3),d,Power(Plus(Times(b,c),Times(-1,a,d)),-4),Power(Plus(a,Times(b,x)),-1)),Times(Power(d,2),Power(Plus(Times(-1,b,c),Times(a,d)),-2),Power(Plus(c,Times(d,x)),-3)),Times(-2,b,Power(d,2),Power(Plus(Times(-1,b,c),Times(a,d)),-3),Power(Plus(c,Times(d,x)),-2)),Times(3,Power(b,2),Power(d,2),Power(Plus(Times(-1,b,c),Times(a,d)),-4),Power(Plus(c,Times(d,x)),-1)))");
+// with a polynomial part
+Verify(RubiPolynomial'Show("Apart[Times[Power[x, 3], Power[Plus[1, x], -1]], x]"), "Plus(1,Times(-1,x),Power(x,2),Times(-1,Power(Plus(1,x),-1)))");
+// not products of linear factors: as they are (Mathematica also handles these)
+Verify(RubiPolynomial'Show("Apart[Times[x, Power[Plus[1, Power[x, 2]], -1]], x]"), "Times(x,Power(Plus(1,Power(x,2)),-1))");
+Verify(RubiPolynomial'Show("Apart[Power[Plus[Times[2, x], 1], -2], x]"), "Power(Plus(1,Times(2,x)),-2)");
