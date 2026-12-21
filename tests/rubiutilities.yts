@@ -203,3 +203,29 @@ Verify(RubiUtilities'Show("ExpandIntegrand[Times[Power[x, -2], Power[Plus[a, Tim
        "Plus(Times(Power(a,-1),Power(x,-2)),Times(-1,Power(a,-2),b,Power(x,-1)),Times(Power(a,-2),Power(b,2),Power(Plus(a,Times(b,x)),-1)))");
 Verify(RubiUtilities'Show("ExpandIntegrand[Times[Power[Plus[a, Times[b, x]], 3], Power[x, -3]], x]"),
        "Plus(Power(b,3),Times(Power(a,3),Power(x,-3)),Times(3,Power(a,2),b,Power(x,-2)),Times(3,a,Power(b,2),Power(x,-1)))");
+
+// #498: D, and the values of Log and PolyLog that Mathematica evaluates
+Testing("D");
+Verify(RubiUtilities'Show("D[Times[c, Plus[a, Times[b, x]]], x]"), "Times(b,c)");
+Verify(RubiUtilities'Show("D[Power[x, n], x]"), "Times(n,Power(x,Plus(-1,n)))");
+Verify(RubiUtilities'Show("D[Power[F, Times[c, Plus[a, Times[b, x]]]], x]"), "Times(b,c,Power(F,Times(c,Plus(a,Times(b,x)))),Ln(F))");
+Verify(RubiUtilities'Show("D[Power[x, x], x]"), "Times(Power(x,x),Plus(1,Ln(x)))");
+Verify(RubiUtilities'Show("D[Sin[Power[x, 2]], x]"), "Times(2,x,Cos(Power(x,2)))");
+Verify(RubiUtilities'Show("D[Ln[Plus[1, x]], x]"), "Power(Plus(1,x),-1)");
+Verify(RubiUtilities'Show("D[ArcTan[x], x]"), "Power(Plus(1,Power(x,2)),-1)");
+Verify(RubiUtilities'Show("D[ArcSinh[Times[2, x]], x]"), "Times(2,Power(Plus(1,Times(4,Power(x,2))),Rational(-1,2)))");
+Verify(RubiUtilities'Show("D[Sec[x], x]"), "Times(Sec(x),Tan(x))");
+Verify(RubiUtilities'Show("D[Erf[x], x]"), "Times(2,Power(E,Times(-1,Power(x,2))),Power(Pi,Rational(-1,2)))");
+Verify(RubiUtilities'Show("D[ExpIntegralEi[x], x]"), "Times(Power(E,x),Power(x,-1))");
+Verify(RubiUtilities'Show("D[PolyLog[3, Times[a, x]], x]"), "Times(Power(x,-1),PolyLog(2,Times(a,x)))");
+Verify(RubiUtilities'Show("D[a, x]"), "0");
+Verify(RubiUtilities'Show("D[x, x]"), "1");
+// what isn't known stays
+Verify(RubiUtilities'Show("D[Plus[Power[x, 2], f[x]], x]"), "Plus(Times(2,x),D(f(x))x)");
+
+Testing("Log and PolyLog values");
+Verify(RubiUtilities'Show("List[Ln[E], Ln[1], Ln[Power[E, 2]], Ln[Power[E, Rational[1, 2]]], Ln[Power[E, x]], Ln[2]]"),
+       "{1,0,2,Rational(1,2),Ln(Power(E,x)),Ln(2)}");
+Verify(RubiUtilities'Show("PolyLog[1, z]"), "Times(-1,Ln(Plus(1,Times(-1,z))))");
+Verify(RubiUtilities'Show("PolyLog[0, z]"), "Times(Power(Plus(1,Times(-1,z)),-1),z)");
+Verify(RubiUtilities'Show("PolyLog[2, z]"), "PolyLog(2,z)");

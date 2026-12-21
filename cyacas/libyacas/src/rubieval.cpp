@@ -524,13 +524,24 @@ bool RubiEvaluator::iterate(const LispPtr& spec, const std::function<void(const 
             return std::nullopt;
         return std::stoll(*x->String());
     };
+    // the bounds: integers, or a rational upper bound, which counts as the
+    // largest integer at most it, as Mathematica runs up to it (#498)
     std::vector<long long> v;
-    for (const LispPtr& b : bounds) {
-        auto n = integer(b);
+    for (std::size_t i = 0; i < bounds.size(); ++i) {
+        auto n = integer(bounds[i]);
+        const bool upper = bounds.size() == 1 || i == 1;
+        if (!n && upper && headName(bounds[i]) == Rational_) {
+            const Args pq = arguments(bounds[i]);
+            auto p = integer(pq[0]), q = integer(pq[1]);
+            if (p && q && *q > 0)
+                n = *p >= 0 ? *p / *q : -((-*p + *q - 1) / *q);
+        }
         if (!n)
             return false;
         v.push_back(*n);
     }
+    if (v.size() == 3 && v[2] < 0 && headName(bounds[1]) == Rational_)
+        return false;
     long long from = 1, to = 0, step = 1;
     if (v.size() == 1)
         to = v[0];
@@ -622,7 +633,14 @@ std::optional<LispPtr> RubiEvaluator::construct(const LispString* h, const Args&
     }
     if ((h == Sum_ || h == Product_) && as.size() == 2) {
         Args terms;
-        if (!iterate(as[1], [&](const Bindings& b) { terms.push_back(Evaluate(Substitute(as[0], b))); }))
+        // the iterator is scoped dynamically, as with Block in Mathematica:
+        // a value that the body reaches through a symbol (Sum(u, {k, 1, 3})
+        // with u set to an expression in k) gets k's value too (#498)
+        if (!iterate(as[1], [&](const Bindings& b) {
+                const LispPtr t = Evaluate(Substitute(as[0], b));
+                const LispPtr u = Substitute(t, b);
+                terms.push_back(RubiSame(u, t) ? t : Evaluate(u));
+            }))
             return call(h, {as[0], as[1]});
         LispPtr r;
         RubiCanonical(env_, r, call(h == Sum_ ? Plus_ : Times_, terms));

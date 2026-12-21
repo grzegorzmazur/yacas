@@ -74,6 +74,8 @@ public:
     Result call(const std::string& f, const Args& xs);
 
 private:
+    LispPtr derivative(const LispPtr& u, const LispPtr& x);
+    std::optional<LispPtr> derivativeOf(const std::string& f, const LispPtr& a);
     // ------------------------------------------------------------ helpers
 
     LispPtr atom(const std::string& s) const { return LispPtr(LispAtom::New(env_, s)); }
@@ -285,6 +287,147 @@ private:
     RubiEvaluator& ev_;
 };
 
+// --------------------------------------------------------------- D (#498)
+
+// f'(a) for the functions of one argument whose derivative Mathematica
+// knows, in Mathematica's form
+std::optional<LispPtr> Builtins::derivativeOf(const std::string& f, const LispPtr& a)
+{
+    auto pow = [&](const LispPtr& b, const LispPtr& e) { return make("Power", {b, e}); };
+    auto times = [&](const Args& xs) { return make("Times", xs); };
+    auto plus = [&](const Args& xs) { return make("Plus", xs); };
+    auto call1 = [&](const char* g) { return make(g, {a}); };
+    const LispPtr m1 = atom("-1"), two = atom("2");
+    const LispPtr half = make("Rational", {atom("1"), two}), mhalf = make("Rational", {m1, two});
+    const LispPtr a2 = pow(a, two);
+    // 1 - a^2, 1 + a^2
+    const LispPtr oneMinus = plus({atom("1"), times({m1, a2})}), onePlus = plus({atom("1"), a2});
+    if (f == "Ln")
+        return pow(a, m1);
+    if (f == "Sin")
+        return call1("Cos");
+    if (f == "Cos")
+        return times({m1, call1("Sin")});
+    if (f == "Tan")
+        return pow(call1("Sec"), two);
+    if (f == "Cot")
+        return times({m1, pow(call1("Csc"), two)});
+    if (f == "Sec")
+        return times({call1("Sec"), call1("Tan")});
+    if (f == "Csc")
+        return times({m1, call1("Cot"), call1("Csc")});
+    if (f == "Sinh")
+        return call1("Cosh");
+    if (f == "Cosh")
+        return call1("Sinh");
+    if (f == "Tanh")
+        return pow(call1("Sech"), two);
+    if (f == "Coth")
+        return times({m1, pow(call1("Csch"), two)});
+    if (f == "Sech")
+        return times({m1, call1("Sech"), call1("Tanh")});
+    if (f == "Csch")
+        return times({m1, call1("Coth"), call1("Csch")});
+    if (f == "ArcSin")
+        return pow(oneMinus, mhalf);
+    if (f == "ArcCos")
+        return times({m1, pow(oneMinus, mhalf)});
+    if (f == "ArcTan")
+        return pow(onePlus, m1);
+    if (f == "ArcCot")
+        return times({m1, pow(onePlus, m1)});
+    if (f == "ArcSec" || f == "ArcCsc") {
+        // 1/(a^2 Sqrt(1 - 1/a^2))
+        const LispPtr r = times({pow(plus({atom("1"), times({m1, pow(a, atom("-2"))})}), mhalf), pow(a, atom("-2"))});
+        return f == "ArcSec" ? r : times({m1, r});
+    }
+    if (f == "ArcSinh")
+        return pow(onePlus, mhalf);
+    if (f == "ArcCosh")
+        return times({pow(plus({m1, a}), mhalf), pow(plus({atom("1"), a}), mhalf)});
+    if (f == "ArcTanh" || f == "ArcCoth")
+        return pow(oneMinus, m1);
+    if (f == "ArcSech")
+        // -1/(a (1 + a) Sqrt((1 - a)/(1 + a)))
+        return times({m1, pow(a, m1), pow(plus({atom("1"), a}), m1),
+                      pow(times({plus({atom("1"), times({m1, a})}), pow(plus({atom("1"), a}), m1)}), mhalf)});
+    if (f == "ArcCsch")
+        return times({m1, pow(plus({atom("1"), pow(a, atom("-2"))}), mhalf), pow(a, atom("-2"))});
+    if (f == "Erf" || f == "Erfc" || f == "Erfi") {
+        // 2 E^(-a^2)/Sqrt(Pi), its negative, 2 E^(a^2)/Sqrt(Pi)
+        const LispPtr e = pow(atom("E"), f == "Erfi" ? a2 : times({m1, a2}));
+        return times({atom(f == "Erfc" ? "-2" : "2"), e, pow(atom("Pi"), mhalf)});
+    }
+    if (f == "ExpIntegralEi")
+        return times({pow(atom("E"), a), pow(a, m1)});
+    if (f == "LogIntegral")
+        return pow(call1("Ln"), m1);
+    if (f == "SinIntegral" || f == "CosIntegral" || f == "SinhIntegral" || f == "CoshIntegral") {
+        const char* g = f == "SinIntegral" ? "Sin" : f == "CosIntegral" ? "Cos" : f == "SinhIntegral" ? "Sinh" : "Cosh";
+        return times({call1(g), pow(a, m1)});
+    }
+    if (f == "FresnelS" || f == "FresnelC")
+        return make(f == "FresnelS" ? "Sin" : "Cos", {times({half, atom("Pi"), a2})});
+    if (f == "Gamma")
+        return times({call1("Gamma"), make("PolyGamma", {atom("0"), a})});
+    if (f == "LogGamma")
+        return make("PolyGamma", {atom("0"), a});
+    if (f == "LambertW" || f == "ProductLog")
+        return times({call1(f.c_str()), pow(a, m1), pow(plus({atom("1"), call1(f.c_str())}), m1)});
+    return std::nullopt;
+}
+
+// D(u, x): what isn't known stays D(v, x) for the part v
+LispPtr Builtins::derivative(const LispPtr& u, const LispPtr& x)
+{
+    if (freeQ(u, x))
+        return atom("0");
+    if (RubiSame(u, x))
+        return atom("1");
+    const LispString* h = head(u);
+    const Args as = args(u);
+    LispPtr d;
+    if (h && *h == "Plus") {
+        Args ts;
+        for (const LispPtr& a : as)
+            ts.push_back(derivative(a, x));
+        d = make("Plus", ts);
+    } else if (h && *h == "Times") {
+        Args ts;
+        for (std::size_t i = 0; i < as.size(); ++i) {
+            if (freeQ(as[i], x))
+                continue;
+            Args fs;
+            for (std::size_t j = 0; j < as.size(); ++j)
+                fs.push_back(j == i ? derivative(as[i], x) : as[j]);
+            ts.push_back(make("Times", fs));
+        }
+        d = make("Plus", ts);
+    } else if (h && *h == "Power" && as.size() == 2) {
+        const LispPtr &b = as[0], &e = as[1];
+        if (freeQ(e, x))
+            // e b^(e - 1) b'
+            d = make("Times", {e, make("Power", {b, make("Plus", {e, atom("-1")})}), derivative(b, x)});
+        else if (freeQ(b, x))
+            // b^e Log(b) e'
+            d = make("Times", {u, make("Ln", {b}), derivative(e, x)});
+        else
+            // b^e (e' Log(b) + e b'/b)
+            d = make("Times", {u, make("Plus", {make("Times", {derivative(e, x), make("Ln", {b})}),
+                                               make("Times", {e, derivative(b, x), make("Power", {b, atom("-1")})})})});
+    } else if (h && *h == "PolyLog" && as.size() == 2 && freeQ(as[0], x)) {
+        // PolyLog(n - 1, a)/a a'
+        d = make("Times", {make("PolyLog", {make("Plus", {as[0], atom("-1")}), as[1]}),
+                           make("Power", {as[1], atom("-1")}), derivative(as[1], x)});
+    } else if (h && as.size() == 1) {
+        if (auto f = derivativeOf(*h, as[0]))
+            d = make("Times", {*f, derivative(as[0], x)});
+    }
+    if (!d)
+        return make("D", {u, x});
+    return ev_.Evaluate(d);
+}
+
 Result Builtins::call(const std::string& f, const Args& xs)
 {
     const std::size_t n = xs.size();
@@ -349,6 +492,28 @@ Result Builtins::call(const std::string& f, const Args& xs)
         return reIm(f, xs[0]);
     if (f == "FreeQ" && n == 2)
         return boolean(freeQ(xs[0], xs[1]));
+    // D(u, x) (#498)
+    if (f == "D" && n == 2 && !xs[1]->SubList() && xs[1]->String() && !isNumber(xs[1]))
+        return derivative(xs[0], xs[1]);
+    // PolyLog(1, z) = -Log(1 - z), PolyLog(0, z) = z/(1 - z), as Mathematica
+    // evaluates them (#498)
+    if (f == "PolyLog" && n == 2 && isInteger(xs[0]) && (*xs[0]->String() == "1" || *xs[0]->String() == "0")) {
+        const LispPtr oneMinus = make("Plus", {atom("1"), make("Times", {atom("-1"), xs[1]})});
+        if (*xs[0]->String() == "1")
+            return ev_.Evaluate(make("Times", {atom("-1"), make("Ln", {oneMinus})}));
+        return ev_.Evaluate(make("Times", {xs[1], make("Power", {oneMinus, atom("-1")})}));
+    }
+    // Log(1) = 0, Log(E) = 1, Log(E^k) = k for a number k (#498)
+    if (f == "Ln" && n == 1) {
+        if (isInteger(xs[0]) && *xs[0]->String() == "1")
+            return atom("0");
+        if (!xs[0]->SubList() && xs[0]->String() && *xs[0]->String() == "E")
+            return atom("1");
+        if (is(xs[0], "Power", 2) && !args(xs[0])[0]->SubList() && *args(xs[0])[0]->String() == "E" &&
+            isReal(args(xs[0])[1]) && !isFloat(args(xs[0])[1]))
+            return args(xs[0])[1];
+        return std::nullopt;
+    }
     if (f == "Length" && n == 1)
         return atom(std::to_string(isAtom(xs[0]) ? 0 : args(xs[0]).size()));
     if ((f == "First" || f == "Last" || f == "Rest" || f == "Most") && n == 1) {
@@ -992,6 +1157,8 @@ std::optional<LispPtr> RubiBuiltin(LispEnvironment& aEnvironment, RubiEvaluator&
                               "Append", "Prepend", "Drop", "Flatten", "Sort", "Reverse", "Order", "OrderedQ", "ListQ",
                               "AtomQ", "LeafCount", "Identity", "Unique", "Max", "Min", "GCD", "LCM", "IntegerPart",
                               "FractionalPart", "FactorInteger", "CoprimeQ", "Mod", "Sign",
+                              // #498
+                              "D", "Ln", "PolyLog",
                               // #486
                               "Expand", "Distribute", "Coefficient", "CoefficientList", "Exponent", "PolynomialQ",
                               "Numerator", "Denominator", "Together", "PolynomialQuotient", "PolynomialRemainder",
