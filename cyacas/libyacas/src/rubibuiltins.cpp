@@ -460,6 +460,22 @@ Result Builtins::call(const std::string& f, const Args& xs)
     }
     if ((f == "Greater" || f == "Less" || f == "GreaterEqual" || f == "LessEqual") && n >= 2)
         return comparison(f, xs);
+    // Inequality(a, Less, b, LessEqual, c, ...): each neighbour's comparison
+    // (#510); undecided ones leave it as it is
+    if (f == "Inequality" && n >= 3 && n % 2 == 1) {
+        bool all = true;
+        for (std::size_t i = 1; i < n; i += 2) {
+            const LispString* op = xs[i]->SubList() ? nullptr : xs[i]->String();
+            if (!op || (*op != "Less" && *op != "LessEqual" && *op != "Greater" && *op != "GreaterEqual" &&
+                        *op != "Equal" && *op != "Unequal"))
+                return std::nullopt;
+            const LispPtr r = ev_.Call(xs[i], {xs[i - 1], xs[i + 1]});
+            if (!r->SubList() && r->String() == env_.iFalse->String())
+                return boolean(false);
+            all = all && !r->SubList() && r->String() == env_.iTrue->String();
+        }
+        return all ? Result(boolean(true)) : std::nullopt;
+    }
     if (f == "IntegerQ" && n == 1)
         return boolean(isInteger(xs[0]));
     if (f == "NumberQ" && n == 1)
@@ -900,6 +916,56 @@ Result Builtins::numbers(const std::string& f, const Args& xs)
         }
         return fromQ(Q{num, den});
     }
+    // #510
+    auto floorOf = [](const Q& q) {
+        ZZ i = q.n;
+        i /= q.d; // truncates towards zero
+        ZZ back = i;
+        back *= q.d;
+        if (q.n.is_negative() && !(back == q.n))
+            i -= ZZ(1);
+        return i;
+    };
+    if (f == "Floor" && n == 1) {
+        auto q = exact(xs[0]);
+        if (!q)
+            return std::nullopt;
+        return atom(floorOf(*q).to_string());
+    }
+    if (f == "Quotient" && n == 2) {
+        if (!isInteger(xs[0]) || !isInteger(xs[1]))
+            return std::nullopt;
+        Q q{ZZ(std::string_view(*xs[0]->String())), ZZ(std::string_view(*xs[1]->String()))};
+        if (q.d.is_zero())
+            return std::nullopt;
+        if (q.d.is_negative()) {
+            q.n.neg();
+            q.d.neg();
+        }
+        return atom(floorOf(q).to_string());
+    }
+    if ((f == "Factorial" || f == "Binomial") && n == (f == "Factorial" ? 1u : 2u)) {
+        auto small = [&](const LispPtr& e) -> std::optional<long> {
+            if (!isInteger(e) || e->String()->size() > 9)
+                return std::nullopt;
+            return std::stol(*e->String());
+        };
+        auto top = small(xs[0]);
+        if (!top)
+            return std::nullopt;
+        const long k = f == "Factorial" ? *top : small(xs[1]).value_or(-1);
+        if (k < 0 || k > 100000)
+            return std::nullopt;
+        // n (n - 1) ... (n - k + 1) / k!, for any integer n
+        ZZ num(1), den(1);
+        for (long i = 0; i < k; ++i) {
+            num *= ZZ(static_cast<int>(*top - i));
+            if (f == "Binomial")
+                den *= ZZ(static_cast<int>(i + 1));
+        }
+        num /= den;
+        return atom(num.to_string());
+    }
     if ((f == "IntegerPart" || f == "FractionalPart") && n == 1) {
         auto q = exact(xs[0]);
         if (!q)
@@ -1157,6 +1223,8 @@ std::optional<LispPtr> RubiBuiltin(LispEnvironment& aEnvironment, RubiEvaluator&
                               "Append", "Prepend", "Drop", "Flatten", "Sort", "Reverse", "Order", "OrderedQ", "ListQ",
                               "AtomQ", "LeafCount", "Identity", "Unique", "Max", "Min", "GCD", "LCM", "IntegerPart",
                               "FractionalPart", "FactorInteger", "CoprimeQ", "Mod", "Sign",
+                              // #510
+                              "Floor", "Quotient", "Factorial", "Binomial", "Inequality",
                               // #498
                               "D", "Ln", "PolyLog",
                               // #486
