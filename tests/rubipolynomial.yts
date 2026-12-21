@@ -74,6 +74,17 @@ Verify(RubiPolynomial'Show("PolynomialQuotientRemainder[Plus[Times[a, Power[x, 2
 Verify(RubiPolynomial'Show("PolynomialQuotient[Plus[a, x], 2, x]"), "Plus(Times(Rational(1,2),a),Times(Rational(1,2),x))");
 Verify(RubiPolynomial'Show("PolynomialQuotient[x, Power[x, 2], x]"), "0");
 // (#437)
+// a rational function's remainder: the polynomial r with N - r D a multiple
+// of the divisor, as Mathematica's (#440); Rubi's rules for
+// P(x) (d + e x)^m (a + c x^2)^p with m < 0 need it
+Testing("division of rational functions");
+Verify(RubiPolynomial'Show("PolynomialQuotientRemainder[Times[Plus[1, Times[3, x], Times[4, Power[x, 2]]], Power[Plus[1, Times[2, x]], -2]], Plus[2, Times[3, Power[x, 2]]], x]"),
+       "{Times(Plus(Rational(12,121),Times(Rational(-20,121),x)),Power(Plus(1,Times(2,x)),-2)),Plus(Rational(97,121),Times(Rational(15,121),x))}");
+Verify(RubiPolynomial'Show("PolynomialRemainder[Power[Plus[d, Times[e, x]], -1], Plus[a, Times[c, Power[x, 2]]], x]"),
+       "Plus(Times(c,d,Power(Plus(Times(c,Power(d,2)),Times(a,Power(e,2))),-1)),Times(-1,c,e,Power(Plus(Times(c,Power(d,2)),Times(a,Power(e,2))),-1),x))");
+// a denominator free of x is a coefficient
+Verify(RubiPolynomial'Show("PolynomialQuotient[Times[Power[x, 2], Power[b, -1]], Plus[x, 1], x]"), "Plus(Times(-1,Power(b,-1)),Times(Power(b,-1),x))");
+
 Testing("Apart, linear factors");
 Verify(RubiPolynomial'Show("Apart[Times[Power[x, -4], Power[Plus[a, Times[b, x]], -2]], x]"),
        "Plus(Times(Power(a,-2),Power(x,-4)),Times(-2,Power(a,-3),b,Power(x,-3)),Times(3,Power(a,-4),Power(b,2),Power(x,-2)),Times(-4,Power(a,-5),Power(b,3),Power(x,-1)),Times(Power(a,-4),Power(b,4),Power(Plus(a,Times(b,x)),-2)),Times(4,Power(a,-5),Power(b,4),Power(Plus(a,Times(b,x)),-1)))");

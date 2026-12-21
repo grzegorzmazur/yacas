@@ -180,6 +180,8 @@ private:
     std::pair<LispPtr, LispPtr> fraction(const LispPtr& u);
     std::pair<LispPtr, LispPtr> together(const LispPtr& e);
     Result division(const LispPtr& u, const LispPtr& v, const LispPtr& x);
+    Result polynomialDivision(const LispPtr& u, const LispPtr& v, const LispPtr& x);
+    std::optional<Args> coefficientsIn(const LispPtr& p, const LispPtr& x, long n);
     Result apart(const LispPtr& u, const LispPtr& x);
     std::optional<LispPtr> variable(const LispPtr& u);
     LispPtr replace(const LispPtr& e, const LispPtr& x, const LispPtr& v) const
@@ -733,7 +735,7 @@ LispPtr Polynomials::factor(const LispPtr& u, bool full)
 
 // ---------------------------------------------------------------- division
 
-Result Polynomials::division(const LispPtr& u, const LispPtr& v, const LispPtr& x)
+Result Polynomials::polynomialDivision(const LispPtr& u, const LispPtr& v, const LispPtr& x)
 {
     auto cu = collect(u, x);
     auto cv = collect(v, x);
@@ -780,6 +782,85 @@ Result Polynomials::division(const LispPtr& u, const LispPtr& v, const LispPtr& 
         return ts.empty() ? atom("0") : eval("Plus", ts);
     };
     return make("List", {poly(q, static_cast<long>(q.size())), poly(*r, dv)});
+}
+
+// the coefficients of p, a polynomial in x of degree below n, by power
+std::optional<Args> Polynomials::coefficientsIn(const LispPtr& p, const LispPtr& x, long n)
+{
+    auto cs = collect(p, x);
+    if (!cs)
+        return std::nullopt;
+    Args out(static_cast<std::size_t>(n), atom("0"));
+    for (const auto& [e, c] : *cs) {
+        auto k = smallInteger(e);
+        if (!k || *k < 0 || *k >= n)
+            return std::nullopt;
+        out[static_cast<std::size_t>(*k)] = c;
+    }
+    return out;
+}
+
+// {quotient, remainder} of u by v in x. For a rational function u = N/D, D
+// depending on x and prime to v, as Mathematica's PolynomialQuotientRemainder
+// does it: the remainder is the polynomial r of degree below v's with
+// N - r D a multiple of v (r = N/D modulo v), and the quotient (u - r)/v.
+// Rubi's rules for P(x) (d + e x)^m (a + c x^2)^p with m < 0 count on it.
+Result Polynomials::division(const LispPtr& u, const LispPtr& v, const LispPtr& x)
+{
+    auto [num, den] = together(u);
+    if (isOne(den) || !occurs(den, x))
+        return polynomialDivision(u, v, x);
+    auto e = exponent(v, x, nullptr);
+    auto n = e ? smallInteger(*e) : std::nullopt;
+    if (!n || *n < 1 || *n > 8)
+        return std::nullopt;
+    const std::size_t m = static_cast<std::size_t>(*n);
+    auto remainder = [&](const LispPtr& p) -> std::optional<Args> {
+        auto qr = polynomialDivision(expand(p, nullptr), v, x);
+        if (!qr)
+            return std::nullopt;
+        return coefficientsIn(args(*qr)[1], x, *n);
+    };
+    // r = sum r_j x^j: sum r_j (D x^j mod v) = N mod v, a linear system
+    auto b = remainder(num);
+    if (!b)
+        return std::nullopt;
+    std::vector<Args> a(m, Args(m + 1, atom("0")));
+    for (std::size_t j = 0; j < m; ++j) {
+        auto c = remainder(eval("Times", {den, make("Power", {x, atom(std::to_string(j))})}));
+        if (!c)
+            return std::nullopt;
+        for (std::size_t i = 0; i < m; ++i)
+            a[i][j] = (*c)[i];
+    }
+    for (std::size_t i = 0; i < m; ++i)
+        a[i][m] = (*b)[i];
+    // Gaussian elimination, simplifying as it goes
+    for (std::size_t c = 0; c < m; ++c) {
+        std::size_t p = c;
+        while (p < m && isZero(fractionOf(a[p][c])))
+            ++p;
+        if (p == m)
+            return std::nullopt;
+        std::swap(a[p], a[c]);
+        for (std::size_t i = 0; i < m; ++i) {
+            if (i == c || isZero(a[i][c]))
+                continue;
+            const LispPtr f = fractionOf(eval("Times", {a[i][c], make("Power", {a[c][c], atom("-1")})}));
+            for (std::size_t j = c; j <= m; ++j)
+                a[i][j] = fractionOf(eval("Plus", {a[i][j], make("Times", {atom("-1"), f, a[c][j]})}));
+        }
+    }
+    Args ts;
+    for (std::size_t j = 0; j < m; ++j)
+        ts.push_back(make("Times", {fractionOf(eval("Times", {a[j][m], make("Power", {a[j][j], atom("-1")})})),
+                                    make("Power", {x, atom(std::to_string(j))})}));
+    const LispPtr r = eval("Plus", ts);
+    auto qr = polynomialDivision(expand(eval("Plus", {num, make("Times", {atom("-1"), r, den})}), nullptr), v, x);
+    if (!qr)
+        return std::nullopt;
+    const LispPtr q = eval("Times", {args(*qr)[0], make("Power", {den, atom("-1")})});
+    return make("List", {q, r});
 }
 
 // ------------------------------------------------------------- partial fractions
