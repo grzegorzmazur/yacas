@@ -117,6 +117,7 @@ private:
     std::size_t sequenceMinimum(const LispPtr& p) const;
     std::size_t required(const std::vector<LispPtr>& ps, std::size_t i) const;
     bool mayMatchOtherHeads(const LispPtr& p) const;
+    bool mayMatch(const LispPtr& p, const LispPtr& e) const;
     LispPtr call(const LispString* h, const std::vector<LispPtr>& as);
 
     bool hasHead(const LispPtr& e, const LispPtr& h) const;
