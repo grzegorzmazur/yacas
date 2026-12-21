@@ -90,6 +90,7 @@ private:
     void add(const Monomial& m, const ZZ& c);
     static RubiPoly fromCoefficients(std::size_t variables, std::size_t v, const std::vector<RubiPoly>& cs);
     static RubiPoly gcdIn(const RubiPoly& a, const RubiPoly& b, std::size_t v);
+    static bool coprimeIn(const RubiPoly& a, const RubiPoly& b, std::size_t v);
     static RubiPoly primitiveGcd(RubiPoly a, RubiPoly b, std::size_t v);
     static RubiPoly pseudoRemainder(const RubiPoly& a, const RubiPoly& b, std::size_t v);
     static RubiPoly resultant(const RubiPoly& a, const RubiPoly& b, std::size_t v);
