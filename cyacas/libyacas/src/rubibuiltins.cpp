@@ -531,9 +531,8 @@ Result Builtins::call(const std::string& f, const Args& xs)
             as.erase(as.begin());
         else
             as.pop_back();
-        Args ys{es[0]};
-        ys.insert(ys.end(), as.begin(), as.end());
-        return ev_.Evaluate(list(ys));
+        // the head of the evaluated arguments left: not evaluated again
+        return ev_.Call(es[0], as);
     }
     if (f == "Part" && n >= 2)
         return part(xs[0], Args(xs.begin() + 1, xs.end()));
@@ -619,10 +618,11 @@ Result Builtins::lists(const std::string& f, const Args& xs)
             }
             return atom("Null");
         }
-        Args ys{es[0]};
+        Args ys;
         for (std::size_t i = 1; i < es.size(); ++i)
             ys.push_back(ev_.Call(fn, {es[i]}));
-        return ev_.Evaluate(list(ys));
+        // the results are evaluated: only the call of e's head is left
+        return ev_.Call(es[0], ys);
     }
     if (f == "ReplaceAll" && n == 2) {
         const LispString* hr = head(xs[1]);
@@ -641,11 +641,8 @@ Result Builtins::lists(const std::string& f, const Args& xs)
     const Args es = elements(e);
     const LispPtr h = es[0];
     const Args as(es.begin() + 1, es.end());
-    auto rebuild = [&](const Args& ys) {
-        Args zs{h};
-        zs.insert(zs.end(), ys.begin(), ys.end());
-        return ev_.Evaluate(list(zs));
-    };
+    // e's head of evaluated arguments: not evaluated again
+    auto rebuild = [&](const Args& ys) { return ev_.Call(h, ys); };
     if ((f == "Append" || f == "Prepend") && n == 2) {
         Args ys = as;
         if (f == "Append")

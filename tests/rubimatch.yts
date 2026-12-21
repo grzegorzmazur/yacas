@@ -239,3 +239,21 @@ Testing("RubiMatch shares too small are not tried");
 Verify(RubiMatch'Of(Pattern(e, Blank())*Power(Pattern(u, Blank()), -1),
                     a1*a2*a3*a4*a5*a6*a7*a8*a9*a10*a11*a12*a13*a14*a15*a16*a17*a18*a19*a20/(1 + x)),
        "{{e,Times(a1,a10,a11,a12,a13,a14,a15,a16,a17,a18,a19,a2,a20,a3,a4,a5,a6,a7,a8,a9)},{u,Plus(1,x)}}");
+
+// a pattern argument whose calls no argument has fails at once, before the
+// shares of the others are tried (#502)
+Testing("RubiMatch pattern arguments no argument can match");
+Verify(RubiMatch'Of(Optional(Pattern(w, Blank()))*Power(Pattern(a, Blank()) + Pattern(b, Blank()), Optional(Pattern(m, Blank())))*Power(Pattern(c, Blank()) + Pattern(d, Blank()), Pattern(n, Blank())),
+                    2*(c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8 + c9 + c10 + c11 + c12 + c13 + c14 + c15 + c16 + c17 + c18 + c19 + c20)/y),
+       "False");
+
+// a pattern variable bound already takes its value's factors in a product,
+// found directly (#502)
+Testing("RubiMatch bound pattern variables in sums and products");
+Verify(RubiMatch'Of(Optional(Pattern(v, Blank())) + Optional(Pattern(a, Blank()))*Pattern(F, Blank()) + Optional(Pattern(b, Blank()))*Pattern(F, Blank()),
+                    c1 + c2 + c3 + c4 + c5 + a1*p*q*r*s*t + a2*p*q*r*s*t),
+       "{{v,Plus(c1,c2,c3,c4,c5)},{a,a1},{F,Times(p,q,r,s,t)},{b,a2}}");
+Verify(RubiMatch'Of(Optional(Pattern(v, Blank())) + Optional(Pattern(a, Blank()))*Pattern(F, Blank()) + Optional(Pattern(b, Blank()))*Pattern(F, Blank()),
+                    a1*b1*c1 + a2*b2*c2 + a3*b3*c3 + a4*b4*c4 + a5*b5*c5 + a6*b6*c6),
+       "False");
+Verify(RubiMatch'Of(Pattern(x, Blank())*Pattern(y, Blank()) + Pattern(x, Blank())*Pattern(z, Blank()), a*b + a*c), "{{x,a},{y,b},{z,c}}");

@@ -17,6 +17,8 @@
 #include <functional>
 #include <iterator>
 #include <map>
+#include <string>
+#include <unordered_map>
 #include <utility>
 
 namespace {
@@ -26,6 +28,38 @@ using Result = std::optional<LispPtr>;
 
 // a multiplication may make at most this many terms
 constexpr std::size_t MaxTerms = 200000;
+
+// the text of an expression, as the key of the results remembered
+void key(const LispPtr& e, std::string& out)
+{
+    if (LispPtr* sub = e->SubList()) {
+        out += '(';
+        for (LispIterator it(*sub); it.getObj(); ++it) {
+            key(*it, out);
+            out += ' ';
+        }
+        out += ')';
+    } else if (const LispString* s = e->String()) {
+        out += *s;
+    } else {
+        out += "#" + std::to_string(reinterpret_cast<std::uintptr_t>(e.ptr()));
+    }
+}
+
+// results of bringing over a common denominator, by the text of the
+// expression: Rubi does it to the same subexpressions over and over (as
+// UnifyTerms divides each term by each other and simplifies), and a sum's
+// parts are brought together before the sum
+struct Remembered {
+    static constexpr std::size_t Max = 50000;
+    std::unordered_map<std::string, std::pair<LispPtr, LispPtr>> together;
+};
+
+Remembered& rememberedOf(LispEnvironment& env)
+{
+    static std::map<const LispEnvironment*, Remembered> remembered;
+    return remembered[&env];
+}
 
 Args elements(const LispPtr& e)
 {
@@ -179,6 +213,8 @@ private:
     bool polynomialQ(const LispPtr& e, const Form& F);
     std::pair<LispPtr, LispPtr> fraction(const LispPtr& u);
     std::pair<LispPtr, LispPtr> together(const LispPtr& e);
+    // together(e), e not brought together before
+    std::pair<LispPtr, LispPtr> togetherNew(const LispPtr& e);
     Result division(const LispPtr& u, const LispPtr& v, const LispPtr& x);
     Result polynomialDivision(const LispPtr& u, const LispPtr& v, const LispPtr& x);
     std::optional<Args> coefficientsIn(const LispPtr& p, const LispPtr& x, long n);
@@ -231,6 +267,7 @@ private:
     Result polynomialGcd(const Args& xs);
     LispPtr cancel(const LispPtr& u);
     LispPtr cancelled(const LispPtr& num, const LispPtr& den);
+    LispPtr factoredDenominator(const LispPtr& den, const RubiPoly& g, const RubiPoly& dp, const Kernels& ks);
     Result discriminant(const LispPtr& u, const LispPtr& x);
     // the factors of a polynomial: {unit, {factor, power}, ...}
     std::pair<LispPtr, std::vector<std::pair<LispPtr, unsigned>>> factorList(const LispPtr& u, bool full);
@@ -306,6 +343,24 @@ Args Polynomials::expandTerms(const LispPtr& e, const Form* F)
 
 LispPtr Polynomials::expand(const LispPtr& e, const Form* F)
 {
+    // in full, as a polynomial in the kernels: the same terms, without
+    // canonicalizing each product on the way (#502)
+    if (!F && e->SubList()) {
+        const Kernels ks = kernels({e});
+        // a sum to a power too high for a kernel to be expanded is left to
+        // expandTerms
+        bool high = false;
+        for (const LispPtr& k : ks.list)
+            if (is(k, "Power") && args(k).size() == 2 && is(args(k)[0], "Plus") && isInteger(args(k)[1]) &&
+                args(k)[1]->String()->front() != '-')
+                high = true;
+        if (!high) {
+            const Polynomial p = polynomial(e, ks);
+            if (p.p.terms().size() > MaxTerms)
+                throw LispErrGeneric("Rubi: Expand would make too many terms");
+            return expression(p.p, p.den, ks);
+        }
+    }
     const Args ts = expandTerms(e, F);
     if (ts.empty())
         return atom("0");
@@ -430,6 +485,20 @@ std::pair<LispPtr, LispPtr> Polynomials::together(const LispPtr& e)
 {
     if (!e->SubList() || is(e, "Rational") || is(e, "Complex"))
         return fraction(e);
+    std::string k;
+    key(e, k);
+    auto& together = rememberedOf(env_).together;
+    if (const auto m = together.find(k); m != together.end())
+        return m->second;
+    if (together.size() >= Remembered::Max)
+        together.clear();
+    auto r = togetherNew(e);
+    together.emplace(std::move(k), r);
+    return r;
+}
+
+std::pair<LispPtr, LispPtr> Polynomials::togetherNew(const LispPtr& e)
+{
     if (is(e, "Plus")) {
         std::vector<std::pair<LispPtr, LispPtr>> parts;
         bool fractions = false;
@@ -646,8 +715,57 @@ LispPtr Polynomials::cancelled(const LispPtr& num, const LispPtr& den)
         np = *np.divide(c);
         dp = *dp.divide(c);
     }
-    const LispPtr nn = expression(np, yacas::mp::ZZ(1), ks), dd = expression(dp, yacas::mp::ZZ(1), ks);
+    const LispPtr nn = expression(np, yacas::mp::ZZ(1), ks), dd = factoredDenominator(den, g, dp, ks);
     return isOne(dd) ? nn : eval("Times", {nn, make("Power", {dd, atom("-1")})});
+}
+
+// dp, which is den over g times a number, as a number times den's factors
+// with g divided out of them: Mathematica's Together and Cancel keep a
+// denominator's factors (#502); dp expanded when that doesn't work out
+LispPtr Polynomials::factoredDenominator(const LispPtr& den, const RubiPoly& g, const RubiPoly& dp, const Kernels& ks)
+{
+    using yacas::mp::ZZ;
+    RubiPoly rest = g;
+    Args fs;
+    for (const LispPtr& f : factors(den)) {
+        LispPtr base = f;
+        long k = 1;
+        if (is(f, "Power") && args(f).size() == 2)
+            if (auto m = smallInteger(args(f)[1]); m && *m > 0) {
+                base = args(f)[0];
+                k = *m;
+            }
+        Polynomial F = polynomial(base, ks);
+        if (F.p.isConstant())
+            continue;
+        // numbers go to the coefficient: the factor's primitive part
+        if (const ZZ c = F.p.content(); F.den != 1 || c != 1) {
+            F = {*F.p.divide(c), ZZ(1)};
+            base = expression(F.p, ZZ(1), ks);
+        }
+        // g divides the product of the factors: out of one copy at a time
+        while (k > 0 && !rest.isConstant()) {
+            const RubiPoly h = RubiPoly::gcd(rest, F.p);
+            if (h.isConstant())
+                break;
+            rest = *rest.divide(h);
+            fs.push_back(expression(*F.p.divide(h), F.den, ks));
+            --k;
+        }
+        if (k > 0)
+            fs.push_back(k == 1 ? base : make("Power", {base, atom(std::to_string(k))}));
+    }
+    const LispPtr product = fs.empty() ? atom("1") : eval("Times", fs);
+    const Polynomial P = polynomial(product, ks);
+    if (!rest.isConstant() || P.p.isZero())
+        return expression(dp, ZZ(1), ks);
+    // dp = r product, r = lc(dp) P.den / lc(P.p), when they are proportional
+    const ZZ a = dp.leadingCoefficient(), b = P.p.leadingCoefficient();
+    if (!(dp * b - P.p * a).isZero())
+        return expression(dp, ZZ(1), ks);
+    ZZ rn = a;
+    rn *= P.den;
+    return eval("Times", {eval("Rational", {atom(rn.to_string()), atom(b.to_string())}), product});
 }
 
 // Cancel(u): in each term, the gcd of numerator and denominator cancelled
@@ -1168,4 +1286,9 @@ std::optional<LispPtr> RubiPolynomial(LispEnvironment& aEnvironment, RubiEvaluat
                                       const std::vector<LispPtr>& args)
 {
     return Polynomials(aEnvironment, aEvaluator).call(f, args);
+}
+
+void RubiForgetRemembered(LispEnvironment& aEnvironment)
+{
+    rememberedOf(aEnvironment) = Remembered();
 }

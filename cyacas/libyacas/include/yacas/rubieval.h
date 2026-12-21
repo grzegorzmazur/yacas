@@ -102,7 +102,12 @@ public:
     /// evaluator.
     bool Match(const LispPtr& aPattern, const LispPtr& aExpression, const RubiMatcher::Continuation& aAccept);
 
-    /// aExpression with the bound symbols replaced by their values.
+    /// aExpression with the bound symbols replaced by their values. A value
+    /// put in as an argument is wrapped as RubiEvaluated(value), which
+    /// evaluates to the value without going through it again: the values
+    /// of pattern variables are evaluated already, and Mathematica doesn't
+    /// evaluate them again either (#502). Not in what Hold, HoldForm,
+    /// Defer, Unevaluated, Function, Condition and RuleDelayed hold.
     LispPtr Substitute(const LispPtr& aExpression, const RubiMatcher::Bindings& aBindings) const;
 
     /// f(args), the arguments evaluated already; f a symbol, a pure
@@ -113,6 +118,8 @@ public:
     LispPtr Fresh(const std::string& name);
 
 private:
+    // Substitute, values in arguments marked as evaluated when mark
+    LispPtr substitute(const LispPtr& e, const RubiMatcher::Bindings& b, bool mark) const;
     LispPtr apply(const LispString* h, const std::vector<LispPtr>& xs);
     std::optional<LispPtr> construct(const LispString* h, const std::vector<LispPtr>& as, const LispPtr& e);
     LispPtr function(const LispPtr& f, const std::vector<LispPtr>& xs);
@@ -138,7 +145,10 @@ private:
     const LispString *Condition_, *Pattern_, *Hold_, *True_, *False_, *Null_;
     const LispString *Function_, *Slot_, *Catch_, *Throw_, *Return_, *Do_, *While_, *Switch_, *Sum_, *Product_;
     const LispString *Reap_, *Sow_, *AppendTo_, *HoldForm_, *Defer_, *Unevaluated_, *RuleDelayed_;
-    const LispString *TimeConstrained_, *Print_, *Sequence_, *ReapList_;
+    // mark substituted values as evaluated (not for rules of a function that
+    // holds an argument)
+    bool markValues_ = true;
+    const LispString *TimeConstrained_, *Print_, *Evaluated_, *Sequence_, *ReapList_;
 };
 
 #endif

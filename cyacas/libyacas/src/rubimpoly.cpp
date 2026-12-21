@@ -4,6 +4,7 @@
 #include "yacas/rubimpoly.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <numeric>
 #include <string>
 #include <utility>
@@ -229,12 +230,104 @@ RubiPoly RubiPoly::normalized() const
 
 // ------------------------------------------------------------------- gcd
 
+namespace {
+
+// arithmetic modulo a prime below 2^31
+constexpr std::uint64_t Prime = 2147483629;
+
+std::uint64_t modular(const ZZ& c)
+{
+    ZZ r = c;
+    r %= ZZ(static_cast<int>(Prime));
+    long long v = r.to_int();
+    if (v < 0)
+        v += static_cast<long long>(Prime);
+    return static_cast<std::uint64_t>(v);
+}
+
+std::uint64_t power(std::uint64_t b, std::uint64_t e)
+{
+    std::uint64_t r = 1;
+    for (; e; e >>= 1, b = b * b % Prime)
+        if (e & 1)
+            r = r * b % Prime;
+    return r;
+}
+
+// the coefficients by power of v of p's image at the point, modulo Prime
+std::vector<std::uint64_t> image(const RubiPoly& p, std::size_t v, const std::vector<std::uint64_t>& point)
+{
+    std::vector<std::uint64_t> cs(static_cast<std::size_t>(std::max(p.degree(v), 0)) + 1, 0);
+    for (const auto& [m, c] : p.terms()) {
+        std::uint64_t t = modular(c);
+        for (std::size_t i = 0; i < m.size(); ++i)
+            if (i != v && m[i])
+                t = t * power(point[i], m[i]) % Prime;
+        cs[m[v]] = (cs[m[v]] + t) % Prime;
+    }
+    return cs;
+}
+
+// the degree of the gcd of two polynomials modulo Prime
+int gcdDegree(std::vector<std::uint64_t> a, std::vector<std::uint64_t> b)
+{
+    auto trim = [](std::vector<std::uint64_t>& p) {
+        while (!p.empty() && p.back() == 0)
+            p.pop_back();
+    };
+    trim(a);
+    trim(b);
+    while (!b.empty()) {
+        // a mod b
+        const std::uint64_t inverse = power(b.back(), Prime - 2);
+        while (a.size() >= b.size()) {
+            const std::uint64_t f = a.back() * inverse % Prime;
+            const std::size_t shift = a.size() - b.size();
+            for (std::size_t i = 0; i < b.size(); ++i)
+                a[shift + i] = (a[shift + i] + Prime - f * b[i] % Prime) % Prime;
+            trim(a);
+        }
+        std::swap(a, b);
+    }
+    return static_cast<int>(a.size()) - 1;
+}
+
+} // namespace
+
+// whether the gcd of a and b, nonzero, has degree 0 in v, told by their
+// images at a point modulo a prime. The image of the gcd divides the gcd of
+// the images, and keeps its degree when the leading coefficients don't
+// vanish there; a constant gcd of the images settles it.
+bool RubiPoly::coprimeIn(const RubiPoly& a, const RubiPoly& b, std::size_t v)
+{
+    std::uint64_t seed = 0x9e3779b97f4a7c15ULL + v;
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        std::vector<std::uint64_t> point(a.n_);
+        for (auto& x : point) {
+            seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+            x = (seed >> 33) % Prime;
+        }
+        const auto ia = image(a, v, point), ib = image(b, v, point);
+        if (ia.back() == 0 || ib.back() == 0)
+            continue;
+        return gcdDegree(ia, ib) == 0;
+    }
+    return false;
+}
+
 RubiPoly RubiPoly::gcd(const RubiPoly& a, const RubiPoly& b)
 {
     if (a.isZero())
         return b.normalized();
     if (b.isZero())
         return a.normalized();
+    // most gcds are numbers: no variable of both in the gcd
+    bool coprime = true;
+    for (std::size_t v = 0; v < a.n_ && coprime; ++v)
+        if (a.has(v) && b.has(v) && !coprimeIn(a, b, v))
+            coprime = false;
+    if (coprime)
+        return constant(a.n_, yacas::mp::gcd(a.content(), b.content()));
     for (std::size_t v = 0; v < a.n_; ++v)
         if (a.has(v) || b.has(v))
             return gcdIn(a, b, v).normalized();

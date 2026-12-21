@@ -65,4 +65,8 @@ class RubiEvaluator;
 std::optional<LispPtr> RubiPolynomial(LispEnvironment& aEnvironment, RubiEvaluator& aEvaluator, const std::string& f,
                                       const std::vector<LispPtr>& args);
 
+/// Forget the results remembered (of Together): they may not hold once
+/// rules change.
+void RubiForgetRemembered(LispEnvironment& aEnvironment);
+
 #endif

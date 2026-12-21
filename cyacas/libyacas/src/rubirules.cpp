@@ -9,6 +9,7 @@
 #include "yacas/platfileio.h"
 #include "yacas/rubicanonical.h"
 #include "yacas/rubieval.h"
+#include "yacas/rubipolynomial.h"
 #include "yacas/standard.h"
 
 #include <algorithm>
@@ -477,6 +478,7 @@ std::size_t RubiDefineRules(LispEnvironment& aEnvironment, const std::string& aT
     std::map<const LispString*, Rules> added;
     // results remembered may not hold with the new rules
     trackingOf(aEnvironment).memo.clear();
+    RubiForgetRemembered(aEnvironment);
 
     Reader reader(aEnvironment, aText);
     Renamer renamer(aEnvironment);
@@ -666,6 +668,7 @@ void LispRubiClearRules(LispEnvironment& aEnvironment, int aStackTop)
 {
     storeOf(aEnvironment).erase(symbol(ARGUMENT(1)));
     trackingOf(aEnvironment).memo.clear();
+    RubiForgetRemembered(aEnvironment);
     RESULT = aEnvironment.iTrue->Copy();
 }
 

@@ -332,6 +332,29 @@ bool RubiMatcher::mayMatchOtherHeads(const LispPtr& p) const
     return h == Power_ && as.size() == 2 && isOptional(as[1]);
 }
 
+// false when p can't match e by the heads of the calls in p (outside
+// patterns, blanks and optional arguments): a quick test, true when unsure
+bool RubiMatcher::mayMatch(const LispPtr& p, const LispPtr& e) const
+{
+    const LispString* g = headName(p);
+    if (!g || g == Pattern_ || g == Blank_ || g == Optional_ || g == Condition_ || mayMatchOtherHeads(p))
+        return true;
+    if (headName(e) != g)
+        return false;
+    // a power's base and exponent; the arguments of other calls of as many
+    // arguments, but sums and products, whose arguments are shared out
+    if (g == Plus_ || g == Times_)
+        return true;
+    const Args qs = arguments(p);
+    const Args fs = arguments(e);
+    if (qs.size() != fs.size())
+        return true;
+    for (std::size_t i = 0; i < qs.size(); ++i)
+        if (!mayMatch(qs[i], fs[i]))
+            return false;
+    return true;
+}
+
 // whether p can match a call of h with several arguments: Blank() or
 // Blank(h), named, optional or with a condition or not
 bool RubiMatcher::canTakeSeveral(const LispString* h, const LispPtr& p) const
@@ -371,13 +394,44 @@ bool RubiMatcher::matchOrderless(const LispString* h, const Args& ps, const Args
 {
     if (required(ps, 0) > es.size())
         return false;
+    // a pattern variable bound already (x_ in x_*a_. + x_*b_.) takes its
+    // value's arguments, or the value: found directly, rather than among
+    // all the shares, exponentially many
+    {
+        Args qs;
+        Args rest = es;
+        bool any = false;
+        for (const LispPtr& p : ps) {
+            const LispPtr* v = nullptr;
+            if (headName(p) == Pattern_) {
+                const Args as = arguments(p);
+                if (as.size() == 2 && !as[0]->SubList() && headName(as[1]) == Blank_)
+                    v = bound(as[0]->String());
+            }
+            if (!v) {
+                qs.push_back(p);
+                continue;
+            }
+            any = true;
+            for (const LispPtr& x : headName(*v) == h ? arguments(*v) : Args{*v}) {
+                const auto it = std::find_if(rest.begin(), rest.end(), [&](const LispPtr& y) { return RubiSame(x, y); });
+                if (it == rest.end())
+                    return false;
+                rest.erase(it);
+            }
+        }
+        if (any)
+            return matchOrderless(h, qs, rest, k);
+    }
     // fail fast: a pattern argument that is a call of g (not a pattern) only
-    // matches an argument that is a call of g
+    // matches an argument that is a call of g, and so on inside (see
+    // mayMatch); otherwise the shares of the pattern arguments before it
+    // would all be tried, exponentially many
     for (const LispPtr& p : ps) {
         const LispString* g = headName(p);
         if (!g || g == Pattern_ || g == Blank_ || g == Optional_ || g == Condition_ || mayMatchOtherHeads(p))
             continue;
-        if (std::none_of(es.begin(), es.end(), [&](const LispPtr& e) { return headName(e) == g; }))
+        if (std::none_of(es.begin(), es.end(), [&](const LispPtr& e) { return mayMatch(p, e); }))
             return false;
     }
     std::vector<bool> used(es.size(), false);

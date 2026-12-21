@@ -477,4 +477,21 @@ TEST(YMP_NNTest, gcd)
     c = gcd(a, b);
 
     ASSERT_EQ(c, NN(2));
+
+    // one limb and more
+    const NN p("340282366920938463463374607431768211457");  // 2^128 + 1
+    const NN q("18446744073709551617");                     // 2^64 + 1
+    auto times = [](NN x, const NN& y) {
+        x *= y;
+        return x;
+    };
+    ASSERT_EQ(gcd(times(p, NN(6)), NN(4)), NN(2));
+    ASSERT_EQ(gcd(NN(4), times(p, NN(6))), NN(2));
+    ASSERT_EQ(gcd(times(p, NN(15)), NN(10)), NN(5));
+    ASSERT_EQ(gcd(p, NN(1)), NN(1));
+    ASSERT_EQ(gcd(NN(7), NN(7)), NN(7));
+    ASSERT_EQ(gcd(NN(0), NN(7)), NN(7));
+    ASSERT_EQ(gcd(NN(7), NN(0)), NN(7));
+    ASSERT_EQ(gcd(NN(0), p), p);
+    ASSERT_EQ(gcd(times(p, q), times(q, NN(3))), q);
 }
