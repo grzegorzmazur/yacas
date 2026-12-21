@@ -18,6 +18,12 @@ Verify(RubiPolynomial'Show("Expand[Times[Power[Plus[a, b], 2], Power[Plus[c, d],
 Verify(RubiPolynomial'Show("Expand[Power[Plus[a, b], Rational[1, 2]]]"), "Power(Plus(a,b),Rational(1,2))");
 Verify(RubiPolynomial'Show("Expand[Sin[Power[Plus[a, b], 2]]]"), "Sin(Power(Plus(a,b),2))");
 Verify(RubiPolynomial'Show("Expand[Power[Plus[1, x], 10]]"), "Plus(1,Times(10,x),Times(45,Power(x,2)),Times(120,Power(x,3)),Times(210,Power(x,4)),Times(252,Power(x,5)),Times(210,Power(x,6)),Times(120,Power(x,7)),Times(45,Power(x,8)),Times(10,Power(x,9)),Power(x,10))");
+// Expand in full goes through polynomials in the kernels (#502): numbers,
+// complex numbers, negative powers and floats come out as before
+Verify(RubiPolynomial'Show("Expand[Times[Plus[1, Complex[0, 1]], Plus[1, x]]]"), "Plus(Complex(1,1),Times(Complex(1,1),x))");
+Verify(RubiPolynomial'Show("Expand[Times[Plus[a, Power[b, -1]], Plus[a, b]]]"), "Plus(1,Power(a,2),Times(a,Power(b,-1)),Times(a,b))");
+Verify(RubiPolynomial'Show("Expand[Times[Plus[Times[Rational[1, 2], a], 1.5], Plus[a, 2]]]"), "Plus(3.,Times(2.5,a),Times(Rational(1,2),Power(a,2)))");
+Verify(RubiPolynomial'Show("Length[Expand[Power[Plus[a, b], 65]]]"), "66");
 Verify(RubiPolynomial'Show("Expand[Times[Plus[x, 1], Plus[x, -1]]]"), "Plus(-1,Power(x,2))");
 Verify(RubiPolynomial'Show("Distribute[Times[Plus[a, b], Plus[c, d]], Plus, Times]"), "Plus(Times(a,c),Times(b,c),Times(a,d),Times(b,d))");
 

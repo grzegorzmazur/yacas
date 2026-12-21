@@ -342,6 +342,24 @@ Args Polynomials::expandTerms(const LispPtr& e, const Form* F)
 
 LispPtr Polynomials::expand(const LispPtr& e, const Form* F)
 {
+    // in full, as a polynomial in the kernels: the same terms, without
+    // canonicalizing each product on the way (#502)
+    if (!F && e->SubList()) {
+        const Kernels ks = kernels({e});
+        // a sum to a power too high for a kernel to be expanded is left to
+        // expandTerms
+        bool high = false;
+        for (const LispPtr& k : ks.list)
+            if (is(k, "Power") && args(k).size() == 2 && is(args(k)[0], "Plus") && isInteger(args(k)[1]) &&
+                args(k)[1]->String()->front() != '-')
+                high = true;
+        if (!high) {
+            const Polynomial p = polynomial(e, ks);
+            if (p.p.terms().size() > MaxTerms)
+                throw LispErrGeneric("Rubi: Expand would make too many terms");
+            return expression(p.p, p.den, ks);
+        }
+    }
     const Args ts = expandTerms(e, F);
     if (ts.empty())
         return atom("0");
