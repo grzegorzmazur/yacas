@@ -17,6 +17,8 @@
 #include <functional>
 #include <iterator>
 #include <map>
+#include <string>
+#include <unordered_map>
 #include <utility>
 
 namespace {
@@ -26,6 +28,38 @@ using Result = std::optional<LispPtr>;
 
 // a multiplication may make at most this many terms
 constexpr std::size_t MaxTerms = 200000;
+
+// the text of an expression, as the key of the results remembered
+void key(const LispPtr& e, std::string& out)
+{
+    if (LispPtr* sub = e->SubList()) {
+        out += '(';
+        for (LispIterator it(*sub); it.getObj(); ++it) {
+            key(*it, out);
+            out += ' ';
+        }
+        out += ')';
+    } else if (const LispString* s = e->String()) {
+        out += *s;
+    } else {
+        out += "#" + std::to_string(reinterpret_cast<std::uintptr_t>(e.ptr()));
+    }
+}
+
+// results of bringing over a common denominator, by the text of the
+// expression: Rubi does it to the same subexpressions over and over (as
+// UnifyTerms divides each term by each other and simplifies), and a sum's
+// parts are brought together before the sum
+struct Remembered {
+    static constexpr std::size_t Max = 50000;
+    std::unordered_map<std::string, std::pair<LispPtr, LispPtr>> together;
+};
+
+Remembered& rememberedOf(LispEnvironment& env)
+{
+    static std::map<const LispEnvironment*, Remembered> remembered;
+    return remembered[&env];
+}
 
 Args elements(const LispPtr& e)
 {
@@ -179,6 +213,8 @@ private:
     bool polynomialQ(const LispPtr& e, const Form& F);
     std::pair<LispPtr, LispPtr> fraction(const LispPtr& u);
     std::pair<LispPtr, LispPtr> together(const LispPtr& e);
+    // together(e), e not brought together before
+    std::pair<LispPtr, LispPtr> togetherNew(const LispPtr& e);
     Result division(const LispPtr& u, const LispPtr& v, const LispPtr& x);
     Result polynomialDivision(const LispPtr& u, const LispPtr& v, const LispPtr& x);
     std::optional<Args> coefficientsIn(const LispPtr& p, const LispPtr& x, long n);
@@ -430,6 +466,20 @@ std::pair<LispPtr, LispPtr> Polynomials::together(const LispPtr& e)
 {
     if (!e->SubList() || is(e, "Rational") || is(e, "Complex"))
         return fraction(e);
+    std::string k;
+    key(e, k);
+    auto& together = rememberedOf(env_).together;
+    if (const auto m = together.find(k); m != together.end())
+        return m->second;
+    if (together.size() >= Remembered::Max)
+        together.clear();
+    auto r = togetherNew(e);
+    together.emplace(std::move(k), r);
+    return r;
+}
+
+std::pair<LispPtr, LispPtr> Polynomials::togetherNew(const LispPtr& e)
+{
     if (is(e, "Plus")) {
         std::vector<std::pair<LispPtr, LispPtr>> parts;
         bool fractions = false;
@@ -1168,4 +1218,9 @@ std::optional<LispPtr> RubiPolynomial(LispEnvironment& aEnvironment, RubiEvaluat
                                       const std::vector<LispPtr>& args)
 {
     return Polynomials(aEnvironment, aEvaluator).call(f, args);
+}
+
+void RubiForgetRemembered(LispEnvironment& aEnvironment)
+{
+    rememberedOf(aEnvironment) = Remembered();
 }
