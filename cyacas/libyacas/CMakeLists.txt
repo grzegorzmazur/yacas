@@ -17,6 +17,7 @@ set (SOURCES
   src/lispuserfunc.cpp
   src/mathcommands.cpp
   src/mathuserfunc.cpp
+  src/stackguard.cpp
   src/standard.cpp
   src/stdfileio.cpp
   src/arggetter.cpp
@@ -92,6 +93,7 @@ set (HEADERS
   include/yacas/rubinumeric.h
   include/yacas/rubipolynomial.h
   include/yacas/rubirules.h
+  include/yacas/stackguard.h
   include/yacas/standard.h
   include/yacas/standard.inl
   include/yacas/stringio.h

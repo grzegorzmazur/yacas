@@ -2,6 +2,7 @@
 #include "yacas/lispeval.h"
 #include "yacas/lispobject.h"
 #include "yacas/mathuserfunc.h"
+#include "yacas/stackguard.h"
 #include "yacas/standard.h"
 
 #include <memory>
@@ -51,6 +52,8 @@ bool MatchSubList::ArgumentMatches(LispEnvironment& aEnvironment,
     if (!aExpression->SubList())
         return false;
 
+    CheckStack();
+
     LispIterator iter(aExpression);
     LispObject* pObj = iter.getObj();
 
@@ -93,6 +96,8 @@ YacasPatternPredicateBase::MakeParamMatcher(LispEnvironment& aEnvironment,
 {
     if (!aPattern)
         return nullptr;
+
+    CheckStack();
 
     if (aPattern->Number(aEnvironment.Precision()))
         return new MatchNumber(aPattern->Number(aEnvironment.Precision()));
@@ -142,14 +147,27 @@ YacasPatternPredicateBase::MakeParamMatcher(LispEnvironment& aEnvironment,
             }
         }
 
-        std::vector<const YacasParamMatcherBase*> matchers;
-        matchers.reserve(num);
+        // the matchers are owned here until MatchSubList takes them over, so
+        // that they are deleted if making one of them fails (e.g. when the
+        // pattern is nested too deeply)
+        std::vector<std::unique_ptr<const YacasParamMatcherBase>> owned;
+        owned.reserve(num);
         LispIterator iter(*sublist);
         for (int i = 0; i < num; ++i, ++iter) {
-            matchers.push_back(MakeParamMatcher(aEnvironment, iter.getObj()));
-            assert(matchers[i]);
+            owned.emplace_back(MakeParamMatcher(aEnvironment, iter.getObj()));
+            assert(owned.back());
         }
-        return new MatchSubList(std::move(matchers));
+
+        std::vector<const YacasParamMatcherBase*> matchers;
+        matchers.reserve(num);
+        for (const auto& m : owned)
+            matchers.push_back(m.get());
+
+        const YacasParamMatcherBase* result = new MatchSubList(std::move(matchers));
+        for (auto& m : owned)
+            m.release();
+
+        return result;
     }
 
     return nullptr;
@@ -158,12 +176,17 @@ YacasPatternPredicateBase::MakeParamMatcher(LispEnvironment& aEnvironment,
 YacasPatternPredicateBase::YacasPatternPredicateBase(
     LispEnvironment& aEnvironment, LispPtr& aPattern, LispPtr& aPostPredicate)
 {
+    // the destructor doesn't run if the constructor throws, so the matchers
+    // are owned here until all of them are made
+    std::vector<std::unique_ptr<const YacasParamMatcherBase>> matchers;
     for (LispIterator iter(aPattern); iter.getObj(); ++iter) {
-        const YacasParamMatcherBase* matcher =
-            MakeParamMatcher(aEnvironment, iter.getObj());
-        assert(matcher != nullptr);
-        iParamMatchers.push_back(matcher);
+        matchers.emplace_back(MakeParamMatcher(aEnvironment, iter.getObj()));
+        assert(matchers.back());
     }
+
+    iParamMatchers.reserve(matchers.size());
+    for (auto& m : matchers)
+        iParamMatchers.push_back(m.release());
 
     iPredicates.push_back(aPostPredicate);
 }

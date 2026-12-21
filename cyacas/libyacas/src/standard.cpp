@@ -12,6 +12,7 @@
 #include "yacas/lispio.h"
 #include "yacas/numbers.h"
 #include "yacas/platfileio.h"
+#include "yacas/stackguard.h"
 #include "yacas/stringio.h"
 #include "yacas/tokenizer.h"
 
@@ -253,6 +254,8 @@ bool InternalStrictTotalOrder(const LispEnvironment& env,
         return false;
 
     if (l1 && l2) {
+        CheckStack();
+
         LispIterator i1(*l1);
         LispIterator i2(*l2);
 
@@ -331,6 +334,9 @@ bool InternalEquals(const LispEnvironment& aEnvironment,
         if (!aExpression2->SubList()) {
             return false;
         }
+
+        CheckStack();
+
         LispIterator iter1(*aExpression1->SubList());
         LispIterator iter2(*aExpression2->SubList());
 

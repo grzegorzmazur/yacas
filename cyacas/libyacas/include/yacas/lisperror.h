@@ -149,6 +149,12 @@ public:
         LispError("Max evaluation stack depth reached.\nPlease use MaxEvalDepth to increase the stack size as needed.") {}
 };
 
+class LispErrStackExhausted: public LispError {
+public:
+    LispErrStackExhausted():
+        LispError("Stack space exhausted.\nThe expression is nested too deeply, or the recursion is too deep.") {}
+};
+
 class LispErrDefFileAlreadyChosen: public LispError {
 public:
     LispErrDefFileAlreadyChosen():

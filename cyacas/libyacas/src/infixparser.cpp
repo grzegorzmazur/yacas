@@ -5,6 +5,7 @@
 #include "yacas/errors.h"
 #include "yacas/lispatom.h"
 #include "yacas/lisperror.h"
+#include "yacas/stackguard.h"
 #include "yacas/standard.h"
 
 #include <cassert>
@@ -117,6 +118,8 @@ void ParsedObject::InsertAtom(const LispString* aString)
 
 void ParsedObject::ReadExpression(int depth)
 {
+    CheckStack();
+
     ReadAtom();
 
     for (;;) {
@@ -328,6 +331,8 @@ void InfixPrinter::Print(const LispPtr& aExpression,
                          int iPrecedence)
 {
     assert(aExpression);
+
+    CheckStack();
 
     const LispString* string = aExpression->String();
     if (string) {

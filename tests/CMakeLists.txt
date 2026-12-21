@@ -53,7 +53,8 @@ set (YACAS_TESTS
   tensors.yts
   tr.yts
   trace.yts
-  transforms.yts)
+  transforms.yts
+  uservars.yts)
 
 # tests of features that only cyacas has
 set (YACAS_CYACAS_TESTS

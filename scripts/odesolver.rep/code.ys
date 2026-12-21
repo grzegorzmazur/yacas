@@ -106,13 +106,18 @@ OdeCoefList(_e) <--
 OdeTermFail() <-- OdeTerm(Error,FillList(Error,10));
 
 // should check if it is linear...
-OdeAuxiliaryEquation(_e) <--
+// aaa and n are symbols here; LocalSymbols keeps them apart from a user's
+// variables of the same name
+LocalSymbols(aaa, n)
 [
+  OdeAuxiliaryEquation(_e) <--
+  [
 	// extra conversion that should be optimized away later
 	e:=OdeNormalForm(e);
 	e:=OdeSubstitute(e,{{n},aaa^n*Exp(aaa*x)});
 	e:=Subst(Exp(aaa*x),1)e;
 	Simplify(Subst(aaa,x)e);
+  ];
 ];
 
 /* Solving a Homogeneous linear differential equation 

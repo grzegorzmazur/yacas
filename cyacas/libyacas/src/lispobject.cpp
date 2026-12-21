@@ -1,5 +1,6 @@
 
 #include "yacas/lispobject.h"
+#include "yacas/stackguard.h"
 
 int LispObject::Equal(LispObject& aOther)
 {
@@ -8,6 +9,8 @@ int LispObject::Equal(LispObject& aOther)
         return 0; // return false
 
     // So, no strings.
+    CheckStack();
+
     LispPtr* iter1 = SubList();
     LispPtr* iter2 = aOther.SubList();
     assert(!!iter1 && !!iter2);
