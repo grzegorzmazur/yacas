@@ -19,6 +19,7 @@
 #include "yacas/mp/nn.hpp"
 
 #include <cctype>
+#include <numeric>
 
 namespace {
     using namespace yacas::mp;
@@ -769,6 +770,15 @@ namespace yacas {
 
         NN gcd(NN a, NN b)
         {
+            // once one of them fits in a limb, in machine arithmetic
+            if (a.limbs().size() == 1 && b.limbs().size() > 1)
+                std::swap(a, b);
+            if (b.limbs().size() == 1) {
+                const Limb y = b.to_unsigned();
+                a %= y;
+                return NN(std::gcd(a.to_unsigned(), y));
+            }
+
             NN t;
 
             while (!b.is_zero()) {

@@ -137,6 +137,8 @@ struct Q {
             n.neg();
             d.neg();
         }
+        if (d == 1)
+            return;
         const ZZ g = gcd(n, d);
         if (g != 1) {
             n /= g;
@@ -301,6 +303,8 @@ public:
     }
 
     LispPtr eval(const LispPtr& e);
+    // h(as), as canonical already
+    LispPtr top(const LispString* h, const Args& as);
     int order(const LispPtr& a, const LispPtr& b);
 
 private:
@@ -1187,7 +1191,11 @@ LispPtr Canonicalizer::eval(const LispPtr& e)
     Args as;
     for (const LispPtr& a : args(e))
         as.push_back(eval(a));
+    return top(h, as);
+}
 
+LispPtr Canonicalizer::top(const LispString* h, const Args& as)
+{
     // Rational(-1, 1 + 0) is a number once its arguments are
     if (h == Rational_ || h == Complex_) {
         LispPtr r = make(h, as);
@@ -1276,10 +1284,20 @@ int Canonicalizer::order(const LispPtr& a, const LispPtr& b)
 
     // products: factors from the last, then the coefficients
     if (ha == Times_ || hb == Times_) {
-        auto [ca, ra] = coefficient(a);
-        auto [cb, rb] = coefficient(b);
-        const Args fa = head(ra) == Times_ ? args(ra) : Args{ra};
-        const Args fb = head(rb) == Times_ ? args(rb) : Args{rb};
+        // the coefficient and the other factors of a term
+        auto factors = [&](const LispPtr& t, const LispString* h) -> std::pair<Num, Args> {
+            if (h != Times_)
+                return {num(1), Args{t}};
+            Args fs = args(t);
+            if (fs.size() >= 2)
+                if (auto c = numeric(fs[0])) {
+                    fs.erase(fs.begin());
+                    return {*c, std::move(fs)};
+                }
+            return {num(1), std::move(fs)};
+        };
+        const auto [ca, fa] = factors(a, ha);
+        const auto [cb, fb] = factors(b, hb);
         if (int c = fromTheEnd(fa, fb))
             return c;
         return numberOrder(ca, cb);
@@ -1330,6 +1348,11 @@ int Canonicalizer::order(const LispPtr& a, const LispPtr& b)
 void RubiCanonical(LispEnvironment& aEnvironment, LispPtr& aResult, const LispPtr& aExpression)
 {
     aResult = Canonicalizer(aEnvironment).eval(aExpression)->Copy();
+}
+
+void RubiCanonicalCall(LispEnvironment& aEnvironment, LispPtr& aResult, const LispString* aHead, const std::vector<LispPtr>& aArguments)
+{
+    aResult = Canonicalizer(aEnvironment).top(aHead, aArguments)->Copy();
 }
 
 int RubiOrder(LispEnvironment& aEnvironment, const LispPtr& a, const LispPtr& b)

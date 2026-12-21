@@ -471,7 +471,8 @@ LispPtr RubiEvaluator::apply(const LispString* h, const Args& xs)
     }
     if (h == Plus_ || h == Times_ || h == Power_ || h == Rational_ || h == Complex_) {
         LispPtr r;
-        RubiCanonical(env_, r, call(h, xs));
+        // the arguments are evaluated, so canonical already
+        RubiCanonicalCall(env_, r, h, xs);
         return r;
     }
     if (h == List_)

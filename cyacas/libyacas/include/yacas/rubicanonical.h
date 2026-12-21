@@ -103,10 +103,16 @@
 
 #include "lispobject.h"
 
+#include <vector>
+
 class LispEnvironment;
 
 /// Bring an engine expression to canonical form.
 void RubiCanonical(LispEnvironment& aEnvironment, LispPtr& aResult, const LispPtr& aExpression);
+
+/// aHead(aArguments) in canonical form, the arguments in canonical form
+/// already: only the call itself is brought to it.
+void RubiCanonicalCall(LispEnvironment& aEnvironment, LispPtr& aResult, const LispString* aHead, const std::vector<LispPtr>& aArguments);
 
 /// The canonical order of two canonical engine expressions: -1, 0 or 1.
 int RubiOrder(LispEnvironment& aEnvironment, const LispPtr& a, const LispPtr& b);
