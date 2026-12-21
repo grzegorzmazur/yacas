@@ -321,7 +321,7 @@ def numeric_checker():
             try:
                 d = ctx.diff(lambda t: big(dict(params, **{x: t})), x0)
                 v = fx(dict(params, **{x: x0}))
-            except (ArithmeticError, ValueError, TypeError, KeyError, NameError):
+            except (ArithmeticError, ValueError, TypeError, KeyError, NameError, ctx.NoConvergence):
                 continue
             if not (ctx.isfinite(d) and ctx.isfinite(v)):
                 continue

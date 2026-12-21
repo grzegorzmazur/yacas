@@ -62,6 +62,28 @@ class NumericCheck(unittest.TestCase):
         self.assertEqual(self.check('(+ x', 'x', 'x', PROBLEM), 'unknown')
         self.assertEqual(self.check('x', 'Foo(x)', 'x', PROBLEM), 'unknown')
 
+    def test_no_convergence(self):
+        # a function mpmath can't evaluate there (#505)
+        import mpmath
+
+        class Context(mpmath.MPContext):
+            def __init__(self):
+                super().__init__()
+
+                def appellf1(*args):
+                    raise self.NoConvergence('maxterms exceeded in hyper2d')
+                self.appellf1 = appellf1
+
+        saved = mpmath.MPContext
+        mpmath.MPContext = Context
+        try:
+            check = harness.numeric_checker()
+        finally:
+            mpmath.MPContext = saved
+        self.assertEqual(check('(AppellF1 1 1 1 2 x x)', 'x', 'x', PROBLEM), 'unknown')
+        problem = dict(PROBLEM, optimal='AppellF1(1, 1, 1, 2, x, x)')
+        self.assertEqual(check('(^ x 3)', 'x', 'x', problem), 'unknown')
+
 
 class Report(unittest.TestCase):
     def test_summarize(self):
