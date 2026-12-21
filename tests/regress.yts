@@ -874,3 +874,21 @@ Verify([
     Clear(arg);
     r;
 ], 4);
+
+// the printer dropped parentheses that the parser needs: (a^b)^c came out
+// as a^b^c, which reads back as a^(b^c), and a/(b/c) as a/b/c (#495)
+Function("Regress495Print", {e})
+[
+  Local(s);
+  s := ToString() Write(e);
+  While(StringMid'Get(1, 1, s) = " ") s := StringMid'Get(2, Length(s) - 1, s);
+  s;
+];
+HoldArg("Regress495Print", e);
+Verify(Regress495Print((a^b)^c), "(a^b)^c");
+Verify(Regress495Print(a^(b^c)), "a^b^c");
+Verify(Regress495Print((a^2)^(1/2)), "(a^2)^(1/2)");
+Verify(Regress495Print(a/(b/c)), "a/(b/c)");
+Verify(Regress495Print((a/b)/c), "a/b/c");
+Verify(Regress495Print(a/(b*c)), "a/(b*c)");
+Verify(Regress495Print(a-(b-c)), "a-(b-c)");

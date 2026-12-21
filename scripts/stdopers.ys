@@ -23,9 +23,13 @@ Infix("+",70);
 Infix("-",70);
 RightPrecedence("-",40);
 Infix("/",30);
+// printing: a/(b/c) keeps its parentheses
+RightPrecedence("/",29);
 Infix("*",40);
 Infix("^",20);
 RightAssociative("^");
+// printing: (a^b)^c keeps its parentheses
+LeftPrecedence("^",19);
 Prefix("+",50);
 Prefix("-",50);
 RightPrecedence("-",40);
