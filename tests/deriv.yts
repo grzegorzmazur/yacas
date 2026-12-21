@@ -8,6 +8,13 @@ TestYacas(Deriv(x)Cosh(x),Sinh(x));
 TestYacas(Deriv(x)ArcCos(x),-1/Sqrt(1-x^2));
 TestYacas(Deriv(x)ArcSin(x),1/Sqrt(1-x^2));
 TestYacas(Deriv(x)ArcTan(x),1/(x^2+1));
+TestYacas(Deriv(x)ArcSec(x),1/(x^2*Sqrt(1-1/x^2)));
+TestYacas(Deriv(x)ArcCsc(x),-1/(x^2*Sqrt(1-1/x^2)));
+TestYacas(Deriv(x)ArcCot(x),-1/(x^2+1));
+TestYacas(Deriv(x)ArcSec(a*x),a/((a*x)^2*Sqrt(1-1/(a*x)^2)));
+TestYacas(Deriv(x)ArcCot(x^2),-2*x/(x^4+1));
+// ArcCsc(x) + ArcSec(x) = Pi/2
+TestYacas((Deriv(x)ArcSec(x))+(Deriv(x)ArcCsc(x)),0);
 TestYacas(Deriv(x)Sech(x),-Sech(x)*Tanh(x));
 TestYacas(Deriv(x)ArcSinh(x),1/Sqrt(x^2+1));
 TestYacas(Deriv(x)ArcCosh(x),1/(Sqrt(x-1)*Sqrt(x+1)));
