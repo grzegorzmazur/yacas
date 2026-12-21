@@ -45,6 +45,20 @@
 ///   functions (rubi.rep/utilities.ys);
 /// - symbols are themselves; Module's locals have their values, and so do
 ///   symbols that RubiValue records (yacas/rubirules.h) gave one.
+///
+/// Mathematica's language constructs (issue #484), with its holding:
+/// - Function(body) with Slot(n) (#n), Function(x, body), Function({x, ...},
+///   body) are held; applied, the arguments go into the body (#n of a nested
+///   Function stays) and the body is evaluated. A call with a compound head,
+///   such as Head(u)(v), evaluates the head first;
+/// - Catch(e) gives the value of the first Throw(v) in e. Return(v) leaves
+///   the right-hand side of a rule (the rule gives v), Scan, Do and While;
+/// - Do(body, {i, a, b}) and the like, While(test, body), Switch(e, form,
+///   value, ...) (forms are patterns), Sum and Product (integer bounds),
+///   Reap and Sow, AppendTo(s, e) of a local s;
+/// - Hold, HoldForm, Defer, Unevaluated hold their argument; RuleDelayed its
+///   right-hand side; TimeConstrained(e, ...) is e (no limit); Print does
+///   nothing.
 /// Nesting deeper than yacas's MaxEvalDepth, counted together with yacas's
 /// own evaluation (the engine and yacas functions can call each other),
 /// raises an error.
@@ -54,6 +68,17 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <string>
+#include <vector>
+
+/// Throw(v) and Return(v) leave the evaluation as these exceptions; Catch,
+/// and rule application, Scan, Do and While catch them.
+struct RubiThrow {
+    LispPtr value;
+};
+struct RubiReturn {
+    LispPtr value;
+};
 
 class RubiEvaluator {
 public:
@@ -74,7 +99,18 @@ public:
     /// aExpression with the bound symbols replaced by their values.
     LispPtr Substitute(const LispPtr& aExpression, const RubiMatcher::Bindings& aBindings) const;
 
+    /// f(args), the arguments evaluated already; f a symbol, a pure
+    /// function or another expression.
+    LispPtr Call(const LispPtr& f, const std::vector<LispPtr>& args);
+
+    /// A new symbol, name$n.
+    LispPtr Fresh(const std::string& name);
+
 private:
+    LispPtr apply(const LispString* h, const std::vector<LispPtr>& xs);
+    std::optional<LispPtr> construct(const LispString* h, const std::vector<LispPtr>& as, const LispPtr& e);
+    LispPtr function(const LispPtr& f, const std::vector<LispPtr>& xs);
+    bool iterate(const LispPtr& spec, const std::function<void(const RubiMatcher::Bindings&)>& body);
     std::optional<LispPtr> rightHandSide(const LispPtr& r);
     LispPtr scope(const LispString* h, const LispPtr& locals, const LispPtr& body);
     LispPtr logical(const LispString* h, const std::vector<LispPtr>& as);
@@ -88,11 +124,15 @@ private:
     LispEnvironment& env_;
     std::map<const LispString*, LispPtr> values_; // of Module's locals
     unsigned long fresh_ = 0;
+    std::vector<std::vector<LispPtr>> sown_; // by the Reaps under way
 
     const LispString *Plus_, *Times_, *Power_, *Rational_, *Complex_;
     const LispString *And_, *Or_, *Not_, *If_, *TrueQ_, *SameQ_, *UnsameQ_, *MatchQ_;
     const LispString *List_, *CompoundExpression_, *Set_, *With_, *Module_, *Block_;
     const LispString *Condition_, *Pattern_, *Hold_, *True_, *False_, *Null_;
+    const LispString *Function_, *Slot_, *Catch_, *Throw_, *Return_, *Do_, *While_, *Switch_, *Sum_, *Product_;
+    const LispString *Reap_, *Sow_, *AppendTo_, *HoldForm_, *Defer_, *Unevaluated_, *RuleDelayed_;
+    const LispString *TimeConstrained_, *Print_;
 };
 
 #endif
