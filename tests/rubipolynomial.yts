@@ -1,5 +1,5 @@
-// Mathematica's polynomial functions without GCD in the Rubi engine
-// (issue #486), with symbolic coefficients and Mathematica's results
+// Mathematica's polynomial functions in the Rubi engine (issues #486 and
+// #440), with symbolic coefficients and Mathematica's results
 
 Function("RubiPolynomial'Show", {s})
 [
@@ -63,8 +63,8 @@ Verify(RubiPolynomial'Show("Together[Plus[1, Power[x, -1]]]"), "Times(Power(x,-1
 Verify(RubiPolynomial'Show("Together[Power[Plus[1, Power[x, -1]], -1]]"), "Times(x,Power(Plus(1,x),-1))");
 Verify(RubiPolynomial'Show("Together[Plus[Power[Plus[1, x], -1], Power[Plus[1, x], -2]]]"), "Times(Power(Plus(1,x),-2),Plus(2,x))");
 Verify(RubiPolynomial'Show("Together[Plus[a, b]]"), "Plus(a,b)");
-// no GCD yet: Mathematica cancels this to 1 + x (#440)
-Verify(RubiPolynomial'Show("Together[Times[Plus[Power[x, 2], -1], Power[Plus[x, -1], -1]]]"), "Times(Power(Plus(-1,x),-1),Plus(-1,Power(x,2)))");
+// the polynomial GCD cancels (#440)
+Verify(RubiPolynomial'Show("Together[Times[Plus[Power[x, 2], -1], Power[Plus[x, -1], -1]]]"), "Plus(1,x)");
 
 Testing("division");
 Verify(RubiPolynomial'Show("PolynomialQuotient[Plus[Power[x, 2], Times[3, x], 2], Plus[x, 1], x]"), "Plus(2,x)");
@@ -74,6 +74,17 @@ Verify(RubiPolynomial'Show("PolynomialQuotientRemainder[Plus[Times[a, Power[x, 2
 Verify(RubiPolynomial'Show("PolynomialQuotient[Plus[a, x], 2, x]"), "Plus(Times(Rational(1,2),a),Times(Rational(1,2),x))");
 Verify(RubiPolynomial'Show("PolynomialQuotient[x, Power[x, 2], x]"), "0");
 // (#437)
+// a rational function's remainder: the polynomial r with N - r D a multiple
+// of the divisor, as Mathematica's (#440); Rubi's rules for
+// P(x) (d + e x)^m (a + c x^2)^p with m < 0 need it
+Testing("division of rational functions");
+Verify(RubiPolynomial'Show("PolynomialQuotientRemainder[Times[Plus[1, Times[3, x], Times[4, Power[x, 2]]], Power[Plus[1, Times[2, x]], -2]], Plus[2, Times[3, Power[x, 2]]], x]"),
+       "{Times(Plus(Rational(12,121),Times(Rational(-20,121),x)),Power(Plus(1,Times(2,x)),-2)),Plus(Rational(97,121),Times(Rational(15,121),x))}");
+Verify(RubiPolynomial'Show("PolynomialRemainder[Power[Plus[d, Times[e, x]], -1], Plus[a, Times[c, Power[x, 2]]], x]"),
+       "Plus(Times(c,d,Power(Plus(Times(c,Power(d,2)),Times(a,Power(e,2))),-1)),Times(-1,c,e,Power(Plus(Times(c,Power(d,2)),Times(a,Power(e,2))),-1),x))");
+// a denominator free of x is a coefficient
+Verify(RubiPolynomial'Show("PolynomialQuotient[Times[Power[x, 2], Power[b, -1]], Plus[x, 1], x]"), "Plus(Times(-1,Power(b,-1)),Times(Power(b,-1),x))");
+
 Testing("Apart, linear factors");
 Verify(RubiPolynomial'Show("Apart[Times[Power[x, -4], Power[Plus[a, Times[b, x]], -2]], x]"),
        "Plus(Times(Power(a,-2),Power(x,-4)),Times(-2,Power(a,-3),b,Power(x,-3)),Times(3,Power(a,-4),Power(b,2),Power(x,-2)),Times(-4,Power(a,-5),Power(b,3),Power(x,-1)),Times(Power(a,-4),Power(b,4),Power(Plus(a,Times(b,x)),-2)),Times(4,Power(a,-5),Power(b,4),Power(Plus(a,Times(b,x)),-1)))");
@@ -87,5 +98,56 @@ Verify(RubiPolynomial'Show("Apart[Times[Power[Plus[a, Times[b, x]], -2], Power[P
 // with a polynomial part
 Verify(RubiPolynomial'Show("Apart[Times[Power[x, 3], Power[Plus[1, x], -1]], x]"), "Plus(1,Times(-1,x),Power(x,2),Times(-1,Power(Plus(1,x),-1)))");
 // not products of linear factors: as they are (Mathematica also handles these)
+// the polynomial part a term for each power, its coefficient over a common
+// denominator (#440)
+Verify(RubiPolynomial'Show("Apart[Times[Power[Plus[c, Times[d, x]], 3], Power[Plus[a, Times[b, x]], -1]], x]"),
+       "Plus(Times(Power(b,-3),Plus(Times(3,Power(b,2),Power(c,2),d),Times(-3,a,b,c,Power(d,2)),Times(Power(a,2),Power(d,3)))),Times(Power(b,-2),Plus(Times(3,b,c,Power(d,2)),Times(-1,a,Power(d,3))),x),Times(Power(b,-1),Power(d,3),Power(x,2)),Times(Power(b,-3),Power(Plus(Times(b,c),Times(-1,a,d)),3),Power(Plus(a,Times(b,x)),-1)))");
 Verify(RubiPolynomial'Show("Apart[Times[x, Power[Plus[1, Power[x, 2]], -1]], x]"), "Times(x,Power(Plus(1,Power(x,2)),-1))");
 Verify(RubiPolynomial'Show("Apart[Power[Plus[Times[2, x], 1], -2], x]"), "Power(Plus(1,Times(2,x)),-2)");
+
+// #440: polynomial GCDs, with symbolic coefficients
+Testing("PolynomialGCD");
+Verify(RubiPolynomial'Show("PolynomialGCD[Plus[Power[x, 2], -1], Plus[x, -1]]"), "Plus(-1,x)");
+Verify(RubiPolynomial'Show("PolynomialGCD[Plus[Times[2, x], 2], Plus[Times[4, x], 4]]"), "Plus(2,Times(2,x))");
+Verify(RubiPolynomial'Show("PolynomialGCD[Times[Plus[a, b], Plus[a, Times[-1, b]]], Plus[Power[a, 2], Times[2, a, b], Power[b, 2]]]"), "Plus(a,b)");
+Verify(RubiPolynomial'Show("PolynomialGCD[Plus[Power[x, 4], Times[-1, Power[y, 4]]], Plus[Power[x, 6], Times[-1, Power[y, 6]]]]"), "Plus(Power(x,2),Times(-1,Power(y,2)))");
+Verify(RubiPolynomial'Show("PolynomialGCD[Times[Plus[a, Times[b, x]], Plus[c, Times[d, x]]], Times[Plus[a, Times[b, x]], Plus[e, Times[f, x]]]]"), "Plus(a,Times(b,x))");
+Verify(RubiPolynomial'Show("PolynomialGCD[Plus[1, x], Plus[2, x]]"), "1");
+Verify(RubiPolynomial'Show("PolynomialGCD[Times[Sqrt[a], Plus[1, x]], Plus[1, x]]"), "Plus(1,x)");
+Verify(RubiPolynomial'Show("PolynomialGCD[Plus[Times[Rational[1, 2], x], Rational[1, 2]], Plus[x, 1]]"), "Plus(1,x)");
+
+Testing("Together and Cancel");
+// what rule 1.1.1.2:347 needs after 354: b/(b c' - a d') is 1
+Verify(RubiPolynomial'Show("Together[Times[b, Power[Plus[Times[Power[b, 2], c, Power[Plus[Times[b, c], Times[-1, a, d]], -1]], Times[-1, a, b, d, Power[Plus[Times[b, c], Times[-1, a, d]], -1]]], -1]]]"), "1");
+Verify(RubiPolynomial'Show("Together[Plus[Power[Plus[x, 1], -1], Power[Plus[x, -1], -1]]]"), "Times(2,Power(Plus(-1,x),-1),x,Power(Plus(1,x),-1))");
+Verify(RubiPolynomial'Show("Together[Times[2, Power[Plus[Times[2, x], 2], -1]]]"), "Power(Plus(1,x),-1)");
+Verify(RubiPolynomial'Show("Together[Times[Plus[Times[a, c], Times[b, c]], Power[Plus[Times[a, d], Times[b, d]], -1]]]"), "Times(c,Power(d,-1))");
+Verify(RubiPolynomial'Show("Cancel[Times[Plus[Power[x, 2], -1], Power[Plus[x, -1], -1]]]"), "Plus(1,x)");
+Verify(RubiPolynomial'Show("Cancel[Times[Plus[Power[x, 2], -1], Power[Plus[1, Times[-1, x]], -1]]]"), "Plus(-1,Times(-1,x))");
+Verify(RubiPolynomial'Show("Cancel[Plus[Times[Plus[Power[x, 2], -1], Power[Plus[x, -1], -1]], Power[y, -1]]]"), "Plus(1,x,Power(y,-1))");
+Verify(RubiPolynomial'Show("Cancel[Times[Plus[a, b], Power[Plus[c, d], -1]]]"), "Times(Plus(a,b),Power(Plus(c,d),-1))");
+Verify(RubiPolynomial'Show("Cancel[Times[Plus[Power[a, 2], Times[-1, Power[b, 2]]], Power[Plus[Times[2, a], Times[-2, b]], -1]]]"), "Times(Rational(1,2),Plus(a,b))");
+
+Testing("Discriminant");
+Verify(RubiPolynomial'Show("Discriminant[Plus[a, Times[b, x], Times[c, Power[x, 2]]], x]"), "Plus(Power(b,2),Times(-4,a,c))");
+Verify(RubiPolynomial'Show("Discriminant[Plus[Power[x, 3], Times[p, x], q], x]"), "Plus(Times(-4,Power(p,3)),Times(-27,Power(q,2)))");
+Verify(RubiPolynomial'Show("Discriminant[Plus[Times[Rational[1, 2], Power[x, 2]], x, 1], x]"), "-1");
+Verify(RubiPolynomial'Show("Discriminant[Times[Plus[a, x], Plus[b, x]], x]"), "Plus(Power(a,2),Times(-2,a,b),Power(b,2))");
+Verify(RubiPolynomial'Show("Discriminant[Plus[a, Times[b, x]], x]"), "1");
+
+Testing("Factor");
+Verify(RubiPolynomial'Show("Factor[Plus[Times[2, Power[x, 2]], -2]]"), "Times(2,Plus(-1,x),Plus(1,x))");
+Verify(RubiPolynomial'Show("Factor[Plus[Power[x, 3], Times[-1, x]]]"), "Times(Plus(-1,x),x,Plus(1,x))");
+Verify(RubiPolynomial'Show("Factor[Plus[Power[a, 2], Times[2, a, b], Power[b, 2]]]"), "Power(Plus(a,b),2)");
+Verify(RubiPolynomial'Show("Factor[Plus[Times[6, Power[x, 2]], Times[-5, x], 1]]"), "Times(Plus(-1,Times(2,x)),Plus(-1,Times(3,x)))");
+Verify(RubiPolynomial'Show("Factor[Plus[Times[-1, Power[x, 2]], 1]]"), "Times(-1,Plus(-1,x),Plus(1,x))");
+Verify(RubiPolynomial'Show("Factor[Plus[Rational[1, 2], Times[Rational[1, 2], x]]]"), "Times(Rational(1,2),Plus(1,x))");
+Verify(RubiPolynomial'Show("Factor[Times[Plus[Power[x, 2], -1], Power[Plus[x, 1], -1]]]"), "Plus(-1,x)");
+Verify(RubiPolynomial'Show("Factor[Times[Plus[Power[x, 2], -1], Power[Plus[Power[x, 2], Times[2, x], 1], -1]]]"), "Times(Plus(-1,x),Power(Plus(1,x),-1))");
+Verify(RubiPolynomial'Show("Factor[Plus[a, Times[b, x]]]"), "Plus(a,Times(b,x))");
+Verify(RubiPolynomial'Show("Factor[Plus[1, Power[x, 2]]]"), "Plus(1,Power(x,2))");
+// over the integers in several variables only square-free: Mathematica
+// splits x^2 - y^2 further
+Verify(RubiPolynomial'Show("Factor[Plus[Power[x, 4], Times[-2, Power[x, 2], Power[y, 2]], Power[y, 4]]]"), "Power(Plus(Power(x,2),Times(-1,Power(y,2))),2)");
+Verify(RubiPolynomial'Show("FactorSquareFree[Plus[Power[x, 3], Times[-1, Power[x, 2]], Times[-1, x], 1]]"), "Times(Power(Plus(-1,x),2),Plus(1,x))");
+Verify(RubiPolynomial'Show("FactorSquareFreeList[Plus[Power[x, 3], Times[-1, Power[x, 2]], Times[-1, x], 1]]"), "{{1,1},{Plus(1,x),1},{Plus(-1,x),2}}");

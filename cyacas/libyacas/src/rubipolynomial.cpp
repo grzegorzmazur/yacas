@@ -10,6 +10,7 @@
 #include "yacas/rubicanonical.h"
 #include "yacas/rubieval.h"
 #include "yacas/rubimatch.h"
+#include "yacas/rubimpoly.h"
 
 #include <algorithm>
 #include <cmath>
@@ -179,6 +180,8 @@ private:
     std::pair<LispPtr, LispPtr> fraction(const LispPtr& u);
     std::pair<LispPtr, LispPtr> together(const LispPtr& e);
     Result division(const LispPtr& u, const LispPtr& v, const LispPtr& x);
+    Result polynomialDivision(const LispPtr& u, const LispPtr& v, const LispPtr& x);
+    std::optional<Args> coefficientsIn(const LispPtr& p, const LispPtr& x, long n);
     Result apart(const LispPtr& u, const LispPtr& x);
     std::optional<LispPtr> variable(const LispPtr& u);
     LispPtr replace(const LispPtr& e, const LispPtr& x, const LispPtr& v) const
@@ -197,6 +200,41 @@ private:
         auto [n, d] = together(u);
         return isOne(d) ? n : eval("Times", {n, make("Power", {d, atom("-1")})});
     }
+
+    // ------------------------------------------------ polynomials, #440
+    // An expression as a polynomial in its kernels (what is not a sum, a
+    // product, a positive integer power or a number) with integer
+    // coefficients, over a positive integer denominator. Kernels are
+    // independent variables, so what holds for these polynomials holds for
+    // the expressions; I is a kernel (Complex(a, b) is a + b I), so some
+    // common factors over the Gaussian rationals are missed.
+    struct Kernels {
+        Args list;
+        std::size_t index(const LispPtr& k) const
+        {
+            for (std::size_t i = 0; i < list.size(); ++i)
+                if (RubiSame(list[i], k))
+                    return i;
+            return list.size();
+        }
+    };
+    struct Polynomial {
+        RubiPoly p;
+        yacas::mp::ZZ den;
+    };
+    void collectKernels(const LispPtr& e, Kernels& ks);
+    Kernels kernels(const Args& es);
+    std::optional<yacas::mp::ZZ> integer(const LispPtr& e) const;
+    Polynomial polynomial(const LispPtr& e, const Kernels& ks);
+    LispPtr expression(const RubiPoly& p, const yacas::mp::ZZ& den, const Kernels& ks);
+    bool kernel(const LispPtr& e) const;
+    Result polynomialGcd(const Args& xs);
+    LispPtr cancel(const LispPtr& u);
+    LispPtr cancelled(const LispPtr& num, const LispPtr& den);
+    Result discriminant(const LispPtr& u, const LispPtr& x);
+    // the factors of a polynomial: {unit, {factor, power}, ...}
+    std::pair<LispPtr, std::vector<std::pair<LispPtr, unsigned>>> factorList(const LispPtr& u, bool full);
+    LispPtr factor(const LispPtr& u, bool full);
 
     LispEnvironment& env_;
     RubiEvaluator& ev_;
@@ -457,9 +495,247 @@ std::pair<LispPtr, LispPtr> Polynomials::together(const LispPtr& e)
     return {e, atom("1")};
 }
 
+// ------------------------------------------------------ polynomial GCDs
+
+std::optional<yacas::mp::ZZ> Polynomials::integer(const LispPtr& e) const
+{
+    if (!isInteger(e))
+        return std::nullopt;
+    return yacas::mp::ZZ(std::string_view(*e->String()));
+}
+
+// whether e is a kernel: not a sum, product, positive integer power or
+// exact number
+bool Polynomials::kernel(const LispPtr& e) const
+{
+    if (!e->SubList())
+        return !isInteger(e);
+    if (is(e, "Plus") || is(e, "Times"))
+        return false;
+    if (is(e, "Rational") && args(e).size() == 2 && isInteger(args(e)[0]) && isInteger(args(e)[1]))
+        return false;
+    if (is(e, "Complex") && args(e).size() == 2) {
+        for (const LispPtr& a : args(e))
+            if (!isInteger(a) && !(is(a, "Rational") && args(a).size() == 2))
+                return true;
+        return false;
+    }
+    if (is(e, "Power") && args(e).size() == 2) {
+        auto k = smallInteger(args(e)[1]);
+        return !(k && *k > 0 && *k <= 64);
+    }
+    return true;
+}
+
+void Polynomials::collectKernels(const LispPtr& e, Kernels& ks)
+{
+    if (kernel(e)) {
+        if (ks.index(e) == ks.list.size())
+            ks.list.push_back(e);
+        return;
+    }
+    if (is(e, "Complex")) {
+        const LispPtr i = make("Complex", {atom("0"), atom("1")});
+        if (ks.index(i) == ks.list.size())
+            ks.list.push_back(i);
+        return;
+    }
+    if (e->SubList())
+        for (const LispPtr& a : is(e, "Power") ? Args{args(e)[0]} : args(e))
+            collectKernels(a, ks);
+}
+
+// the kernels of es, the last in canonical order first: the polynomials'
+// main variable, the one whose leading coefficient a GCD makes positive
+Polynomials::Kernels Polynomials::kernels(const Args& es)
+{
+    Kernels ks;
+    for (const LispPtr& e : es)
+        collectKernels(e, ks);
+    std::stable_sort(ks.list.begin(), ks.list.end(),
+                     [&](const LispPtr& a, const LispPtr& b) { return RubiOrder(env_, a, b) < 0; });
+    return ks;
+}
+
+Polynomials::Polynomial Polynomials::polynomial(const LispPtr& e, const Kernels& ks)
+{
+    using yacas::mp::ZZ;
+    const std::size_t n = ks.list.size();
+    if (auto z = integer(e))
+        return {RubiPoly::constant(n, *z), ZZ(1)};
+    if (!kernel(e)) {
+        if (is(e, "Rational"))
+            return {RubiPoly::constant(n, *integer(args(e)[0])), *integer(args(e)[1])};
+        if (is(e, "Complex")) {
+            const Polynomial re = polynomial(args(e)[0], ks), im = polynomial(args(e)[1], ks);
+            const RubiPoly i = RubiPoly::variable(n, ks.index(make("Complex", {atom("0"), atom("1")})));
+            ZZ d = re.den;
+            d *= im.den;
+            return {re.p * im.den + im.p * re.den * i, d};
+        }
+        if (is(e, "Power")) {
+            const Polynomial b = polynomial(args(e)[0], ks);
+            const unsigned k = static_cast<unsigned>(*smallInteger(args(e)[1]));
+            ZZ d = b.den;
+            d.pow(k);
+            return {b.p.pow(k), d};
+        }
+        const bool plus = is(e, "Plus");
+        Polynomial r{RubiPoly::constant(n, ZZ(plus ? 0 : 1)), ZZ(1)};
+        for (const LispPtr& a : args(e)) {
+            const Polynomial t = polynomial(a, ks);
+            if (plus) {
+                // over the least common multiple of the denominators
+                const ZZ g = yacas::mp::gcd(r.den, t.den);
+                ZZ fr = t.den, ft = r.den;
+                fr /= g;
+                ft /= g;
+                r.p = r.p * fr + t.p * ft;
+                r.den *= fr;
+            } else {
+                r.p = r.p * t.p;
+                r.den *= t.den;
+            }
+        }
+        return r;
+    }
+    return {RubiPoly::variable(n, ks.index(e)), ZZ(1)};
+}
+
+LispPtr Polynomials::expression(const RubiPoly& p, const yacas::mp::ZZ& den, const Kernels& ks)
+{
+    Args ts;
+    for (const auto& [m, c] : p.terms()) {
+        Args fs{make("Rational", {atom(c.to_string()), atom(den.to_string())})};
+        for (std::size_t i = 0; i < m.size(); ++i)
+            if (m[i])
+                fs.push_back(make("Power", {ks.list[i], atom(std::to_string(m[i]))}));
+        ts.push_back(make("Times", fs));
+    }
+    return ts.empty() ? atom("0") : eval("Plus", ts);
+}
+
+// PolynomialGCD(p1, p2, ...): the gcd of the polynomials, their rational
+// coefficients made integers
+Result Polynomials::polynomialGcd(const Args& xs)
+{
+    const Kernels ks = kernels(xs);
+    RubiPoly g(ks.list.size());
+    for (const LispPtr& x : xs)
+        g = RubiPoly::gcd(g, polynomial(x, ks).p);
+    return expression(g, yacas::mp::ZZ(1), ks);
+}
+
+// num/den with their polynomial gcd cancelled; null when there is none
+LispPtr Polynomials::cancelled(const LispPtr& num, const LispPtr& den)
+{
+    const Kernels ks = kernels({num, den});
+    const Polynomial n = polynomial(num, ks), d = polynomial(den, ks);
+    if (d.p.isZero())
+        return LispPtr();
+    const RubiPoly g = RubiPoly::gcd(n.p, d.p);
+    if (g.isConstant() && g.constantTerm() == 1 && n.den == 1 && d.den == 1)
+        return LispPtr();
+    // (n.p/n.den)/(d.p/d.den) = (n.p/g * d.den)/(d.p/g * n.den)
+    RubiPoly np = *n.p.divide(g) * d.den, dp = *d.p.divide(g) * n.den;
+    // the numbers that are left: their gcd too, and a positive denominator
+    yacas::mp::ZZ c = yacas::mp::gcd(np.content(), dp.content());
+    if (dp.leadingCoefficient().is_negative())
+        c.neg();
+    if (!c.is_zero()) {
+        np = *np.divide(c);
+        dp = *dp.divide(c);
+    }
+    const LispPtr nn = expression(np, yacas::mp::ZZ(1), ks), dd = expression(dp, yacas::mp::ZZ(1), ks);
+    return isOne(dd) ? nn : eval("Times", {nn, make("Power", {dd, atom("-1")})});
+}
+
+// Cancel(u): in each term, the gcd of numerator and denominator cancelled
+LispPtr Polynomials::cancel(const LispPtr& u)
+{
+    if (is(u, "Plus")) {
+        Args ts;
+        for (const LispPtr& t : args(u))
+            ts.push_back(cancel(t));
+        return eval("Plus", ts);
+    }
+    auto [num, den] = fraction(u);
+    if (isOne(den))
+        return u;
+    const LispPtr r = cancelled(num, den);
+    return r ? r : u;
+}
+
+// Discriminant(u, x), u a polynomial in x
+Result Polynomials::discriminant(const LispPtr& u, const LispPtr& x)
+{
+    if (!polynomialQ(u, form(x)))
+        return std::nullopt;
+    const LispPtr e = expand(u, nullptr);
+    Kernels ks = kernels({e});
+    const std::size_t v = ks.index(x);
+    if (v == ks.list.size())
+        return std::nullopt;
+    const Polynomial p = polynomial(e, ks);
+    const int d = p.p.degree(v);
+    auto r = p.p.discriminant(v);
+    if (!r)
+        return std::nullopt;
+    // Discriminant(c u, x) is c^(2 d - 2) Discriminant(u, x)
+    yacas::mp::ZZ den = p.den;
+    den.pow(static_cast<unsigned>(2 * d - 2));
+    return expression(*r, den, ks);
+}
+
+// a polynomial as {unit, {factor, power}, ...}: square-free factors, those
+// in one variable split by their rational roots too when full
+std::pair<LispPtr, std::vector<std::pair<LispPtr, unsigned>>> Polynomials::factorList(const LispPtr& u, bool full)
+{
+    const Kernels ks = kernels({u});
+    const Polynomial p = polynomial(u, ks);
+    const RubiPoly::Factors fs = full ? p.p.factor() : p.p.squareFree();
+    std::vector<std::pair<LispPtr, unsigned>> out;
+    for (const auto& [f, k] : fs.factors)
+        out.push_back({expression(f, yacas::mp::ZZ(1), ks), k});
+    return {eval("Rational", {atom(fs.unit.to_string()), atom(p.den.to_string())}), out};
+}
+
+// Factor(u) (full) or FactorSquareFree(u): over a common denominator, the
+// factors of numerator and denominator; u itself when nothing factors
+LispPtr Polynomials::factor(const LispPtr& u, bool full)
+{
+    auto [num, den] = together(u);
+    bool cancels = false;
+    if (!isOne(den))
+        if (const LispPtr c = cancelled(num, den)) {
+            auto nd = fraction(c);
+            num = nd.first;
+            den = nd.second;
+            cancels = true;
+        }
+    std::size_t parts = 0;
+    Args fs;
+    for (int side = 0; side < 2; ++side) {
+        auto [unit, factors] = factorList(expand(side ? den : num, nullptr), full);
+        if (!isOne(unit))
+            ++parts;
+        fs.push_back(side ? make("Power", {unit, atom("-1")}) : unit);
+        for (const auto& [f, k] : factors) {
+            ++parts;
+            const long e = side ? -static_cast<long>(k) : static_cast<long>(k);
+            fs.push_back(make("Power", {f, atom(std::to_string(e))}));
+            if (k > 1)
+                ++parts;
+        }
+    }
+    if (parts <= 1 && isOne(den))
+        return cancels ? num : u;
+    return eval("Times", fs);
+}
+
 // ---------------------------------------------------------------- division
 
-Result Polynomials::division(const LispPtr& u, const LispPtr& v, const LispPtr& x)
+Result Polynomials::polynomialDivision(const LispPtr& u, const LispPtr& v, const LispPtr& x)
 {
     auto cu = collect(u, x);
     auto cv = collect(v, x);
@@ -506,6 +782,85 @@ Result Polynomials::division(const LispPtr& u, const LispPtr& v, const LispPtr& 
         return ts.empty() ? atom("0") : eval("Plus", ts);
     };
     return make("List", {poly(q, static_cast<long>(q.size())), poly(*r, dv)});
+}
+
+// the coefficients of p, a polynomial in x of degree below n, by power
+std::optional<Args> Polynomials::coefficientsIn(const LispPtr& p, const LispPtr& x, long n)
+{
+    auto cs = collect(p, x);
+    if (!cs)
+        return std::nullopt;
+    Args out(static_cast<std::size_t>(n), atom("0"));
+    for (const auto& [e, c] : *cs) {
+        auto k = smallInteger(e);
+        if (!k || *k < 0 || *k >= n)
+            return std::nullopt;
+        out[static_cast<std::size_t>(*k)] = c;
+    }
+    return out;
+}
+
+// {quotient, remainder} of u by v in x. For a rational function u = N/D, D
+// depending on x and prime to v, as Mathematica's PolynomialQuotientRemainder
+// does it: the remainder is the polynomial r of degree below v's with
+// N - r D a multiple of v (r = N/D modulo v), and the quotient (u - r)/v.
+// Rubi's rules for P(x) (d + e x)^m (a + c x^2)^p with m < 0 count on it.
+Result Polynomials::division(const LispPtr& u, const LispPtr& v, const LispPtr& x)
+{
+    auto [num, den] = together(u);
+    if (isOne(den) || !occurs(den, x))
+        return polynomialDivision(u, v, x);
+    auto e = exponent(v, x, nullptr);
+    auto n = e ? smallInteger(*e) : std::nullopt;
+    if (!n || *n < 1 || *n > 8)
+        return std::nullopt;
+    const std::size_t m = static_cast<std::size_t>(*n);
+    auto remainder = [&](const LispPtr& p) -> std::optional<Args> {
+        auto qr = polynomialDivision(expand(p, nullptr), v, x);
+        if (!qr)
+            return std::nullopt;
+        return coefficientsIn(args(*qr)[1], x, *n);
+    };
+    // r = sum r_j x^j: sum r_j (D x^j mod v) = N mod v, a linear system
+    auto b = remainder(num);
+    if (!b)
+        return std::nullopt;
+    std::vector<Args> a(m, Args(m + 1, atom("0")));
+    for (std::size_t j = 0; j < m; ++j) {
+        auto c = remainder(eval("Times", {den, make("Power", {x, atom(std::to_string(j))})}));
+        if (!c)
+            return std::nullopt;
+        for (std::size_t i = 0; i < m; ++i)
+            a[i][j] = (*c)[i];
+    }
+    for (std::size_t i = 0; i < m; ++i)
+        a[i][m] = (*b)[i];
+    // Gaussian elimination, simplifying as it goes
+    for (std::size_t c = 0; c < m; ++c) {
+        std::size_t p = c;
+        while (p < m && isZero(fractionOf(a[p][c])))
+            ++p;
+        if (p == m)
+            return std::nullopt;
+        std::swap(a[p], a[c]);
+        for (std::size_t i = 0; i < m; ++i) {
+            if (i == c || isZero(a[i][c]))
+                continue;
+            const LispPtr f = fractionOf(eval("Times", {a[i][c], make("Power", {a[c][c], atom("-1")})}));
+            for (std::size_t j = c; j <= m; ++j)
+                a[i][j] = fractionOf(eval("Plus", {a[i][j], make("Times", {atom("-1"), f, a[c][j]})}));
+        }
+    }
+    Args ts;
+    for (std::size_t j = 0; j < m; ++j)
+        ts.push_back(make("Times", {fractionOf(eval("Times", {a[j][m], make("Power", {a[j][j], atom("-1")})})),
+                                    make("Power", {x, atom(std::to_string(j))})}));
+    const LispPtr r = eval("Plus", ts);
+    auto qr = polynomialDivision(expand(eval("Plus", {num, make("Times", {atom("-1"), r, den})}), nullptr), v, x);
+    if (!qr)
+        return std::nullopt;
+    const LispPtr q = eval("Times", {args(*qr)[0], make("Power", {den, atom("-1")})});
+    return make("List", {q, r});
 }
 
 // ------------------------------------------------------------- partial fractions
@@ -617,7 +972,13 @@ Result Polynomials::apart(const LispPtr& u, const LispPtr& x)
         auto qr = division(expand(eval("Times", ns), nullptr), expand(eval("Times", ds), nullptr), x);
         if (!qr)
             return u;
-        terms.push_back(eval("Times", {scale, args(*qr)[0]}));
+        // a term for each power of x, its coefficient over a common
+        // denominator, as Mathematica's Apart gives it
+        auto cs = collect(args(*qr)[0], x);
+        if (!cs)
+            return u;
+        for (const auto& [e, c] : *cs)
+            terms.push_back(eval("Times", {fractionOf(eval("Times", {scale, c})), make("Power", {x, e})}));
     }
 
     auto binomial = [](long p, long m) {
@@ -743,7 +1104,26 @@ Result Polynomials::call(const std::string& f, const Args& xs)
     }
     if (f == "Together" && n == 1) {
         auto [num, den] = together(xs[0]);
-        return isOne(den) ? num : eval("Times", {num, make("Power", {den, atom("-1")})});
+        if (isOne(den))
+            return num;
+        if (const LispPtr r = cancelled(num, den))
+            return r;
+        return eval("Times", {num, make("Power", {den, atom("-1")})});
+    }
+    if (f == "Cancel" && n == 1)
+        return cancel(xs[0]);
+    if (f == "PolynomialGCD" && n >= 1)
+        return polynomialGcd(xs);
+    if (f == "Discriminant" && n == 2)
+        return discriminant(xs[0], xs[1]);
+    if ((f == "Factor" || f == "FactorSquareFree") && n == 1)
+        return factor(xs[0], f == "Factor");
+    if (f == "FactorSquareFreeList" && n == 1) {
+        auto [unit, factors] = factorList(expand(xs[0], nullptr), false);
+        Args out{make("List", {unit, atom("1")})};
+        for (const auto& [g, k] : factors)
+            out.push_back(make("List", {g, atom(std::to_string(k))}));
+        return make("List", out);
     }
     if ((f == "Simplify" || f == "FullSimplify") && n >= 1) {
         // the smallest of u, Expand(u) and Together(u) by leaf count; a

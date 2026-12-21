@@ -12,7 +12,3 @@
 // it (#441); PosQ uses it. Until then: u as it is.
 Function("Rubi'TogetherSimplify", {u}) u;
 
-// Mathematica's Factor and Cancel, until the engine has polynomial GCDs
-// (#440): u as it is, which is canonical already.
-Function("Rubi'Factor", {u}) u;
-Function("Rubi'Cancel", {u}) u;
