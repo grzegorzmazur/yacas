@@ -3,8 +3,8 @@ Rubi converter
 **************
 
 Tools that turn the vendored Rubi sources (``third_party/rubi``) into yacas
-code. Work in progress, tracked in issue #421. Python 3, standard library
-only.
+code, and test the result. Work in progress, tracked in issue #421.
+Python 3, standard library only, except for the harness's numeric check.
 
 ``vendor_rubi.py UPSTREAM``
     Copies Rubi from an upstream checkout into ``third_party/rubi``.
@@ -39,6 +39,18 @@ only.
 ``check_rubiform.py TSV [--evaluate]``
     Round-trips a converted suite through the engine form
     (``ToRubiForm``/``FromRubiForm``, issue #428) with a yacas binary.
+
+``harness.py run TSV --yacas BIN --scripts DIR -o RESULTS`` / ``harness.py report RESULTS``
+    The test harness (issue #438): integrates the problems of a converted
+    suite with Rubi and with the legacy ``Integrate``, in parallel yacas
+    processes with a time limit per problem, and grades each result: a
+    derivative check (yacas's ``Simplify``, then numerically with mpmath),
+    Rubi's step count against the suite's, and the result's LeafCount
+    against the optimal antiderivative's. ``report`` turns the results into
+    a Markdown report per section. ``harness.ys`` is its yacas side. The
+    numeric check needs ``mpmath`` (``pip install mpmath``); everything else
+    uses the standard library. The CI workflow ``rubi-harness.yml`` runs it
+    on ``tests/rubi/sample.tsv``.
 
 Modules:
 
