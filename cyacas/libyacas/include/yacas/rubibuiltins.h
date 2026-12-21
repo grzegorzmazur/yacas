@@ -19,6 +19,8 @@
 ///   (form an expression or a pattern; heads count), Quiet, Refine (the
 ///   expression, assumptions aside).
 ///
+/// The polynomial functions are in yacas/rubipolynomial.h.
+///
 /// Some of Rubi's own utility functions are here too, where Rubi's
 /// definitions use what the engine doesn't have (sequence patterns, Scan):
 /// IntegersQ, FractionQ, RationalQ, HalfIntegerQ.

@@ -13,6 +13,7 @@
 #include "yacas/rubiform.h"
 #include "yacas/rubimatch.h"
 #include "yacas/rubinumeric.h"
+#include "yacas/rubipolynomial.h"
 
 #include <algorithm>
 #include <atomic>
@@ -969,11 +970,17 @@ std::optional<LispPtr> RubiBuiltin(LispEnvironment& aEnvironment, RubiEvaluator&
                               "Map", "Apply", "Scan", "Select", "MemberQ", "DeleteCases", "ReplaceAll", "ReplacePart",
                               "Append", "Prepend", "Drop", "Flatten", "Sort", "Reverse", "Order", "OrderedQ", "ListQ",
                               "AtomQ", "LeafCount", "Identity", "Unique", "Max", "Min", "GCD", "LCM", "IntegerPart",
-                              "FractionalPart", "FactorInteger", "CoprimeQ", "Mod", "Sign"})
+                              "FractionalPart", "FactorInteger", "CoprimeQ", "Mod", "Sign",
+                              // #486
+                              "Expand", "Distribute", "Coefficient", "CoefficientList", "Exponent", "PolynomialQ",
+                              "Numerator", "Denominator", "Together", "PolynomialQuotient", "PolynomialRemainder",
+                              "PolynomialQuotientRemainder"})
             m[s] = true;
         return m;
     }();
     if (!f || !names.count(*f))
         return std::nullopt;
+    if (auto r = RubiPolynomial(aEnvironment, aEvaluator, *f, args))
+        return r;
     return Builtins(aEnvironment, aEvaluator).call(*f, args);
 }
