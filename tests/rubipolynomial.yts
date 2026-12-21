@@ -87,6 +87,10 @@ Verify(RubiPolynomial'Show("Apart[Times[Power[Plus[a, Times[b, x]], -2], Power[P
 // with a polynomial part
 Verify(RubiPolynomial'Show("Apart[Times[Power[x, 3], Power[Plus[1, x], -1]], x]"), "Plus(1,Times(-1,x),Power(x,2),Times(-1,Power(Plus(1,x),-1)))");
 // not products of linear factors: as they are (Mathematica also handles these)
+// the polynomial part a term for each power, its coefficient over a common
+// denominator (#440)
+Verify(RubiPolynomial'Show("Apart[Times[Power[Plus[c, Times[d, x]], 3], Power[Plus[a, Times[b, x]], -1]], x]"),
+       "Plus(Times(Power(b,-3),Plus(Times(3,Power(b,2),Power(c,2),d),Times(-3,a,b,c,Power(d,2)),Times(Power(a,2),Power(d,3)))),Times(Power(b,-2),Plus(Times(3,b,c,Power(d,2)),Times(-1,a,Power(d,3))),x),Times(Power(b,-1),Power(d,3),Power(x,2)),Times(Power(b,-3),Power(Plus(Times(b,c),Times(-1,a,d)),3),Power(Plus(a,Times(b,x)),-1)))");
 Verify(RubiPolynomial'Show("Apart[Times[x, Power[Plus[1, Power[x, 2]], -1]], x]"), "Times(x,Power(Plus(1,Power(x,2)),-1))");
 Verify(RubiPolynomial'Show("Apart[Power[Plus[Times[2, x], 1], -2], x]"), "Power(Plus(1,Times(2,x)),-2)");
 

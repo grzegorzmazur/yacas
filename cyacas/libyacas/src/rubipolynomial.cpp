@@ -891,7 +891,13 @@ Result Polynomials::apart(const LispPtr& u, const LispPtr& x)
         auto qr = division(expand(eval("Times", ns), nullptr), expand(eval("Times", ds), nullptr), x);
         if (!qr)
             return u;
-        terms.push_back(eval("Times", {scale, args(*qr)[0]}));
+        // a term for each power of x, its coefficient over a common
+        // denominator, as Mathematica's Apart gives it
+        auto cs = collect(args(*qr)[0], x);
+        if (!cs)
+            return u;
+        for (const auto& [e, c] : *cs)
+            terms.push_back(eval("Times", {fractionOf(eval("Times", {scale, c})), make("Power", {x, e})}));
     }
 
     auto binomial = [](long p, long m) {
