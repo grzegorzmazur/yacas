@@ -2,10 +2,10 @@
 #define YACAS_RUBIPOLYNOMIAL_H
 
 /// \file
-/// Mathematica's polynomial built-in functions for the Rubi engine, those
-/// that need no polynomial GCD (issue #486). They work on the engine's
-/// canonical form (yacas/rubicanonical.h); coefficients can be any
-/// expressions free of the variable.
+/// Mathematica's polynomial built-in functions for the Rubi engine (issues
+/// #486 and #440). They work on the engine's canonical form
+/// (yacas/rubicanonical.h); coefficients can be any expressions free of the
+/// variable.
 ///
 /// A variable form is x or x^n: x^(k*n) then counts as form^k.
 /// - Expand(u) multiplies out products and positive integer powers of sums,
@@ -22,8 +22,27 @@
 /// - Numerator(u) and Denominator(u) split a product by the sign of the
 ///   exponents (and rational numbers); a sum is a numerator.
 /// - Together(u) brings sums over a common denominator, inside products and
-///   powers too, with the numerator expanded. It cancels only what is the
-///   same on both sides; Mathematica also cancels polynomial GCDs (#440).
+///   powers too, with the numerator expanded, and cancels the polynomial
+///   GCD of numerator and denominator; when there is one, the denominator
+///   comes out expanded too.
+/// - The GCD functions see an expression as a polynomial with integer
+///   coefficients in its kernels: what is not a sum, a product, a positive
+///   integer power or an exact number (x, Sqrt(a), Sin(x), x^n). Kernels
+///   are independent variables, I too (Complex(a, b) is a + b I), so a
+///   common factor over the Gaussian rationals is missed (yacas/rubimpoly.h
+///   has the algorithms).
+///   - PolynomialGCD(p1, p2, ...): the GCD, with a positive leading
+///     coefficient in the kernel that comes last in canonical order.
+///   - Cancel(u): in each term of a sum, numerator and denominator divided
+///     by their GCD; u as it is when there is none.
+///   - Discriminant(u, x): for a + b x + c x^2, b^2 - 4 a c; in general the
+///     resultant of u and its derivative over the leading coefficient.
+///   - Factor(u): over a common denominator, the square-free factors of
+///     numerator and denominator, and the linear factors of those in one
+///     variable by their rational roots; Mathematica factors completely over
+///     the integers. u as it is when nothing factors.
+///   - FactorSquareFree(u), FactorSquareFreeList(u): the square-free factors
+///     ({{unit, 1}, {factor, power}, ...} for the list).
 /// - PolynomialQuotient, PolynomialRemainder and
 ///   PolynomialQuotientRemainder(u, v, x): long division in x.
 /// - Apart(u, x): partial fractions, when the denominator is a product of

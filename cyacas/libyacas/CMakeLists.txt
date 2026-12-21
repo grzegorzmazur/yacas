@@ -41,6 +41,7 @@ set (SOURCES
   src/rubiform.cpp
   src/rubicanonical.cpp
   src/rubimatch.cpp
+  src/rubimpoly.cpp
   src/rubieval.cpp
   src/rubirules.cpp
   src/rubibuiltins.cpp
@@ -89,6 +90,7 @@ set (HEADERS
   include/yacas/rubiform.h
   include/yacas/rubieval.h
   include/yacas/rubimatch.h
+  include/yacas/rubimpoly.h
   include/yacas/rubinumeric.h
   include/yacas/rubipolynomial.h
   include/yacas/rubirules.h

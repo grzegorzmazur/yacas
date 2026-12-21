@@ -995,7 +995,10 @@ std::optional<LispPtr> RubiBuiltin(LispEnvironment& aEnvironment, RubiEvaluator&
                               // #486
                               "Expand", "Distribute", "Coefficient", "CoefficientList", "Exponent", "PolynomialQ",
                               "Numerator", "Denominator", "Together", "PolynomialQuotient", "PolynomialRemainder",
-                              "PolynomialQuotientRemainder", "Apart", "Simplify", "FullSimplify"})
+                              "PolynomialQuotientRemainder", "Apart", "Simplify", "FullSimplify",
+                              // #440
+                              "Cancel", "PolynomialGCD", "Discriminant", "Factor", "FactorSquareFree",
+                              "FactorSquareFreeList"})
             m[s] = true;
         return m;
     }();
