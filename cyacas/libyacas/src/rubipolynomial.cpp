@@ -46,12 +46,14 @@ void key(const LispPtr& e, std::string& out)
     }
 }
 
-// results of bringing over a common denominator, by the text of the
-// expression: Rubi does it to the same subexpressions over and over (as
-// UnifyTerms divides each term by each other and simplifies), and a sum's
-// parts are brought together before the sum
+// results of Simplify and of bringing over a common denominator, by the
+// text of the expression: Rubi does them to the same subexpressions over
+// and over (as UnifyTerms divides each term by each other and simplifies),
+// and Simplify and Together do a sum's parts before the sum; Mathematica
+// remembers Simplify's results too
 struct Remembered {
     static constexpr std::size_t Max = 50000;
+    std::unordered_map<std::string, LispPtr> simplified;
     std::unordered_map<std::string, std::pair<LispPtr, LispPtr>> together;
 };
 
@@ -272,6 +274,9 @@ private:
     // the factors of a polynomial: {unit, {factor, power}, ...}
     std::pair<LispPtr, std::vector<std::pair<LispPtr, unsigned>>> factorList(const LispPtr& u, bool full);
     LispPtr factor(const LispPtr& u, bool full);
+    LispPtr simplify(const LispPtr& u);
+    // simplify(u), u not simplified before
+    LispPtr simplifyNew(const LispPtr& u);
 
     LispEnvironment& env_;
     RubiEvaluator& ev_;
@@ -851,6 +856,89 @@ LispPtr Polynomials::factor(const LispPtr& u, bool full)
     return eval("Times", fs);
 }
 
+// --------------------------------------------------------------- Simplify
+
+namespace {
+
+long leafCount(const LispPtr& e)
+{
+    if (!e->SubList())
+        return 1;
+    long c = 0;
+    for (const LispPtr& y : elements(e))
+        c += leafCount(y);
+    return c;
+}
+
+// beyond this many leaves Simplify doesn't factor
+constexpr long MaxFactorLeaves = 400;
+
+} // namespace
+
+// Simplify(u), a start on Mathematica's (#504): bottom up, each
+// subexpression replaced by the smallest of it, Expand, Together and Factor
+// of it by leaf count (Mathematica's default complexity), the first of
+// equals
+LispPtr Polynomials::simplify(const LispPtr& u)
+{
+    if (!u->SubList() || is(u, "Rational") || is(u, "Complex"))
+        return u;
+    // a product of powers of atoms is as simple as it gets
+    std::function<bool(const LispPtr&)> monomial = [&](const LispPtr& e) {
+        if (!e->SubList() || is(e, "Rational") || is(e, "Complex"))
+            return true;
+        if (is(e, "Times")) {
+            for (const LispPtr& f : args(e))
+                if (!monomial(f))
+                    return false;
+            return true;
+        }
+        return is(e, "Power") && !args(e)[0]->SubList() && !args(e)[1]->SubList();
+    };
+    if (monomial(u))
+        return u;
+    std::string k;
+    key(u, k);
+    auto& simplified = rememberedOf(env_).simplified;
+    if (const auto m = simplified.find(k); m != simplified.end())
+        return m->second;
+    if (simplified.size() >= Remembered::Max)
+        simplified.clear();
+    const LispPtr r = simplifyNew(u);
+    simplified.emplace(std::move(k), r);
+    return r;
+}
+
+LispPtr Polynomials::simplifyNew(const LispPtr& u)
+{
+    Args es = elements(u);
+    bool changed = false;
+    for (std::size_t i = 1; i < es.size(); ++i) {
+        LispPtr s = simplify(es[i]);
+        if (!RubiSame(s, es[i])) {
+            es[i] = s;
+            changed = true;
+        }
+    }
+    const LispPtr v = changed ? ev_.Evaluate(list(es)) : u;
+    if (!v->SubList())
+        return v;
+    LispPtr best = v;
+    long size = leafCount(v);
+    auto consider = [&](const LispPtr& c) {
+        const long s = leafCount(c);
+        if (s < size) {
+            best = c;
+            size = s;
+        }
+    };
+    consider(expand(v, nullptr));
+    consider(fractionOf(v));
+    if (leafCount(v) <= MaxFactorLeaves)
+        consider(factor(v, true));
+    return best;
+}
+
 // ---------------------------------------------------------------- division
 
 Result Polynomials::polynomialDivision(const LispPtr& u, const LispPtr& v, const LispPtr& x)
@@ -1243,28 +1331,8 @@ Result Polynomials::call(const std::string& f, const Args& xs)
             out.push_back(make("List", {g, atom(std::to_string(k))}));
         return make("List", out);
     }
-    if ((f == "Simplify" || f == "FullSimplify") && n >= 1) {
-        // the smallest of u, Expand(u) and Together(u) by leaf count; a
-        // start on Mathematica's Simplify (#441)
-        std::function<long(const LispPtr&)> leaves = [&](const LispPtr& e) -> long {
-            if (!e->SubList())
-                return 1;
-            long c = 0;
-            for (const LispPtr& y : elements(e))
-                c += leaves(y);
-            return c;
-        };
-        LispPtr best = xs[0];
-        long size = leaves(best);
-        for (const LispPtr& c : {expand(xs[0], nullptr), fractionOf(xs[0])}) {
-            const long s = leaves(c);
-            if (s < size) {
-                best = c;
-                size = s;
-            }
-        }
-        return best;
-    }
+    if ((f == "Simplify" || f == "FullSimplify") && n >= 1)
+        return simplify(xs[0]);
     if (f == "Apart" && (n == 1 || n == 2)) {
         auto x = n == 2 ? std::optional<LispPtr>(xs[1]) : variable(xs[0]);
         if (!x)
