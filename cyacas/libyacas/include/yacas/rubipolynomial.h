@@ -46,8 +46,10 @@
 /// - PolynomialQuotient, PolynomialRemainder and
 ///   PolynomialQuotientRemainder(u, v, x): long division in x.
 /// - Apart(u, x): partial fractions, when the denominator is a product of
-///   powers of linear factors in x (#437); Apart(u) in the one variable
-///   every factor of the denominator has. Otherwise u as it is.
+///   powers of linear factors in x (#437), or of factors of any degree in x
+///   that are coprime, split further where Factor finds factors (#507);
+///   Apart(u) in the one variable every factor of the denominator has.
+///   Otherwise u as it is.
 /// - Simplify(u) and FullSimplify(u): the smallest of u, Expand(u) and
 ///   Together(u) by leaf count, a start on Mathematica's (#441).
 

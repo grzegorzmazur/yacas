@@ -112,6 +112,14 @@ Verify(RubiPolynomial'Show("Apart[Times[x, Power[Plus[1, Power[x, 2]], -1]], x]"
 Verify(RubiPolynomial'Show("Apart[Power[Plus[Times[2, x], 1], -2], x]"), "Power(Plus(1,Times(2,x)),-2)");
 
 // #440: polynomial GCDs, with symbolic coefficients
+// factors of higher degree in x, as Mathematica splits them (#507)
+Testing("Apart, factors of higher degree");
+Verify(RubiPolynomial'Show("Apart[Times[Power[x, -2], Power[Plus[k, Times[b, Power[x, 2]]], -1]], x]"), "Plus(Times(Power(k,-1),Power(x,-2)),Times(-1,b,Power(k,-1),Power(Plus(k,Times(b,Power(x,2))),-1)))");
+Verify(RubiPolynomial'Show("Apart[Times[Power[x, 4], Power[Plus[1, Power[x, 2]], -1]], x]"), "Plus(-1,Power(x,2),Power(Plus(1,Power(x,2)),-1))");
+Verify(RubiPolynomial'Show("Apart[Times[x, Power[Plus[1, x], -1], Power[Plus[1, Power[x, 2]], -2]], x]"), "Plus(Times(Rational(-1,4),Power(Plus(1,x),-1)),Times(Rational(1,2),Plus(1,x),Power(Plus(1,Power(x,2)),-2)),Times(Rational(1,4),Plus(-1,x),Power(Plus(1,Power(x,2)),-1)))");
+Verify(RubiPolynomial'Show("Apart[Power[Plus[1, Power[x, 3]], -1], x]"), "Plus(Times(Rational(1,3),Power(Plus(1,x),-1)),Times(Rational(1,3),Plus(2,Times(-1,x)),Power(Plus(1,Times(-1,x),Power(x,2)),-1)))");
+Verify(RubiPolynomial'Show("Apart[Times[Power[Plus[a, Power[x, 2]], -1], Power[Plus[b, Power[x, 2]], -1]], x]"), "Plus(Times(-1,Power(Plus(a,Times(-1,b)),-1),Power(Plus(a,Power(x,2)),-1)),Times(Power(Plus(a,Times(-1,b)),-1),Power(Plus(b,Power(x,2)),-1)))");
+
 Testing("PolynomialGCD");
 Verify(RubiPolynomial'Show("PolynomialGCD[Plus[Power[x, 2], -1], Plus[x, -1]]"), "Plus(-1,x)");
 Verify(RubiPolynomial'Show("PolynomialGCD[Plus[Times[2, x], 2], Plus[Times[4, x], 4]]"), "Plus(2,Times(2,x))");

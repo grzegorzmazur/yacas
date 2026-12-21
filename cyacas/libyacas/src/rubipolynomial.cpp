@@ -221,6 +221,15 @@ private:
     Result polynomialDivision(const LispPtr& u, const LispPtr& v, const LispPtr& x);
     std::optional<Args> coefficientsIn(const LispPtr& p, const LispPtr& x, long n);
     Result apart(const LispPtr& u, const LispPtr& x);
+    Result apartGeneral(const LispPtr& num, const LispPtr& den, const LispPtr& x);
+    LispPtr normal(const LispPtr& e);
+    std::optional<Args> coefficientsOf(const LispPtr& p, const LispPtr& x);
+    void trim(Args& a);
+    Args plus(const Args& a, const Args& b, bool minus);
+    Args times(const Args& a, const Args& b);
+    std::pair<Args, Args> quotientRemainder(Args a, const Args& b);
+    std::optional<std::pair<Args, Args>> bezout(const Args& a, const Args& b);
+    LispPtr polynomialOf(const Args& a, const LispPtr& x);
     std::optional<LispPtr> variable(const LispPtr& u);
     LispPtr replace(const LispPtr& e, const LispPtr& x, const LispPtr& v) const
     {
@@ -1106,6 +1115,248 @@ std::optional<LispPtr> Polynomials::variable(const LispPtr& u)
     return atom(common->front());
 }
 
+// --- polynomials in x whose coefficients are rational functions of the
+// other symbols, as their coefficients from the constant one up (#507)
+
+// e over a common denominator, its gcd cancelled: Together's form, 0 when
+// e is zero
+LispPtr Polynomials::normal(const LispPtr& e)
+{
+    auto [n, d] = together(e);
+    if (isOne(d))
+        return n;
+    if (const LispPtr r = cancelled(n, d))
+        return r;
+    return eval("Times", {n, make("Power", {d, atom("-1")})});
+}
+
+std::optional<Args> Polynomials::coefficientsOf(const LispPtr& p, const LispPtr& x)
+{
+    auto cs = collect(p, x);
+    if (!cs)
+        return std::nullopt;
+    Args out;
+    for (const auto& [e, c] : *cs) {
+        auto m = smallInteger(e);
+        if (!m || *m < 0 || *m > 1000)
+            return std::nullopt;
+        if (out.size() <= static_cast<std::size_t>(*m))
+            out.resize(static_cast<std::size_t>(*m) + 1, atom("0"));
+        out[static_cast<std::size_t>(*m)] = normal(eval("Plus", {out[static_cast<std::size_t>(*m)], c}));
+    }
+    trim(out);
+    return out;
+}
+
+void Polynomials::trim(Args& a)
+{
+    while (!a.empty() && isZero(a.back()))
+        a.pop_back();
+}
+
+Args Polynomials::plus(const Args& a, const Args& b, bool minus)
+{
+    Args c(std::max(a.size(), b.size()), atom("0"));
+    for (std::size_t i = 0; i < c.size(); ++i) {
+        const LispPtr u = i < a.size() ? a[i] : atom("0");
+        LispPtr v = i < b.size() ? b[i] : atom("0");
+        if (minus)
+            v = make("Times", {atom("-1"), v});
+        c[i] = normal(eval("Plus", {u, v}));
+    }
+    trim(c);
+    return c;
+}
+
+Args Polynomials::times(const Args& a, const Args& b)
+{
+    if (a.empty() || b.empty())
+        return {};
+    Args c(a.size() + b.size() - 1);
+    for (std::size_t k = 0; k < c.size(); ++k) {
+        Args sum;
+        for (std::size_t i = 0; i <= k && i < a.size(); ++i)
+            if (k - i < b.size())
+                sum.push_back(make("Times", {a[i], b[k - i]}));
+        c[k] = normal(eval("Plus", sum));
+    }
+    trim(c);
+    return c;
+}
+
+// quotient and remainder of a by b, b not zero
+std::pair<Args, Args> Polynomials::quotientRemainder(Args a, const Args& b)
+{
+    Args q;
+    const LispPtr inverse = normal(make("Power", {b.back(), atom("-1")}));
+    while (a.size() >= b.size()) {
+        const std::size_t shift = a.size() - b.size();
+        const LispPtr f = normal(eval("Times", {a.back(), inverse}));
+        if (q.size() <= shift)
+            q.resize(shift + 1, atom("0"));
+        q[shift] = f;
+        Args t(shift, atom("0"));
+        for (const LispPtr& c : b)
+            t.push_back(normal(eval("Times", {f, c})));
+        a = plus(a, t, true);
+        // the leading coefficient goes; when it doesn't, it wasn't zeroed
+        if (a.size() >= b.size() + shift)
+            return {{}, {}};
+    }
+    return {q, a};
+}
+
+// s and t with s a + t b = 1, a and b coprime; none when they aren't
+std::optional<std::pair<Args, Args>> Polynomials::bezout(const Args& a, const Args& b)
+{
+    Args r0 = a, r1 = b, s0{atom("1")}, s1, t0, t1{atom("1")};
+    while (!r1.empty()) {
+        auto [q, r] = quotientRemainder(r0, r1);
+        if (q.empty() && r.empty())
+            return std::nullopt;
+        Args s2 = plus(s0, times(q, s1), true), t2 = plus(t0, times(q, t1), true);
+        r0 = r1;
+        r1 = r;
+        s0 = s1;
+        s1 = s2;
+        t0 = t1;
+        t1 = t2;
+    }
+    if (r0.size() != 1)
+        return std::nullopt;
+    const LispPtr g = normal(make("Power", {r0[0], atom("-1")}));
+    auto scale = [&](Args v) {
+        for (LispPtr& c : v)
+            c = normal(eval("Times", {c, g}));
+        trim(v);
+        return v;
+    };
+    return std::make_pair(scale(s0), scale(t0));
+}
+
+LispPtr Polynomials::polynomialOf(const Args& a, const LispPtr& x)
+{
+    Args ts;
+    for (std::size_t i = 0; i < a.size(); ++i)
+        if (!isZero(a[i]))
+            ts.push_back(eval("Times", {a[i], make("Power", {x, atom(std::to_string(i))})}));
+    return ts.empty() ? atom("0") : eval("Plus", ts);
+}
+
+// partial fractions in x of num/den over the factors of den in x, whatever
+// their degree: the polynomial part, then each factor's part, split off by
+// Bezout's identity, its powers by division by the factor (#507). None when
+// den isn't a product of powers of coprime polynomials in x.
+Result Polynomials::apartGeneral(const LispPtr& num, const LispPtr& den, const LispPtr& x)
+{
+    Args constants;
+    struct Part {
+        LispPtr base;
+        long power;
+        Args p;
+    };
+    std::vector<Part> parts;
+    for (const LispPtr& f : factors(den)) {
+        if (!occurs(f, x)) {
+            constants.push_back(make("Power", {f, atom("-1")}));
+            continue;
+        }
+        LispPtr b = f;
+        long k = 1;
+        if (is(f, "Power") && args(f).size() == 2) {
+            auto m = smallInteger(args(f)[1]);
+            if (!m || *m < 1)
+                return std::nullopt;
+            b = args(f)[0];
+            k = *m;
+        }
+        // its factors in x, where Factor finds some
+        const LispPtr fb = factor(b, true);
+        for (const LispPtr& g : factors(fb)) {
+            if (!occurs(g, x)) {
+                constants.push_back(make("Power", {g, atom(std::to_string(-k))}));
+                continue;
+            }
+            LispPtr gb = g;
+            long gk = 1;
+            if (is(g, "Power") && args(g).size() == 2) {
+                auto m = smallInteger(args(g)[1]);
+                if (!m || *m < 1)
+                    return std::nullopt;
+                gb = args(g)[0];
+                gk = *m;
+            }
+            auto cs = coefficientsOf(gb, x);
+            if (!cs || cs->size() < 2)
+                return std::nullopt;
+            auto same = std::find_if(parts.begin(), parts.end(), [&](const Part& q) { return RubiSame(q.base, gb); });
+            if (same != parts.end())
+                same->power += gk * k;
+            else
+                parts.push_back({gb, gk * k, *cs});
+        }
+    }
+    const LispPtr scale = constants.empty() ? atom("1") : eval("Times", constants);
+    auto n = coefficientsOf(num, x);
+    if (!n)
+        return std::nullopt;
+    // the denominator's powers, expanded
+    std::vector<Args> powers;
+    Args d{atom("1")};
+    for (const Part& q : parts) {
+        Args qk{atom("1")};
+        for (long j = 0; j < q.power; ++j)
+            qk = times(qk, q.p);
+        powers.push_back(qk);
+        d = times(d, qk);
+    }
+    auto [poly, rest] = quotientRemainder(*n, d);
+    if (poly.empty() && rest.empty() && n->size() >= d.size())
+        return std::nullopt;
+    if (n->size() < d.size())
+        rest = *n;
+    Args terms;
+    for (std::size_t i = 0; i < poly.size(); ++i)
+        if (!isZero(poly[i]))
+            terms.push_back(eval("Times", {normal(eval("Times", {scale, poly[i]})), make("Power", {x, atom(std::to_string(i))})}));
+    // rest/d = sum of r_i/q_i^k_i: peel the parts off one by one
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        Args others{atom("1")};
+        for (std::size_t j = i + 1; j < parts.size(); ++j)
+            others = times(others, powers[j]);
+        Args ri = rest;
+        if (i + 1 < parts.size()) {
+            // rest/(P O) = (rest t mod P)/P + (rest s mod O)/O, s P + t O = 1
+            auto st = bezout(powers[i], others);
+            if (!st)
+                return std::nullopt;
+            ri = quotientRemainder(times(rest, st->second), powers[i]).second;
+            rest = quotientRemainder(times(rest, st->first), others).second;
+        }
+        // ri/q^k: ri = c0 + c1 q + ..., each c of lower degree than q
+        const Part& q = parts[i];
+        for (long j = q.power; j >= 1 && !ri.empty(); --j) {
+            auto [quotient, c] = quotientRemainder(ri, q.p);
+            if (quotient.empty() && c.empty() && ri.size() >= q.p.size())
+                return std::nullopt;
+            if (ri.size() < q.p.size()) {
+                c = ri;
+                quotient.clear();
+            }
+            if (!c.empty()) {
+                Args cs;
+                for (const LispPtr& a : c)
+                    cs.push_back(normal(eval("Times", {scale, a})));
+                // the numerator over a common denominator, as Mathematica
+                // gives it: (1 + x)/(2 (1 + x^2)^2)
+                terms.push_back(eval("Times", {normal(polynomialOf(cs, x)), make("Power", {q.base, atom(std::to_string(-j))})}));
+            }
+            ri = quotient;
+        }
+    }
+    return terms.empty() ? atom("0") : eval("Plus", terms);
+}
+
 // partial fractions in x of a rational function whose denominator is a
 // product of powers of linear factors in x; anything else as it is.
 //
@@ -1156,8 +1407,12 @@ Result Polynomials::apart(const LispPtr& u, const LispPtr& x)
     for (const LispPtr& f : factors(den)) {
         if (!occurs(f, x))
             constants.push_back(make("Power", {f, atom("-1")}));
-        else if (!linear(f, -1))
+        else if (!linear(f, -1)) {
+            // a factor of higher degree: the general way (#507)
+            if (auto r = apartGeneral(num, den, x))
+                return *r;
             return u;
+        }
     }
     const LispPtr scale = constants.empty() ? atom("1") : eval("Times", constants);
     const LispPtr other = others.empty() ? atom("1") : eval("Times", others);
