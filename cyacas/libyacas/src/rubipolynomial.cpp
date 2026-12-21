@@ -267,6 +267,7 @@ private:
     Result polynomialGcd(const Args& xs);
     LispPtr cancel(const LispPtr& u);
     LispPtr cancelled(const LispPtr& num, const LispPtr& den);
+    LispPtr factoredDenominator(const LispPtr& den, const RubiPoly& g, const RubiPoly& dp, const Kernels& ks);
     Result discriminant(const LispPtr& u, const LispPtr& x);
     // the factors of a polynomial: {unit, {factor, power}, ...}
     std::pair<LispPtr, std::vector<std::pair<LispPtr, unsigned>>> factorList(const LispPtr& u, bool full);
@@ -714,8 +715,57 @@ LispPtr Polynomials::cancelled(const LispPtr& num, const LispPtr& den)
         np = *np.divide(c);
         dp = *dp.divide(c);
     }
-    const LispPtr nn = expression(np, yacas::mp::ZZ(1), ks), dd = expression(dp, yacas::mp::ZZ(1), ks);
+    const LispPtr nn = expression(np, yacas::mp::ZZ(1), ks), dd = factoredDenominator(den, g, dp, ks);
     return isOne(dd) ? nn : eval("Times", {nn, make("Power", {dd, atom("-1")})});
+}
+
+// dp, which is den over g times a number, as a number times den's factors
+// with g divided out of them: Mathematica's Together and Cancel keep a
+// denominator's factors (#502); dp expanded when that doesn't work out
+LispPtr Polynomials::factoredDenominator(const LispPtr& den, const RubiPoly& g, const RubiPoly& dp, const Kernels& ks)
+{
+    using yacas::mp::ZZ;
+    RubiPoly rest = g;
+    Args fs;
+    for (const LispPtr& f : factors(den)) {
+        LispPtr base = f;
+        long k = 1;
+        if (is(f, "Power") && args(f).size() == 2)
+            if (auto m = smallInteger(args(f)[1]); m && *m > 0) {
+                base = args(f)[0];
+                k = *m;
+            }
+        Polynomial F = polynomial(base, ks);
+        if (F.p.isConstant())
+            continue;
+        // numbers go to the coefficient: the factor's primitive part
+        if (const ZZ c = F.p.content(); F.den != 1 || c != 1) {
+            F = {*F.p.divide(c), ZZ(1)};
+            base = expression(F.p, ZZ(1), ks);
+        }
+        // g divides the product of the factors: out of one copy at a time
+        while (k > 0 && !rest.isConstant()) {
+            const RubiPoly h = RubiPoly::gcd(rest, F.p);
+            if (h.isConstant())
+                break;
+            rest = *rest.divide(h);
+            fs.push_back(expression(*F.p.divide(h), F.den, ks));
+            --k;
+        }
+        if (k > 0)
+            fs.push_back(k == 1 ? base : make("Power", {base, atom(std::to_string(k))}));
+    }
+    const LispPtr product = fs.empty() ? atom("1") : eval("Times", fs);
+    const Polynomial P = polynomial(product, ks);
+    if (!rest.isConstant() || P.p.isZero())
+        return expression(dp, ZZ(1), ks);
+    // dp = r product, r = lc(dp) P.den / lc(P.p), when they are proportional
+    const ZZ a = dp.leadingCoefficient(), b = P.p.leadingCoefficient();
+    if (!(dp * b - P.p * a).isZero())
+        return expression(dp, ZZ(1), ks);
+    ZZ rn = a;
+    rn *= P.den;
+    return eval("Times", {eval("Rational", {atom(rn.to_string()), atom(b.to_string())}), product});
 }
 
 // Cancel(u): in each term, the gcd of numerator and denominator cancelled
