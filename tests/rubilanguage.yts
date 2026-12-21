@@ -172,7 +172,13 @@ Verify(RubiDefineRules("RubiRule[1, \"r\", RubiLanguage'P[Pattern[u, Blank[]]], 
 Verify(RubiLanguage'Show("RubiLanguage'P[a]"), "Times(2,Plus(1,a))");
 Verify(RubiDefineRules("RubiValue[RubiLanguage`G, Function[List[u], With[List[Set[v, Power[u, 2]]], List[v, u]]]]"), 0);
 Verify(RubiLanguage'Show("RubiLanguage`G[v]"), "{Power(v,2),v}");
-ForEach(f, {RubiLanguage'W, RubiLanguage'M, RubiLanguage'S, RubiLanguage'F, RubiLanguage'P}) RubiClearRules(f);
+// values of pattern variables aren't evaluated again (#502), and held
+// expressions show them as they are
+Verify(RubiDefineRules("RubiRule[1, \"r\", RubiLanguage'H[Pattern[u, Blank[]]], List[Hold[u], HoldForm[f[u]], Defer[u], Function[w, List[w, u]], Unevaluated[u], u, f[u]]]"), 1);
+Verify(RubiLanguage'Show("RubiLanguage'H[Plus[a, b]]"), "{Hold(Plus(a,b)),HoldForm(f(Plus(a,b))),Defer(Plus(a,b)),Function(w$){w$,Plus(a,b)},Unevaluated(Plus(a,b)),Plus(a,b),f(Plus(a,b))}");
+Verify(RubiDefineRules("RubiRule[1, \"r\", RubiLanguage'K[Pattern[u, Blank[]]], With[List[Set[v, u]], List[Hold[v], v]]]"), 1);
+Verify(RubiLanguage'Show("RubiLanguage'K[Plus[a, b]]"), "{Hold(Plus(a,b)),Plus(a,b)}");
+ForEach(f, {RubiLanguage'W, RubiLanguage'M, RubiLanguage'S, RubiLanguage'F, RubiLanguage'P, RubiLanguage'H, RubiLanguage'K}) RubiClearRules(f);
 
 // Condition evaluates its pattern, not its test (#437)
 Testing("Condition's pattern is evaluated");

@@ -109,6 +109,7 @@ RubiEvaluator::RubiEvaluator(LispEnvironment& env) : env_(env)
     RuleDelayed_ = name("RuleDelayed");
     TimeConstrained_ = name("TimeConstrained");
     Print_ = name("Print");
+    Evaluated_ = name("RubiEvaluated");
     Sequence_ = name("Sequence");
     ReapList_ = name("ReapList");
 }
@@ -147,6 +148,11 @@ bool RubiEvaluator::isFalse(const LispPtr& e) const
 
 LispPtr RubiEvaluator::Substitute(const LispPtr& e, const Bindings& b) const
 {
+    return substitute(e, b, markValues_);
+}
+
+LispPtr RubiEvaluator::substitute(const LispPtr& e, const Bindings& b, bool mark) const
+{
     if (b.empty())
         return e;
     LispPtr* sub = e->SubList();
@@ -160,10 +166,22 @@ LispPtr RubiEvaluator::Substitute(const LispPtr& e, const Bindings& b) const
     if (!*sub)
         return e;
     const Args xs = elements(e);
+    // what these hold isn't evaluated, or not right away: no marks in it
+    if (const LispString* h = xs[0]->SubList() ? nullptr : xs[0]->String())
+        if (h == Condition_ || h == Hold_ || h == Function_ || h == HoldForm_ || h == Defer_ || h == Unevaluated_ ||
+            h == RuleDelayed_)
+            mark = false;
     Args ys;
     bool changed = false;
-    for (const LispPtr& x : xs) {
-        ys.push_back(Substitute(x, b));
+    for (std::size_t i = 0; i < xs.size(); ++i) {
+        const LispPtr& x = xs[i];
+        LispPtr y = substitute(x, b, mark);
+        // a value in an argument is evaluated already: marked, so that
+        // evaluation doesn't go through it again (as Mathematica keeps
+        // evaluated expressions from being evaluated again)
+        if (mark && i > 0 && !x->SubList() && y.ptr() != x.ptr() && y->SubList())
+            y = list({LispPtr(LispAtom::New(env_, *Evaluated_)), y});
+        ys.push_back(y);
         changed = changed || ys.back().ptr() != x.ptr();
     }
     return changed ? list(ys) : e;
@@ -304,8 +322,14 @@ LispPtr RubiEvaluator::Evaluate(const LispPtr& e)
     if (!*sub)
         return e;
 
-    const Args as = arguments(e);
     const LispString* h = (*sub)->String();
+    // a value put in by substitution, evaluated already
+    if (h == Evaluated_) {
+        const LispPtr* v = &(*sub)->Nixed();
+        if (*v && !(*v)->Nixed())
+            return *v;
+    }
+    const Args as = arguments(e);
     // the arguments evaluated, Sequence(...) spliced in; the first held
     auto evaluated = [&](bool holdFirst) {
         Args xs;
@@ -454,9 +478,17 @@ LispPtr RubiEvaluator::apply(const LispString* h, const Args& xs)
         return call(h, xs);
     if (auto r = RubiBuiltin(env_, *this, h, xs))
         return *r;
-    if (RubiHasRules(env_, h))
+    if (RubiHasRules(env_, h)) {
+        // a held argument isn't evaluated: its value mustn't be marked so
+        struct Marking {
+            bool& flag;
+            bool saved;
+            Marking(bool& f, bool v) : flag(f), saved(f) { flag = v; }
+            ~Marking() { flag = saved; }
+        } marking(markValues_, h != ReapList_);
         if (auto r = RubiDispatch(env_, *this, call(h, xs)))
             return *r;
+    }
     return delegate(h, xs);
 }
 
