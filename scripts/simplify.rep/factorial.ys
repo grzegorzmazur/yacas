@@ -60,10 +60,15 @@ FactorialSimplify(x):=
 
 10 # CommonDivisors((_x)! ^ _m, (_y)! ^ _m)_IsInteger(Simplify(x-y))  <-- CommonFact(Simplify(x-y),y)^m;
 
-10 # CommonFact(dist_IsNegativeInteger,_y) 
-   <-- {1,Product(i,1,-dist,Simplify(y+i+dist)),Simplify(y+dist)!};
-11 # CommonFact(_dist,_y) 
-   <-- {Product(i,1,dist,Simplify(y+i)),1,Simplify(y)!};
+// i is the index of the products; LocalSymbols keeps it apart from a user's
+// variable of the same name
+LocalSymbols(i)
+[
+  10 # CommonFact(dist_IsNegativeInteger,_y)
+     <-- {1,Product(i,1,-dist,Simplify(y+i+dist)),Simplify(y+dist)!};
+  11 # CommonFact(_dist,_y)
+     <-- {Product(i,1,dist,Simplify(y+i)),1,Simplify(y)!};
+];
 60000 # CommonDivisors(_x,_y) <-- {x,y,1};
 
 10 # CommonFactors((_x)!,_y)_(Simplify(y-x) = 1) <-- {y!,1};

@@ -727,8 +727,9 @@ Verify(TrapError(Check(False, "Argument", "custom"), "err"), "err");
   Verify(CurrentFile(), f);
   TrapError(PatchLoad("regress-no-such-file.ys"), "");
   Verify(CurrentFile(), f);
-  // CustomEval removes its debugger also when an error ends it
-  TrapError(CustomEval(True, True, CustomEval'Stop(), MathMod(1, 0)), "");
+  // CustomEval removes its debugger also when an error ends it (ToString:
+  // CustomEval prints the error, and a test must print nothing when it passes)
+  ToString() TrapError(CustomEval(True, True, CustomEval'Stop(), MathMod(1, 0)), "");
   Verify(TrapError(CustomEval'Expression(), "none"), "none");
 ];
 
@@ -781,3 +782,95 @@ Verify(FromString("a<=b;") Read(), Hold(a<=b));
 // DefaultTokenizer(), so switch back before anything else is read)
 Verify(FromString("<a>é∞</a>") [Local(t); XmlTokenizer(); ReadToken(); t := String(ReadToken()); DefaultTokenizer(); t;], "é∞");
 Verify(FromString("a+b;") Read(), Hold(a+b));
+
+// Ticket 419
+// deleting deeply nested lists doesn't overflow the stack (also when the
+// nesting goes through arrays)
+Verify([Local(x, i); x := a; For(i := 0, i < 200000, i++) x := {x}; x := 0; True;], True);
+Verify([Local(x, i); x := a; For(i := 0, i < 200000, i++) x := {Array'Create(1, x)}; x := 0; True;], True);
+
+// Ticket 367
+// the one-argument Function() and Macro() take the declaration apart without
+// evaluating it, so a variable named like a parameter doesn't replace the
+// parameter (with l1 a list, loading Add failed; with val a number, Add got a
+// parameter named after its value)
+Verify([
+    Local(l1, l2);
+    l1 := {3, 7};
+    l2 := 5;
+    Function() Regress367F(l1, l2);
+    Function() Regress367G(l1, l2, ...);
+    Macro() Regress367M(l1, l2);
+    Macro() Regress367N(l1, l2, ...);
+    {
+        RuleBaseArgList("Regress367F", 2) = Hold({l1, l2}),
+        RuleBaseArgList("Regress367G", 2) = Hold({l1, l2}),
+        RuleBaseArgList("Regress367M", 2) = Hold({l1, l2}),
+        RuleBaseArgList("Regress367N", 2) = Hold({l1, l2})
+    };
+], {True, True, True, True});
+// Ticket 420
+// deeply nested expressions give either the right result or an error,
+// depending on how much stack each level takes on the platform, but don't
+// overflow the stack
+Verify([
+    Local(x, y, z, s, t, i, r);
+    x := a;
+    y := a;
+    z := a;
+    For(i := 0, i < 200000, i++) [x := {x}; y := {y};];
+    // nested as heads, so that FullForm doesn't indent the output
+    For(i := 0, i < 200000, i++) z := UnList({z});
+    s := "(";
+    t := ")";
+    For(i := 0, i < 18, i++) [s := s : s; t := t : t;];
+    r := {
+        TrapError(IsString(ToString() FullForm(z)), "err"),
+        TrapError(IsString(ToString() Write(x)), "err"),
+        TrapError(x = y, "err"),
+        TrapError(Not(StrictTotalOrder(x, y)), "err"),
+        TrapError([Subst(a, b) x; True;], "err"),
+        TrapError([Pattern'Create(x, True); True;], "err"),
+        TrapError(FromString(s : "a" : t : ";") Read() = a, "err"),
+        TrapError([FromString(s : "a" : t) LispRead(); True;], "err")
+    };
+    // also when MaxEvalDepth allows deeper evaluation than the stack does
+    MaxEvalDepth(100000000);
+    r := Append(r, TrapError([Eval(x); True;], "err"));
+    MaxEvalDepth(1000);
+    Select({{v}, Not(v = True Or v = "err")}, r);
+], {});
+
+// Ticket 458
+// library functions don't take the value of a user's variable that is named
+// like a symbol they use internally; the cases that happen when a library
+// file is loaded are in uservars.yts, which needs a fresh session
+Verify([
+    Local(before, after);
+    before := {Factor(w^3 - w), Apart(1/(w^2 - 1), w), PAdicExpand(1234, 10),
+               Solve(ArcTan(w^4) == Pi/4, w), FactorialSimplify((h-g+2)! / (h-g)!),
+               Taylor2(w, 0, 4) w/(Exp(w)-1), N(BesselJ(0, 0.5)), N(FresnelSin(0.5)),
+               N(PolyLog(2, 0.5))};
+    p := 7; q := 5; dummyvar := 7; var2 := 7; i := 7; e3 := 7; k := 7; c := 7;
+    after := {Factor(w^3 - w), Apart(1/(w^2 - 1), w), PAdicExpand(1234, 10),
+              Solve(ArcTan(w^4) == Pi/4, w), FactorialSimplify((h-g+2)! / (h-g)!),
+              Taylor2(w, 0, 4) w/(Exp(w)-1), N(BesselJ(0, 0.5)), N(FresnelSin(0.5)),
+              N(PolyLog(2, 0.5))};
+    Clear(p, q, dummyvar, var2, i, e3, k, c);
+    after = before;
+], True);
+Verify([
+    Local(f);
+    aaa := 7; n := 7;
+    f := OdeSolve(y'' + y == 0);
+    Clear(aaa, n);
+    Type(f);
+], "+");
+Verify([
+    Local(r);
+    arg := {1};
+    10 # Regress458F(_w) <-- w + 1;
+    r := Regress458F(3);
+    Clear(arg);
+    r;
+], 4);

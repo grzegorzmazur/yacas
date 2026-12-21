@@ -7,6 +7,7 @@
 #include "yacas/infixparser.h"
 #include "yacas/lispio.h"
 #include "yacas/platfileio.h"
+#include "yacas/stackguard.h"
 
 #include <regex>
 #include <sstream>
@@ -83,6 +84,8 @@ void BasicEvaluator::Eval(LispEnvironment& aEnvironment,
         ShowStack(aEnvironment, aEnvironment.CurrentOutput());
         throw LispErrMaxRecurseDepthReached();
     }
+
+    CheckStack();
 
     const LispString* str = aExpression->String();
 

@@ -1,0 +1,45 @@
+// Library files are loaded when one of their functions is first used, and
+// the code in them runs in the user's session. So this file first gives
+// values to variables named like symbols that the library uses, and only then
+// uses functions from files that haven't been loaded yet (#458). It is a
+// separate test file because it needs a fresh session: once the files are
+// loaded, the tests would pass anyway.
+
+x := 2; n := 7; m := 3; p := 5; q := 4; num := 11; A := 13; B := 17; C := 19; b := 23;
+t := 29; s := 31; c := 37; k := 41; i := 43;
+var := {1}; expr := {1}; arg := {1};
+dummyvar := 47; aaa := 53; var2 := 59; e3 := 61;
+l1 := {1}; l2 := {2}; l3 := {3}; val := 67; r := 71; seed := 73;
+
+// testers.rep is loaded by the first Verify; rule definitions used arg
+Verify(LogicTest({a}, a And True, a), True);
+10 # UserVarsF(_w) <-- w + 1;
+Verify(UserVarsF(3), 4);
+
+// sums.rep and products.rep declared functions with Function() (#367)
+Verify(Add({1, 2}), 3);
+Verify(Min(4, 2), 2);
+Verify(Max(1, 2), 2);
+Verify(Multiply({2, 3}), 6);
+
+// integrate.rep evaluated its table of antiderivatives when loaded
+Verify(Integrate(u) Sqrt(u), (2*Sqrt(u)^3)/3);
+Verify(Integrate(u) 1/u^2, -u^(-1));
+Verify(Integrate(u) u^(-1), Ln(u));
+Verify(Integrate(u) Abs(u), (Abs(u)*u)/2);
+Verify(Integrate(u) u^2*Exp(u), u^2*Exp(u)-2*(u-1)*Exp(u));
+
+// transforms.rep evaluated its table of transforms when loaded
+Verify(LaplaceTransform(u, v, u^3), 6/v^4);
+Verify(LaplaceTransform(u, v, Sin(u)), 1/(v^2+1));
+
+// functions that used these symbols internally
+Verify(Factor(u^3 - u), (u+1)*(u-1)*u);
+Verify(Simplify(Apart(1/(u^2 - 1), u) - (1/(2*(u-1)) - 1/(2*(u+1)))), 0);
+Verify(Solve(ArcTan(u^4) == Pi/4, u), {u==1, u==Complex(0,1), u==(-1), u==Complex(0,-1)});
+Verify(Simplify(FactorialSimplify((h-g+2)! / (h-g)!) - (h-g+1)*(h-g+2)), 0);
+Verify(Taylor2(u, 0, 4) u/(Exp(u)-1), 1-u/2+u^2/12-u^4/720);
+Verify(Abs(N(BesselJ(0, 0.5)) - 0.93846980724) < 10^(-10), True);
+Verify(Abs(N(FresnelSin(0.5)) - 0.03089328719) < 10^(-10), True);
+Verify(Abs(N(PolyLog(2, 0.5)) - 0.5822405265) < 10^(-9), True);
+// (OdeSolve takes x as its variable, so it is tested in regress.yts)

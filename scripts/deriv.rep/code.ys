@@ -83,7 +83,22 @@ HoldArg("D",aFunc);
 
 2 # (Deriv(_var)ArcSin(_x)) <-- (Deriv(var) x )/Sqrt(1 -(x ^ 2));
 2 # (Deriv(_var)ArcCos(_x)) <-- -(Deriv(var)x)/Sqrt(1 -(x^2));
+// Principal branches: ArcSec(x) = ArcCos(1/x), ArcCsc(x) = ArcSin(1/x),
+// ArcCot(x) = ArcTan(1/x).
+2 # (Deriv(_var)ArcSec(_x)) <-- (Deriv(var)x)/(x^2*Sqrt(1 - 1/x^2));
+2 # (Deriv(_var)ArcCsc(_x)) <-- -(Deriv(var)x)/(x^2*Sqrt(1 - 1/x^2));
+2 # (Deriv(_var)ArcCot(_x)) <-- -(Deriv(var)x)/(1 + x^2);
 2 # (Deriv(_var)ArcTan(_x)) <-- (Deriv(var) x)/(1 + x^2);
+
+// Principal branches: ArcCoth(x) = ArcTanh(1/x), ArcSech(x) = ArcCosh(1/x),
+// ArcCsch(x) = ArcSinh(1/x). Sqrt(x-1)*Sqrt(x+1) rather than Sqrt(x^2-1),
+// which has the wrong sign for x < -1 and off the real line.
+2 # (Deriv(_var)ArcSinh(_x)) <-- (Deriv(var)x)/Sqrt(x^2 + 1);
+2 # (Deriv(_var)ArcCosh(_x)) <-- (Deriv(var)x)/(Sqrt(x - 1)*Sqrt(x + 1));
+2 # (Deriv(_var)ArcTanh(_x)) <-- (Deriv(var)x)/(1 - x^2);
+2 # (Deriv(_var)ArcCoth(_x)) <-- (Deriv(var)x)/(1 - x^2);
+2 # (Deriv(_var)ArcSech(_x)) <-- -(Deriv(var)x)/(x^2*Sqrt(1/x - 1)*Sqrt(1/x + 1));
+2 # (Deriv(_var)ArcCsch(_x)) <-- -(Deriv(var)x)/(x^2*Sqrt(1 + 1/x^2));
 2 # (Deriv(_var)Sqrt(_x)) <-- ((Deriv(var)x)/(2*Sqrt(x)));
 2 # (Deriv(_var)Complex(_r,_i)) <-- Complex(Deriv(var)r,Deriv(var)i);
 
