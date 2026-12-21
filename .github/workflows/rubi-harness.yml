@@ -1,0 +1,57 @@
+name: Rubi harness
+
+# Runs the Rubi test harness (utils/rubi/harness.py, issue #438) on the
+# 2,000-problem sample of Rubi's test suite with Rubi and with the legacy
+# integrator, with 10 s per integration. That takes about an hour, so it
+# runs on pushes to the rubi branch and by hand (Actions > Rubi harness >
+# Run workflow, on any branch), not on every pull request. The report is the
+# job summary; the results are an artifact.
+
+on:
+  push:
+    branches: [rubi]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  harness:
+    name: Rubi test harness (sample)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build python3-mpmath
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_CYACAS_GUI=OFF
+          cmake --build build --parallel
+
+      - name: Run the harness
+        run: >
+          python3 utils/rubi/harness.py run tests/rubi/sample.tsv
+          --yacas build/cyacas/yacas/yacas --scripts scripts
+          --jobs 4 --timeout 10 --check-timeout 3 --progress 500
+          -o rubi-harness-results.tsv
+
+      - name: Report
+        run: |
+          python3 utils/rubi/harness.py report rubi-harness-results.tsv -o rubi-harness-report.md
+          cat rubi-harness-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rubi-harness
+          path: |
+            rubi-harness-results.tsv
+            rubi-harness-report.md

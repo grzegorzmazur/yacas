@@ -1,0 +1,109 @@
+/* The yacas side of the Rubi test harness (utils/rubi/harness.py, issue #438).
+ *
+ * harness.py starts yacas, loads this file and sends one problem at a time:
+ *
+ *   Harness'Rubi(x, integrand, Hold(optimal));     or Harness'Legacy(...)
+ *   Harness'Check(x, integrand);
+ *
+ * Each prints lines "@tag value" for harness.py to read:
+ *
+ *   @status result|unevaluated|error|limit
+ *   @steps n            rules applied (Rubi)
+ *   @leaf n             LeafCount of the result in the engine's form, which
+ *   @optleaf n          is Mathematica's; the same for the optimal
+ *                       antiderivative
+ *   @result r           the result, on one line
+ *   @begin lisp         the result in yacas's FullForm, on the lines up to
+ *   @end lisp           "@end lisp" (yacas's infix form can be ambiguous,
+ *                       issue #495)
+ *   @symbolic zero|nonzero|error
+ *                       whether Simplify(D(x) result - integrand) is 0
+ *
+ * Harness'Check checks the last result; it runs separately, since it can
+ * take long, and harness.py gives it a time limit of its own.
+ */
+
+Use("rubi.rep/code.ys");
+
+LocalSymbols(x, f, opt, r, y, n, d, limit, e) [
+
+Function("Harness'Tag", {tag, e})
+[
+  WriteString("@" : tag : " ");
+  Write(e);
+  NewLine();
+  True;
+];
+
+// LeafCount in the engine's form of a yacas expression, or -1
+// the result: infix, and in FullForm for the numeric check
+Function("Harness'Result", {e})
+[
+  Harness'Tag("result", e);
+  WriteString("@begin lisp\n");
+  FullForm(e);
+  WriteString("\n@end lisp\n");
+  True;
+];
+
+Function("Harness'Leaf", {e})
+  TrapError(RubiEvaluate(UnList({LeafCount, ToRubiForm(e)})), -1);
+
+// Rubi: the engine on Int(f, x), as Rubi'Run does it, but counting the steps
+// without logging them, so that the engine remembers the integrals it did
+Function("Harness'Rubi", {x, f, opt})
+[
+  Local(limit, r, n);
+  Rubi'Init();
+  limit := If(IsPositiveInteger(Rubi'StepLimit), Rubi'StepLimit, 10000);
+  RubiTrackSteps(Int, limit, False);
+  r := TrapError({RubiEvaluate(UnList({Int, ToRubiForm(f), ToRubiForm(x)}))}, {});
+  n := RubiStepCount();
+  RubiTrackSteps(False, 0, False);
+  Harness'Y := Hold(Harness'Nothing);
+  Harness'Tag("steps", n);
+  Harness'Tag("optleaf", Harness'Leaf(opt));
+  If(r = {},
+    WriteString(If(n >= limit, "@status limit\n", "@status error\n")),
+  If(Rubi'HasHead(r[1], {"Int", "Unintegrable", "CannotIntegrate"}),
+    WriteString("@status unevaluated\n"),
+  [
+    WriteString("@status result\n");
+    Harness'Tag("leaf", RubiEvaluate(UnList({LeafCount, r[1]})));
+    Harness'Y := FromRubiForm(r[1]);
+    Harness'Result(Harness'Y);
+  ]));
+  True;
+];
+
+// the legacy integrator, Integrate(x) f
+Function("Harness'Legacy", {x, f, opt})
+[
+  Local(r);
+  r := TrapError({Eval(`Integrate(@x)(@f))}, {});
+  Harness'Y := Hold(Harness'Nothing);
+  Harness'Tag("optleaf", Harness'Leaf(opt));
+  If(r = {},
+    WriteString("@status error\n"),
+  If(Rubi'HasHead(r[1], {"Integrate", "AntiDeriv"}),
+    WriteString("@status unevaluated\n"),
+  [
+    WriteString("@status result\n");
+    Harness'Tag("leaf", Harness'Leaf(r[1]));
+    Harness'Y := r[1];
+    Harness'Result(Harness'Y);
+  ]));
+  True;
+];
+
+// whether D(x) of the last result simplifies to f
+Function("Harness'Check", {x, f})
+[
+  Local(y, d);
+  y := Harness'Y;
+  d := TrapError({Simplify(Eval(`(D(@x) @y)) - f)}, {});
+  WriteString(If(d = {}, "@symbolic error\n", If(d[1] = 0, "@symbolic zero\n", "@symbolic nonzero\n")));
+  True;
+];
+
+]; // LocalSymbols
