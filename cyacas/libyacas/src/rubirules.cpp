@@ -366,12 +366,14 @@ const LispString* symbol(const LispPtr& e)
 
 // ================================================================ locals
 
-// The local variables of With, Module, Function, Sum, Product, Do and Table
-// in a rule's right-hand side or a value get names no expression has (x
-// becomes x$), as Mathematica renames them when a pattern variable's value
-// would otherwise be captured: in With({f = g(u)}, h(f, u)) with u = e + f*x,
-// the integrand's f must stay f. The values of With's and Module's locals
-// are outside the scope, and keep their names.
+// The local variables of With, Module and Function in a rule's right-hand
+// side or a value get names no expression has (x becomes x$), as
+// Mathematica renames them when a pattern variable's value would otherwise
+// be captured: in With({f = g(u)}, h(f, u)) with u = e + f*x, the
+// integrand's f must stay f. The values of With's and Module's locals are
+// outside the scope, and keep their names. Iterators of Sum, Product and Do
+// are not renamed: Mathematica scopes them dynamically, like Block, and a
+// rule's Module may compute a value in k for Sum(u, {k, ...}) to use (#498).
 class Renamer {
 public:
     explicit Renamer(LispEnvironment& env) : env_(env)
@@ -380,10 +382,6 @@ public:
         With_ = name("With");
         Module_ = name("Module");
         Function_ = name("Function");
-        Sum_ = name("Sum");
-        Product_ = name("Product");
-        Do_ = name("Do");
-        Table_ = name("Table");
         List_ = name("List");
         Set_ = name("Set");
     }
@@ -426,24 +424,6 @@ public:
             }
             return list({es[0], params, (*this)(rename(es[2], m))});
         }
-        if ((h == Sum_ || h == Product_ || h == Do_ || h == Table_) && es.size() >= 3) {
-            // iterators {i, ...}: i is local to the body and later iterators
-            Map m;
-            Args out{es[0], es[1]};
-            for (std::size_t i = 2; i < es.size(); ++i) {
-                LispPtr it = rename(es[i], m);
-                if (headName(it) == List_) {
-                    Args is = elements(it);
-                    if (is.size() >= 2 && !is[1]->SubList() && is[1]->String()) {
-                        is[1] = local(m, is[1]);
-                        it = list(is);
-                    }
-                }
-                out.push_back((*this)(it));
-            }
-            out[1] = (*this)(rename(es[1], m));
-            return list(out);
-        }
         for (std::size_t i = 0; i < es.size(); ++i)
             es[i] = (*this)(es[i]);
         return list(es);
@@ -476,7 +456,7 @@ private:
     }
 
     LispEnvironment& env_;
-    const LispString *With_, *Module_, *Function_, *Sum_, *Product_, *Do_, *Table_, *List_, *Set_;
+    const LispString *With_, *Module_, *Function_, *List_, *Set_;
 };
 
 } // namespace

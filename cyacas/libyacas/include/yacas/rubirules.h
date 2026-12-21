@@ -70,9 +70,9 @@ LispPtr RubiFromFullForm(LispEnvironment& aEnvironment, const std::string& aText
 
 /// Define the rules of the RubiRule records in aText, and the values of its
 /// RubiValue records; how many rules there were. The local variables of
-/// With, Module, Function, Sum, Product, Do and Table in right-hand sides
-/// and values are renamed x$, so that they don't capture the symbols of a
-/// pattern variable's value, as Mathematica renames them.
+/// With, Module and Function in right-hand sides and values are renamed x$,
+/// so that they don't capture the symbols of a pattern variable's value, as
+/// Mathematica renames them.
 std::size_t RubiDefineRules(LispEnvironment& aEnvironment, const std::string& aText);
 
 /// The value a RubiValue record gave aSymbol, if any.
