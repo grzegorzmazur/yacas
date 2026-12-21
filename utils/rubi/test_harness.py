@@ -10,6 +10,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import harness  # noqa: E402
+from harness import NumericWorker  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 YACAS = os.environ.get('YACAS', os.path.join(REPO, 'build', 'cyacas', 'yacas', 'yacas'))
@@ -83,6 +84,42 @@ class NumericCheck(unittest.TestCase):
         self.assertEqual(check('(AppellF1 1 1 1 2 x x)', 'x', 'x', PROBLEM), 'unknown')
         problem = dict(PROBLEM, optimal='AppellF1(1, 1, 1, 2, x, x)')
         self.assertEqual(check('(^ x 3)', 'x', 'x', problem), 'unknown')
+
+
+def sleepy_serve(conn):
+    """A numeric check that never ends on `slow`, for NumericWorker."""
+    import time
+    while True:
+        try:
+            result, _, _, _ = conn.recv()
+        except EOFError:
+            return
+        if result == 'slow':
+            time.sleep(60)
+        conn.send('numeric')
+
+
+class NumericTimeout(unittest.TestCase):
+    def test_timeout(self):
+        # a check over the time is unknown, and the next one gets a new
+        # process (#505)
+        worker = NumericWorker(2, sleepy_serve)
+        try:
+            self.assertEqual(worker('x', 'x', 'x', PROBLEM), 'numeric')
+            self.assertEqual(worker('slow', 'x', 'x', PROBLEM), 'unknown')
+            self.assertEqual(worker('x', 'x', 'x', PROBLEM), 'numeric')
+        finally:
+            worker.stop()
+
+    @unittest.skipIf(harness.numeric_checker() is None, 'needs mpmath')
+    def test_check(self):
+        worker = NumericWorker(60)
+        try:
+            self.assertEqual(worker('(/ (/ (- (/ 1 2)) b) (^ (+ a (* b x)) 2))', '1/(a+b*x)^3', 'x', PROBLEM),
+                             'numeric')
+            self.assertEqual(worker('(Foo x)', 'x', 'x', PROBLEM), 'unknown')
+        finally:
+            worker.stop()
 
 
 class Report(unittest.TestCase):

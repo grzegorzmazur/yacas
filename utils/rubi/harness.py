@@ -14,6 +14,7 @@ Options of run:
   --integrator rubi|legacy|both   (default both)
   --timeout S       seconds for one integration (default 30)
   --check-timeout S seconds for the symbolic derivative check (default 5)
+  --numeric-timeout S  seconds for the numeric check (default 60)
   --jobs N          yacas processes working in parallel (default: CPUs)
   --match REGEX     only problems whose file matches REGEX
   --limit N         only the first N problems (after --match)
@@ -30,7 +31,9 @@ check    for results: `symbolic` when yacas's Simplify takes D(x) result -
          points (parameters in (0.3, 1.7), the variable in (0.1, 0.9));
          `wrong` when it differs at every point where both can be
          evaluated and the suite's optimal antiderivative passes there;
-         `unknown` when neither check could tell
+         `unknown` when neither check could tell, or the numeric check ran
+         over its time (mpmath can take minutes over some special
+         functions)
 steps    Rubi's steps, and the suite's (from Rubi 4.16: a mismatch is a
          hint, not a failure)
 leaf     LeafCount of the result in the engine's form (Mathematica's
@@ -44,6 +47,7 @@ results that Simplify can't verify are `unknown`.
 import argparse
 import collections
 import csv
+import multiprocessing
 import os
 import queue
 import random
@@ -355,6 +359,60 @@ def numeric_checker():
     return check
 
 
+def serve_numeric(conn):
+    """The numeric check of NumericWorker's process: (result, integrand, x,
+    problem) in, the verdict out."""
+    check = numeric_checker()
+    while True:
+        try:
+            task = conn.recv()
+        except EOFError:
+            return
+        try:
+            verdict = check(*task)
+        except Exception:  # whatever mpmath raises
+            verdict = 'unknown'
+        conn.send(verdict)
+
+
+class NumericWorker:
+    """numeric_checker()'s check in a process of its own, stopped and
+    replaced when a check runs over the time: the verdict is then
+    `unknown`. mpmath can't be interrupted otherwise."""
+
+    def __init__(self, timeout, serve=serve_numeric):
+        self.timeout = timeout
+        self.serve = serve
+        self.process = None
+        self.conn = None
+
+    def start(self):
+        context = multiprocessing.get_context('spawn')
+        self.conn, child = context.Pipe()
+        self.process = context.Process(target=self.serve, args=(child,), daemon=True)
+        self.process.start()
+        child.close()
+
+    def stop(self):
+        if self.process is not None:
+            self.process.kill()
+            self.process.join()
+            self.conn.close()
+            self.process = None
+
+    def __call__(self, result, integrand, x, problem):
+        if self.process is None:
+            self.start()
+        self.conn.send((result, integrand, x, problem))
+        try:
+            if self.conn.poll(self.timeout):
+                return self.conn.recv()
+        except EOFError:
+            pass
+        self.stop()
+        return 'unknown'
+
+
 def run(args):
     problems = read_tsv(args.tsv)
     if args.match:
@@ -362,7 +420,8 @@ def run(args):
     if args.limit:
         problems = problems[:args.limit]
     integrators = ['rubi', 'legacy'] if args.integrator == 'both' else [args.integrator]
-    if numeric_checker() is None:
+    checks = numeric_checker() is not None
+    if not checks:
         print('mpmath not found: no numeric checks', file=sys.stderr)
     tasks = [(p, i) for p in problems for i in integrators]
     local = threading.local()
@@ -376,9 +435,11 @@ def run(args):
     def work(task):
         if not hasattr(local, 'worker'):
             local.worker = Worker(args.yacas, args.scripts)
-            local.numeric = numeric_checker()
+            local.numeric = NumericWorker(args.numeric_timeout) if checks else None
             with lock:
                 workers.append(local.worker)
+                if local.numeric:
+                    workers.append(local.numeric)
         row = integrate(local.worker, task[0], task[1], args.timeout, args.check_timeout, local.numeric)
         with lock:
             out.write(row)
@@ -495,6 +556,7 @@ def main(argv=None):
     r.add_argument('--integrator', choices=('rubi', 'legacy', 'both'), default='both')
     r.add_argument('--timeout', type=float, default=30)
     r.add_argument('--check-timeout', type=float, default=5)
+    r.add_argument('--numeric-timeout', type=float, default=60)
     r.add_argument('--jobs', type=int, default=os.cpu_count() or 1)
     r.add_argument('--match')
     r.add_argument('--limit', type=int)
