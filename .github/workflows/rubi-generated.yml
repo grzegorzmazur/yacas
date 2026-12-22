@@ -1,0 +1,58 @@
+name: Rubi generated files
+
+# Checks that the files generated from Rubi's sources are up to date (issue
+# #427): the rule files under scripts/rubi.rep, which test_rubi_rules.py
+# writes again from third_party/rubi and compares (it runs with the other
+# Python tests of utils/rubi), and the test sample tests/rubi/sample.tsv,
+# converted again from the pinned commit of Rubi's test suite. To bring
+# them up to date, see utils/rubi/README.rst and tests/rubi/README.rst.
+
+on:
+  pull_request:
+    branches: [rubi, master]
+    paths:
+      - 'third_party/rubi/**'
+      - 'utils/rubi/**'
+      - 'scripts/rubi.rep/**'
+      - 'tests/rubi/**'
+      - '.github/workflows/rubi-generated.yml'
+  push:
+    branches: [rubi]
+    paths:
+      - 'third_party/rubi/**'
+      - 'utils/rubi/**'
+      - 'scripts/rubi.rep/**'
+      - 'tests/rubi/**'
+      - '.github/workflows/rubi-generated.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  generated:
+    name: Rubi generated files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-mpmath
+
+      - name: Python tests, rule files up to date
+        run: python3 -m unittest discover -s utils/rubi -v
+
+      - name: Test sample up to date
+        run: |
+          commit=$(python3 -c 'import sys; sys.path.insert(0, "utils/rubi"); import rubi_tests; print(rubi_tests.PINNED_COMMIT)')
+          git clone --quiet https://github.com/RuleBasedIntegration/MathematicaSyntaxTestSuite "$RUNNER_TEMP/suite"
+          git -C "$RUNNER_TEMP/suite" checkout --quiet "$commit"
+          python3 utils/rubi/rubi_convert.py tests "$RUNNER_TEMP/suite" "$RUNNER_TEMP/sample.tsv" --sample 2000
+          diff -u tests/rubi/sample.tsv "$RUNNER_TEMP/sample.tsv"
