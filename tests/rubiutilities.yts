@@ -268,3 +268,15 @@ Verify(RubiUtilities'Show("FunctionOfExponentialQ[Plus[Power[E, x], Power[E, Tim
 Verify(RubiUtilities'Show("FunctionOfExponentialQ[Plus[x, Power[E, x]], x]"), "False");
 Verify(RubiUtilities'Show("FunctionOfExponential[Power[Plus[a, Times[b, Power[f, Times[c, x]]]], -1], x]"), "Power(f,Times(c,x))");
 Verify(RubiUtilities'Show("FunctionOfExponentialFunction[Plus[Power[E, x], Power[E, Times[2, x]]], x]"), "Plus(x,Power(x,2))");
+
+// TrigReduce, TrigExpand and TrigToExp, as Mathematica's (#559)
+Testing("TrigReduce, TrigExpand, TrigToExp");
+Verify(RubiUtilities'Show("TrigReduce[Power[Sin[x], 3]]"), "Plus(Times(Rational(3,4),Sin(x)),Times(Rational(-1,4),Sin(Times(3,x))))");
+Verify(RubiUtilities'Show("TrigReduce[Times[Power[Sin[x], 2], Power[Cos[x], 2]]]"), "Plus(Rational(1,8),Times(Rational(-1,8),Cos(Times(4,x))))");
+Verify(RubiUtilities'Show("TrigReduce[Times[x, Power[Cosh[x], 2]]]"), "Times(x,Plus(Rational(1,2),Times(Rational(1,2),Cosh(Times(2,x)))))");
+Verify(RubiUtilities'Show("TrigReduce[Sin[x]]"), "Sin(x)");
+Verify(RubiUtilities'Show("TrigExpand[Sin[Times[3, x]]]"), "Plus(Times(3,Power(Cos(x),2),Sin(x)),Times(-1,Power(Sin(x),3)))");
+Verify(RubiUtilities'Show("TrigExpand[Cos[Plus[a, b]]]"), "Plus(Times(Cos(a),Cos(b)),Times(-1,Sin(a),Sin(b)))");
+Verify(RubiUtilities'Show("TrigExpand[Cosh[Times[2, x]]]"), "Plus(Power(Cosh(x),2),Power(Sinh(x),2))");
+Verify(RubiUtilities'Show("TrigToExp[Sin[x]]"), "Plus(Times(Complex(0,Rational(1,2)),Power(E,Times(Complex(0,-1),x))),Times(Complex(0,Rational(-1,2)),Power(E,Times(Complex(0,1),x))))");
+Verify(RubiUtilities'Show("TrigToExp[Cosh[x]]"), "Plus(Times(Rational(1,2),Power(E,Times(-1,x))),Times(Rational(1,2),Power(E,x)))");
