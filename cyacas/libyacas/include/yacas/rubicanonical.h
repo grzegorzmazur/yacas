@@ -73,6 +73,8 @@
 ///   (-8)^(1/3) is 2*(-1)^(1/3), (-16)^(1/3) is 2*(-2)^(1/3), (-2)^(1/3)
 ///   stays;
 /// - I^r and (-I)^r for a fraction r are (-1)^(r/2) and (-1)^(-r/2);
+/// - E^(I*Pi*n/2) is I^n for an integer n: E^(I*Pi) is -1, E^(-I*Pi/2)
+///   is -I (#568); other multiples of Pi and sums in the exponent stay;
 /// - (x^a)^n is x^(a*n) when n is an integer, or when a is a real number
 ///   with -1 < a <= 1: (x^2)^(1/2) and (1/x)^(1/2) stay;
 /// - (a*b)^n is a^n*b^n when n is an integer; for other exponents only

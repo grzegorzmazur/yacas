@@ -180,6 +180,18 @@ Verify(RubiCanonical'Of(Sinh(x)/Cosh(x)), "Tanh(x)");
 Verify(RubiCanonical'Of(1/Sinh(x)^3), "Power(Csch(x),3)");
 Verify(RubiCanonical'Of(Sinh(x)/Cos(x)), "Times(Sec(x),Sinh(x))");
 
+// E^(I*Pi*n/2) is I^n (#568)
+Testing("RubiCanonical E to a multiple of I*Pi/2");
+Verify(RubiCanonical'Raw(Power(E, Times(Complex(0, 1), Pi))), "-1");
+Verify(RubiCanonical'Raw(Power(E, Times(Complex(0, -1), Pi))), "-1");
+Verify(RubiCanonical'Raw(Power(E, Times(Complex(0, Rational(1, 2)), Pi))), "Complex(0,1)");
+Verify(RubiCanonical'Raw(Power(E, Times(Complex(0, Rational(-3, 2)), Pi))), "Complex(0,1)");
+Verify(RubiCanonical'Raw(Power(E, Times(Complex(0, 2), Pi))), "1");
+Verify(RubiCanonical'Raw(Times(Power(E, Times(Complex(0, -1), Pi)), Power(E, Times(2, x)))), "Times(-1,Power(E,Times(2,x)))");
+Verify(RubiCanonical'Raw(Power(E, Times(Complex(0, Rational(1, 3)), Pi))), "Power(E,Times(Complex(0,Rational(1,3)),Pi))");
+Verify(RubiCanonical'Raw(Power(E, Pi)), "Power(E,Pi)");
+Verify(RubiCanonical'Raw(Power(E, Plus(x, Times(Complex(0, 1), Pi)))), "Power(E,Plus(Times(Complex(0,1),Pi),x))");
+
 Testing("RubiCanonical order");
 Verify(RubiCanonical'Of(b + a), "Plus(a,b)");
 Verify(RubiCanonical'Of(B + b + A + a), "Plus(a,A,b,B)");
