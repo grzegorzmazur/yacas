@@ -57,6 +57,13 @@ set (YACAS_TESTS
   uservars.yts)
 
 
+# the test runner: tests/test-yacas <yacas command> <test directory> <test>...
+if (WIN32)
+    set (TEST_YACAS_CMD ${CMAKE_CURRENT_SOURCE_DIR}/test-yacas.bat)
+else ()
+    set (TEST_YACAS_CMD ${CMAKE_CURRENT_SOURCE_DIR}/test-yacas)
+endif ()
+
 install (FILES ${YACAS_TESTS} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/yacas/tests COMPONENT app)
 install (PROGRAMS ${TEST_YACAS_CMD} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/yacas/tests COMPONENT app)
 
