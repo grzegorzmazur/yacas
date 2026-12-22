@@ -245,6 +245,8 @@ def numeric_checker():
         'HypergeometricPFQ': ctx.hyper, 'AppellF1': ctx.appellf1,
         'Beta': lambda *a: ctx.beta(*a) if len(a) == 2 else incomplete_beta(*a),
         'BesselJ': ctx.besselj, 'BesselY': ctx.bessely, 'BesselI': ctx.besseli, 'BesselK': ctx.besselk,
+        # the converter's name for Mathematica's Expand (#551)
+        'ExpandBrackets': lambda u: u,
     }
     constants = {'Pi': ctx.pi, 'E': ctx.e, 'I': ctx.mpc(0, 1), 'gamma': ctx.euler, 'Catalan': ctx.catalan}
     token = re.compile(r'\s*(?:(\d+\.\d*(?:[eE][-+]?\d+)?|\d+)|([A-Za-z][A-Za-z0-9]*)|(\S))')

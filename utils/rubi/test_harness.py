@@ -41,6 +41,10 @@ class NumericCheck(unittest.TestCase):
         self.assertEqual(self.check('(* (^ (^ (Cos x) 2) (/ -1 2)) (Sin x))', '1/Cos(x)^2', 'x', PROBLEM),
                          'numeric')
 
+    def test_expand_brackets(self):
+        # the converter writes Mathematica's Expand as ExpandBrackets (#551)
+        self.assertEqual(self.check('(/ (^ (+ 1 x) 3) 3)', 'ExpandBrackets((1+x)^2)', 'x', PROBLEM), 'numeric')
+
     def test_special_functions(self):
         # d/dx EllipticF(ArcSin(x), m) = 1/(Sqrt(1-x^2)*Sqrt(1-m*x^2))
         self.assertEqual(self.check('(EllipticF (ArcSin x) m)', '1/(Sqrt(1-x^2)*Sqrt(1-m*x^2))', 'x', PROBLEM),
