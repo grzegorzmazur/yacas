@@ -168,13 +168,22 @@ class Worker:
                 tags[tag] = value.strip()
 
 
+def held(f):
+    """The integrand for Rubi: unevaluated, as in Mathematica, where yacas's
+    evaluation would change it (Sec(x) to 1/Cos(x), Erfi(u) to -I*Erf(I*u),
+    a/b + c/b to (a + c)/b; #535). ExpandBrackets is the converter's name for
+    Mathematica's Expand, which yacas has to evaluate."""
+    return f if 'ExpandBrackets' in f else 'Hold(%s)' % f
+
+
 def integrate(worker, problem, integrator, timeout, check_timeout, numeric):
     x, f = problem['var'], problem['integrand']
     row = {k: problem[k] for k in ('file', 'index', 'var', 'integrand')}
     row.update(integrator=integrator, suite_steps=problem['steps'], check='')
     function = 'Harness\'Rubi' if integrator == 'rubi' else 'Harness\'Legacy'
     start = time.monotonic()
-    tags = worker.send('%s(%s, %s, Hold(%s));' % (function, x, f, problem['optimal']), timeout)
+    tags = worker.send('%s(%s, %s, Hold(%s));' % (function, x, held(f) if integrator == 'rubi' else f,
+                                                 problem['optimal']), timeout)
     row['seconds'] = '%.2f' % (time.monotonic() - start)
     if tags is None:
         row['status'] = 'timeout'
