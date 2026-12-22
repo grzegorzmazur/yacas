@@ -223,6 +223,8 @@ Verify(RubiPolynomial'Show("Factor[Plus[1, Times[2, Power[f, Plus[c, Times[d, x]
 Verify(RubiPolynomial'Show("Factor[Plus[-1, Power[E, Times[Rational[1, 2], x]], Times[-1, Power[E, x]], Power[E, Times[Rational[3, 2], x]]]]"),
        "Times(Plus(-1,Power(E,Times(Rational(1,2),x))),Plus(1,Power(E,x)))");
 Verify(RubiPolynomial'Show("Factor[Plus[-1, Power[E, x]]]"), "Plus(-1,Power(E,x))");
+Verify(RubiPolynomial'Show("Factor[Plus[2, Power[-1, Rational[1, 3]], Times[-1, Power[-1, Rational[2, 3]]]]]"),
+       "Plus(2,Power(-1,Rational(1,3)),Times(-1,Power(-1,Rational(2,3))))");
 // over a common denominator, as Mathematica's -E^(-2 x) (-1 + E^x) (1 + E^x)
 Verify(RubiPolynomial'Show("Factor[Plus[-1, Power[E, Times[-2, x]]]]"),
        "Times(-1,Power(E,Times(-2,x)),Plus(-1,Power(E,x)),Plus(1,Power(E,x)))");

@@ -689,7 +689,9 @@ std::optional<Polynomials::PowerOf> Polynomials::powerOf(const LispPtr& k)
     if (!is(k, "Power") || args(k).size() != 2)
         return std::nullopt;
     const LispPtr b = args(k)[0], e = args(k)[1];
-    if (!e->SubList() && e->Number(env_.Precision()))
+    // numerical exponents stay as they are: (-1)^(1/3) and (-1)^(2/3) are
+    // separate kernels, as in Mathematica
+    if ((!e->SubList() && e->Number(env_.Precision())) || is(e, "Rational") || is(e, "Complex"))
         return std::nullopt;
     // the numerical coefficient of a term and the rest of it
     auto split = [&](const LispPtr& u) -> std::optional<std::tuple<long, long, Args>> {
