@@ -259,3 +259,12 @@ Verify(RubiUtilities'Show("UnifyTerm[Times[a, Power[Plus[1, x], -1]], List[Times
        "{Times(a,Plus(1,Times(Power(a,-1),b)),Power(Plus(1,x),-1)),c}");
 Verify(RubiUtilities'Show("UnifySum[Plus[Times[a, x], Times[b, x], Times[c, Power[x, 2]], Times[d, Power[x, 2]], e], x]"),
        "Plus(e,Times(a,Plus(1,Times(Power(a,-1),b)),x),Times(c,Plus(1,Times(Power(c,-1),d)),Power(x,2)))");
+
+// FunctionOfExponentialTest sets $base$ and $expon$ for the Block of its
+// callers (#537)
+Testing("FunctionOfExponential");
+Verify(RubiUtilities'Show("FunctionOfExponentialQ[Power[Plus[a, Times[b, Power[E, x]]], -1], x]"), "True");
+Verify(RubiUtilities'Show("FunctionOfExponentialQ[Plus[Power[E, x], Power[E, Times[2, x]]], x]"), "True");
+Verify(RubiUtilities'Show("FunctionOfExponentialQ[Plus[x, Power[E, x]], x]"), "False");
+Verify(RubiUtilities'Show("FunctionOfExponential[Power[Plus[a, Times[b, Power[f, Times[c, x]]]], -1], x]"), "Power(f,Times(c,x))");
+Verify(RubiUtilities'Show("FunctionOfExponentialFunction[Plus[Power[E, x], Power[E, Times[2, x]]], x]"), "Plus(x,Power(x,2))");
