@@ -309,7 +309,9 @@ Rule("Object",2,0,Apply(pred,{x})=True) x;
 10 # Abs(Undefined) <-- Undefined;
 20 # Abs(n_IsList) <-- MapSingle("Abs",n);
 
-50 # Abs(c_IsConstant) <-- If (c > 0, c, -c);
+// real constants only: (-1)^(1/3) is not one (issue #517)
+45 # Abs(_a ^ n_IsRationalOrNumber) <-- Abs(a)^n;
+50 # (Abs(c_IsConstant))_(IsNumber(N(Eval(c)))) <-- If (c > 0, c, -c);
 
 100 # Abs(_a^_n) <-- Abs(a)^n;
 100 # Abs(_a)^n_IsEven <-- a^n;
