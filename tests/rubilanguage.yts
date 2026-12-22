@@ -106,6 +106,11 @@ Verify(RubiLanguage'Show("List[GCD[12, 18], GCD[Rational[1, 2], Rational[1, 3]],
 Verify(RubiLanguage'Show("List[IntegerPart[Rational[7, 2]], IntegerPart[Rational[-7, 2]], FractionalPart[Rational[7, 2]], FractionalPart[Rational[-7, 2]], IntegerPart[3]]"), "{3,-3,Rational(1,2),Rational(-1,2),3}");
 Verify(RubiLanguage'Show("List[FactorInteger[12], FactorInteger[-12], FactorInteger[Rational[4, 9]], FactorInteger[1], FactorInteger[7]]"), "{{{2,2},{3,1}},{{-1,1},{2,2},{3,1}},{{2,2},{3,-2}},{{1,1}},{{7,1}}}");
 Verify(RubiLanguage'Show("List[CoprimeQ[4, 9], CoprimeQ[4, 6], Mod[7, 3], Mod[-7, 3], Mod[7, -3], Sign[-3], Sign[0], Sign[Plus[Power[2, Rational[1, 2]], -2]]]"), "{True,False,1,2,-1,-1,0,-1}");
+// #510
+Verify(RubiLanguage'Show("List[Floor[Rational[7, 2]], Floor[Rational[-7, 2]], Floor[-3], Floor[x]]"), "{3,-4,-3,Floor(x)}");
+Verify(RubiLanguage'Show("List[Quotient[7, 2], Quotient[-7, 2], Quotient[7, -2]]"), "{3,-4,-4}");
+Verify(RubiLanguage'Show("List[Factorial[5], Factorial[0], Binomial[5, 2], Binomial[-3, 2], Binomial[5, 7], Binomial[n, 2]]"), "{120,1,10,6,0,Binomial(n,2)}");
+Verify(RubiLanguage'Show("List[Inequality[0, Less, 1, LessEqual, 2], Inequality[0, Less, 3, LessEqual, 2], Inequality[0, Less, m, LessEqual, 2]]"), "{True,False,Inequality(0,Less,m,LessEqual,2)}");
 
 Testing("errors");
 // a Throw with no Catch around it
