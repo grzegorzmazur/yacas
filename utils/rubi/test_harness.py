@@ -63,6 +63,21 @@ class NumericCheck(unittest.TestCase):
         self.assertEqual(self.check('(+ x', 'x', 'x', PROBLEM), 'unknown')
         self.assertEqual(self.check('x', 'Foo(x)', 'x', PROBLEM), 'unknown')
 
+    def test_more_points(self):
+        # an antiderivative that holds only for x > 1: the first points,
+        # in (0.1, 0.9), are on ArcSin's branch cut, where mpmath's value
+        # is the conjugate of Mathematica's (#512)
+        result = '(/ (* (- (Sqrt (+ 3 x))) (EllipticF (ArcSin (/ 2 (Sqrt (+ 3 x)))) (/ 5 4))) (Sqrt (- (- 3) x)))'
+        problem = dict(PROBLEM, optimal='-(Sqrt(3 + x)*EllipticF(ArcSin(2/Sqrt(3 + x)), 5/4))/Sqrt(-3 - x)')
+        integrand = '1/(Sqrt(-1 + x)*Sqrt(-2 + x)*Sqrt(-3 - x))'
+        self.assertEqual(self.check(result, integrand, 'x', problem), 'numeric')
+        rounds = harness.Rounds
+        harness.Rounds = 1
+        try:
+            self.assertEqual(self.check(result, integrand, 'x', problem), 'unknown')
+        finally:
+            harness.Rounds = rounds
+
     def test_no_convergence(self):
         # a function mpmath can't evaluate there (#505)
         import mpmath

@@ -28,12 +28,14 @@ status   result, unevaluated (Rubi's result still holds Int, Unintegrable
 check    for results: `symbolic` when yacas's Simplify takes D(x) result -
          integrand to 0; else `numeric` when the derivative of the result,
          computed with mpmath, equals the integrand at one of three random
-         points (parameters in (0.3, 1.7), the variable in (0.1, 0.9));
-         `wrong` when it differs at every point where both can be
-         evaluated and the suite's optimal antiderivative passes there;
-         `unknown` when neither check could tell, or the numeric check ran
-         over its time (mpmath can take minutes over some special
-         functions)
+         points (parameters in (0.3, 1.7), the variable in (0.1, 0.9)),
+         or of up to five more rounds of three, the variable in (-3, 3),
+         while neither the result nor the optimal antiderivative passes;
+         `wrong` when, in a round, it differs at every point where both
+         can be evaluated and the suite's optimal antiderivative passes
+         there; `unknown` when neither check could tell, or the numeric
+         check ran over its time (mpmath can take minutes over some
+         special functions)
 steps    Rubi's steps, and the suite's (from Rubi 4.16: a mismatch is a
          hint, not a failure)
 leaf     LeafCount of the result in the engine's form (Mathematica's
@@ -193,6 +195,10 @@ def integrate(worker, problem, integrator, timeout, check_timeout, numeric):
 
 # ---------------------------------------------------------- numeric check
 
+# rounds of three points the numeric check tries at most (#512)
+Rounds = 6
+
+
 def numeric_checker():
     """check(result, integrand, x, problem) with mpmath, or None without it."""
     try:
@@ -344,17 +350,30 @@ def numeric_checker():
         except (KeyError, SyntaxError):
             return 'unknown'
         rng = random.Random('%s %s' % (problem['file'], problem['index']))
-        params = {n: ctx.mpf(round(rng.uniform(0.3, 1.7), 4)) for n in sorted((big[1] | fx[1]) - {x})}
-        xs = [ctx.mpf(round(rng.uniform(0.1, 0.9), 4)) for _ in range(3)]
-        verdict = compare(big[0], fx[0], x, params, xs)
-        if verdict == 'wrong' and problem.get('optimal'):
-            try:
-                opt = compile_(problem['optimal'])
-            except (KeyError, SyntaxError):
-                return 'unknown'
-            if compare(opt[0], fx[0], x, dict({n: ctx.mpf(1) for n in opt[1]}, **params), xs) != 'numeric':
-                return 'unknown'
-        return verdict
+        names = sorted((big[1] | fx[1]) - {x})
+        opt = None
+        # three points, then more rounds, x in a wider range, while neither
+        # the result nor the optimal antiderivative passes (#512):
+        # antiderivatives with elliptic integrals or AppellF1 often hold on
+        # part of the line only
+        for round_ in range(Rounds):
+            low, high = (0.1, 0.9) if round_ == 0 else (-3, 3)
+            params = {n: ctx.mpf(round(rng.uniform(0.3, 1.7), 4)) for n in names}
+            xs = [ctx.mpf(round(rng.uniform(low, high), 4)) for _ in range(3)]
+            verdict = compare(big[0], fx[0], x, params, xs)
+            if verdict == 'numeric':
+                return verdict
+            if verdict == 'wrong':
+                if not problem.get('optimal'):
+                    return verdict
+                if opt is None:
+                    try:
+                        opt = compile_(problem['optimal'])
+                    except (KeyError, SyntaxError):
+                        return 'unknown'
+                if compare(opt[0], fx[0], x, dict({n: ctx.mpf(1) for n in opt[1]}, **params), xs) == 'numeric':
+                    return verdict
+        return 'unknown'
 
     return check
 
