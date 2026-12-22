@@ -197,10 +197,53 @@ private:
         return RubiNumeric(env_, e, -1);
     }
 
+    // 1 for Infinity, -1 for -Infinity, 0 for anything else
+    int infinity(const LispPtr& e) const
+    {
+        if (!e->SubList()) {
+            const LispString* s = e->String();
+            return s && *s == "Infinity" ? 1 : 0;
+        }
+        if (is(e, "Times", 2)) {
+            const Args xs = args(e);
+            if (isReal(xs[0]) && infinity(xs[1]) != 0) {
+                const auto q = exact(xs[0]);
+                if (q && !q->n.is_zero())
+                    return q->n.is_negative() ? -infinity(xs[1]) : infinity(xs[1]);
+                if (!q && isFloat(xs[0]))
+                    return (*xs[0]->String())[0] == '-' ? -infinity(xs[1]) : infinity(xs[1]);
+            }
+        }
+        return 0;
+    }
+
+    // whether e is a real number or a numeric expression with a real value
+    bool real(const LispPtr& e) const
+    {
+        if (exact(e))
+            return true;
+        auto v = value(e);
+        if (!v)
+            return false;
+        RubiNumber im{std::complex<R>(v->value.imag()), v->error + std::abs(v->value)};
+        return RubiZeroValue(im) == RubiZero::Yes;
+    }
+
     // a - b compared with 0: -1, 0, 1, or nothing when a or b is not a real
-    // number or numeric expression or they are too close to tell
+    // number or numeric expression or they are too close to tell. Infinity
+    // is above every real number and -Infinity below, as in Mathematica
+    // (Exponent[0, x] is -Infinity).
     std::optional<int> order(const LispPtr& a, const LispPtr& b) const
     {
+        const int ia = infinity(a);
+        const int ib = infinity(b);
+        if (ia || ib) {
+            if (ia && ib)
+                return ia == ib ? 0 : ia;
+            if (ia)
+                return real(b) ? std::optional<int>(ia) : std::nullopt;
+            return real(a) ? std::optional<int>(-ib) : std::nullopt;
+        }
         auto qa = exact(a);
         auto qb = exact(b);
         if (qa && qb)

@@ -111,6 +111,12 @@ Verify(RubiLanguage'Show("List[Floor[Rational[7, 2]], Floor[Rational[-7, 2]], Fl
 Verify(RubiLanguage'Show("List[Quotient[7, 2], Quotient[-7, 2], Quotient[7, -2]]"), "{3,-4,-4}");
 Verify(RubiLanguage'Show("List[Factorial[5], Factorial[0], Binomial[5, 2], Binomial[-3, 2], Binomial[5, 7], Binomial[n, 2]]"), "{120,1,10,6,0,Binomial(n,2)}");
 Verify(RubiLanguage'Show("List[Inequality[0, Less, 1, LessEqual, 2], Inequality[0, Less, 3, LessEqual, 2], Inequality[0, Less, m, LessEqual, 2]]"), "{True,False,Inequality(0,Less,m,LessEqual,2)}");
+// Infinity above every real number, -Infinity below (#521); Exponent[0, x] is -Infinity
+Verify(RubiLanguage'Show("List[LessEqual[Times[-1, Infinity], 4], Less[Times[-1, Infinity], Rational[-7, 2]], Greater[Infinity, 10], Less[-1.5, Infinity], Less[4, Times[-1, Infinity]]]"), "{True,True,True,True,False}");
+Verify(RubiLanguage'Show("List[GreaterEqual[Infinity, Infinity], Less[Infinity, Infinity], Less[Times[-1, Infinity], Infinity], Less[Times[-1, Infinity], Sqrt[2]]]"), "{True,False,True,True}");
+Verify(RubiLanguage'Show("List[Less[Times[-1, Infinity], m], Less[Infinity, Complex[0, 1]]]"), "{Less(Times(-1,Infinity),m),Less(Infinity,Complex(0,1))}");
+Verify(RubiLanguage'Show("List[Max[Times[-1, Infinity], 3, 1], Min[Infinity, 2], Inequality[Times[-1, Infinity], Less, 0, LessEqual, 2]]"), "{3,2,True}");
+Verify(RubiLanguage'Show("If[LessEqual[Exponent[0, x], 4], a, b]"), "a");
 
 Testing("errors");
 // a Throw with no Catch around it
