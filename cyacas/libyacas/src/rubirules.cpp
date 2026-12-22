@@ -16,6 +16,8 @@
 #include <cstdint>
 #include <cctype>
 #include <fstream>
+#include <chrono>
+#include <cstdio>
 #include <map>
 #include <memory>
 #include <sstream>
@@ -203,6 +205,11 @@ struct Rule {
     LispPtr rhs;
     std::vector<const LispString*> needs;
     unsigned long hits = 0;
+    // with timing on (RubiTiming): tries, and seconds spent in failed and in
+    // successful ones, nested evaluation included
+    unsigned long tries = 0;
+    double failed = 0;
+    double applied = 0;
 };
 
 using Rules = std::vector<std::shared_ptr<Rule>>;
@@ -238,6 +245,8 @@ struct Tracking {
     // by the expression's text: the result (none when no rule applied) and
     // the steps it took
     std::unordered_map<std::string, std::pair<std::optional<LispPtr>, long>> memo;
+    // RubiTiming(True): rules time their tries
+    bool timing = false;
 };
 
 Tracking& trackingOf(LispEnvironment& env)
@@ -591,7 +600,16 @@ std::optional<LispPtr> RubiDispatch(LispEnvironment& aEnvironment, RubiEvaluator
             if (t.log)
                 t.entries.emplace_back(rule->name, aExpression);
         };
-        if ((result = aEvaluator.Apply(rule->lhs, rule->rhs, aExpression, step))) {
+        if (t.timing) {
+            const auto start = std::chrono::steady_clock::now();
+            result = aEvaluator.Apply(rule->lhs, rule->rhs, aExpression, step);
+            const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+            ++rule->tries;
+            (result ? rule->applied : rule->failed) += seconds;
+        } else {
+            result = aEvaluator.Apply(rule->lhs, rule->rhs, aExpression, step);
+        }
+        if (result) {
             ++rule->hits;
             break;
         }
@@ -663,6 +681,51 @@ void LispRubiRuleHits(LispEnvironment& aEnvironment, int aStackTop)
     RESULT = list(xs);
 }
 
+// RubiTiming(on): with True, rules time their tries from now on, from zero;
+// with False, they stop
+void LispRubiTiming(LispEnvironment& aEnvironment, int aStackTop)
+{
+    const LispPtr& a = ARGUMENT(1);
+    const bool on = !a->SubList() && a->String() == aEnvironment.iTrue->String();
+    if (!on && (a->SubList() || a->String() != aEnvironment.iFalse->String()))
+        throw LispErrGeneric("RubiTiming: the argument is not True or False");
+    if (on)
+        for (auto& [f, set] : storeOf(aEnvironment))
+            for (const auto& rule : *set.rules) {
+                rule->tries = 0;
+                rule->failed = rule->applied = 0;
+            }
+    trackingOf(aEnvironment).timing = on;
+    RESULT = aEnvironment.iTrue->Copy();
+}
+
+// RubiRuleTimes(f): {{name, tries, seconds failed, seconds applied}, ...}
+// for the rules of f tried since RubiTiming(True), the most time in failed
+// tries first
+void LispRubiRuleTimes(LispEnvironment& aEnvironment, int aStackTop)
+{
+    std::vector<std::shared_ptr<Rule>> tried;
+    const Store& store = storeOf(aEnvironment);
+    const auto it = store.find(symbol(ARGUMENT(1)));
+    if (it != store.end())
+        for (const auto& rule : *it->second.rules)
+            if (rule->tries)
+                tried.push_back(rule);
+    std::stable_sort(tried.begin(), tried.end(), [](const auto& a, const auto& b) { return a->failed > b->failed; });
+    auto number = [&](double x) {
+        char buf[32];
+        std::snprintf(buf, sizeof buf, "%.6f", x);
+        return LispPtr(LispAtom::New(aEnvironment, buf));
+    };
+    Args xs{LispPtr(aEnvironment.iList->Copy())};
+    for (const auto& rule : tried)
+        xs.push_back(list({LispPtr(aEnvironment.iList->Copy()),
+                           LispPtr(LispAtom::New(aEnvironment, "\"" + rule->name + "\"")),
+                           LispPtr(LispAtom::New(aEnvironment, std::to_string(rule->tries))), number(rule->failed),
+                           number(rule->applied)}));
+    RESULT = list(xs);
+}
+
 // RubiClearRules(f): forget the rules of f, read and declared
 void LispRubiClearRules(LispEnvironment& aEnvironment, int aStackTop)
 {
@@ -678,7 +741,9 @@ void LispRubiClearRules(LispEnvironment& aEnvironment, int aStackTop)
 void LispRubiTrackSteps(LispEnvironment& aEnvironment, int aStackTop)
 {
     Tracking& t = trackingOf(aEnvironment);
+    const bool timing = t.timing;
     t = Tracking();
+    t.timing = timing;
     const LispPtr& f = ARGUMENT(1);
     if (!f->SubList() && f->String() != aEnvironment.iFalse->String())
         t.f = symbol(f);
