@@ -229,3 +229,14 @@ Verify(RubiUtilities'Show("List[Ln[E], Ln[1], Ln[Power[E, 2]], Ln[Power[E, Ratio
 Verify(RubiUtilities'Show("PolyLog[1, z]"), "Times(-1,Ln(Plus(1,Times(-1,z))))");
 Verify(RubiUtilities'Show("PolyLog[0, z]"), "Times(Power(Plus(1,Times(-1,z)),-1),z)");
 Verify(RubiUtilities'Show("PolyLog[2, z]"), "PolyLog(2,z)");
+
+// UnifyTerm built in, as Rubi's definition does it, quotients of different
+// powers of x not simplified (#514)
+Testing("UnifyTerm");
+Verify(RubiUtilities'Show("UnifyTerm[Times[a, x], List[Times[b, Power[x, 2]], Times[c, x], d], x]"),
+       "{Times(b,Power(x,2)),Times(a,Plus(1,Times(Power(a,-1),c)),x),d}");
+Verify(RubiUtilities'Show("UnifyTerm[Times[a, x], List[Times[b, Power[x, 2]], d], x]"), "{Times(b,Power(x,2)),d,Times(a,x)}");
+Verify(RubiUtilities'Show("UnifyTerm[Times[a, Power[Plus[1, x], -1]], List[Times[b, Power[Plus[1, x], -1]], c], x]"),
+       "{Times(a,Plus(1,Times(Power(a,-1),b)),Power(Plus(1,x),-1)),c}");
+Verify(RubiUtilities'Show("UnifySum[Plus[Times[a, x], Times[b, x], Times[c, Power[x, 2]], Times[d, Power[x, 2]], e], x]"),
+       "Plus(e,Times(a,Plus(1,Times(Power(a,-1),b)),x),Times(c,Plus(1,Times(Power(c,-1),d)),Power(x,2)))");
