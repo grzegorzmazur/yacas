@@ -148,13 +148,32 @@
 5 # Ln(x_IsNumber)_(InNumericMode() And x<1) <-- - Internal'LnNum(MathDivide(1, x));
 
 
+/* Inverse trigonometric and hyperbolic functions of numbers take
+ * Mathematica's principal values (issue #447), also on the branch cuts,
+ * where they are those of
+ *
+ *   ArcSin(z)  = -I*Ln(I*z + Sqrt(1 - z^2))
+ *   ArcCos(z)  = Pi/2 - ArcSin(z)
+ *   ArcTan(z)  = I/2*(Ln(1 - I*z) - Ln(1 + I*z))
+ *   ArcSinh(z) = Ln(z + Sqrt(z^2 + 1))
+ *   ArcCosh(z) = Ln(z + Sqrt(z + 1)*Sqrt(z - 1))
+ *   ArcTanh(z) = (Ln(1 + z) - Ln(1 - z))/2
+ *
+ * with the principal Ln and Sqrt, and ArcCot(z) = ArcTan(1/z),
+ * ArcSec(z) = ArcCos(1/z), ArcCsc(z) = ArcSin(1/z), ArcCoth(z) = ArcTanh(1/z),
+ * ArcSech(z) = ArcCosh(1/z), ArcCsch(z) = ArcSinh(1/z). So ArcSin(2.) is
+ * Pi/2 - I*ArcCosh(2.), the limit from below, and ArcTanh(2.) is
+ * ArcTanh(1/2.) - I*Pi/2. Real arguments on a cut get the values in terms of
+ * real functions, which keeps the precision.
+ */
+
 2 # ArcSin(x_IsNumber)_(InNumericMode() And Abs(x)<=1) <-- ArcSinNum(x);
-/// complex ArcSin
-3 # ArcSin(x_IsNumber)_InNumericMode() <-- Sign(x)*(Pi/2+I*ArcCosh(x));
+3 # ArcSin(x_IsNumber)_(InNumericMode() And x > 1) <-- Complex(Internal'Pi()/2, -ArcCosh(x));
+4 # ArcSin(x_IsNumber)_InNumericMode() <-- Complex(-Internal'Pi()/2, ArcCosh(-x));
 // TODO: can we do this one correctly?
 //4 # ArcSin(Sin(_x))           <-- x;
 110 # ArcSin(Complex(_r,_i)) <--
-    (- I) * Ln((I*Complex(r,i)) + ((1-(Complex(r,i)^2))^(1/2)));
+    (- I) * Ln(I*Complex(r,i) + Sqrt(1 - Complex(r,i)^2));
 
 150 # ArcSin(- _x)_(Not IsConstant(x))             <-- -ArcSin(x);
 160 # (ArcSin(x_IsConstant))_(IsNegativeNumber(N(Eval(x)))) <-- -ArcSin(-x);
@@ -169,13 +188,13 @@
 200 # ArcSin(_n)_(-n = Sqrt(1/2)) <-- -Pi/4;
 200 # ArcSin(_n)_(-n = 1/2) <-- -Pi/6;
 
-2 # ArcCos(x_IsNumber)_InNumericMode() <-- Internal'Pi()/2-ArcSin(x);
+2 # ArcCos(x_IsNumber)_(InNumericMode() And Abs(x)<=1) <-- Internal'Pi()/2-ArcSinNum(x);
+3 # ArcCos(x_IsNumber)_(InNumericMode() And x > 1) <-- Complex(0, ArcCosh(x));
+4 # ArcCos(x_IsNumber)_InNumericMode() <-- Complex(Internal'Pi(), -ArcCosh(-x));
 // TODO: can we do this one correctly?
 //4 # ArcCos(Cos(_x))           <-- x;
 5 # (ArcTan(x_IsConstant))_(IsNegativeNumber(N(Eval(x))))   <-- -ArcTan(-x);
-110 # ArcCos(Complex(_r,_i)) <--
-    (- I)*Ln(Complex(r,i) + (Complex(r,i)^2 - 1)^(1/2));
-   /* TODO check! */
+110 # ArcCos(Complex(_r,_i)) <-- Pi/2 - ArcSin(Complex(r,i));
 
 200 # ArcCos(0) <-- Pi/2;
 200 # ArcCos(1/2) <-- Pi/3;
@@ -190,7 +209,7 @@
 //TODO fix! 4 # ArcTan(Tan(_x))           <-- x;
 4 # ArcTan(-Tan(_x))           <-- -ArcTan(Tan(x));
 110 # ArcTan(Complex(_r,_i)) <--
-     (- I*0.5)*Ln(Complex(1,Complex(r,i))/ Complex(1, - Complex(r,i)));
+     I/2*(Ln(1 - I*Complex(r,i)) - Ln(1 + I*Complex(r,i)));
 
 150 # ArcTan(- _x)_(Not IsConstant(x))             <-- -ArcTan(x);
 160 # (ArcTan(x_IsConstant))_(IsNegativeNumber(N(Eval(x)))) <-- -ArcTan(-x);
@@ -212,19 +231,45 @@
 2 # Tanh(_x)_(InNumericMode() And (IsNumber(x) Or Type(x) = "Complex")) <-- N(Eval( Sinh(x)/Cosh(x) ));
 
 
+// ArcSinh is odd; in the left half plane by symmetry, which keeps the precision
+9 # ArcSinh(_x)_(InNumericMode() And (IsNumber(x) Or Type(x) = "Complex") And IsNegativeNumber(Re(x))) <-- -ArcSinh(-x);
 10 # ArcSinh(_x)_(InNumericMode() And (IsNumber(x) Or Type(x) = "Complex")) <-- N(Eval( Ln(x+Sqrt(x^2+1)) ));
-10 # ArcCosh(_x)_(InNumericMode() And (IsNumber(x) Or Type(x) = "Complex")) <-- N(Eval( Ln(x+Sqrt(x^2-1)) ));
-10 # ArcTanh(_x)_(InNumericMode() And (IsNumber(x) Or Type(x) = "Complex")) <-- N(Eval( Ln((1+x)/(1-x))/2 ));
+8 # ArcCosh(x_IsNumber)_(InNumericMode() And x < -1) <-- Complex(ArcCosh(-x), Internal'Pi());
+9 # ArcCosh(x_IsNumber)_(InNumericMode() And x < 1) <-- Complex(0, ArcCos(x));
+10 # ArcCosh(_x)_(InNumericMode() And (IsNumber(x) Or Type(x) = "Complex")) <-- N(Eval( Ln(x+Sqrt(x+1)*Sqrt(x-1)) ));
+8 # ArcTanh(x_IsNumber)_(InNumericMode() And Abs(x) = 1) <-- Sign(x)*Infinity;
+9 # ArcTanh(x_IsNumber)_(InNumericMode() And x > 1) <-- Complex(Ln((x+1)/(x-1))/2, -Internal'Pi()/2);
+10 # ArcTanh(x_IsNumber)_(InNumericMode() And x < -1) <-- Complex(Ln((x+1)/(x-1))/2, Internal'Pi()/2);
+11 # ArcTanh(x_IsNumber)_InNumericMode() <-- N(Eval( Ln((1+x)/(1-x))/2 ));
+12 # ArcTanh(_x)_(InNumericMode() And Type(x) = "Complex") <-- N(Eval( (Ln(1+x)-Ln(1-x))/2 ));
+
+/* the reciprocal ones */
+9 # ArcCot(x_IsZero)_InNumericMode() <-- Internal'Pi()/2;
+10 # ArcCot(_x)_(InNumericMode() And (IsNumber(x) Or Type(x) = "Complex")) <-- ArcTan(1/x);
+10 # ArcSec(_x)_(InNumericMode() And (IsNumber(x) Or Type(x) = "Complex") And Not IsZero(x)) <-- ArcCos(1/x);
+10 # ArcCsc(_x)_(InNumericMode() And (IsNumber(x) Or Type(x) = "Complex") And Not IsZero(x)) <-- ArcSin(1/x);
+9 # ArcCoth(x_IsZero)_InNumericMode() <-- Complex(0, Internal'Pi()/2);
+10 # ArcCoth(_x)_(InNumericMode() And (IsNumber(x) Or Type(x) = "Complex")) <-- ArcTanh(1/x);
+9 # ArcSech(x_IsZero)_InNumericMode() <-- Infinity;
+10 # ArcSech(_x)_(InNumericMode() And (IsNumber(x) Or Type(x) = "Complex")) <-- ArcCosh(1/x);
+10 # ArcCsch(_x)_(InNumericMode() And (IsNumber(x) Or Type(x) = "Complex") And Not IsZero(x)) <-- ArcSinh(1/x);
 
 200 # ArcSinh(Infinity) <-- Infinity;
 200 # ArcSinh(-Infinity) <-- -Infinity;
 200 # ArcSinh(Undefined) <-- Undefined;
 200 # ArcCosh(Infinity) <-- Infinity;
-200 # ArcCosh(-Infinity) <-- Infinity+I*Pi/2;
+200 # ArcCosh(-Infinity) <-- Infinity;
 200 # ArcCosh(Undefined) <-- Undefined;
-200 # ArcTanh(Infinity) <-- Infinity+I*Pi/2;
-200 # ArcTanh(-Infinity) <-- -Infinity-I*Pi/2;  // this is a little silly b/c we don't support correct branch cuts yet
+200 # ArcTanh(Infinity) <-- -I*Pi/2;
+200 # ArcTanh(-Infinity) <-- I*Pi/2;
 200 # ArcTanh(Undefined) <-- Undefined;
+
+200 # ArcCot(0) <-- Pi/2;
+200 # ArcSec(1) <-- 0;
+200 # ArcCsc(1) <-- Pi/2;
+200 # ArcCoth(0) <-- I*Pi/2;
+200 # ArcSech(0) <-- Infinity;
+200 # ArcSech(1) <-- 0;
 
 /* hyperbolic stuff */
 100 # 1/Coth(_x)    <-- Tanh(x);

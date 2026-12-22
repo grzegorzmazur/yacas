@@ -112,13 +112,78 @@ C ipow(C a, long long n)
 
 using Fn = C (*)(C);
 
+// Mathematica's values on the branch cuts (issue #447). Its numbers have no
+// signed zeros, and on a cut a function takes the value continuous with the
+// counter-clockwise side: Log[-2.] is Log[2.] + I Pi, the limit from above,
+// but ArcSin[2.] is the limit from below. The C++ functions go by the sign
+// of a zero part, so the argument gets +0 parts, or -0 ones where
+// Mathematica's side is the other.
+C plain(C z)
+{
+    return C(z.real() + 0.0L, z.imag() + 0.0L);
+}
+
+C log_(C z)
+{
+    return std::log(plain(z));
+}
+
+C sqrt_(C z)
+{
+    return std::sqrt(plain(z));
+}
+
+// the cuts (-inf, -1) and (1, inf): continuous from below on (1, inf)
+C belowRight(C z)
+{
+    z = plain(z);
+    return z.imag() == 0 && z.real() > 1 ? C(z.real(), -0.0L) : z;
+}
+
+// the cuts (-i inf, -i) and (i, i inf): continuous from the left on (-i inf, -i)
+C leftBelow(C z)
+{
+    z = plain(z);
+    return z.real() == 0 && z.imag() < -1 ? C(-0.0L, z.imag()) : z;
+}
+
+C asin_(C z)
+{
+    return std::asin(belowRight(z));
+}
+
+C acos_(C z)
+{
+    return std::acos(belowRight(z));
+}
+
+C atan_(C z)
+{
+    return std::atan(leftBelow(z));
+}
+
+C asinh_(C z)
+{
+    return std::asinh(leftBelow(z));
+}
+
+C acosh_(C z)
+{
+    return std::acosh(plain(z));
+}
+
+C atanh_(C z)
+{
+    return std::atanh(belowRight(z));
+}
+
 const std::map<std::string, Fn>& functions()
 {
     static const std::map<std::string, Fn> fs = {
-        {"Ln", [](C z) { return std::log(z); }},
-        {"Log", [](C z) { return std::log(z); }},
+        {"Ln", [](C z) { return log_(z); }},
+        {"Log", [](C z) { return log_(z); }},
         {"Exp", [](C z) { return std::exp(z); }},
-        {"Sqrt", [](C z) { return std::sqrt(z); }},
+        {"Sqrt", [](C z) { return sqrt_(z); }},
         {"Sin", [](C z) { return std::sin(z); }},
         {"Cos", [](C z) { return std::cos(z); }},
         {"Tan", [](C z) { return std::tan(z); }},
@@ -131,24 +196,24 @@ const std::map<std::string, Fn>& functions()
         {"cot", [](C z) { return C(1) / std::tan(z); }},
         {"sec", [](C z) { return C(1) / std::cos(z); }},
         {"csc", [](C z) { return C(1) / std::sin(z); }},
-        {"ArcSin", [](C z) { return std::asin(z); }},
-        {"ArcCos", [](C z) { return std::acos(z); }},
-        {"ArcTan", [](C z) { return std::atan(z); }},
-        {"ArcCot", [](C z) { return std::atan(C(1) / z); }},
-        {"ArcSec", [](C z) { return std::acos(C(1) / z); }},
-        {"ArcCsc", [](C z) { return std::asin(C(1) / z); }},
+        {"ArcSin", [](C z) { return asin_(z); }},
+        {"ArcCos", [](C z) { return acos_(z); }},
+        {"ArcTan", [](C z) { return atan_(z); }},
+        {"ArcCot", [](C z) { return atan_(C(1) / z); }},
+        {"ArcSec", [](C z) { return acos_(C(1) / z); }},
+        {"ArcCsc", [](C z) { return asin_(C(1) / z); }},
         {"Sinh", [](C z) { return std::sinh(z); }},
         {"Cosh", [](C z) { return std::cosh(z); }},
         {"Tanh", [](C z) { return std::tanh(z); }},
         {"Coth", [](C z) { return C(1) / std::tanh(z); }},
         {"Sech", [](C z) { return C(1) / std::cosh(z); }},
         {"Csch", [](C z) { return C(1) / std::sinh(z); }},
-        {"ArcSinh", [](C z) { return std::asinh(z); }},
-        {"ArcCosh", [](C z) { return std::acosh(z); }},
-        {"ArcTanh", [](C z) { return std::atanh(z); }},
-        {"ArcCoth", [](C z) { return std::atanh(C(1) / z); }},
-        {"ArcSech", [](C z) { return std::acosh(C(1) / z); }},
-        {"ArcCsch", [](C z) { return std::asinh(C(1) / z); }},
+        {"ArcSinh", [](C z) { return asinh_(z); }},
+        {"ArcCosh", [](C z) { return acosh_(z); }},
+        {"ArcTanh", [](C z) { return atanh_(z); }},
+        {"ArcCoth", [](C z) { return atanh_(C(1) / z); }},
+        {"ArcSech", [](C z) { return acosh_(C(1) / z); }},
+        {"ArcCsch", [](C z) { return asinh_(C(1) / z); }},
         {"Abs", [](C z) { return C(std::abs(z)); }},
         {"Re", [](C z) { return C(z.real()); }},
         {"Im", [](C z) { return C(z.imag()); }},
@@ -337,7 +402,7 @@ private:
                 return std::nullopt;
             return RubiNumber{C(0), std::pow(b->error, x->value.real()), opaque, symbolic};
         }
-        const C l = std::log(b->value);
+        const C l = log_(b->value);
         const C v = std::exp(x->value * l);
         const R e = std::abs(v) * (std::abs(x->value) * b->error / std::abs(b->value) + std::abs(l) * x->error) + std::abs(v);
         if (!finite(v) || !std::isfinite(e))

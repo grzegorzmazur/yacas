@@ -14,7 +14,9 @@
 /// constant), Catalan, GoldenRatio and Degree theirs. Plus, Times, Power,
 /// Ln, the trigonometric and hyperbolic functions and their inverses
 /// (Rubi's inert sin, cos, ... too), Abs, Re, Im, Conjugate and Sqrt are
-/// evaluated on principal branches, as Mathematica's are. Together,
+/// evaluated on principal branches, as Mathematica's are, with its values
+/// on the branch cuts (issue #447): ArcSin[2] the limit from below,
+/// Log[-2] the one from above. Together,
 /// Simplify, FullSimplify, Expand, Factor, Cancel, Refine and Quiet don't
 /// change a value. Other symbols get values from a point (when there is
 /// one), and so do calls of other functions: a generic value for each
