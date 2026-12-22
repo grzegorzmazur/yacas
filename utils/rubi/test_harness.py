@@ -150,6 +150,12 @@ class NumericTimeout(unittest.TestCase):
 
 
 class Report(unittest.TestCase):
+    def test_held(self):
+        # Rubi gets the integrand unevaluated (#535), unless yacas has to
+        # evaluate it
+        self.assertEqual(harness.held('Sec(x)^2'), 'Hold(Sec(x)^2)')
+        self.assertEqual(harness.held('ExpandBrackets((1+x)^2)/x'), 'ExpandBrackets((1+x)^2)/x')
+
     def test_summarize(self):
         rows = [row('rubi', 'result', 'symbolic', steps='2'),
                 row('rubi', 'result', 'numeric', steps='3', leaf='30'),

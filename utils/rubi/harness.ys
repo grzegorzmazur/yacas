@@ -2,8 +2,12 @@
  *
  * harness.py starts yacas, loads this file and sends one problem at a time:
  *
- *   Harness'Rubi(x, integrand, Hold(optimal));     or Harness'Legacy(...)
+ *   Harness'Rubi(x, Hold(integrand), Hold(optimal));
+ *   Harness'Legacy(x, integrand, Hold(optimal));
  *   Harness'Check(x, integrand);
+ *
+ * Rubi gets the integrand unevaluated, as Mathematica's Rubi does: yacas's
+ * evaluation would change it (Sec(x) to 1/Cos(x), ...; #535).
  *
  * Each prints lines "@tag value" for harness.py to read:
  *
