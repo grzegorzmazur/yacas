@@ -301,6 +301,11 @@ public:
         E_(name("E")), Ln_(name("Ln")),
         zero_(integer(ZZ(0))), one_(integer(ZZ(1))), minusOne_(integer(ZZ(-1)))
     {
+        static const char* const names[2][6] = {{"Sin", "Cos", "Tan", "Cot", "Sec", "Csc"},
+                                                {"Sinh", "Cosh", "Tanh", "Coth", "Sech", "Csch"}};
+        for (int f = 0; f < 2; ++f)
+            for (int i = 0; i < 6; ++i)
+                trig_[f][i] = name(names[f][i]);
     }
 
     LispPtr eval(const LispPtr& e);
@@ -690,6 +695,24 @@ private:
                          [this](const LispPtr& a, const LispPtr& b) { return order(a, b) < 0; });
     }
 
+    // ---------------------------------------------------------------- trig
+
+    // the family (0 circular, 1 hyperbolic) and index in trig_ of a call of
+    // one of the twelve functions with one argument
+    std::optional<std::pair<int, int>> trigFunction(const LispPtr& e) const
+    {
+        const LispString* h = head(e);
+        if (!h || args(e).size() != 1)
+            return std::nullopt;
+        for (int f = 0; f < 2; ++f)
+            for (int i = 0; i < 6; ++i)
+                if (trig_[f][i] == h)
+                    return std::make_pair(f, i);
+        return std::nullopt;
+    }
+
+    bool trigFactors(Args& factors);
+
     // -------------------------------------------------------------- order
 
     int numberOrder(const Num& a, const Num& b);
@@ -698,6 +721,8 @@ private:
 
     LispEnvironment& env_;
     const LispString *Plus_, *Times_, *Power_, *Rational_, *Complex_, *Derivative_, *E_, *Ln_;
+    // Sin, Cos, Tan, Cot, Sec, Csc and Sinh ... Csch
+    const LispString* trig_[2][6];
     LispPtr zero_, one_, minusOne_;
 };
 
@@ -951,6 +976,103 @@ LispPtr Canonicalizer::product(const Num& c, Args factors)
     return make(Times_, factors);
 }
 
+// Mathematica writes the trig functions of one argument with integer
+// exponents as Sin^a*Cos^b written with Tan, Cot, Sec and Csc wherever it can
+// (#562): Csc^-a*Sec^-b for a, b <= 0, Tan^t*Sin^(a-t)*Sec^(-b-t) with
+// t = min(a, -b) for a > 0 > b, Cot^t*Csc^(-a-t)*Cos^(b-t) with
+// t = min(-a, b) for a < 0 < b, and the same for the hyperbolic functions;
+// whether factors changed
+bool Canonicalizer::trigFactors(Args& factors)
+{
+    // Sin^a*Cos^b of each function
+    static const long sinExp[6] = {1, 0, 1, -1, 0, -1};
+    static const long cosExp[6] = {0, 1, -1, 1, -1, 0};
+
+    struct Group {
+        int family;
+        LispPtr arg;
+        long a = 0, b = 0;
+        std::vector<std::size_t> at;
+        // the factors as they are: function index and exponent
+        std::vector<std::pair<int, long>> in;
+    };
+    std::vector<Group> groups;
+    for (std::size_t k = 0; k < factors.size(); ++k) {
+        auto [base, x] = baseExp(factors[k]);
+        auto fi = trigFunction(base);
+        if (!fi)
+            continue;
+        auto n = numeric(x);
+        auto z = n ? exactInteger(*n) : std::nullopt;
+        if (!z || !small(*z))
+            continue;
+        const long e = toLong(*z);
+        if (e > 1000 || e < -1000)
+            continue;
+        const LispPtr arg = args(base)[0];
+        auto g = std::find_if(groups.begin(), groups.end(),
+                              [&](const Group& h) { return h.family == fi->first && order(h.arg, arg) == 0; });
+        if (g == groups.end()) {
+            groups.push_back(Group{fi->first, arg});
+            g = groups.end() - 1;
+        }
+        g->a += e * sinExp[fi->second];
+        g->b += e * cosExp[fi->second];
+        g->at.push_back(k);
+        g->in.emplace_back(fi->second, e);
+    }
+
+    bool changed = false;
+    std::vector<bool> removed(factors.size(), false);
+    Args added;
+    for (Group& g : groups) {
+        // indices of Sin, Cos, Tan, Cot, Sec, Csc
+        std::vector<std::pair<int, long>> out;
+        const auto put = [&](int i, long e) {
+            if (e > 0)
+                out.emplace_back(i, e);
+        };
+        const long a = g.a, b = g.b;
+        if (a >= 0 && b >= 0) {
+            put(0, a);
+            put(1, b);
+        } else if (a <= 0 && b <= 0) {
+            put(5, -a);
+            put(4, -b);
+        } else if (a > 0) {
+            const long t = std::min(a, -b);
+            put(2, t);
+            put(0, a - t);
+            put(4, -b - t);
+        } else {
+            const long t = std::min(-a, b);
+            put(3, t);
+            put(5, -a - t);
+            put(1, b - t);
+        }
+        std::sort(out.begin(), out.end());
+        std::sort(g.in.begin(), g.in.end());
+        if (out == g.in)
+            continue;
+        changed = true;
+        for (std::size_t k : g.at)
+            removed[k] = true;
+        for (const auto& [i, e] : out) {
+            LispPtr f = make(trig_[g.family][i], {g.arg});
+            added.push_back(e == 1 ? f : make(Power_, {f, integer(ZZ(e))}));
+        }
+    }
+    if (!changed)
+        return false;
+    Args kept;
+    for (std::size_t k = 0; k < factors.size(); ++k)
+        if (!removed[k])
+            kept.push_back(factors[k]);
+    kept.insert(kept.end(), added.begin(), added.end());
+    factors = kept;
+    return true;
+}
+
 LispPtr Canonicalizer::plus(const Args& in, int depth)
 {
     Args ts;
@@ -1075,6 +1197,7 @@ LispPtr Canonicalizer::times(const Args& in, int depth)
         return times(all, depth + 1);
     }
 
+    trigFactors(factors);
     normalizeRadicals(c, factors);
     intoIntegerPowers(c, factors);
 
@@ -1140,6 +1263,13 @@ LispPtr Canonicalizer::power(const LispPtr& b, const LispPtr& e)
     }
 
     const bool integerExponent = ne && exactInteger(*ne);
+
+    // 1/Sin(x) is Csc(x) (#562)
+    if (integerExponent && trigFunction(b)) {
+        Args fs{make(Power_, {b, e})};
+        if (trigFactors(fs))
+            return product(num(1), fs);
+    }
 
     // (x^a)^n
     if (is(b, Power_, 2)) {

@@ -156,6 +156,30 @@ Verify(RubiCanonical'Raw(Power(E, Times(2, Ln(z)))), "Power(z,2)");
 Verify(RubiCanonical'Raw(Power(E, Plus(x, Ln(z)))), "Power(E,Plus(x,Ln(z)))");
 Verify(RubiCanonical'Raw(Power(E, Times(Ln(a), Ln(b)))), "Power(E,Times(Ln(a),Ln(b)))");
 
+// trig functions of one argument with integer exponents, as Mathematica
+// writes them (#562)
+Testing("RubiCanonical reciprocal trig functions");
+Verify(RubiCanonical'Of(1/Sin(x)), "Csc(x)");
+Verify(RubiCanonical'Of(1/Sec(x)), "Cos(x)");
+Verify(RubiCanonical'Of(Sin(x)^(-2)), "Power(Csc(x),2)");
+Verify(RubiCanonical'Of(1/Tan(x)), "Cot(x)");
+Verify(RubiCanonical'Of(Sin(x)/Cos(x)), "Tan(x)");
+Verify(RubiCanonical'Of(Cos(x)/Sin(x)), "Cot(x)");
+Verify(RubiCanonical'Of(Sin(x)^2/Cos(x)), "Times(Sin(x),Tan(x))");
+Verify(RubiCanonical'Of(Sin(x)^2/Cos(x)^3), "Times(Sec(x),Power(Tan(x),2))");
+Verify(RubiCanonical'Of(Cos(x)/Sin(x)^2), "Times(Cot(x),Csc(x))");
+Verify(RubiCanonical'Of(1/(Sin(x)*Cos(x))), "Times(Csc(x),Sec(x))");
+Verify(RubiCanonical'Of(Tan(x)*Cos(x)), "Sin(x)");
+Verify(RubiCanonical'Of(Tan(x)*Csc(x)), "Sec(x)");
+Verify(RubiCanonical'Of(3*Sin(x)*Csc(x)), "3");
+Verify(RubiCanonical'Of(Sin(x)*Cos(x)), "Times(Cos(x),Sin(x))");
+Verify(RubiCanonical'Of(Sin(x)/Cos(y)), "Times(Sec(y),Sin(x))");
+Verify(RubiCanonical'Of(Sqrt(Sin(x))/Cos(x)), "Times(Sec(x),Power(Sin(x),Rational(1,2)))");
+Verify(RubiCanonical'Of(Sin(x)^n/Cos(x)^n), "Times(Power(Cos(x),Times(-1,n)),Power(Sin(x),n))");
+Verify(RubiCanonical'Of(Sinh(x)/Cosh(x)), "Tanh(x)");
+Verify(RubiCanonical'Of(1/Sinh(x)^3), "Power(Csch(x),3)");
+Verify(RubiCanonical'Of(Sinh(x)/Cos(x)), "Times(Sec(x),Sinh(x))");
+
 Testing("RubiCanonical order");
 Verify(RubiCanonical'Of(b + a), "Plus(a,b)");
 Verify(RubiCanonical'Of(B + b + A + a), "Plus(a,A,b,B)");
