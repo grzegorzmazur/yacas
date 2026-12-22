@@ -231,6 +231,7 @@ private:
     std::optional<std::pair<Args, Args>> bezout(const Args& a, const Args& b);
     LispPtr polynomialOf(const Args& a, const LispPtr& x);
     std::optional<LispPtr> variable(const LispPtr& u);
+    std::optional<LispPtr> kernelVariable(const LispPtr& d);
     LispPtr replace(const LispPtr& e, const LispPtr& x, const LispPtr& v) const
     {
         if (RubiSame(e, x))
@@ -1110,9 +1111,48 @@ std::optional<LispPtr> Polynomials::variable(const LispPtr& u)
             common = both;
         }
     }
-    if (!common || common->size() != 1)
+    if (common && common->size() == 1)
+        return atom(common->front());
+    return kernelVariable(d);
+}
+
+// Mathematica's Variables: inside sums, products and powers with rational
+// exponents only; anything else that is not a number, x^n with a symbolic n
+// for one, is a variable as a whole. Apart[u] in Mathematica decomposes in
+// the last of the denominator's variables in canonical order, it seems: x
+// for (a + b x)(c + d x), x^n for (a + b x^n)(c + d x^n) (SmartApart on
+// Rubi's symbolic powers, #523). Taken here only when that is such a
+// kernel; the symbols are variable()'s
+std::optional<LispPtr> Polynomials::kernelVariable(const LispPtr& d)
+{
+    Args vs;
+    std::function<void(const LispPtr&)> scan = [&](const LispPtr& e) {
+        if ((!e->SubList() && e->Number(env_.Precision())) || is(e, "Rational") || is(e, "Complex"))
+            return;
+        if (is(e, "Plus") || is(e, "Times")) {
+            for (const LispPtr& y : args(e))
+                scan(y);
+            return;
+        }
+        if (is(e, "Power") && args(e).size() == 2 && (isInteger(args(e)[1]) || is(args(e)[1], "Rational"))) {
+            scan(args(e)[0]);
+            return;
+        }
+        if (!e->SubList() && (!e->String() || (*e->String())[0] == '"'))
+            return;
+        if (std::none_of(vs.begin(), vs.end(), [&](const LispPtr& v) { return RubiSame(v, e); }))
+            vs.push_back(e);
+    };
+    scan(d);
+    if (vs.empty())
         return std::nullopt;
-    return atom(common->front());
+    LispPtr last = vs[0];
+    for (const LispPtr& v : vs)
+        if (RubiOrder(env_, v, last) > 0)
+            last = v;
+    if (!last->SubList())
+        return std::nullopt;
+    return last;
 }
 
 // --- polynomials in x whose coefficients are rational functions of the
