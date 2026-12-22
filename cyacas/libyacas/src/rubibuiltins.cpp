@@ -729,6 +729,79 @@ std::optional<LispPtr> Builtins::trigValue(const std::string& f, const LispPtr& 
     auto call1 = [&](const std::string& g, const LispPtr& x) { return make(g, {x}); };
     auto times = [&](const Args& fs) { return ev_.Evaluate(make("Times", fs)); };
 
+    // of an inverse function of the same family (#571): Sin and Cos (Sinh
+    // and Cosh) of each in Mathematica's forms, the other four from them
+    if (head(a) && args(a).size() == 1) {
+        const std::string g = *head(a);
+        const LispPtr z = args(a)[0];
+        const LispPtr one = atom("1"), m1 = atom("-1");
+        auto sqrt = [&](const LispPtr& x) { return make("Power", {x, make("Rational", {one, atom("2")})}); };
+        auto plus = [&](const Args& ts) { return make("Plus", ts); };
+        auto tm = [&](const Args& fs) { return make("Times", fs); };
+        auto inv = [&](const LispPtr& x) { return make("Power", {x, m1}); };
+        auto sq = [&](const LispPtr& x) { return make("Power", {x, atom("2")}); };
+        // 1 - z^2, 1 + z^2, 1 - 1/z^2, 1 + 1/z^2
+        auto oneMinus = [&](const LispPtr& x) { return plus({one, tm({m1, x})}); };
+        LispPtr s, c;
+        if (isCircular) {
+            if (g == "ArcSin") {
+                s = z;
+                c = sqrt(oneMinus(sq(z)));
+            } else if (g == "ArcCos") {
+                s = sqrt(oneMinus(sq(z)));
+                c = z;
+            } else if (g == "ArcTan") {
+                s = tm({z, inv(sqrt(plus({one, sq(z)})))});
+                c = inv(sqrt(plus({one, sq(z)})));
+            } else if (g == "ArcCot") {
+                s = inv(tm({sqrt(plus({one, inv(sq(z))})), z}));
+                c = inv(sqrt(plus({one, inv(sq(z))})));
+            } else if (g == "ArcSec") {
+                s = sqrt(oneMinus(inv(sq(z))));
+                c = inv(z);
+            } else if (g == "ArcCsc") {
+                s = inv(z);
+                c = sqrt(oneMinus(inv(sq(z))));
+            }
+        } else {
+            if (g == "ArcSinh") {
+                s = z;
+                c = sqrt(plus({one, sq(z)}));
+            } else if (g == "ArcCosh") {
+                s = tm({sqrt(plus({m1, z})), sqrt(plus({one, z}))});
+                c = z;
+            } else if (g == "ArcTanh") {
+                s = tm({z, inv(sqrt(oneMinus(sq(z))))});
+                c = inv(sqrt(oneMinus(sq(z))));
+            } else if (g == "ArcCoth") {
+                s = inv(tm({sqrt(oneMinus(inv(sq(z)))), z}));
+                c = inv(sqrt(oneMinus(inv(sq(z)))));
+            } else if (g == "ArcSech") {
+                s = tm({sqrt(tm({oneMinus(z), inv(plus({one, z}))})), plus({one, z}), inv(z)});
+                c = inv(z);
+            } else if (g == "ArcCsch") {
+                s = inv(z);
+                c = sqrt(plus({one, inv(sq(z))}));
+            }
+        }
+        if (s) {
+            switch (k) {
+            case 0:
+                return ev_.Evaluate(s);
+            case 1:
+                return ev_.Evaluate(c);
+            case 2:
+                return ev_.Evaluate(tm({s, inv(c)}));
+            case 3:
+                return ev_.Evaluate(tm({c, inv(s)}));
+            case 4:
+                return ev_.Evaluate(inv(c));
+            default:
+                return ev_.Evaluate(inv(s));
+            }
+        }
+    }
+
     // f(0)
     if (isInteger(a) && *a->String() == "0") {
         if (k == 0 || k == 2)
