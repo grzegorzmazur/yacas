@@ -75,6 +75,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 /// Throw(v) and Return(v) leave the evaluation as these exceptions; Catch,
@@ -126,6 +127,23 @@ private:
     bool iterate(const LispPtr& spec, const std::function<void(const RubiMatcher::Bindings&)>& body);
     std::optional<LispPtr> rightHandSide(const LispPtr& r);
     LispPtr scope(const LispString* h, const LispPtr& locals, const LispPtr& body);
+
+    // Block's locals and their values
+    using Values = std::vector<std::pair<const LispString*, LispPtr>>;
+    Values blockValues(const LispPtr& locals);
+    // the values set while it lives, the earlier ones (or none) put back
+    // afterwards
+    class Dynamic {
+    public:
+        Dynamic(std::map<const LispString*, LispPtr>& values, const Values& vs);
+        ~Dynamic();
+        Dynamic(const Dynamic&) = delete;
+        Dynamic& operator=(const Dynamic&) = delete;
+
+    private:
+        std::map<const LispString*, LispPtr>& values_;
+        std::vector<std::pair<const LispString*, std::optional<LispPtr>>> saved_;
+    };
     LispPtr logical(const LispString* h, const std::vector<LispPtr>& as);
     LispPtr delegate(const LispString* h, const std::vector<LispPtr>& as);
     LispPtr call(const LispString* h, const std::vector<LispPtr>& as) const;
@@ -135,7 +153,7 @@ private:
     bool isFalse(const LispPtr& e) const;
 
     LispEnvironment& env_;
-    std::map<const LispString*, LispPtr> values_; // of Module's locals
+    std::map<const LispString*, LispPtr> values_; // of Module's locals, Block's and Set's
     unsigned long fresh_ = 0;
     std::vector<std::vector<LispPtr>> sown_; // by the Reaps under way
 

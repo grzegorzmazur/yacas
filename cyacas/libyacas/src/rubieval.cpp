@@ -229,12 +229,63 @@ std::optional<LispPtr> RubiEvaluator::rightHandSide(const LispPtr& r)
             return std::nullopt;
         return rightHandSide(as[0]);
     }
-    if ((h == With_ || h == Module_ || h == Block_) && as.size() == 2 && headName(as[0]) == List_)
+    if ((h == With_ || h == Module_) && as.size() == 2 && headName(as[0]) == List_)
         return rightHandSide(scope(h, as[0], as[1]));
+    if (h == Block_ && as.size() == 2 && headName(as[0]) == List_) {
+        // the conditions in the body checked with the locals' values; the
+        // body evaluated later, in a Block with the same values
+        const Values vs = blockValues(as[0]);
+        std::optional<LispPtr> body;
+        {
+            const Dynamic d(values_, vs);
+            body = rightHandSide(as[1]);
+        }
+        if (!body)
+            return std::nullopt;
+        Args locals;
+        for (const auto& [name, value] : vs)
+            locals.push_back(call(Set_, {LispPtr(LispAtom::New(env_, *name)),
+                                         list({LispPtr(LispAtom::New(env_, *Evaluated_)), value})}));
+        return call(h, {call(List_, locals), *body});
+    }
     return r;
 }
 
-// the body of With, Module or Block with its locals put in
+// the values Block's locals take, evaluated outside the Block: a local
+// without one has none (evaluates to itself)
+RubiEvaluator::Values RubiEvaluator::blockValues(const LispPtr& locals)
+{
+    Values vs;
+    for (const LispPtr& v : arguments(locals)) {
+        const Args sv = arguments(v);
+        if (headName(v) == Set_ && sv.size() == 2 && !sv[0]->SubList())
+            vs.emplace_back(sv[0]->String(), Evaluate(sv[1]));
+        else if (!v->SubList() && v->String())
+            vs.emplace_back(v->String(), v);
+    }
+    return vs;
+}
+
+RubiEvaluator::Dynamic::Dynamic(std::map<const LispString*, LispPtr>& values, const Values& vs) : values_(values)
+{
+    for (const auto& [name, value] : vs) {
+        const auto it = values_.find(name);
+        saved_.emplace_back(name, it == values_.end() ? std::nullopt : std::optional<LispPtr>(it->second));
+        values_[name] = value;
+    }
+}
+
+RubiEvaluator::Dynamic::~Dynamic()
+{
+    for (auto it = saved_.rbegin(); it != saved_.rend(); ++it) {
+        if (it->second)
+            values_[it->first] = *it->second;
+        else
+            values_.erase(it->first);
+    }
+}
+
+// the body of With or Module with its locals put in
 LispPtr RubiEvaluator::scope(const LispString* h, const LispPtr& locals, const LispPtr& body)
 {
     Bindings b;
@@ -381,8 +432,15 @@ LispPtr RubiEvaluator::Evaluate(const LispPtr& e)
         xs.insert(xs.end(), as.begin() + 1, as.end());
         return call(h, xs);
     }
-    if ((h == With_ || h == Module_ || h == Block_) && as.size() == 2 && headName(as[0]) == List_)
+    if ((h == With_ || h == Module_) && as.size() == 2 && headName(as[0]) == List_)
         return Evaluate(scope(h, as[0], as[1]));
+    // Block's locals keep their names and are scoped dynamically: what the
+    // body calls sees their values too (FunctionOfExponentialTest sets
+    // $base$ for FunctionOfExponential; #537)
+    if (h == Block_ && as.size() == 2 && headName(as[0]) == List_) {
+        const Dynamic d(values_, blockValues(as[0]));
+        return Evaluate(as[1]);
+    }
     if (h == CompoundExpression_) {
         LispPtr r(LispAtom::New(env_, *Null_));
         for (const LispPtr& a : as)

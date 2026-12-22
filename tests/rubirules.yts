@@ -97,6 +97,26 @@ Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("$RubiRules`Flag"))), "2");
 Verify(RubiClearRules(k), True);
 Verify(TrapError(RubiDefineRules("RubiValue[f[x], 1]"), "error"), "error");
 
+// Block (#537): the locals keep their names and take their values for as
+// long as the body is evaluated, so the functions it calls see them, as in
+// Mathematica; their values afterwards are the ones from before
+Testing("Block");
+Verify(RubiDefineRules("RubiValue[$RubiRules`Base, 0]
+  RubiRule[1, \"bs\", bs[Pattern[v, Blank[]]], Set[$RubiRules`Base, v]]
+  RubiRule[1, \"bg\", bg[], $RubiRules`Base]
+  RubiRule[1, \"bq\", bq[], Block[List[Set[$RubiRules`Base, Null]], CompoundExpression[bs[3], $RubiRules`Base]]]
+  RubiRule[1, \"bb\", bb[Pattern[n, Blank[]]], Block[List[Set[$RubiRules`Base, n]], bg[]]]
+  RubiRule[1, \"bc\", bc[Pattern[n, Blank[]]], Block[List[Set[$RubiRules`Base, n]], Condition[bg[], SameQ[bg[], 2]]]]"), 5);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("List[bq[], $RubiRules`Base]"))), "{3,0}");
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("List[bb[5], bg[]]"))), "{5,0}");
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("List[Block[List[$RubiRules`Base], bg[]], bg[]]"))), "{$RubiRules`Base,0}");
+// a condition in the body of a rule's Block is checked with the values
+Verify(RubiRules'Of(bc(2)), "2");
+Verify(RubiRules'Of(bc(3)), "bc(3)");
+// the values come back when the body throws
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("List[Catch[Block[List[Set[$RubiRules`Base, 7]], Throw[bg[]]]], bg[]]"))), "{7,0}");
+Verify(RubiClearRules(bs) And RubiClearRules(bg) And RubiClearRules(bq) And RubiClearRules(bb) And RubiClearRules(bc), True);
+
 // RubiTrackSteps (issue #435): G(n) is the n-th Fibonacci number, with a
 // rule whose condition fails before the others
 Testing("RubiTrackSteps");
