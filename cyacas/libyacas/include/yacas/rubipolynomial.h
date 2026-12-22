@@ -38,9 +38,10 @@
 ///   - Discriminant(u, x): for a + b x + c x^2, b^2 - 4 a c; in general the
 ///     resultant of u and its derivative over the leading coefficient.
 ///   - Factor(u): over a common denominator, the square-free factors of
-///     numerator and denominator, and the linear factors of those in one
-///     variable by their rational roots; Mathematica factors completely over
-///     the integers. u as it is when nothing factors.
+///     numerator and denominator, and those in one variable split into
+///     their irreducible factors over the rationals (#530); Mathematica
+///     factors polynomials in several variables completely too. u as it is
+///     when nothing factors.
 ///   - FactorSquareFree(u), FactorSquareFreeList(u): the square-free factors
 ///     ({{unit, 1}, {factor, power}, ...} for the list).
 /// - PolynomialQuotient, PolynomialRemainder and

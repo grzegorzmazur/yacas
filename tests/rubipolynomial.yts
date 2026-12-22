@@ -167,6 +167,19 @@ Verify(RubiPolynomial'Show("Factor[Times[Plus[Power[x, 2], -1], Power[Plus[x, 1]
 Verify(RubiPolynomial'Show("Factor[Times[Plus[Power[x, 2], -1], Power[Plus[Power[x, 2], Times[2, x], 1], -1]]]"), "Times(Plus(-1,x),Power(Plus(1,x),-1))");
 Verify(RubiPolynomial'Show("Factor[Plus[a, Times[b, x]]]"), "Plus(a,Times(b,x))");
 Verify(RubiPolynomial'Show("Factor[Plus[1, Power[x, 2]]]"), "Plus(1,Power(x,2))");
+// in one variable completely, as in Mathematica (#530): factors of any degree
+Verify(RubiPolynomial'Show("Factor[Plus[81, Times[36, Power[x, 2]], Times[16, Power[x, 4]]]]"), "Times(Plus(9,Times(-6,x),Times(4,Power(x,2))),Plus(9,Times(6,x),Times(4,Power(x,2))))");
+Verify(RubiPolynomial'Show("Factor[Plus[729, Times[-64, Power[x, 6]]]]"), "Times(-1,Plus(-3,Times(2,x)),Plus(3,Times(2,x)),Plus(9,Times(-6,x),Times(4,Power(x,2))),Plus(9,Times(6,x),Times(4,Power(x,2))))");
+Verify(RubiPolynomial'Show("Factor[Plus[4, Power[x, 4]]]"), "Times(Plus(2,Times(-2,x),Power(x,2)),Plus(2,Times(2,x),Power(x,2)))");
+Verify(RubiPolynomial'Show("Factor[Plus[1, Power[x, 5]]]"), "Times(Plus(1,x),Plus(1,Times(-1,x),Power(x,2),Times(-1,Power(x,3)),Power(x,4)))");
+Verify(RubiPolynomial'Show("Factor[Plus[-1, Power[x, 12]]]"), "Times(Plus(-1,x),Plus(1,x),Plus(1,Power(x,2)),Plus(1,Times(-1,x),Power(x,2)),Plus(1,x,Power(x,2)),Plus(1,Times(-1,Power(x,2)),Power(x,4)))");
+Verify(RubiPolynomial'Show("Factor[Expand[Times[Plus[1000001, Power[x, 2]], Plus[7, Times[-99999, x], Power[x, 3]]]]]"), "Times(Plus(1000001,Power(x,2)),Plus(7,Times(-99999,x),Power(x,3)))");
+// irreducible, though it factors modulo every prime
+Verify(RubiPolynomial'Show("Factor[Plus[1, Times[-10, Power[x, 2]], Power[x, 4]]]"), "Plus(1,Times(-10,Power(x,2)),Power(x,4))");
+Verify(RubiPolynomial'Show("Factor[Plus[2, x, Times[5, Power[x, 2]], Power[x, 3], Times[2, Power[x, 4]]]]"), "Plus(2,x,Times(5,Power(x,2)),Power(x,3),Times(2,Power(x,4)))");
+// and Apart with it
+Verify(RubiPolynomial'Show("Apart[Power[Plus[81, Times[36, Power[x, 2]], Times[16, Power[x, 4]]], -1], x]"),
+       "Plus(Times(Rational(1,54),Plus(3,Times(-2,x)),Power(Plus(9,Times(-6,x),Times(4,Power(x,2))),-1)),Times(Rational(1,54),Plus(3,Times(2,x)),Power(Plus(9,Times(6,x),Times(4,Power(x,2))),-1)))");
 // over the integers in several variables only square-free: Mathematica
 // splits x^2 - y^2 further
 Verify(RubiPolynomial'Show("Factor[Plus[Power[x, 4], Times[-2, Power[x, 2], Power[y, 2]], Power[y, 4]]]"), "Power(Plus(Power(x,2),Times(-1,Power(y,2))),2)");
