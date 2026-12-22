@@ -220,3 +220,36 @@ Verify(Abs(Sqrt(x)), Sqrt(x));
 Verify(Abs(Pi), Pi);
 Verify(Abs(-Pi), Pi);
 Verify(Abs(-Exp(-1), Exp(-1)));
+NextTest("Rational powers of negative numbers");
+
+// principal values, as in Mathematica (issue #517), and as N gives them
+Function("PowerValue", {e, v}) Abs(N(Eval(e - v), 20)) < 10^(-15);
+Verify(PowerValue((-1)^(1/3), 1/2 + I*Sqrt(3)/2), True);
+Verify(PowerValue((-1)^(2/3), -1/2 + I*Sqrt(3)/2), True);
+Verify(PowerValue((-1)^(-1/3), 1/2 - I*Sqrt(3)/2), True);
+Verify(PowerValue((-1)^(4/3), -1/2 - I*Sqrt(3)/2), True);
+Verify(PowerValue((-1)^(1/5), Cos(Pi/5) + I*Sin(Pi/5)), True);
+Verify(PowerValue((-8)^(1/3), 1 + I*Sqrt(3)), True);
+Verify(PowerValue((-8)^(2/3), -2 + 2*I*Sqrt(3)), True);
+Verify(PowerValue((-27)^(-1/3), 1/6 - I*Sqrt(3)/6), True);
+Verify(PowerValue((-4)^(3/2), -8*I), True);
+Verify(PowerValue((-Pi)^(1/3), Pi^(1/3)*(1/2 + I*Sqrt(3)/2)), True);
+Verify(PowerValue(((-2)^3)^(1/3), 1 + I*Sqrt(3)), True);
+Verify((-1)^(3/2), -I);
+Verify((-1)^(-1/3), -(-1)^(2/3));
+Verify((-1)^(4/3), -(-1)^(1/3));
+Verify((-1)^(1/3)*(-1)^(1/3), (-1)^(2/3));
+Verify(((-1)^(1/3))^3, -1);
+// (x^m)^n is x^(m*n) only for n an integer or -1 < m <= 1
+Verify((x^3)^(1/3) = x, False);
+Verify((a^2)^(3/2) = a^3, False);
+Verify((x^2)^3, x^6);
+Verify((x^(1/3))^(6/5), x^(2/5));
+// (-1)^p is not real
+Verify(Abs((-1)^(1/3)), 1);
+Verify(Abs((-8)^(1/3)), 8^(1/3));
+Verify(Re((-1)^(1/3)), 1/2);
+Verify(Im((-1)^(2/3)), Sin(2*Pi/3));
+Verify(Arg((-1)^(1/3)), Pi/3);
+Verify(Conjugate((-1)^(1/3)), -(-1)^(2/3));
+Verify(Simplify(Conjugate(x + (-1)^(2/3)) - x + (-1)^(1/3)), 0);

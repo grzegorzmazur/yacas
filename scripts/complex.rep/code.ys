@@ -46,13 +46,19 @@ IsComplexII(_c) <-- (ImII(c) != 0);
 10 # _a + Complex(x_IsNegativeNumber, y_IsNegativeNumber) <-- a - Complex(Abs(x), Abs(y));
 10 # _a + Complex(x_IsNegativeNumber, y_IsNegativeNumber) * _b <-- a - Complex(Abs(x), Abs(y)) * b;
 
+/* (-1)^p, p rational, is not real (issue #517): (-1)^(1/3) is 1/2 + I*Sqrt(3)/2 */
+Function("IsPowerOfMinusOne", {x})
+  Type(x) = "^" And x[1] = -1 And IsRational(x[2]) And Not IsInteger(x[2]);
+
 /*Real parts */
 110 # Re(Complex(_r,_i)) <-- r;
+115 # Re(x_IsPowerOfMinusOne) <-- Cos(x[2]*Pi);
 120 # Re(Undefined) <-- Undefined;
 300 # Re(_x) <-- x;
 
 /* Imaginary parts */
 110 # Im(Complex(_r,_i)) <-- i;
+115 # Im(x_IsPowerOfMinusOne) <-- Sin(x[2]*Pi);
 120 # Im(Undefined) <-- Undefined;
 300 # Im(_x) <-- 0;
 
@@ -161,7 +167,8 @@ Protect(Sqrt);
 LocalSymbols(a,x)
 [
 Function("Conjugate",{a})
-  Substitute(a,{{x},Type(x)="Complex"},{{x},Complex(x[1],-(x[2]))});
+  Substitute(Substitute(a,{{x},Type(x)="Complex"},{{x},Complex(x[1],-(x[2]))}),
+             {{x},IsPowerOfMinusOne(x)},{{x},(-1)^(-(x[2]))});
 ]; // LocalSymbols(a,x)
 
 Function("Magnitude",{x}) [
@@ -170,6 +177,7 @@ Function("Magnitude",{x}) [
 
 10 # Arg(Complex(Cos(_x),Sin(_x))) <-- x;
 10 # Arg(x_IsZero) <-- Undefined;
+12 # Arg(x_IsPowerOfMinusOne)_(x[2] > -1 And x[2] <= 1) <-- x[2]*Pi;
 15 # Arg(x_IsPositiveReal) <-- 0;
 15 # Arg(x_IsNegativeReal) <-- Pi;
 20 # Arg(Complex(r_IsZero,i_IsConstant)) <-- Sign(i)*Pi/2;
