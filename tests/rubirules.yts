@@ -110,6 +110,24 @@ Verify(RubiRules'Show(RubiRuleHits(g)), "{{\"g\",1}}");
 Verify(RubiClearRules(g), True);
 Verify(RubiClearRules(h), True);
 
+// a rule with the left-hand side and conditions of an earlier one takes its
+// place, as a redefinition in Mathematica (#565)
+Testing("RubiDefineRules redefinition");
+Verify(RubiDefineRules("RubiRule[1, \"r1\", r[Pattern[n, Blank[]]], Condition[down[n], Less[n, 0]]] RubiRule[2, \"r2\", r[Pattern[n, Blank[]]], last[n]] RubiRule[3, \"r3\", r[Pattern[n, Blank[]]], Condition[up[n], Less[n, 0]]]"), 3);
+Verify(RubiRuleCount(r), 2);
+Verify(RubiRules'Of(r(-1)), "up(-1)");
+Verify(RubiRules'Of(r(1)), "last(1)");
+Verify(RubiRules'Show(RubiRuleHits(r)), "{{\"r3\",1},{\"r2\",1}}");
+// rules read later replace too, in the place of the earlier
+Verify(RubiDefineRules("RubiRule[4, \"r4\", r[Pattern[n, Blank[]]], last2[n]]"), 1);
+Verify(RubiRuleCount(r), 2);
+Verify(RubiRules'Of(r(1)), "last2(1)");
+// other conditions, another pattern name, or a With's condition make
+// another definition
+Verify(RubiDefineRules("RubiRule[5, \"r5\", r[Pattern[n, Blank[]]], Condition[five[n], Less[n, -5]]] RubiRule[6, \"r6\", r[Pattern[m, Blank[]]], Condition[six[m], Less[m, 0]]] RubiRule[7, \"r7\", r[Pattern[n, Blank[]]], Condition[With[List[Set[k, n]], Condition[seven[k], Less[k, -7]]], Less[n, 0]]]"), 3);
+Verify(RubiRuleCount(r), 5);
+Verify(RubiClearRules(r), True);
+
 Testing("RubiClearRules");
 Verify(RubiClearRules(Int), True);
 Verify(RubiRuleCount(Int), 0);
@@ -190,7 +208,8 @@ ForEach(RubiRules'File, Rubi'RuleFiles) RubiRules'Count := RubiRules'Count + Rub
 // the Int rules, IntLinearQ, IntBinomialQ (three) and IntQuadraticQ, and 674
 // definitions of utility functions
 Verify(RubiRules'Count, 8070);
-Verify(RubiRuleCount(Int), 7391);
+// less the 75 that replace others with the same pattern and conditions
+Verify(RubiRuleCount(Int), 7316);
 Verify({RubiRuleCount(IntLinearQ), RubiRuleCount(IntBinomialQ), RubiRuleCount(IntQuadraticQ)}, {1, 3, 1});
 Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("$UseGamma"))), "False");
 Verify(RubiClearRules(Int), True);

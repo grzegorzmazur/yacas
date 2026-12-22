@@ -30,6 +30,15 @@
 /// without rules. Rules can be loaded in any sequence: they are kept sorted
 /// by order, so lazy loading does not change which rule wins.
 ///
+/// Redefinition. As Mathematica's lhs := rhs replaces a definition with the
+/// same left-hand side and conditions in its place, a rule with the same lhs
+/// and conditions as one of a smaller order replaces that rule's rhs and
+/// name, keeping its order (#565). The conditions are the one after /; and
+/// those of the With, Module and Block at the top of rhs, with their
+/// variables: Int[(a cos + b sin)^n/sin] /; ... LtQ[n, -1] at line 253 of
+/// Rubi's 4.1.5 replaces the rule at line 161 with the same pattern and
+/// condition.
+///
 /// Prefilter. A rule's left-hand side names functions that any expression it
 /// matches has to contain: every call in the pattern that is not optional,
 /// not a pattern construct and not Plus, Times, Power, Rational or Complex
