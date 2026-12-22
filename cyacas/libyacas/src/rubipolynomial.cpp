@@ -290,6 +290,11 @@ private:
     LispPtr simplify(const LispPtr& u);
     // simplify(u), u not simplified before
     LispPtr simplifyNew(const LispPtr& u);
+    // Log(r), r a positive rational number, as a sum of multiples of
+    // logarithms of primes, when r is not 1 or a prime
+    LispPtr logParts(const LispPtr& r);
+    // u with such logarithms taken apart; null when there are none
+    LispPtr logsExpanded(const LispPtr& u);
 
     LispEnvironment& env_;
     RubiEvaluator& ev_;
@@ -967,7 +972,71 @@ LispPtr Polynomials::simplifyNew(const LispPtr& u)
     consider(fractionOf(v));
     if (leafCount(v) <= MaxFactorLeaves)
         consider(factor(v, true));
+    if (const LispPtr w = logsExpanded(v))
+        consider(w);
     return best;
+}
+
+LispPtr Polynomials::logParts(const LispPtr& r)
+{
+    std::optional<long> n, d = 1;
+    if (isInteger(r)) {
+        n = smallInteger(r);
+    } else if (is(r, "Rational") && args(r).size() == 2) {
+        n = smallInteger(args(r)[0]);
+        d = smallInteger(args(r)[1]);
+    }
+    // up to 10^9: trial division up to 31623
+    if (!n || !d || *n <= 0 || *d <= 0)
+        return LispPtr();
+    std::map<long, long> powers;
+    auto factor = [&](long m, long sign) {
+        for (long p = 2; p * p <= m; p += p == 2 ? 1 : 2)
+            while (m % p == 0) {
+                powers[p] += sign;
+                m /= p;
+            }
+        if (m > 1)
+            powers[m] += sign;
+    };
+    factor(*n, 1);
+    factor(*d, -1);
+    if (powers.empty() || (powers.size() == 1 && powers.begin()->second == 1))
+        return LispPtr();
+    Args ts;
+    for (const auto& [p, k] : powers)
+        ts.push_back(make("Times", {atom(std::to_string(k)), make("Ln", {atom(std::to_string(p))})}));
+    return make("Plus", ts);
+}
+
+// Mathematica's Simplify takes logarithms of numbers apart where that is
+// simpler: Log(4)/Log(2) is 2 (#544)
+LispPtr Polynomials::logsExpanded(const LispPtr& u)
+{
+    bool changed = false;
+    std::function<LispPtr(const LispPtr&)> walk = [&](const LispPtr& e) -> LispPtr {
+        if (!e->SubList())
+            return e;
+        if (is(e, "Ln") && args(e).size() == 1) {
+            if (const LispPtr parts = logParts(args(e)[0])) {
+                changed = true;
+                return parts;
+            }
+            return e;
+        }
+        Args es = elements(e);
+        bool any = false;
+        for (std::size_t i = 1; i < es.size(); ++i) {
+            const LispPtr w = walk(es[i]);
+            if (w.ptr() != es[i].ptr()) {
+                es[i] = w;
+                any = true;
+            }
+        }
+        return any ? list(es) : e;
+    };
+    const LispPtr w = walk(u);
+    return changed ? ev_.Evaluate(w) : LispPtr();
 }
 
 // ---------------------------------------------------------------- division
