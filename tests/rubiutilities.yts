@@ -268,3 +268,9 @@ Verify(RubiUtilities'Show("FunctionOfExponentialQ[Plus[Power[E, x], Power[E, Tim
 Verify(RubiUtilities'Show("FunctionOfExponentialQ[Plus[x, Power[E, x]], x]"), "False");
 Verify(RubiUtilities'Show("FunctionOfExponential[Power[Plus[a, Times[b, Power[f, Times[c, x]]]], -1], x]"), "Power(f,Times(c,x))");
 Verify(RubiUtilities'Show("FunctionOfExponentialFunction[Plus[Power[E, x], Power[E, Times[2, x]]], x]"), "Plus(x,Power(x,2))");
+
+// Derivative(0, f, x) is f(x) (#554)
+Testing("Derivative of order 0");
+Verify(RubiUtilities'Show("Derivative[0, f, x]"), "f(x)");
+Verify(RubiUtilities'Show("Derivative[1, f, x]"), "Derivative(1,f,x)");
+Verify(RubiUtilities'Show("FunctionOfQ[Derivative[0, f, x], Power[f[x], -1], x]"), "True");

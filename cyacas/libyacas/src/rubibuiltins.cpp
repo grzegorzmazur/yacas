@@ -608,6 +608,10 @@ Result Builtins::call(const std::string& f, const Args& xs)
             return ev_.Evaluate(make("Times", {atom("-1"), make("Ln", {oneMinus})}));
         return ev_.Evaluate(make("Times", {xs[1], make("Power", {oneMinus, atom("-1")})}));
     }
+    // Derivative(0, f, x) is f(x), as Mathematica's Derivative[0][f] is f
+    // (#554)
+    if (f == "Derivative" && n == 3 && isInteger(xs[0]) && *xs[0]->String() == "0")
+        return ev_.Call(xs[1], {xs[2]});
     // Log(1) = 0, Log(E) = 1, Log(E^k) = k for a number k (#498)
     if (f == "Ln" && n == 1) {
         if (isInteger(xs[0]) && *xs[0]->String() == "1")
@@ -1315,6 +1319,8 @@ std::optional<LispPtr> RubiBuiltin(LispEnvironment& aEnvironment, RubiEvaluator&
                               "UnifyTerm",
                               // #498
                               "D", "Ln", "PolyLog",
+                              // #554
+                              "Derivative",
                               // #486
                               "Expand", "Distribute", "Coefficient", "CoefficientList", "Exponent", "PolynomialQ",
                               "Numerator", "Denominator", "Together", "PolynomialQuotient", "PolynomialRemainder",
