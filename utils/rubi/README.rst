@@ -31,6 +31,9 @@ Python 3, standard library only, except for the harness's numeric check.
     that lazy loading waits for (``RubiDeclareRules``). Rerun it after
     changing the converter or the vendored Rubi;
     ``test_rubi_rules.py`` fails while the committed files are out of date.
+    The workflow ``.github/workflows/rubi-generated.yml`` runs the tests here
+    and converts the test sample again on pull requests that touch these
+    files (issue #427).
 
 ``check_tests.py syntax|numeric``
     Checks a converted suite with a yacas binary: every expression parses,
