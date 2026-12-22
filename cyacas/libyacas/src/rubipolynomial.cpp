@@ -55,6 +55,8 @@ struct Remembered {
     static constexpr std::size_t Max = 50000;
     std::unordered_map<std::string, LispPtr> simplified;
     std::unordered_map<std::string, std::pair<LispPtr, LispPtr>> together;
+    // collect(u, f): the exponents of f in u with their coefficients
+    std::unordered_map<std::string, std::vector<std::pair<LispPtr, LispPtr>>> collected;
 };
 
 Remembered& rememberedOf(LispEnvironment& env)
@@ -210,6 +212,7 @@ private:
 
     Result coefficient(const LispPtr& u, const LispPtr& f, const LispPtr& n);
     std::optional<std::vector<std::pair<LispPtr, LispPtr>>> collect(const LispPtr& u, const LispPtr& f);
+    std::vector<std::pair<LispPtr, LispPtr>> collectNew(const LispPtr& u, const LispPtr& f);
     Result exponent(const LispPtr& u, const LispPtr& f, const LispPtr* h);
     Result coefficientList(const LispPtr& u, const LispPtr& f);
     bool polynomialQ(const LispPtr& e, const Form& F);
@@ -386,6 +389,24 @@ LispPtr Polynomials::expand(const LispPtr& e, const Form* F)
 // the exponents of form in u, each with its coefficient, in canonical order
 // of the exponents
 std::optional<std::vector<std::pair<LispPtr, LispPtr>>> Polynomials::collect(const LispPtr& u, const LispPtr& f)
+{
+    // remembered: Rubi's ExpandToSum asks for each coefficient of a
+    // polynomial in turn, which expanded it each time (#529)
+    std::string k;
+    key(u, k);
+    k += '\x01';
+    key(f, k);
+    auto& collected = rememberedOf(env_).collected;
+    if (const auto m = collected.find(k); m != collected.end())
+        return m->second;
+    if (collected.size() >= Remembered::Max)
+        collected.clear();
+    auto out = collectNew(u, f);
+    collected.emplace(std::move(k), out);
+    return out;
+}
+
+std::vector<std::pair<LispPtr, LispPtr>> Polynomials::collectNew(const LispPtr& u, const LispPtr& f)
 {
     const Form F = form(f);
     std::vector<std::pair<LispPtr, Args>> by;
