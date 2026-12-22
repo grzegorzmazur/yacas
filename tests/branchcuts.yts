@@ -1,0 +1,114 @@
+/* Inverse trigonometric and hyperbolic functions take Mathematica's
+ * principal values, also on the branch cuts (issue #447). The values are
+ * those of the formulas in scripts/stdfuncs.rep/code.ys, computed with
+ * mpmath at 40 digits.
+ */
+
+Builtin'Precision'Set(20);
+
+Verify(ArcTanh(Infinity), -I*Pi/2);
+Verify(ArcTanh(-Infinity), I*Pi/2);
+Verify(ArcCosh(-Infinity), Infinity);
+Verify(ArcCot(0), Pi/2);
+Verify(ArcCoth(0), I*Pi/2);
+Verify(ArcSec(1), 0);
+Verify(ArcCsc(1), Pi/2);
+Verify(ArcSech(0), Infinity);
+Verify(ArcSech(1), 0);
+
+Verify(N(ArcTanh(1)), Infinity);
+Verify(N(ArcTanh(-1)), -Infinity);
+Verify(N(ArcCoth(1)), Infinity);
+Verify(N(ArcSech(0)), Infinity);
+Verify(Abs(N(ArcCot(0) - Pi/2, 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCoth(0) - I*Pi/2, 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCosh(-1) - I*Pi, 20)) < 10^(-17), True);
+
+// real and complex arguments, on the cuts and off them
+// ArcSin
+Verify(Abs(N(ArcSin(-3) - (Complex(-1.570796326794896619231,1.762747174039086050465)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSin(-1/2) - (-0.5235987755982988730771), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSin(1/2) - (0.5235987755982988730771), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSin(3) - (Complex(1.570796326794896619231,-1.762747174039086050465)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSin(2+I) - (Complex(1.063440023577752056189,1.469351744368185273256)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSin(-2-I) - (Complex(-1.063440023577752056189,-1.469351744368185273256)), 20)) < 10^(-17), True);
+// ArcCos
+Verify(Abs(N(ArcCos(-3) - (Complex(3.141592653589793238463,-1.762747174039086050465)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCos(-1/2) - (2.094395102393195492308), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCos(1/2) - (1.047197551196597746154), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCos(3) - (Complex(0,1.762747174039086050465)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCos(2+I) - (Complex(0.5073563032171445630418,-1.469351744368185273256)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCos(-2-I) - (Complex(2.634236350372648675421,1.469351744368185273256)), 20)) < 10^(-17), True);
+// ArcTan
+Verify(Abs(N(ArcTan(-3) - (-1.24904577239825442583), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcTan(-1/2) - (-0.4636476090008061162143), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcTan(1/2) - (0.4636476090008061162143), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcTan(3) - (1.24904577239825442583), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcTan(2*I) - (Complex(1.570796326794896619231,0.5493061443340548456976)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcTan(-2*I) - (Complex(-1.570796326794896619231,-0.5493061443340548456976)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcTan(1+I) - (Complex(1.017221967897851367723,0.4023594781085250936502)), 20)) < 10^(-17), True);
+// ArcSinh
+Verify(Abs(N(ArcSinh(-3) - (-1.818446459232066823484), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSinh(-1/2) - (-0.4812118250596034474978), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSinh(1/2) - (0.4812118250596034474978), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSinh(3) - (1.818446459232066823484), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSinh(2*I) - (Complex(1.316957896924816708625,1.570796326794896619231)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSinh(-2*I) - (Complex(-1.316957896924816708625,-1.570796326794896619231)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSinh(-1+I/2) - (Complex(-0.9261330313501824245501,0.3494390628572132936274)), 20)) < 10^(-17), True);
+// ArcCosh
+Verify(Abs(N(ArcCosh(-3) - (Complex(1.762747174039086050465,3.141592653589793238463)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCosh(-1/2) - (Complex(0,2.094395102393195492308)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCosh(1/2) - (Complex(0,1.047197551196597746154)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCosh(3) - (1.762747174039086050465), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCosh(-2+I) - (Complex(1.469351744368185273256,2.634236350372648675421)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCosh(-2-I) - (Complex(1.469351744368185273256,-2.634236350372648675421)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCosh(I/2) - (Complex(0.4812118250596034474978,1.570796326794896619231)), 20)) < 10^(-17), True);
+// ArcTanh
+Verify(Abs(N(ArcTanh(-3) - (Complex(-0.3465735902799726547086,1.570796326794896619231)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcTanh(-1/2) - (-0.5493061443340548456976), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcTanh(1/2) - (0.5493061443340548456976), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcTanh(3) - (Complex(0.3465735902799726547086,-1.570796326794896619231)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcTanh(1+I) - (Complex(0.4023594781085250936502,1.017221967897851367723)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcTanh(-2*I) - (Complex(0,-1.107148717794090503017)), 20)) < 10^(-17), True);
+// ArcCot
+Verify(Abs(N(ArcCot(-3) - (-0.3217505543966421934014), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCot(-1/2) - (-1.107148717794090503017), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCot(1/2) - (1.107148717794090503017), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCot(3) - (0.3217505543966421934014), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCot(I/2) - (Complex(-1.570796326794896619231,-0.5493061443340548456976)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCot(-I/2) - (Complex(1.570796326794896619231,0.5493061443340548456976)), 20)) < 10^(-17), True);
+// ArcSec
+Verify(Abs(N(ArcSec(-3) - (1.910633236249018556328), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSec(-1/2) - (Complex(3.141592653589793238463,-1.316957896924816708625)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSec(1/2) - (Complex(0,1.316957896924816708625)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSec(3) - (1.230959417340774682135), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSec(1/2+I/5) - (Complex(0.4393221264906387204144,1.260309917356297037226)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSec(-1/2-I/5) - (Complex(2.702270527099154518048,-1.260309917356297037226)), 20)) < 10^(-17), True);
+// ArcCsc
+Verify(Abs(N(ArcCsc(-3) - (-0.3398369094541219370964), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCsc(-1/2) - (Complex(-1.570796326794896619231,1.316957896924816708625)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCsc(1/2) - (Complex(1.570796326794896619231,-1.316957896924816708625)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCsc(3) - (0.3398369094541219370964), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCsc(3/10+I/10) - (Complex(1.233095217529344092146,-1.82419870219388273442)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCsc(I/2) - (Complex(0,-1.443635475178810342493)), 20)) < 10^(-17), True);
+// ArcCoth
+Verify(Abs(N(ArcCoth(-3) - (-0.3465735902799726547086), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCoth(-1/2) - (Complex(-0.5493061443340548456976,1.570796326794896619231)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCoth(1/2) - (Complex(0.5493061443340548456976,-1.570796326794896619231)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCoth(3) - (0.3465735902799726547086), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCoth(1/2-I/5) - (Complex(0.5166065433919414053145,1.314267372090377165445)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCoth(I/2) - (Complex(0,-1.107148717794090503017)), 20)) < 10^(-17), True);
+// ArcSech
+Verify(Abs(N(ArcSech(-3) - (Complex(0,1.910633236249018556328)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSech(-1/2) - (Complex(1.316957896924816708625,3.141592653589793238463)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSech(1/2) - (1.316957896924816708625), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSech(3) - (Complex(0,1.230959417340774682135)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSech(-2+3*I/10) - (Complex(0.08389817519501456926046,-2.079770361713129569137)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcSech(2*I) - (Complex(0.4812118250596034474978,-1.570796326794896619231)), 20)) < 10^(-17), True);
+// ArcCsch
+Verify(Abs(N(ArcCsch(-3) - (-0.3274501502372584433225), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCsch(-1/2) - (-1.443635475178810342493), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCsch(1/2) - (1.443635475178810342493), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCsch(3) - (0.3274501502372584433225), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCsch(I/2) - (Complex(-1.316957896924816708625,-1.570796326794896619231)), 20)) < 10^(-17), True);
+Verify(Abs(N(ArcCsch(-I/2) - (Complex(1.316957896924816708625,1.570796326794896619231)), 20)) < 10^(-17), True);

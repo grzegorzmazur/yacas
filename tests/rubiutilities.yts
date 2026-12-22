@@ -61,6 +61,25 @@ Verify(RubiUtilities'Of(PossibleZeroQ, Sqrt(a^2) - a), False);
 Verify(RubiUtilities'Of(PossibleZeroQ, Ln(a*b) - Ln(a) - Ln(b)), False);
 Verify(RubiUtilities'Of(PossibleZeroQ, ArcTan(x) + ArcCot(x) - Pi/2), False);
 Verify(RubiUtilities'Of(PossibleZeroQ, Exp(Ln(x)) - x), True);
+// on the branch cuts, Mathematica's values (#447): ArcSin(2) is the limit
+// from below, Ln(-2) the one from above
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcSin(2) - Pi/2 + I*ArcCosh(2)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcSin(-2) + Pi/2 - I*ArcCosh(2)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcCos(2) - I*ArcCosh(2)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcCos(-2) - Pi + I*ArcCosh(2)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcTanh(2) - ArcTanh(1/2) + I*Pi/2), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcTanh(-2) + ArcTanh(1/2) - I*Pi/2), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcCosh(-2) - ArcCosh(2) - I*Pi), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcCosh(1/2) - I*Pi/3), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcTan(-2*I) + Pi/2 + I*ArcTanh(1/2)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcSinh(-2*I) + ArcCosh(2) + I*Pi/2), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcCot(I/2) + Pi/2 + I*ArcTanh(1/2)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcCoth(1/2) - ArcTanh(1/2) + I*Pi/2), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcSec(1/2) - I*ArcCosh(2)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcCsc(-1/2) + Pi/2 - I*ArcCosh(2)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, Ln(-2) - Ln(2) - I*Pi), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, Sqrt(-3) - I*Sqrt(3)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, (-8)^(1/3) - 1 - I*Sqrt(3)), True);
 // functions the evaluation doesn't know
 Verify(RubiUtilities'Of(PossibleZeroQ, f(x)*(a + b) - a*f(x) - b*f(x)), True);
 Verify(RubiUtilities'Of(PossibleZeroQ, f(x) - g(x)), False);

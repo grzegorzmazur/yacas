@@ -48,6 +48,18 @@ class NumericCheck(unittest.TestCase):
         self.assertEqual(self.check('(* x (Hypergeometric2F1 (/ 1 2) n (/ 3 2) (- (^ x 2))))', '(1+x^2)^(-n)',
                                     'x', PROBLEM), 'numeric')
 
+    def test_branch_cuts(self):
+        # mpmath's inverse functions take Mathematica's values on the branch
+        # cuts, as yacas's do (#447): ArcSin(2) is the limit from below
+        for result, value in [('(ArcSin 2)', 'Pi/2-I*Ln(2+Sqrt(3))'), ('(ArcCos -2)', 'Pi-I*Ln(2+Sqrt(3))'),
+                              ('(ArcTanh 2)', 'Ln(3)/2-I*Pi/2'), ('(ArcCosh -2)', 'Ln(2+Sqrt(3))+I*Pi'),
+                              ('(ArcTan (Complex 0 -2))', '-Pi/2-I*Ln(3)/2'),
+                              ('(ArcSinh (Complex 0 -2))', '-Ln(2+Sqrt(3))-I*Pi/2'),
+                              ('(ArcCoth (/ 1 2))', 'Ln(3)/2-I*Pi/2'), ('(ArcSec (/ 1 2))', 'I*Ln(2+Sqrt(3))'),
+                              ('(ArcCsc (/ -1 2))', '-Pi/2+I*Ln(2+Sqrt(3))'), ('(Ln -2)', 'Ln(2)+I*Pi'),
+                              ('(^ -8 (/ 1 3))', '1+I*Sqrt(3)')]:
+            self.assertEqual(self.check('(* %s x)' % result, value, 'x', PROBLEM), 'numeric', result)
+
     def test_wrong(self):
         self.assertEqual(self.check('(/ -1 (* b (^ (+ a (* b x)) 2)))', '1/(a+b*x)^3', 'x', PROBLEM), 'wrong')
         problem = dict(PROBLEM, optimal='-1/(2*b*(a+b*x)^2)')
