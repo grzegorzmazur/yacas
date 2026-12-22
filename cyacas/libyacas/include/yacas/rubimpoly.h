@@ -79,8 +79,8 @@ public:
     /// square-free factors (Yun's algorithm, in each variable in turn),
     /// each power of a variable on its own
     Factors squareFree() const;
-    /// squareFree, the factors of one variable split further by their
-    /// rational roots
+    /// squareFree, the factors of one variable split further into their
+    /// irreducible factors over the rationals (Zassenhaus; #530)
     Factors factor() const;
 
 private:
@@ -98,6 +98,7 @@ private:
     RubiPoly normalized() const;
     void squareFreeInto(std::vector<std::pair<RubiPoly, unsigned>>& out, unsigned power) const;
     std::vector<RubiPoly> linearFactors(std::size_t v) const;
+    std::vector<RubiPoly> univariateFactors(std::size_t v) const;
 };
 
 #endif

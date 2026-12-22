@@ -4,6 +4,9 @@
 #include "yacas/rubimpoly.h"
 
 #include <algorithm>
+#include <vector>
+#include <random>
+#include <optional>
 #include <cstdint>
 #include <numeric>
 #include <string>
@@ -597,6 +600,566 @@ std::vector<RubiPoly> RubiPoly::linearFactors(std::size_t v) const
     return out;
 }
 
+// ------------------------------------------- factors over the rationals, #530
+//
+// A square-free primitive polynomial in one variable, with integer
+// coefficients, split into its irreducible factors by Zassenhaus's method:
+// factors modulo a small prime p (Cantor and Zassenhaus), lifted to factors
+// modulo p^K by Hensel's lemma, K large enough for the coefficients of any
+// factor, and recombined: the products of subsets of the lifted factors that
+// divide the polynomial are its factors.
+
+namespace {
+
+using u64 = std::uint64_t;
+using Zp = std::vector<u64>; // coefficients modulo p, constant first
+using Zx = std::vector<ZZ>;  // integer coefficients, constant first
+
+void trimmed(Zp& a)
+{
+    while (!a.empty() && a.back() == 0)
+        a.pop_back();
+}
+
+void trimmed(Zx& a)
+{
+    while (!a.empty() && a.back().is_zero())
+        a.pop_back();
+}
+
+u64 powMod(u64 b, u64 e, u64 p)
+{
+    u64 r = 1;
+    b %= p;
+    while (e) {
+        if (e & 1)
+            r = r * b % p;
+        b = b * b % p;
+        e >>= 1;
+    }
+    return r;
+}
+
+u64 inverseMod(u64 a, u64 p)
+{
+    return powMod(a, p - 2, p);
+}
+
+Zp subP(Zp a, const Zp& b, u64 p)
+{
+    if (a.size() < b.size())
+        a.resize(b.size(), 0);
+    for (std::size_t i = 0; i < b.size(); ++i)
+        a[i] = (a[i] + p - b[i]) % p;
+    trimmed(a);
+    return a;
+}
+
+Zp mulP(const Zp& a, const Zp& b, u64 p)
+{
+    if (a.empty() || b.empty())
+        return {};
+    Zp c(a.size() + b.size() - 1, 0);
+    for (std::size_t i = 0; i < a.size(); ++i)
+        if (a[i])
+            for (std::size_t j = 0; j < b.size(); ++j)
+                c[i + j] = (c[i + j] + a[i] * b[j]) % p;
+    trimmed(c);
+    return c;
+}
+
+// quotient and remainder, b not zero
+std::pair<Zp, Zp> divP(Zp a, const Zp& b, u64 p)
+{
+    const u64 inv = inverseMod(b.back(), p);
+    if (a.size() < b.size())
+        return {{}, a};
+    Zp q(a.size() - b.size() + 1, 0);
+    for (std::size_t k = a.size(); k-- >= b.size();) {
+        const u64 c = a[k] * inv % p;
+        const std::size_t s = k - (b.size() - 1);
+        q[s] = c;
+        if (c)
+            for (std::size_t j = 0; j < b.size(); ++j)
+                a[s + j] = (a[s + j] + p - c * b[j] % p) % p;
+        if (k == 0)
+            break;
+    }
+    trimmed(a);
+    trimmed(q);
+    return {q, a};
+}
+
+Zp monicP(Zp a, u64 p)
+{
+    if (a.empty())
+        return a;
+    const u64 inv = inverseMod(a.back(), p);
+    for (u64& c : a)
+        c = c * inv % p;
+    return a;
+}
+
+Zp gcdP(Zp a, Zp b, u64 p)
+{
+    while (!b.empty()) {
+        Zp r = divP(a, b, p).second;
+        a = std::move(b);
+        b = std::move(r);
+    }
+    return monicP(a, p);
+}
+
+// s and t with s a + t b = 1, deg s < deg b, deg t < deg a; a, b coprime
+std::pair<Zp, Zp> bezoutP(const Zp& a, const Zp& b, u64 p)
+{
+    Zp r0 = a, r1 = b, s0{1}, s1, t0, t1{1};
+    while (!r1.empty()) {
+        auto [q, r] = divP(r0, r1, p);
+        Zp s2 = subP(s0, mulP(q, s1, p), p), t2 = subP(t0, mulP(q, t1, p), p);
+        r0 = std::move(r1);
+        r1 = std::move(r);
+        s0 = std::move(s1);
+        s1 = std::move(s2);
+        t0 = std::move(t1);
+        t1 = std::move(t2);
+    }
+    // r0 is a nonzero constant
+    const u64 inv = inverseMod(r0[0], p);
+    for (u64& c : s0)
+        c = c * inv % p;
+    for (u64& c : t0)
+        c = c * inv % p;
+    auto [q, s] = divP(s0, b, p);
+    Zp t = mulP(q, a, p);
+    t.resize(std::max(t.size(), t0.size()), 0);
+    for (std::size_t i = 0; i < t0.size(); ++i)
+        t[i] = (t[i] + t0[i]) % p;
+    trimmed(t);
+    return {s, t};
+}
+
+// a^e mod f, e given by its bits
+Zp powModP(Zp a, const ZZ& e, const Zp& f, u64 p)
+{
+    Zp r{1};
+    a = divP(a, f, p).second;
+    for (unsigned long i = e.no_bits(); i-- > 0;) {
+        r = divP(mulP(r, r, p), f, p).second;
+        if (e.test(i))
+            r = divP(mulP(r, a, p), f, p).second;
+    }
+    return r;
+}
+
+// the distinct-degree factors of monic square-free f: {g, d}, g the product
+// of f's irreducible factors of degree d
+std::vector<std::pair<Zp, std::size_t>> distinctDegree(Zp f, u64 p)
+{
+    std::vector<std::pair<Zp, std::size_t>> out;
+    const Zp x{0, 1};
+    Zp h = x;
+    for (std::size_t d = 1; f.size() - 1 >= 2 * d; ++d) {
+        h = powModP(h, ZZ(static_cast<int>(p)), f, p);
+        const Zp g = gcdP(subP(h, x, p), f, p);
+        if (g.size() > 1) {
+            out.push_back({g, d});
+            f = divP(f, g, p).first;
+            h = divP(h, f, p).second;
+        }
+    }
+    if (f.size() > 1)
+        out.push_back({f, f.size() - 1});
+    return out;
+}
+
+// the irreducible factors of degree d of monic g, a product of them (p odd)
+void equalDegree(const Zp& g, std::size_t d, u64 p, std::mt19937_64& random, std::vector<Zp>& out)
+{
+    const std::size_t n = g.size() - 1;
+    if (n == d) {
+        out.push_back(g);
+        return;
+    }
+    // (p^d - 1)/2
+    ZZ e(1);
+    for (std::size_t i = 0; i < d; ++i)
+        e *= static_cast<int>(p);
+    e -= 1;
+    e /= 2;
+    for (;;) {
+        Zp a(n);
+        for (u64& c : a)
+            c = random() % p;
+        trimmed(a);
+        if (a.size() < 2)
+            continue;
+        Zp b = powModP(a, e, g, p);
+        b = subP(b, Zp{1}, p);
+        const Zp c = gcdP(b, g, p);
+        if (c.size() > 1 && c.size() < g.size()) {
+            equalDegree(c, d, p, random, out);
+            equalDegree(divP(g, c, p).first, d, p, random, out);
+            return;
+        }
+    }
+}
+
+// integer polynomials modulo m
+
+ZZ residue(ZZ a, const ZZ& m)
+{
+    a %= m;
+    if (a.is_negative())
+        a += m;
+    return a;
+}
+
+Zx reduced(Zx a, const ZZ& m)
+{
+    for (ZZ& c : a)
+        c = residue(c, m);
+    trimmed(a);
+    return a;
+}
+
+Zx addM(Zx a, const Zx& b, const ZZ& m, bool minus = false)
+{
+    if (a.size() < b.size())
+        a.resize(b.size());
+    for (std::size_t i = 0; i < b.size(); ++i) {
+        if (minus)
+            a[i] -= b[i];
+        else
+            a[i] += b[i];
+    }
+    return reduced(a, m);
+}
+
+Zx mulM(const Zx& a, const Zx& b, const ZZ& m)
+{
+    if (a.empty() || b.empty())
+        return {};
+    Zx c(a.size() + b.size() - 1);
+    for (std::size_t i = 0; i < a.size(); ++i)
+        if (!a[i].is_zero())
+            for (std::size_t j = 0; j < b.size(); ++j) {
+                ZZ t = a[i];
+                t *= b[j];
+                c[i + j] += t;
+            }
+    return reduced(c, m);
+}
+
+// quotient and remainder by monic b, modulo m
+std::pair<Zx, Zx> divM(Zx a, const Zx& b, const ZZ& m)
+{
+    a = reduced(a, m);
+    if (a.size() < b.size())
+        return {{}, a};
+    Zx q(a.size() - b.size() + 1);
+    for (std::size_t k = a.size(); k-- >= b.size();) {
+        const ZZ c = residue(a[k], m);
+        const std::size_t s = k - (b.size() - 1);
+        q[s] = c;
+        if (!c.is_zero())
+            for (std::size_t j = 0; j < b.size(); ++j) {
+                ZZ t = c;
+                t *= b[j];
+                a[s + j] -= t;
+                a[s + j] = residue(a[s + j], m);
+            }
+        if (k == 0)
+            break;
+    }
+    return {reduced(q, m), reduced(a, m)};
+}
+
+Zx fromP(const Zp& a)
+{
+    Zx out;
+    for (u64 c : a)
+        out.push_back(ZZ(static_cast<int>(c)));
+    return out;
+}
+
+Zp toP(const Zx& a, u64 p)
+{
+    Zp out;
+    const ZZ m(static_cast<int>(p));
+    for (const ZZ& c : a)
+        out.push_back(static_cast<u64>(residue(c, m).to_int()));
+    trimmed(out);
+    return out;
+}
+
+// Hensel step (von zur Gathen and Gerhard, Algorithm 15.10): from f = g h,
+// s g + t h = 1 modulo m, h monic, to the same modulo m^2
+void henselStep(const Zx& f, Zx& g, Zx& h, Zx& s, Zx& t, const ZZ& m2)
+{
+    const Zx e = addM(f, mulM(g, h, m2), m2, true);
+    auto [q, r] = divM(mulM(s, e, m2), h, m2);
+    const Zx g2 = addM(addM(g, mulM(t, e, m2), m2), mulM(q, g, m2), m2);
+    const Zx h2 = addM(h, r, m2);
+    const Zx b = addM(addM(mulM(s, g2, m2), mulM(t, h2, m2), m2), Zx{ZZ(1)}, m2, true);
+    auto [c, d] = divM(mulM(s, b, m2), h2, m2);
+    s = addM(s, d, m2, true);
+    t = addM(addM(t, mulM(t, b, m2), m2, true), mulM(c, g2, m2), m2, true);
+    g = g2;
+    h = h2;
+}
+
+// monic factors modulo p^(2^k) of f, from its monic factors us modulo p:
+// f = lc us[0] us[1] ... modulo p, lc f's leading coefficient
+std::vector<Zx> lifted(const Zx& f, const std::vector<Zp>& us, u64 p, unsigned k, const ZZ& top)
+{
+    const ZZ lc = f.back();
+    if (us.size() == 1) {
+        // f lc^-1 modulo top: lc is invertible modulo p, so modulo top
+        // (top a power of p): its inverse by Hensel, 1/lc = x with x lc = 1
+        ZZ inv(static_cast<int>(inverseMod(residue(lc, ZZ(static_cast<int>(p))).to_int(), p)));
+        ZZ m(static_cast<int>(p));
+        for (unsigned i = 0; i < k; ++i) {
+            ZZ m2 = m;
+            m2 *= m;
+            // inv = inv (2 - lc inv)
+            ZZ t = lc;
+            t *= inv;
+            t = residue(t, m2);
+            ZZ two(2);
+            two -= t;
+            inv *= two;
+            inv = residue(inv, m2);
+            m = m2;
+        }
+        Zx g = f;
+        for (ZZ& c : g) {
+            c *= inv;
+        }
+        return {reduced(g, top)};
+    }
+    const std::size_t half = us.size() / 2;
+    const std::vector<Zp> left(us.begin(), us.begin() + half), right(us.begin() + half, us.end());
+    Zp gp{static_cast<u64>(residue(lc, ZZ(static_cast<int>(p))).to_int())};
+    for (const Zp& u : left)
+        gp = mulP(gp, u, p);
+    Zp hp{1};
+    for (const Zp& u : right)
+        hp = mulP(hp, u, p);
+    auto [sp, tp] = bezoutP(gp, hp, p);
+    Zx g = fromP(gp), h = fromP(hp), s = fromP(sp), t = fromP(tp);
+    ZZ m(static_cast<int>(p));
+    for (unsigned i = 0; i < k; ++i) {
+        ZZ m2 = m;
+        m2 *= m;
+        henselStep(reduced(f, m2), g, h, s, t, m2);
+        m = m2;
+    }
+    std::vector<Zx> out = lifted(g, left, p, k, top);
+    for (Zx& u : lifted(h, right, p, k, top))
+        out.push_back(std::move(u));
+    return out;
+}
+
+ZZ symmetric(ZZ a, const ZZ& m, const ZZ& half)
+{
+    a = residue(a, m);
+    if (a > half)
+        a -= m;
+    return a;
+}
+
+ZZ contentOf(const Zx& a)
+{
+    ZZ g(0);
+    for (const ZZ& c : a)
+        g = yacas::mp::gcd(g, c);
+    return g;
+}
+
+// the quotient of a by b in Z[x], when b divides a
+std::optional<Zx> divideZ(Zx a, const Zx& b)
+{
+    if (a.size() < b.size())
+        return std::nullopt;
+    Zx q(a.size() - b.size() + 1);
+    for (std::size_t k = a.size(); k-- >= b.size();) {
+        ZZ r = a[k];
+        r %= b.back();
+        if (!r.is_zero())
+            return std::nullopt;
+        ZZ c = a[k];
+        c /= b.back();
+        const std::size_t s = k - (b.size() - 1);
+        q[s] = c;
+        for (std::size_t j = 0; j < b.size(); ++j) {
+            ZZ t = c;
+            t *= b[j];
+            a[s + j] -= t;
+        }
+        if (k == 0)
+            break;
+    }
+    trimmed(a);
+    if (!a.empty())
+        return std::nullopt;
+    return q;
+}
+
+const unsigned smallPrimes[] = {3,   5,   7,   11,  13,  17,  19,  23,  29,  31,  37,  41,  43,  47,  53,  59,
+                                61,  67,  71,  73,  79,  83,  89,  97,  101, 103, 107, 109, 113, 127, 131, 137,
+                                139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193, 197, 199, 211, 223, 227};
+
+} // namespace
+
+// the irreducible factors of f, square-free, primitive, with a positive
+// leading coefficient and of degree at least 2; none when there are too many
+// factors modulo every prime tried to recombine
+static std::optional<std::vector<Zx>> irreducibleFactors(const Zx& f)
+{
+    const std::size_t n = f.size() - 1;
+    const ZZ lc = f.back();
+    // the prime: lc not a multiple, f square-free modulo it; of the first
+    // few, the one with the fewest factors
+    u64 best = 0;
+    std::size_t fewest = 0;
+    int tried = 0;
+    for (unsigned q : smallPrimes) {
+        const u64 p = q;
+        if (residue(lc, ZZ(static_cast<int>(p))).is_zero())
+            continue;
+        Zp fp = toP(f, p);
+        Zp df;
+        for (std::size_t i = 1; i < fp.size(); ++i)
+            df.push_back(fp[i] * (i % p) % p);
+        trimmed(df);
+        if (df.empty() || gcdP(fp, df, p).size() != 1)
+            continue;
+        std::size_t count = 0;
+        for (const auto& [g, d] : distinctDegree(monicP(fp, p), p))
+            count += (g.size() - 1) / d;
+        if (!best || count < fewest) {
+            best = p;
+            fewest = count;
+        }
+        if (++tried == 5 || fewest == 1)
+            break;
+    }
+    if (!best)
+        return std::nullopt;
+    if (fewest == 1)
+        return std::vector<Zx>{f};
+    if (fewest > 16)
+        return std::nullopt;
+    const u64 p = best;
+    std::mt19937_64 random(p);
+    std::vector<Zp> us;
+    for (const auto& [g, d] : distinctDegree(monicP(toP(f, p), p), p))
+        equalDegree(g, d, p, random, us);
+    // a bound on the coefficients of lc times a factor (Mignotte):
+    // 2^n sqrt(n+1) max|f_i|, times |lc|, times 2 for the signs
+    ZZ bound(0);
+    for (const ZZ& c : f) {
+        ZZ a = c;
+        a.abs();
+        if (a > bound)
+            bound = a;
+    }
+    bound *= static_cast<int>(n + 1);
+    bound <<= static_cast<unsigned>(n + 1);
+    ZZ alc = lc;
+    alc.abs();
+    bound *= alc;
+    unsigned k = 0;
+    ZZ top(static_cast<int>(p));
+    while (top <= bound) {
+        top *= top;
+        ++k;
+    }
+    std::vector<Zx> ls = lifted(f, us, p, k, top);
+    ZZ half = top;
+    half >>= 1;
+    // recombination: products of s of the lifted factors, s = 1, 2, ...
+    std::vector<Zx> out;
+    Zx g = f;
+    for (std::size_t s = 1; 2 * s <= ls.size();) {
+        bool found = false;
+        std::vector<std::size_t> pick(s);
+        std::iota(pick.begin(), pick.end(), 0);
+        for (;;) {
+            // lc(g) times the product, symmetric modulo top
+            Zx h{g.back()};
+            for (std::size_t i : pick)
+                h = mulM(h, ls[i], top);
+            for (ZZ& c : h)
+                c = symmetric(c, top, half);
+            trimmed(h);
+            const ZZ c = contentOf(h);
+            if (!c.is_zero())
+                for (ZZ& x : h)
+                    x /= c;
+            if (!h.empty() && h.back().is_negative())
+                for (ZZ& x : h)
+                    x.neg();
+            if (auto q = divideZ(g, h)) {
+                out.push_back(h);
+                g = *q;
+                for (std::size_t j = pick.size(); j-- > 0;)
+                    ls.erase(ls.begin() + static_cast<std::ptrdiff_t>(pick[j]));
+                found = true;
+                break;
+            }
+            // the next subset, in lexicographic order
+            std::size_t i = s;
+            while (i > 0 && pick[i - 1] == ls.size() - s + i - 1)
+                --i;
+            if (i == 0)
+                break;
+            ++pick[i - 1];
+            for (std::size_t j = i; j < s; ++j)
+                pick[j] = pick[j - 1] + 1;
+        }
+        if (!found)
+            ++s;
+    }
+    if (g.size() > 1)
+        out.push_back(g);
+    return out;
+}
+
+// the irreducible factors over the rationals of this square-free polynomial
+// in v alone (#530); its rational-root linear factors when there are too
+// many factors to recombine; nothing when it is irreducible
+std::vector<RubiPoly> RubiPoly::univariateFactors(std::size_t v) const
+{
+    const std::vector<RubiPoly> cs = coefficients(v);
+    if (cs.size() < 3)
+        return {};
+    Zx f;
+    for (const RubiPoly& c : cs)
+        f.push_back(c.constantTerm());
+    trimmed(f);
+    const ZZ c = contentOf(f);
+    for (ZZ& x : f)
+        x /= c;
+    if (f.back().is_negative())
+        for (ZZ& x : f)
+            x.neg();
+    const auto gs = irreducibleFactors(f);
+    if (!gs)
+        return linearFactors(v);
+    if (gs->size() < 2)
+        return {};
+    std::vector<RubiPoly> out;
+    for (const Zx& g : *gs) {
+        RubiPoly q(n_);
+        for (std::size_t i = 0; i < g.size(); ++i)
+            q = q + variable(n_, v, static_cast<unsigned>(i)) * g[i];
+        out.push_back(q);
+    }
+    return out;
+}
+
 RubiPoly::Factors RubiPoly::factor() const
 {
     Factors sf = squareFree(), r{sf.unit, {}};
@@ -607,7 +1170,7 @@ RubiPoly::Factors RubiPoly::factor() const
                 ++vars;
                 v = i;
             }
-        std::vector<RubiPoly> ls = vars == 1 ? f.linearFactors(v) : std::vector<RubiPoly>();
+        std::vector<RubiPoly> ls = vars == 1 ? f.univariateFactors(v) : std::vector<RubiPoly>();
         if (ls.empty())
             ls.push_back(f);
         for (const RubiPoly& l : ls)
