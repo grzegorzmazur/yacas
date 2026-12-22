@@ -104,6 +104,60 @@ HoldArg("D",aFunc);
 
 2 # (Deriv(_var)((_x)!)) <-- Gamma(1+x)*PolyGamma(0,1+x)*(Deriv(var) x);
 
+// special functions, as Mathematica defines them: the ones Rubi's
+// antiderivatives use (#446)
+2 # (Deriv(_var)Erf(_x)) <-- 2*Exp(-x^2)/Sqrt(Pi)*(Deriv(var)x);
+2 # (Deriv(_var)Erfc(_x)) <-- -2*Exp(-x^2)/Sqrt(Pi)*(Deriv(var)x);
+2 # (Deriv(_var)Erfi(_x)) <-- 2*Exp(x^2)/Sqrt(Pi)*(Deriv(var)x);
+2 # (Deriv(_var)FresnelS(_x)) <-- Sin(Pi*x^2/2)*(Deriv(var)x);
+2 # (Deriv(_var)FresnelC(_x)) <-- Cos(Pi*x^2/2)*(Deriv(var)x);
+2 # (Deriv(_var)ExpIntegralEi(_x)) <-- Exp(x)/x*(Deriv(var)x);
+2 # (Deriv(_var)ExpIntegralE(_n,_x))_(IsFreeOf(var,n)) <-- -ExpIntegralE(n-1,x)*(Deriv(var)x);
+2 # (Deriv(_var)SinIntegral(_x)) <-- Sin(x)/x*(Deriv(var)x);
+2 # (Deriv(_var)CosIntegral(_x)) <-- Cos(x)/x*(Deriv(var)x);
+2 # (Deriv(_var)SinhIntegral(_x)) <-- Sinh(x)/x*(Deriv(var)x);
+2 # (Deriv(_var)CoshIntegral(_x)) <-- Cosh(x)/x*(Deriv(var)x);
+2 # (Deriv(_var)LogIntegral(_x)) <-- (Deriv(var)x)/Ln(x);
+2 # (Deriv(_var)PolyLog(_n,_x))_(IsFreeOf(var,n)) <-- PolyLog(n-1,x)/x*(Deriv(var)x);
+2 # (Deriv(_var)Gamma(_x)) <-- Gamma(x)*PolyGamma(0,x)*(Deriv(var)x);
+// the incomplete Gamma(a, x), Integral(t^(a-1)*Exp(-t), t, x, Infinity)
+2 # (Deriv(_var)Gamma(_a,_x))_(IsFreeOf(var,a)) <-- -x^(a-1)*Exp(-x)*(Deriv(var)x);
+2 # (Deriv(_var)LogGamma(_x)) <-- PolyGamma(0,x)*(Deriv(var)x);
+2 # (Deriv(_var)PolyGamma(_n,_x))_(IsFreeOf(var,n)) <-- PolyGamma(n+1,x)*(Deriv(var)x);
+2 # (Deriv(_var)LambertW(_x)) <-- LambertW(x)/(x*(1+LambertW(x)))*(Deriv(var)x);
+
+// elliptic integrals with the parameter m, as in Mathematica:
+// EllipticF(phi, m) = Integral(1/Sqrt(1-m*Sin(t)^2), t, 0, phi)
+2 # (Deriv(_var)EllipticF(_phi,_m))_(IsFreeOf(var,m)) <-- (Deriv(var)phi)/Sqrt(1-m*Sin(phi)^2);
+3 # (Deriv(_var)EllipticF(_phi,_m)) <--
+    (Deriv(var)phi)/Sqrt(1-m*Sin(phi)^2) +
+    (EllipticE(phi,m)/(2*(m-1)*m) - EllipticF(phi,m)/(2*m) -
+     Sin(2*phi)/(4*(m-1)*Sqrt(1-m*Sin(phi)^2)))*(Deriv(var)m);
+2 # (Deriv(_var)EllipticE(_phi,_m))_(IsFreeOf(var,m)) <-- Sqrt(1-m*Sin(phi)^2)*(Deriv(var)phi);
+3 # (Deriv(_var)EllipticE(_phi,_m)) <--
+    Sqrt(1-m*Sin(phi)^2)*(Deriv(var)phi) + (EllipticE(phi,m)-EllipticF(phi,m))/(2*m)*(Deriv(var)m);
+2 # (Deriv(_var)EllipticE(_m)) <-- (EllipticE(m)-EllipticK(m))/(2*m)*(Deriv(var)m);
+2 # (Deriv(_var)EllipticK(_m)) <-- (EllipticE(m)-(1-m)*EllipticK(m))/(2*(1-m)*m)*(Deriv(var)m);
+2 # (Deriv(_var)EllipticPi(_n,_phi,_m))_(IsFreeOf(var,n) And IsFreeOf(var,m)) <--
+    (Deriv(var)phi)/((1-n*Sin(phi)^2)*Sqrt(1-m*Sin(phi)^2));
+2 # (Deriv(_var)EllipticPi(_n,_m)) <--
+    (EllipticE(m)+(m-n)*EllipticK(m)/n+(n^2-m)*EllipticPi(n,m)/n)/(2*(m-n)*(n-1))*(Deriv(var)n) +
+    (EllipticE(m)/(m-1)+EllipticPi(n,m))/(2*(n-m))*(Deriv(var)m);
+
+// hypergeometric functions, in their last arguments
+2 # (Deriv(_var)Hypergeometric2F1(_a,_b,_c,_z))_(IsFreeOf(var,{a,b,c})) <--
+    a*b/c*Hypergeometric2F1(a+1,b+1,c+1,z)*(Deriv(var)z);
+2 # (Deriv(_var)AppellF1(_a,_b1,_b2,_c,_x,_y))_(IsFreeOf(var,{a,b1,b2,c})) <--
+    a/c*(b1*AppellF1(a+1,b1+1,b2,c+1,x,y)*(Deriv(var)x) + b2*AppellF1(a+1,b1,b2+1,c+1,x,y)*(Deriv(var)y));
+2 # (Deriv(_var)HypergeometricPFQ(as_IsList,bs_IsList,_z))_(IsFreeOf(var,{as,bs})) <--
+[
+  Local(r);
+  r := 1;
+  ForEach(p, as) r := r*p;
+  ForEach(p, bs) r := r/p;
+  r*HypergeometricPFQ(as+1,bs+1,z)*(Deriv(var)z);
+];
+
 LocalSymbols(var,var2,a,b,y)[
    2 # (Deriv(_var)Integrate(_var)(_y)) <-- y;
    2 # (Deriv(_var)Integrate(_var2,_a,_b)(y_IsFreeOf(var))) <-- 
