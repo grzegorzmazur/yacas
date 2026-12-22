@@ -273,6 +273,7 @@ private:
     Result part(const LispPtr& u, const Args& is);
     Result reIm(const std::string& f, const LispPtr& u);
     bool freeQ(const LispPtr& u, const LispPtr& form);
+    LispPtr unifyTerm(const LispPtr& term, Args lst, const LispPtr& x);
     bool all(const Args& xs, const std::function<bool(const LispPtr&)>& p) const
     {
         if (xs.empty())
@@ -428,6 +429,49 @@ LispPtr Builtins::derivative(const LispPtr& u, const LispPtr& x)
     return ev_.Evaluate(d);
 }
 
+// Rubi's UnifyTerm[term, lst, x], as its definition does it (#514): the
+// first element of lst whose quotient by term simplifies to something free
+// of x becomes (1 + quotient) term; term goes at the end when there's none.
+// A quotient of two terms free of x but for a power of x with a numeric
+// exponent, different exponents, isn't simplified: it can't be free of x,
+// and UnifyTerm drops it. UnifySum does this for every pair of terms.
+LispPtr Builtins::unifyTerm(const LispPtr& term, Args lst, const LispPtr& x)
+{
+    // the exponent of x in t, free of x but for x to a number; none else
+    auto exponent = [&](const LispPtr& t) -> std::optional<LispPtr> {
+        LispPtr k = atom("0");
+        bool found = false;
+        const bool product = head(t) && *head(t) == "Times";
+        for (const LispPtr& g : product ? args(t) : Args{t}) {
+            if (freeQ(g, x))
+                continue;
+            if (found)
+                return std::nullopt;
+            found = true;
+            if (RubiSame(g, x))
+                k = atom("1");
+            else if (is(g, "Power", 2) && RubiSame(args(g)[0], x) && isNumber(args(g)[1]))
+                k = args(g)[1];
+            else
+                return std::nullopt;
+        }
+        return k;
+    };
+    const auto k = exponent(term);
+    for (LispPtr& e : lst) {
+        if (k)
+            if (const auto ke = exponent(e); ke && !RubiSame(*ke, *k))
+                continue;
+        const LispPtr q = ev_.Call(atom("Simplify"), {ev_.Call(atom("Times"), {e, ev_.Call(atom("Power"), {term, atom("-1")})})});
+        if (freeQ(q, x)) {
+            e = ev_.Call(atom("Times"), {ev_.Call(atom("Plus"), {atom("1"), q}), term});
+            return make("List", lst);
+        }
+    }
+    lst.push_back(term);
+    return make("List", lst);
+}
+
 Result Builtins::call(const std::string& f, const Args& xs)
 {
     const std::size_t n = xs.size();
@@ -508,6 +552,8 @@ Result Builtins::call(const std::string& f, const Args& xs)
         return reIm(f, xs[0]);
     if (f == "FreeQ" && n == 2)
         return boolean(freeQ(xs[0], xs[1]));
+    if (f == "UnifyTerm" && n == 3 && head(xs[1]) && *head(xs[1]) == "List")
+        return unifyTerm(xs[0], args(xs[1]), xs[2]);
     // D(u, x) (#498)
     if (f == "D" && n == 2 && !xs[1]->SubList() && xs[1]->String() && !isNumber(xs[1]))
         return derivative(xs[0], xs[1]);
@@ -1222,6 +1268,8 @@ std::optional<LispPtr> RubiBuiltin(LispEnvironment& aEnvironment, RubiEvaluator&
                               "FractionalPart", "FactorInteger", "CoprimeQ", "Mod", "Sign",
                               // #510
                               "Floor", "Quotient", "Factorial", "Binomial", "Inequality",
+                              // #514
+                              "UnifyTerm",
                               // #498
                               "D", "Ln", "PolyLog",
                               // #486
