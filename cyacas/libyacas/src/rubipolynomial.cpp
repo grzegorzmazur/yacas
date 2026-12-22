@@ -1148,9 +1148,13 @@ std::optional<Args> Polynomials::coefficientsOf(const LispPtr& p, const LispPtr&
     return out;
 }
 
+// zeros at the top go, also a coefficient that is zero once expanded: the
+// coefficients are Together's forms, and Together leaves a sum without
+// denominators as it is, such as a (b - c) - a b + a c (#525)
 void Polynomials::trim(Args& a)
 {
-    while (!a.empty() && isZero(a.back()))
+    while (!a.empty() && (isZero(a.back()) ||
+                          ((is(a.back(), "Plus") || is(a.back(), "Times")) && isZero(expand(a.back(), nullptr)))))
         a.pop_back();
 }
 
@@ -1310,6 +1314,16 @@ Result Polynomials::apartGeneral(const LispPtr& num, const LispPtr& den, const L
         powers.push_back(qk);
         d = times(d, qk);
     }
+    // a's remainder by b; none when the division fails, which must not pass
+    // for a zero remainder (#525)
+    auto remainder = [&](const Args& a, const Args& b) -> std::optional<Args> {
+        if (a.size() < b.size())
+            return a;
+        auto [q, r] = quotientRemainder(a, b);
+        if (q.empty() && r.empty())
+            return std::nullopt;
+        return r;
+    };
     auto [poly, rest] = quotientRemainder(*n, d);
     if (poly.empty() && rest.empty() && n->size() >= d.size())
         return std::nullopt;
@@ -1330,8 +1344,12 @@ Result Polynomials::apartGeneral(const LispPtr& num, const LispPtr& den, const L
             auto st = bezout(powers[i], others);
             if (!st)
                 return std::nullopt;
-            ri = quotientRemainder(times(rest, st->second), powers[i]).second;
-            rest = quotientRemainder(times(rest, st->first), others).second;
+            auto r1 = remainder(times(rest, st->second), powers[i]);
+            auto r2 = remainder(times(rest, st->first), others);
+            if (!r1 || !r2)
+                return std::nullopt;
+            ri = *r1;
+            rest = *r2;
         }
         // ri/q^k: ri = c0 + c1 q + ..., each c of lower degree than q
         const Part& q = parts[i];
