@@ -42,7 +42,13 @@
 /// empty. The list should hold every function a rule in the file requires
 /// (see Prefilter), or be empty when one of its rules requires none.
 ///
-/// Each rule counts how often it applied.
+/// Each rule counts how often it applied (RubiRuleHits(f)). Timing: after
+/// RubiTiming(True) each rule also counts its tries and the seconds they
+/// took, failed and successful ones apart, including the evaluation nested
+/// in them (utility functions in conditions, the right-hand side);
+/// RubiRuleTimes(f) gives {{name, tries, seconds failed, seconds applied},
+/// ...}, the most time in failed tries first, to find slow conditions (#527).
+/// RubiTiming(False) stops it; RubiTiming(True) starts again from zero.
 ///
 /// Steps. RubiTrackSteps(f, limit, log) makes the rules of f that apply from
 /// then on count as steps, as Rubi counts the integration rules (Int) that
