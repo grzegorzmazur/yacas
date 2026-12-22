@@ -307,3 +307,20 @@ Verify(RubiUtilities'Show("FunctionExpand[Gamma[3, z]]"), "Times(2,Power(E,Times
 Verify(RubiUtilities'Show("FunctionExpand[Gamma[1, z]]"), "Power(E,Times(-1,z))");
 Verify(RubiUtilities'Show("FunctionExpand[Gamma[a, z]]"), "Gamma(a,z)");
 Verify(RubiUtilities'Show("FunctionExpand[Gamma[0, z]]"), "Gamma(0,z)");
+
+// trig and hyperbolic functions by sign, I and multiples of Pi/2, as
+// Mathematica evaluates them (#560)
+Testing("trig values");
+Verify(RubiUtilities'Show("Sin[Times[-1, x]]"), "Times(-1,Sin(x))");
+Verify(RubiUtilities'Show("Cos[Plus[Times[-1, a], Times[-1, x]]]"), "Cos(Plus(a,x))");
+Verify(RubiUtilities'Show("Sin[Plus[-1, x]]"), "Times(-1,Sin(Plus(1,Times(-1,x))))");
+Verify(RubiUtilities'Show("Sin[Plus[a, Times[-1, x]]]"), "Sin(Plus(a,Times(-1,x)))");
+Verify(RubiUtilities'Show("Sinh[Times[-1, x]]"), "Times(-1,Sinh(x))");
+Verify(RubiUtilities'Show("Sin[Times[Complex[0, 1], x]]"), "Times(Complex(0,1),Sinh(x))");
+Verify(RubiUtilities'Show("Cos[Times[Complex[0, -2], x]]"), "Cosh(Times(2,x))");
+Verify(RubiUtilities'Show("Sin[Plus[x, Times[Rational[1, 2], Pi]]]"), "Cos(x)");
+Verify(RubiUtilities'Show("Cos[Plus[a, x, Pi]]"), "Times(-1,Cos(Plus(a,x)))");
+Verify(RubiUtilities'Show("Tan[Plus[x, Times[Rational[1, 2], Pi]]]"), "Times(-1,Cot(x))");
+Verify(RubiUtilities'Show("Sin[Times[Rational[1, 2], Pi]]"), "1");
+Verify(RubiUtilities'Show("Sin[Plus[x, Times[Rational[1, 3], Pi]]]"), "Sin(Plus(Times(Rational(1,3),Pi),x))");
+Verify(RubiUtilities'Show("sin[Plus[x, Times[Rational[1, 2], Pi]]]"), "sin(Plus(Times(Rational(1,2),Pi),x))");
