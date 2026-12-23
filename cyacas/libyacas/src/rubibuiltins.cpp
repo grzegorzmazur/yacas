@@ -24,6 +24,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <unordered_map>
 
 namespace {
@@ -76,6 +77,19 @@ public:
 private:
     LispPtr derivative(const LispPtr& u, const LispPtr& x);
     std::optional<LispPtr> derivativeOf(const std::string& f, const LispPtr& a);
+
+    // TrigReduce, TrigExpand and TrigToExp (#559)
+    LispPtr trigReduce(const LispPtr& u);
+    // the product of the factors {F, argument, power} of one kind (Sin and
+    // Cos, or Sinh and Cosh) as a sum of functions of sums of arguments
+    LispPtr reduceProduct(const std::vector<std::tuple<std::string, LispPtr, long>>& fs, bool hyperbolic);
+    bool positiveLead(const LispPtr& k) const;
+    LispPtr trigExpand(const LispPtr& u);
+    // {sine, cosine} (or {sinh, cosh}) of a, a taken apart at sums and
+    // integer multiples
+    std::pair<LispPtr, LispPtr> sineCosine(const LispPtr& a, bool hyperbolic);
+    LispPtr trigToExp(const LispPtr& u);
+    LispPtr evaluate(const LispPtr& e) { return ev_.Evaluate(e); }
     // ------------------------------------------------------------ helpers
 
     LispPtr atom(const std::string& s) const { return LispPtr(LispAtom::New(env_, s)); }
@@ -422,6 +436,265 @@ std::optional<LispPtr> Builtins::derivativeOf(const std::string& f, const LispPt
 }
 
 // D(u, x): what isn't known stays D(v, x) for the part v
+// ------------------------------------------------------- trig (#559)
+
+namespace {
+const char* const Circular[] = {"Sin", "Cos", "Tan", "Cot", "Sec", "Csc"};
+const char* const Hyperbolic[] = {"Sinh", "Cosh", "Tanh", "Coth", "Sech", "Csch"};
+
+// the index of h among fs, or -1
+int indexOf(const LispString* h, const char* const (&fs)[6])
+{
+    if (!h)
+        return -1;
+    for (int i = 0; i < 6; ++i)
+        if (*h == fs[i])
+            return i;
+    return -1;
+}
+} // namespace
+
+// whether k, a frequency, leads with a positive coefficient: of k = -3 x
+// and 3 x, Sin(3 x) is the one Mathematica writes
+bool Builtins::positiveLead(const LispPtr& k) const
+{
+    LispPtr t = k;
+    if (is(t, "Plus", args(t).size()) && !args(t).empty())
+        t = args(t)[0];
+    if (head(t) && *head(t) == "Times" && !args(t).empty())
+        t = args(t)[0];
+    if (auto q = exact(t))
+        return !q->n.is_negative();
+    if (isFloat(t))
+        return t->String()->front() != '-';
+    return true;
+}
+
+LispPtr Builtins::reduceProduct(const std::vector<std::tuple<std::string, LispPtr, long>>& fs, bool hyperbolic)
+{
+    // the product as a sum of c E^(i K) (E^K when hyperbolic): {K, c}
+    std::vector<std::pair<LispPtr, LispPtr>> terms{{atom("0"), atom("1")}};
+    const LispPtr half = make("Rational", {atom("1"), atom("2")});
+    const LispPtr minusHalf = make("Rational", {atom("-1"), atom("2")});
+    for (const auto& [f, a, k] : fs) {
+        // the coefficients of E^(i a) and E^(-i a)
+        LispPtr up = half, down = half;
+        if (f == "Sin") {
+            up = make("Complex", {atom("0"), minusHalf});
+            down = make("Complex", {atom("0"), half});
+        } else if (f == "Sinh") {
+            down = minusHalf;
+        }
+        for (long r = 0; r < k; ++r) {
+            std::vector<std::pair<LispPtr, LispPtr>> next;
+            for (const auto& [kk, c] : terms)
+                for (int sign : {1, -1}) {
+                    const LispPtr k2 = evaluate(make("Plus", {kk, make("Times", {atom(std::to_string(sign)), a})}));
+                    const LispPtr c2 = evaluate(make("Times", {c, sign > 0 ? up : down}));
+                    auto it = std::find_if(next.begin(), next.end(),
+                                           [&](const auto& t) { return RubiSame(t.first, k2); });
+                    if (it == next.end())
+                        next.emplace_back(k2, c2);
+                    else
+                        it->second = evaluate(make("Plus", {it->second, c2}));
+                }
+            terms = next;
+            if (terms.size() > 4096)
+                throw LispErrGeneric("Rubi: TrigReduce would make too many terms");
+        }
+    }
+    // c E^(i K) + d E^(-i K) = (c + d) Cos(K) + i (c - d) Sin(K), and
+    // (c + d) Cosh(K) + (c - d) Sinh(K)
+    Args out;
+    std::vector<bool> done(terms.size(), false);
+    for (std::size_t i = 0; i < terms.size(); ++i) {
+        if (done[i])
+            continue;
+        done[i] = true;
+        const auto& [k, c] = terms[i];
+        if (isInteger(k) && *k->String() == "0") {
+            out.push_back(c);
+            continue;
+        }
+        const LispPtr minusK = evaluate(make("Times", {atom("-1"), k}));
+        LispPtr d = atom("0");
+        for (std::size_t j = i + 1; j < terms.size(); ++j)
+            if (!done[j] && RubiSame(terms[j].first, minusK)) {
+                d = terms[j].second;
+                done[j] = true;
+                break;
+            }
+        const bool keep = positiveLead(k);
+        const LispPtr arg = keep ? k : minusK;
+        const LispPtr cUp = keep ? c : d, cDown = keep ? d : c;
+        const LispPtr even = make("Plus", {cUp, cDown});
+        const LispPtr odd = make("Plus", {cUp, make("Times", {atom("-1"), cDown})});
+        out.push_back(make("Times", {even, make(hyperbolic ? "Cosh" : "Cos", {arg})}));
+        out.push_back(make("Times", {hyperbolic ? odd : make("Times", {make("Complex", {atom("0"), atom("1")}), odd}),
+                                     make(hyperbolic ? "Sinh" : "Sin", {arg})}));
+    }
+    return evaluate(make("Plus", out));
+}
+
+// products and positive integer powers of Sin and Cos (of Sinh and Cosh) as
+// sums of those of sums of their arguments, as Mathematica's TrigReduce
+LispPtr Builtins::trigReduce(const LispPtr& u)
+{
+    if (head(u) && *head(u) == "Plus") {
+        Args ts;
+        for (const LispPtr& t : args(u))
+            ts.push_back(trigReduce(t));
+        return evaluate(make("Plus", ts));
+    }
+    const Args factors = head(u) && *head(u) == "Times" ? args(u) : Args{u};
+    std::vector<std::tuple<std::string, LispPtr, long>> circular, hyperbolic;
+    long circularDegree = 0, hyperbolicDegree = 0;
+    Args others;
+    for (const LispPtr& f : factors) {
+        LispPtr b = f;
+        long k = 1;
+        if (is(f, "Power", 2) && isInteger(args(f)[1]) && args(f)[1]->String()->size() <= 3
+            && args(f)[1]->String()->front() != '-') {
+            b = args(f)[0];
+            k = std::stol(*args(f)[1]->String());
+        }
+        const int c = indexOf(head(b), Circular), h = indexOf(head(b), Hyperbolic);
+        if (args(b).size() == 1 && k > 0 && (c == 0 || c == 1)) {
+            circular.emplace_back(Circular[c], args(b)[0], k);
+            circularDegree += k;
+        } else if (args(b).size() == 1 && k > 0 && (h == 0 || h == 1)) {
+            hyperbolic.emplace_back(Hyperbolic[h], args(b)[0], k);
+            hyperbolicDegree += k;
+        } else {
+            others.push_back(f);
+        }
+    }
+    if (circularDegree <= 1 && hyperbolicDegree <= 1)
+        return u;
+    if (circularDegree > 1)
+        others.push_back(reduceProduct(circular, false));
+    else
+        for (const auto& [f, a, k] : circular)
+            others.push_back(make("Power", {make(f, {a}), atom(std::to_string(k))}));
+    if (hyperbolicDegree > 1)
+        others.push_back(reduceProduct(hyperbolic, true));
+    else
+        for (const auto& [f, a, k] : hyperbolic)
+            others.push_back(make("Power", {make(f, {a}), atom(std::to_string(k))}));
+    return evaluate(make("Times", others));
+}
+
+std::pair<LispPtr, LispPtr> Builtins::sineCosine(const LispPtr& a, bool hyperbolic)
+{
+    const char* sine = hyperbolic ? "Sinh" : "Sin";
+    const char* cosine = hyperbolic ? "Cosh" : "Cos";
+    if (head(a) && *head(a) == "Plus" && args(a).size() >= 2) {
+        const Args ts = args(a);
+        const auto [s1, c1] = sineCosine(ts[0], hyperbolic);
+        const auto [s2, c2] = sineCosine(make("Plus", Args(ts.begin() + 1, ts.end())), hyperbolic);
+        // Sin(a + b) = Sin(a) Cos(b) + Cos(a) Sin(b), Cos(a + b) = Cos(a)
+        // Cos(b) - Sin(a) Sin(b), Cosh(a + b) = Cosh(a) Cosh(b) + Sinh(a)
+        // Sinh(b)
+        return {make("Plus", {make("Times", {s1, c2}), make("Times", {c1, s2})}),
+                make("Plus", {make("Times", {c1, c2}),
+                              make("Times", {atom(hyperbolic ? "1" : "-1"), s1, s2})})};
+    }
+    if (head(a) && *head(a) == "Times" && args(a).size() >= 2 && isInteger(args(a)[0])
+        && args(a)[0]->String()->size() <= 3) {
+        const long n = std::stol(*args(a)[0]->String());
+        const Args as = args(a);
+        const Args rest(as.begin() + 1, as.end());
+        const LispPtr y = rest.size() == 1 ? rest[0] : make("Times", rest);
+        const auto [s, c] = sineCosine(y, hyperbolic);
+        // Sin(n y) and Cos(n y) by Sin((k + 1) y) = Sin(k y) Cos(y) + Cos(k
+        // y) Sin(y) and so on; Sin(-y) = -Sin(y)
+        LispPtr sk = s, ck = c;
+        for (long k = 1; k < std::labs(n); ++k) {
+            const LispPtr sn = make("Plus", {make("Times", {sk, c}), make("Times", {ck, s})});
+            const LispPtr cn = make("Plus", {make("Times", {ck, c}), make("Times", {atom(hyperbolic ? "1" : "-1"), sk, s})});
+            sk = evaluate(make("Expand", {sn}));
+            ck = evaluate(make("Expand", {cn}));
+        }
+        if (n < 0)
+            sk = make("Times", {atom("-1"), sk});
+        return {sk, ck};
+    }
+    return {make(sine, {a}), make(cosine, {a})};
+}
+
+// sines and cosines of sums and integer multiples as polynomials in those of
+// the parts, expanded, as Mathematica's TrigExpand
+LispPtr Builtins::trigExpand(const LispPtr& u)
+{
+    std::function<LispPtr(const LispPtr&)> walk = [&](const LispPtr& e) -> LispPtr {
+        if (!e->SubList() || isNumber(e))
+            return e;
+        Args es = elements(e);
+        for (std::size_t i = 1; i < es.size(); ++i)
+            es[i] = walk(es[i]);
+        const LispPtr w = list(es);
+        const int c = indexOf(head(w), Circular), h = indexOf(head(w), Hyperbolic);
+        if ((c < 0 && h < 0) || args(w).size() != 1)
+            return w;
+        const LispPtr a = args(w)[0];
+        const bool apart = (head(a) && *head(a) == "Plus")
+                           || (head(a) && *head(a) == "Times" && isInteger(args(a)[0]));
+        if (!apart)
+            return w;
+        const auto [s, co] = sineCosine(a, h >= 0);
+        const LispPtr minusOne = atom("-1");
+        switch (c >= 0 ? c : h) {
+        case 0: return s;
+        case 1: return co;
+        case 2: return make("Times", {s, make("Power", {co, minusOne})});
+        case 3: return make("Times", {co, make("Power", {s, minusOne})});
+        case 4: return make("Power", {co, minusOne});
+        default: return make("Power", {s, minusOne});
+        }
+    };
+    return evaluate(make("Expand", {walk(u)}));
+}
+
+// the trig and hyperbolic functions as exponentials, as Mathematica's
+// TrigToExp
+LispPtr Builtins::trigToExp(const LispPtr& u)
+{
+    std::function<LispPtr(const LispPtr&)> walk = [&](const LispPtr& e) -> LispPtr {
+        if (!e->SubList() || isNumber(e))
+            return e;
+        Args es = elements(e);
+        for (std::size_t i = 1; i < es.size(); ++i)
+            es[i] = walk(es[i]);
+        const LispPtr w = list(es);
+        const int c = indexOf(head(w), Circular), h = indexOf(head(w), Hyperbolic);
+        if ((c < 0 && h < 0) || args(w).size() != 1)
+            return w;
+        const LispPtr z = args(w)[0];
+        const LispPtr i = make("Complex", {atom("0"), atom("1")});
+        // E^(i z) and E^(-i z), or E^z and E^-z
+        const LispPtr p = make("Power", {atom("E"), c >= 0 ? make("Times", {i, z}) : z});
+        const LispPtr m = make("Power", {atom("E"), make("Times", {atom("-1"), c >= 0 ? make("Times", {i, z}) : z})});
+        const LispPtr half = make("Rational", {atom("1"), atom("2")});
+        auto inv = [&](const LispPtr& x) { return make("Power", {x, atom("-1")}); };
+        const LispPtr minusHalf = make("Rational", {atom("-1"), atom("2")});
+        // Sin(z) = I/2 E^(-I z) - I/2 E^(I z), Sinh(z) = E^z/2 - E^-z/2,
+        // written out as Mathematica's TrigToExp writes them
+        const LispPtr sine = c >= 0 ? make("Plus", {make("Times", {make("Complex", {atom("0"), half}), m}),
+                                                    make("Times", {make("Complex", {atom("0"), minusHalf}), p})})
+                                    : make("Plus", {make("Times", {half, p}), make("Times", {minusHalf, m})});
+        const LispPtr cosine = make("Plus", {make("Times", {half, p}), make("Times", {half, m})});
+        switch (c >= 0 ? c : h) {
+        case 0: return sine;
+        case 1: return cosine;
+        case 2: return make("Times", {sine, inv(cosine)});
+        case 3: return make("Times", {cosine, inv(sine)});
+        case 4: return inv(cosine);
+        default: return inv(sine);
+        }
+    };
+    return evaluate(walk(u));
+}
+
 LispPtr Builtins::derivative(const LispPtr& u, const LispPtr& x)
 {
     if (freeQ(u, x))
@@ -608,6 +881,13 @@ Result Builtins::call(const std::string& f, const Args& xs)
             return ev_.Evaluate(make("Times", {atom("-1"), make("Ln", {oneMinus})}));
         return ev_.Evaluate(make("Times", {xs[1], make("Power", {oneMinus, atom("-1")})}));
     }
+    // #559
+    if (f == "TrigReduce" && n == 1)
+        return trigReduce(xs[0]);
+    if (f == "TrigExpand" && n == 1)
+        return trigExpand(xs[0]);
+    if (f == "TrigToExp" && n == 1)
+        return trigToExp(xs[0]);
     // Derivative(0, f, x) is f(x), as Mathematica's Derivative[0][f] is f
     // (#554)
     if (f == "Derivative" && n == 3 && isInteger(xs[0]) && *xs[0]->String() == "0")
@@ -1363,6 +1643,8 @@ std::optional<LispPtr> RubiBuiltin(LispEnvironment& aEnvironment, RubiEvaluator&
                               "UnifyTerm",
                               // #498
                               "D", "Ln", "PolyLog",
+                              // #559
+                              "TrigReduce", "TrigExpand", "TrigToExp",
                               // #554
                               "Derivative",
                               // #553
