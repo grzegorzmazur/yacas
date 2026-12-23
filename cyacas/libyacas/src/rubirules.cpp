@@ -210,7 +210,29 @@ struct Rule {
     unsigned long tries = 0;
     double failed = 0;
     double applied = 0;
+    // whether Rubi counts it as a step (#542)
+    bool step = true;
 };
+
+// whether a rule holds what makes Rubi's ModifyRule leave it uncounted:
+// ShowStep, Identity, DeactivateTrig, Defer[Int], Unintegrable,
+// CannotIntegrate or Preprocess (#542)
+bool uncounted(LispEnvironment& env, const LispPtr& e)
+{
+    if (!e->SubList()) {
+        static const char* const names[] = {"ShowStep",     "Identity",        "DeactivateTrig",
+                                            "Unintegrable", "CannotIntegrate", "Preprocess"};
+        for (const char* s : names)
+            if (e->String() == env.HashTable().LookUp(s))
+                return true;
+        return false;
+    }
+    const Args es = elements(e);
+    if (es.size() == 2 && !es[0]->SubList() && es[0]->String() == env.HashTable().LookUp("Defer") &&
+        !es[1]->SubList() && es[1]->String() == env.HashTable().LookUp("Int"))
+        return true;
+    return std::any_of(es.begin(), es.end(), [&](const LispPtr& a) { return uncounted(env, a); });
+}
 
 using Rules = std::vector<std::shared_ptr<Rule>>;
 
@@ -240,11 +262,20 @@ struct Tracking {
     const LispString* f = nullptr;
     long limit = 0;
     bool log = false;
+    // the rules applied, and how many of them Rubi doesn't count (#538)
     long steps = 0;
+    long hidden = 0;
     std::vector<std::pair<std::string, LispPtr>> entries;
-    // by the expression's text: the result (none when no rule applied) and
-    // the steps it took
-    std::unordered_map<std::string, std::pair<std::optional<LispPtr>, long>> memo;
+    // by the expression's text: the result (none when no rule applied), the
+    // steps it took and how many of them were hidden, if it was computed
+    // while steps counted
+    struct Memo {
+        std::optional<LispPtr> result;
+        long steps;
+        long hidden;
+        bool counted;
+    };
+    std::unordered_map<std::string, Memo> memo;
     // RubiTiming(True): rules time their tries
     bool timing = false;
 };
@@ -255,9 +286,25 @@ Tracking& trackingOf(LispEnvironment& env)
     return tracking[&env];
 }
 
-void countSteps(Tracking& t, long n)
+// whether Rubi counts the steps now: not while $StepCounter has a value
+// other than an integer, as it has in IntHide's Block (#538)
+bool counting(LispEnvironment& env, const RubiEvaluator& ev)
+{
+    const LispString* s = env.HashTable().LookUp("$StepCounter");
+    const LispPtr* v = ev.Value(s);
+    if (!v)
+        v = RubiValueOf(env, s);
+    if (!v || (!(*v)->SubList() && (*v)->String() == s))
+        return true;
+    const BigNumber* n = (*v)->Number(env.Precision());
+    return n && n->IsInt();
+}
+
+// n rules applied, hidden of them not counted
+void countSteps(Tracking& t, long n, long hidden = 0)
 {
     t.steps += n;
+    t.hidden += hidden;
     if (t.limit > 0 && t.steps > t.limit)
         throw LispErrGeneric("Rubi: more than " + std::to_string(t.limit) + " steps");
 }
@@ -515,6 +562,7 @@ std::size_t RubiDefineRules(LispEnvironment& aEnvironment, const std::string& aT
             throw LispErrGeneric("RubiDefineRules: the left-hand side of " + rule->name + " is not a call");
         for (const LispPtr& a : arguments(rule->lhs))
             required(n, a, rule->needs);
+        rule->step = !uncounted(aEnvironment, rule->lhs) && !uncounted(aEnvironment, rule->rhs);
         added[f].push_back(rule);
         ++count;
     }
@@ -556,15 +604,19 @@ std::optional<LispPtr> RubiDispatch(LispEnvironment& aEnvironment, RubiEvaluator
     Tracking& t = trackingOf(aEnvironment);
     const bool tracked = f == t.f;
     const bool memo = tracked && !t.log;
+    const bool counted = !tracked || counting(aEnvironment, aEvaluator);
     std::string k;
     if (memo) {
         key(aExpression, k);
-        if (const auto m = t.memo.find(k); m != t.memo.end()) {
-            countSteps(t, m->second.second);
-            return m->second.first;
+        // a result computed while steps were hidden doesn't tell which of
+        // its steps count
+        if (const auto m = t.memo.find(k); m != t.memo.end() && (m->second.counted || !counted)) {
+            countSteps(t, m->second.steps, counted ? m->second.hidden : m->second.steps);
+            return m->second.result;
         }
     }
     const long before = t.steps;
+    const long hiddenBefore = t.hidden;
 
     std::unordered_set<const LispString*> present;
     for (const LispPtr& a : arguments(aExpression))
@@ -596,8 +648,9 @@ std::optional<LispPtr> RubiDispatch(LispEnvironment& aEnvironment, RubiEvaluator
         const auto step = [&] {
             if (!tracked)
                 return;
-            countSteps(t, 1);
-            if (t.log)
+            const bool shown = counted && rule->step;
+            countSteps(t, 1, shown ? 0 : 1);
+            if (t.log && shown)
                 t.entries.emplace_back(rule->name, aExpression);
         };
         if (t.timing) {
@@ -616,7 +669,7 @@ std::optional<LispPtr> RubiDispatch(LispEnvironment& aEnvironment, RubiEvaluator
     }
     // tracking may have changed meanwhile: a rule can call RubiTrackSteps
     if (memo && t.f == f && !t.log)
-        t.memo[k] = {result, t.steps - before};
+        t.memo[k] = {result, t.steps - before, t.hidden - hiddenBefore, counted};
     return result;
 }
 
@@ -758,7 +811,8 @@ void LispRubiTrackSteps(LispEnvironment& aEnvironment, int aStackTop)
 // RubiStepCount(): the steps since RubiTrackSteps
 void LispRubiStepCount(LispEnvironment& aEnvironment, int aStackTop)
 {
-    RESULT = LispAtom::New(aEnvironment, std::to_string(trackingOf(aEnvironment).steps));
+    const Tracking& t = trackingOf(aEnvironment);
+    RESULT = LispAtom::New(aEnvironment, std::to_string(t.steps - t.hidden));
 }
 
 // RubiStepLog(): {{name, expression}, ...}, the steps since RubiTrackSteps

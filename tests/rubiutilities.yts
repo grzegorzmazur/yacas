@@ -278,3 +278,10 @@ Verify(RubiUtilities'Show("ExpIntegralE[1, z]"), "ExpIntegralE(1,z)");
 Verify(RubiUtilities'Show("Gamma[1]"), "1");
 Verify(RubiUtilities'Show("Gamma[5]"), "24");
 Verify(RubiUtilities'Show("Gamma[0]"), "Gamma(0)");
+// FunctionExpand of the incomplete gamma function of a positive integer
+// order, the one use the rules make of it (#546)
+Testing("FunctionExpand");
+Verify(RubiUtilities'Show("FunctionExpand[Gamma[3, z]]"), "Times(2,Power(E,Times(-1,z)),Plus(1,z,Times(Rational(1,2),Power(z,2))))");
+Verify(RubiUtilities'Show("FunctionExpand[Gamma[1, z]]"), "Power(E,Times(-1,z))");
+Verify(RubiUtilities'Show("FunctionExpand[Gamma[a, z]]"), "Gamma(a,z)");
+Verify(RubiUtilities'Show("FunctionExpand[Gamma[0, z]]"), "Gamma(0,z)");

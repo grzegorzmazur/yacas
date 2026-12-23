@@ -1069,6 +1069,31 @@ Result Builtins::numbers(const std::string& f, const Args& xs)
         num /= den;
         return atom(num.to_string());
     }
+    // FunctionExpand(Gamma(n, z)), n a positive integer, as Mathematica's:
+    // (n - 1)! E^(-z) Sum(z^k/k!, k = 0 ... n - 1); anything else as it is,
+    // since the rules use it for nothing else (#546)
+    if (f == "FunctionExpand" && n == 1) {
+        const LispPtr& g = xs[0];
+        if (is(g, "Gamma", 2) && isInteger(args(g)[0]) && args(g)[0]->String()->size() <= 3) {
+            const long m = std::stol(*args(g)[0]->String());
+            if (m >= 1 && m <= 100) {
+                const LispPtr z = args(g)[1];
+                Args ts;
+                ZZ factorial(1);
+                for (long k = 0; k < m; ++k) {
+                    if (k > 0)
+                        factorial *= ZZ(static_cast<int>(k));
+                    ts.push_back(make("Times", {make("Rational", {atom("1"), atom(factorial.to_string())}),
+                                                make("Power", {z, atom(std::to_string(k))})}));
+                }
+                // factorial is (m - 1)! now
+                return ev_.Evaluate(make("Times", {atom(factorial.to_string()),
+                                                   make("Power", {atom("E"), make("Times", {atom("-1"), z})}),
+                                                   make("Plus", ts)}));
+            }
+        }
+        return g;
+    }
     if ((f == "IntegerPart" || f == "FractionalPart") && n == 1) {
         auto q = exact(xs[0]);
         if (!q)
@@ -1328,6 +1353,8 @@ std::optional<LispPtr> RubiBuiltin(LispEnvironment& aEnvironment, RubiEvaluator&
                               "FractionalPart", "FactorInteger", "CoprimeQ", "Mod", "Sign",
                               // #510
                               "Floor", "Quotient", "Factorial", "Binomial", "Inequality",
+                              // #546
+                              "FunctionExpand",
                               // #514
                               "UnifyTerm",
                               // #498
