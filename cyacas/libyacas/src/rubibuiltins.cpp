@@ -608,6 +608,10 @@ Result Builtins::call(const std::string& f, const Args& xs)
             return ev_.Evaluate(make("Times", {atom("-1"), make("Ln", {oneMinus})}));
         return ev_.Evaluate(make("Times", {xs[1], make("Power", {oneMinus, atom("-1")})}));
     }
+    // Derivative(0, f, x) is f(x), as Mathematica's Derivative[0][f] is f
+    // (#554)
+    if (f == "Derivative" && n == 3 && isInteger(xs[0]) && *xs[0]->String() == "0")
+        return ev_.Call(xs[1], {xs[2]});
     // Gamma(n) = (n - 1)! for a positive integer n
     if (f == "Gamma" && n == 1 && isInteger(xs[0]) && xs[0]->String()->size() <= 3
         && xs[0]->String()->front() != '-' && *xs[0]->String() != "0") {
@@ -1359,6 +1363,8 @@ std::optional<LispPtr> RubiBuiltin(LispEnvironment& aEnvironment, RubiEvaluator&
                               "UnifyTerm",
                               // #498
                               "D", "Ln", "PolyLog",
+                              // #554
+                              "Derivative",
                               // #553
                               "Gamma", "ExpIntegralE",
                               // #486
