@@ -210,7 +210,29 @@ struct Rule {
     unsigned long tries = 0;
     double failed = 0;
     double applied = 0;
+    // whether Rubi counts it as a step (#542)
+    bool step = true;
 };
+
+// whether a rule holds what makes Rubi's ModifyRule leave it uncounted:
+// ShowStep, Identity, DeactivateTrig, Defer[Int], Unintegrable,
+// CannotIntegrate or Preprocess (#542)
+bool uncounted(LispEnvironment& env, const LispPtr& e)
+{
+    if (!e->SubList()) {
+        static const char* const names[] = {"ShowStep",     "Identity",        "DeactivateTrig",
+                                            "Unintegrable", "CannotIntegrate", "Preprocess"};
+        for (const char* s : names)
+            if (e->String() == env.HashTable().LookUp(s))
+                return true;
+        return false;
+    }
+    const Args es = elements(e);
+    if (es.size() == 2 && !es[0]->SubList() && es[0]->String() == env.HashTable().LookUp("Defer") &&
+        !es[1]->SubList() && es[1]->String() == env.HashTable().LookUp("Int"))
+        return true;
+    return std::any_of(es.begin(), es.end(), [&](const LispPtr& a) { return uncounted(env, a); });
+}
 
 using Rules = std::vector<std::shared_ptr<Rule>>;
 
@@ -540,6 +562,7 @@ std::size_t RubiDefineRules(LispEnvironment& aEnvironment, const std::string& aT
             throw LispErrGeneric("RubiDefineRules: the left-hand side of " + rule->name + " is not a call");
         for (const LispPtr& a : arguments(rule->lhs))
             required(n, a, rule->needs);
+        rule->step = !uncounted(aEnvironment, rule->lhs) && !uncounted(aEnvironment, rule->rhs);
         added[f].push_back(rule);
         ++count;
     }
@@ -625,8 +648,9 @@ std::optional<LispPtr> RubiDispatch(LispEnvironment& aEnvironment, RubiEvaluator
         const auto step = [&] {
             if (!tracked)
                 return;
-            countSteps(t, 1, counted ? 0 : 1);
-            if (t.log && counted)
+            const bool shown = counted && rule->step;
+            countSteps(t, 1, shown ? 0 : 1);
+            if (t.log && shown)
                 t.entries.emplace_back(rule->name, aExpression);
         };
         if (t.timing) {
