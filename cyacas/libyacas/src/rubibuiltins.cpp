@@ -608,6 +608,23 @@ Result Builtins::call(const std::string& f, const Args& xs)
             return ev_.Evaluate(make("Times", {atom("-1"), make("Ln", {oneMinus})}));
         return ev_.Evaluate(make("Times", {xs[1], make("Power", {oneMinus, atom("-1")})}));
     }
+    // Gamma(n) = (n - 1)! for a positive integer n
+    if (f == "Gamma" && n == 1 && isInteger(xs[0]) && xs[0]->String()->size() <= 3
+        && xs[0]->String()->front() != '-' && *xs[0]->String() != "0") {
+        ZZ r(1);
+        for (long k = 2; k < std::stol(*xs[0]->String()); ++k)
+            r *= ZZ(static_cast<int>(k));
+        return atom(r.to_string());
+    }
+    // Gamma(1, z) = E^(-z) and ExpIntegralE(0, z) = E^(-z)/z, as Mathematica
+    // evaluates them (#553)
+    if ((f == "Gamma" || f == "ExpIntegralE") && n == 2 && isInteger(xs[0])
+        && *xs[0]->String() == (f == "Gamma" ? "1" : "0")) {
+        const LispPtr e = make("Power", {atom("E"), make("Times", {atom("-1"), xs[1]})});
+        if (f == "Gamma")
+            return ev_.Evaluate(e);
+        return ev_.Evaluate(make("Times", {e, make("Power", {xs[1], atom("-1")})}));
+    }
     // Log(1) = 0, Log(E) = 1, Log(E^k) = k for a number k (#498)
     if (f == "Ln" && n == 1) {
         if (isInteger(xs[0]) && *xs[0]->String() == "1")
@@ -1342,6 +1359,8 @@ std::optional<LispPtr> RubiBuiltin(LispEnvironment& aEnvironment, RubiEvaluator&
                               "UnifyTerm",
                               // #498
                               "D", "Ln", "PolyLog",
+                              // #553
+                              "Gamma", "ExpIntegralE",
                               // #486
                               "Expand", "Distribute", "Coefficient", "CoefficientList", "Exponent", "PolynomialQ",
                               "Numerator", "Denominator", "Together", "PolynomialQuotient", "PolynomialRemainder",

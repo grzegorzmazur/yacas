@@ -269,6 +269,15 @@ Verify(RubiUtilities'Show("FunctionOfExponentialQ[Plus[x, Power[E, x]], x]"), "F
 Verify(RubiUtilities'Show("FunctionOfExponential[Power[Plus[a, Times[b, Power[f, Times[c, x]]]], -1], x]"), "Power(f,Times(c,x))");
 Verify(RubiUtilities'Show("FunctionOfExponentialFunction[Plus[Power[E, x], Power[E, Times[2, x]]], x]"), "Plus(x,Power(x,2))");
 
+// Gamma(1, z) and ExpIntegralE(0, z), which Mathematica evaluates (#553)
+Testing("Gamma(1, z) and ExpIntegralE(0, z)");
+Verify(RubiUtilities'Show("Gamma[1, Times[a, x]]"), "Power(E,Times(-1,a,x))");
+Verify(RubiUtilities'Show("ExpIntegralE[0, Plus[a, Times[b, x]]]"), "Times(Power(E,Plus(Times(-1,a),Times(-1,b,x))),Power(Plus(a,Times(b,x)),-1))");
+Verify(RubiUtilities'Show("Gamma[2, z]"), "Gamma(2,z)");
+Verify(RubiUtilities'Show("ExpIntegralE[1, z]"), "ExpIntegralE(1,z)");
+Verify(RubiUtilities'Show("Gamma[1]"), "1");
+Verify(RubiUtilities'Show("Gamma[5]"), "24");
+Verify(RubiUtilities'Show("Gamma[0]"), "Gamma(0)");
 // FunctionExpand of the incomplete gamma function of a positive integer
 // order, the one use the rules make of it (#546)
 Testing("FunctionExpand");
