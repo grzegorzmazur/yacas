@@ -105,7 +105,6 @@
                 "-DCMAKE_BUILD_TYPE=Release",
                 "-DCMAKE_INSTALL_PREFIX=/app",
                 "-DENABLE_CYACAS_GUI=On",
-                "-DENABLE_CYACAS_KERNEL=Off",
                 "-DENABLE_JYACAS=Off"
             ],
             "cleanup": [

@@ -40,7 +40,7 @@ algorithms used.
 %prep
 %setup -q
 %build
-cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo -DENABLE_DOCS=ON -DENABLE_CYACAS_KERNEL=OFF -DCMAKE_INSTALL_PREFIX=%{_prefix} .
+cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo -DENABLE_DOCS=ON -DCMAKE_INSTALL_PREFIX=%{_prefix} .
 %{__make} %{?_smp_mflags}
 %check
 %{__make} test

@@ -15,7 +15,7 @@ SRC_URI="https://codeload.github.com/grzegorzmazur/${PN}/tar.gz/v${PV} -> ${P}.t
 SLOT="0/1"
 LICENSE="LGPL-2.1+"
 KEYWORDS="~amd64 ~x86"
-IUSE="doc gui java +jupyter static-libs"
+IUSE="doc gui java static-libs"
 
 DEPEND="
 	doc? ( dev-python/sphinx )
@@ -29,12 +29,6 @@ DEPEND="
 			>=dev-qt/qtprintsupport-5.6
 			>=dev-qt/qtopengl-5.6
 			>=dev-qt/qtprintsupport-5.6 )
-	jupyter? (	dev-python/jupyter
-				dev-libs/boost
-				dev-libs/jsoncpp
-				dev-libs/openssl:0
-				net-libs/zeromq
-				>=net-libs/zmqpp-4.1.2 )
 	java? ( >=virtual/jdk-1.6 )"
 RDEPEND="java? ( >=virtual/jre-1.6 )"
 
@@ -42,7 +36,6 @@ src_configure() {
 	local mycmakeargs=(
 		-DENABLE_DOCS=$(usex doc)
 		-DENABLE_CYACAS_GUI=$(usex gui)
-		-DENABLE_CYACAS_KERNEL=$(usex jupyter)
 		-DENABLE_JYACAS=$(usex java)
 	)
 	cmake-utils_src_configure
