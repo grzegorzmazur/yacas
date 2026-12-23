@@ -11,6 +11,7 @@
 #include <xtl/xbase64.hpp>
 
 #include "yacas/standard.h"
+#include "yacas/yacas_version.h"
 
 namespace {
     // Wrap the code in a block, so that a cell can contain many statements.
@@ -288,7 +289,7 @@ nl::json YacasInterpreter::kernel_info_request_impl()
     const nl::json language_info{{"file_extension", ".ys"},
                                  {"mimetype", "text/x-yacas"},
                                  {"name", "yacas"},
-                                 {"version", "24.07"},
+                                 {"version", YACAS_VERSION},
                                  {"codemirror_mode", {{"name", "yacas"}}}};
 
     const nl::json help_links{
@@ -296,10 +297,11 @@ nl::json YacasInterpreter::kernel_info_request_impl()
         {{"text", "Yacas Documentation"},
          {"url", "http://yacas.readthedocs.org"}}};
 
-    const nl::json result{{"implementation", "yacas_kernel"},
-                          {"implementation_version", "24.07"},
+    const nl::json result{{"status", "ok"},
+                          {"implementation", "yacas_kernel"},
+                          {"implementation_version", YACAS_VERSION},
                           {"language_info", language_info},
-                          {"banner", "yacas_kernel"}, // YACAS_VERSION},
+                          {"banner", "yacas_kernel " YACAS_VERSION},
                           {"help_links", help_links}};
 
     return result;
