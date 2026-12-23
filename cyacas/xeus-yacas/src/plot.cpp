@@ -170,12 +170,12 @@ namespace {
         if (!string)
             return "";
 
-        std::string s = *string;
+        std::string_view s = *string;
 
         if (s.size() >= 2 && s.front() == '"' && s.back() == '"')
             s = s.substr(1, s.size() - 2);
 
-        return s.substr(std::min(s.find_first_not_of(' '), s.size()));
+        return std::string{s.substr(std::min(s.find_first_not_of(' '), s.size()))};
     }
 
     Plot read_plot(LispObject* values,
