@@ -24,6 +24,9 @@ using R = long double;
 using Args = std::vector<LispPtr>;
 
 constexpr int Probes = 8;
+// points from RealPoints on give the symbols real values (#558)
+constexpr int RealPoints = 1000;
+constexpr int RealProbes = 4;
 
 Args arguments(const LispPtr& e)
 {
@@ -88,6 +91,9 @@ C pointValue(const std::string& name, int k)
     const R u = static_cast<R>(a >> 11) / static_cast<R>(1ULL << 53);
     const R v = static_cast<R>(b >> 11) / static_cast<R>(1ULL << 53);
     const R pi = std::numbers::pi_v<R>;
+    // real points: either sign
+    if (k >= RealPoints)
+        return C((0.5L + 1.5L * u) * (v < 0.5L ? -1 : 1), 0);
     return std::polar(0.5L + 1.5L * u, -pi + 2 * pi * v);
 }
 
@@ -611,5 +617,15 @@ RubiZero RubiPossibleZero(LispEnvironment& aEnvironment, const LispPtr& e)
         if (!n->symbolic)
             break;
     }
-    return zeros >= needed && !doubt ? RubiZero::Yes : RubiZero::Unknown;
+    if (zeros < needed || doubt)
+        return RubiZero::Unknown;
+    // zero off the real line may not be zero on it: the logarithms in
+    // Log(1 - c^2 x^2) - Log(-c^2 x^2) - Log(1 - 1/(c x)) - Log(1 + 1/(c x))
+    // have their cuts there, and it is 2 Pi I for 0 < c x < 1 (#558)
+    for (int k = RealPoints; k < RealPoints + RealProbes; ++k) {
+        const auto n = RubiNumeric(aEnvironment, e, k);
+        if (n && !n->opaque && RubiZeroValue(*n) == RubiZero::No)
+            return RubiZero::No;
+    }
+    return RubiZero::Yes;
 }
