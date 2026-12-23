@@ -83,3 +83,63 @@ jobs:
       - name: Test
         run: ctest --test-dir build -C ${{ matrix.build_type }} --output-on-failure --timeout 900 --parallel 4
 
+  # the Jupyter kernel is off by default and needs xeus, which only conda-forge
+  # has for all the systems
+  kernel:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    name: Jupyter kernel, ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux (GCC)
+            os: ubuntu-24.04
+            packages: gnuplot
+          - name: macOS (Apple Clang)
+            os: macos-latest
+            packages: gnuplot
+          # conda-forge has no gnuplot for Windows, so images of plots aren't
+          # tested there
+          - name: Windows (MSVC)
+            os: windows-latest
+    defaults:
+      run:
+        # only a login shell has the conda environment activated
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dependencies
+        uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
+        with:
+          environment-name: kernel
+          init-shell: bash
+          create-args: >-
+            --channel conda-forge
+            xeus=6 xeus-zmq=4 xtl libboost-devel python jupyter_client
+            ${{ matrix.packages }}
+
+      - name: Configure
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            export CMAKE_PREFIX_PATH="$CONDA_PREFIX/Library"
+          else
+            export CMAKE_PREFIX_PATH="$CONDA_PREFIX"
+          fi
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON \
+            -DENABLE_CYACAS_CONSOLE=OFF \
+            -DENABLE_CYACAS_GUI=OFF \
+            -DENABLE_CYACAS_XEUS=ON
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Install
+        run: cmake --install build --config Release --prefix "${GITHUB_WORKSPACE//\\//}/install"
+
+      - name: Test
+        run: python cyacas/xeus-yacas/test/test_kernel.py install/bin/xeus-yacas
+        timeout-minutes: 10
