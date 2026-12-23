@@ -223,36 +223,49 @@ std::string YacasInterpreter::tex_form()
 nl::json YacasInterpreter::complete_request_impl(const std::string& code,
                                                  int cursor)
 {
-    int start = cursor;
-    while (start > 0 && std::isalpha(code[start - 1]))
-        start -= 1;
-    const std::string prefix = code.substr(start, cursor - start);
+    // the cursor position is given in code points, the code is in UTF-8
+    const auto is_continuation = [](char c) { return (c & 0xC0) == 0x80; };
+
+    std::size_t end = 0;
+    for (int n = 0; end < code.size() && n < cursor; ++n) {
+        end += 1;
+        while (end < code.size() && is_continuation(code[end]))
+            end += 1;
+    }
+
+    const auto is_identifier = [](char c) {
+        const unsigned char u = c;
+        return u >= 0x80 || std::isalnum(u) || c == '\'';
+    };
+
+    std::size_t begin = end;
+    while (begin > 0 && is_identifier(code[begin - 1]))
+        begin -= 1;
+
+    const std::string prefix = code.substr(begin, end - begin);
+    const int start =
+        cursor - static_cast<int>(prefix.size() - std::count_if(prefix.begin(),
+                                                                prefix.end(),
+                                                                is_continuation));
 
     std::set<std::string> matches;
 
-    for (auto op : m_yacas->getDefEnv().getEnv().PreFix())
-        if (op.first->compare(0, prefix.length(), prefix) == 0)
-            matches.insert(*op.first);
+    const auto add_matches = [&](const auto& symbols) {
+        for (const auto& symbol : symbols)
+            if (symbol.first->starts_with(prefix))
+                matches.insert(*symbol.first);
+    };
 
-    for (auto op : m_yacas->getDefEnv().getEnv().InFix())
-        if (op.first->compare(0, prefix.length(), prefix) == 0)
-            matches.insert(*op.first);
+    if (!prefix.empty()) {
+        LispEnvironment& env = m_yacas->getDefEnv().getEnv();
 
-    for (auto op : m_yacas->getDefEnv().getEnv().PostFix())
-        if (op.first->compare(0, prefix.length(), prefix) == 0)
-            matches.insert(*op.first);
-
-    for (auto op : m_yacas->getDefEnv().getEnv().Bodied())
-        if (op.first->compare(0, prefix.length(), prefix) == 0)
-            matches.insert(*op.first);
-
-    for (auto op : m_yacas->getDefEnv().getEnv().CoreCommands())
-        if (op.first->compare(0, prefix.length(), prefix) == 0)
-            matches.insert(*op.first);
-
-    for (auto op : m_yacas->getDefEnv().getEnv().UserFunctions())
-        if (op.first->compare(0, prefix.length(), prefix) == 0)
-            matches.insert(*op.first);
+        add_matches(env.PreFix());
+        add_matches(env.InFix());
+        add_matches(env.PostFix());
+        add_matches(env.Bodied());
+        add_matches(env.CoreCommands());
+        add_matches(env.UserFunctions());
+    }
 
     return xeus::create_complete_reply(matches, start, cursor);
 }
