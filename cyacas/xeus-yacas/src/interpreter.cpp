@@ -116,6 +116,9 @@ nl::json YacasInterpreter::evaluate(int execution_counter,
     m_side_effects->str("");
     m_side_effects->clear();
 
+    // drop an interrupt which arrived when nothing was running
+    m_yacas->getDefEnv().getEnv().stop_evaluation = false;
+
     m_yacas->Evaluate(code_block);
 
     const std::string side_effects{m_side_effects->str()};
@@ -291,12 +294,15 @@ nl::json YacasInterpreter::kernel_info_request_impl()
 
 nl::json YacasInterpreter::shutdown_request_impl(bool restart)
 {
-    m_yacas.reset();
-    m_side_effects.reset();
+    // This is called from the control thread, possibly while a cell is being
+    // evaluated, so the engine must not be destroyed here.
+    m_yacas->getDefEnv().getEnv().stop_evaluation = true;
     return xeus::create_shutdown_reply(restart);
 }
 
 nl::json YacasInterpreter::interrupt_request_impl()
 {
+    // called from the control thread
+    m_yacas->getDefEnv().getEnv().stop_evaluation = true;
     return xeus::create_interrupt_reply();
 }

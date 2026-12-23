@@ -32,7 +32,8 @@ int install(const std::string& prefix)
                                     {boost::dll::program_location().c_str(),
                                      "-f",
                                      "{connection_file}"}},
-                                   {"language", "yacas"}};
+                                   {"language", "yacas"},
+                                   {"interrupt_mode", "message"}};
 
         kernel_json_file << kernel_json.dump(4) << std::endl;
         return 0;
