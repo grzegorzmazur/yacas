@@ -204,6 +204,9 @@ struct Rule {
     LispPtr lhs;
     LispPtr rhs;
     std::vector<const LispString*> needs;
+    // the left-hand side and conditions, as text: a rule with the same
+    // replaces this one (#565)
+    std::string definition;
     unsigned long hits = 0;
     // with timing on (RubiTiming): tries, and seconds spent in failed and in
     // successful ones, nested evaluation included
@@ -335,7 +338,7 @@ std::map<const LispString*, LispPtr>& valuesOf(LispEnvironment& env)
 
 struct Names {
     const LispString *Optional, *Pattern, *Condition, *Blank, *BlankSequence, *BlankNullSequence, *Plus, *Times, *Power, *Rational, *Complex, *RubiRule,
-        *RubiValue;
+        *RubiValue, *With, *Module, *Block;
 
     explicit Names(LispEnvironment& env)
     {
@@ -353,8 +356,41 @@ struct Names {
         Complex = name("Complex");
         RubiRule = name("RubiRule");
         RubiValue = name("RubiValue");
+        With = name("With");
+        Module = name("Module");
+        Block = name("Block");
     }
 };
+
+// the text of a rule's left-hand side and conditions, by which Mathematica
+// tells definitions apart: the condition after /; and those of the With,
+// Module and Block at the top of the right-hand side, with their variables
+// (#565)
+std::string definitionOf(const Names& n, const LispPtr& lhs, LispPtr rhs)
+{
+    std::string out;
+    key(lhs, out);
+    std::string chain;
+    std::size_t conditions = 0;
+    for (;;) {
+        const LispString* h = rhs->SubList() ? headName(rhs) : nullptr;
+        const Args as = arguments(rhs);
+        if (h == n.Condition && as.size() == 2) {
+            chain += " /; ";
+            key(as[1], chain);
+            conditions = chain.size();
+            rhs = as[0];
+        } else if ((h == n.With || h == n.Module || h == n.Block) && as.size() == 2) {
+            chain += " " + std::string(*h) + " ";
+            key(as[0], chain);
+            rhs = as[1];
+        } else {
+            break;
+        }
+    }
+    // a With without a condition is part of the body
+    return out + chain.substr(0, conditions);
+}
 
 // the functions that anything p matches contains (see Prefilter)
 void required(const Names& n, const LispPtr& p, std::vector<const LispString*>& out)
@@ -557,6 +593,7 @@ std::size_t RubiDefineRules(LispEnvironment& aEnvironment, const std::string& aT
         rule->name = unquote(as[1]);
         RubiCanonical(aEnvironment, rule->lhs, as[2]);
         rule->rhs = renamer(as[3]);
+        rule->definition = definitionOf(n, rule->lhs, as[3]);
         const LispString* f = headName(rule->lhs);
         if (!f)
             throw LispErrGeneric("RubiDefineRules: the left-hand side of " + rule->name + " is not a call");
@@ -573,7 +610,21 @@ std::size_t RubiDefineRules(LispEnvironment& aEnvironment, const std::string& aT
         merged->insert(merged->end(), rules.begin(), rules.end());
         std::stable_sort(merged->begin(), merged->end(),
                          [](const auto& a, const auto& b) { return a->order < b->order; });
-        set.rules = merged;
+        // a rule with the left-hand side and conditions of one before it
+        // takes that one's place, as a redefinition in Mathematica (#565)
+        auto kept = std::make_shared<Rules>();
+        std::unordered_map<std::string, std::size_t> at;
+        for (const auto& r : *merged) {
+            const auto [it, fresh] = at.emplace(r->definition, kept->size());
+            if (fresh) {
+                kept->push_back(r);
+                continue;
+            }
+            auto replacement = std::make_shared<Rule>(*r);
+            replacement->order = (*kept)[it->second]->order;
+            (*kept)[it->second] = replacement;
+        }
+        set.rules = kept;
     }
     return count;
 }
