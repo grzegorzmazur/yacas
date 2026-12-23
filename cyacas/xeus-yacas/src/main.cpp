@@ -3,14 +3,15 @@
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <stdexcept>
+#include <string>
 
 #include <boost/dll/runtime_symbol_info.hpp>
 
 #include <xeus/xkernel.hpp>
 #include <xeus/xkernel_configuration.hpp>
 
-#include <xeus-zmq/xserver_shell_main.hpp>
-#include <xeus-zmq/xserver_zmq.hpp>
+#include <xeus-zmq/xserver_zmq_split.hpp>
 #include <xeus-zmq/xzmq_context.hpp>
 
 #include "xeus-yacas/xeus-yacas.hpp"
@@ -19,7 +20,9 @@ namespace fs = std::filesystem;
 
 void print_help(const std::string& program_name)
 {
-    std::cout << "Usage: " << program_name << " [connection_file]\n";
+    std::cout << "Usage: " << program_name << " [-f] connection_file\n"
+              << "       " << program_name
+              << " install [--user | --prefix PREFIX]\n";
 }
 
 int install(const std::string& prefix)
@@ -30,10 +33,11 @@ int install(const std::string& prefix)
     if (kernel_json_file.is_open()) {
         const nl::json kernel_json{{"display_name", "yacas"},
                                    {"argv",
-                                    {boost::dll::program_location().c_str(),
+                                    {boost::dll::program_location().string(),
                                      "-f",
                                      "{connection_file}"}},
-                                   {"language", "yacas"}};
+                                   {"language", "yacas"},
+                                   {"interrupt_mode", "message"}};
 
         kernel_json_file << kernel_json.dump(4) << std::endl;
         return 0;
@@ -45,12 +49,18 @@ int install(const std::string& prefix)
 
 void run_kernel(const std::string& file_name)
 {
-    const xeus::xconfiguration config{xeus::load_configuration(file_name)};
-
     const std::string scripts_path =
         (boost::dll::program_location().parent_path().parent_path() /
          "share/yacas/scripts/")
             .string();
+
+    if (!fs::exists(scripts_path + "yacasinit.ys"))
+        throw std::runtime_error("yacas scripts not found in " + scripts_path);
+
+    if (!fs::exists(file_name))
+        throw std::runtime_error("connection file " + file_name + " not found");
+
+    const xeus::xconfiguration config{xeus::load_configuration(file_name)};
 
     std::unique_ptr<xeus::xcontext> context{xeus::make_zmq_context()};
 
@@ -66,7 +76,7 @@ void run_kernel(const std::string& file_name)
     kernel.start();
 }
 
-int main(int argc, char* argv[])
+int run(int argc, char* argv[])
 {
     if (argc > 1 &&
         (std::string(argv[1]) == "-h" || std::string(argv[1]) == "--help")) {
@@ -86,7 +96,12 @@ int main(int argc, char* argv[])
                     return 1;
                 }
             } else if (std::string(argv[2]) == "--user") {
-                prefix = std::string(std::getenv("HOME")) + "/.local/share";
+                const char* home = std::getenv("HOME");
+                if (!home) {
+                    std::cerr << "Error: HOME is not set\n";
+                    return 1;
+                }
+                prefix = std::string(home) + "/.local/share";
             } else {
                 std::cerr << "Error: unknown argument " << argv[2] << "\n";
                 return 1;
@@ -96,7 +111,24 @@ int main(int argc, char* argv[])
         return install(prefix);
     }
 
-    const std::string file_name{(argc == 1) ? "connection.json" : argv[2]};
+    if (argc == 2 && argv[1][0] != '-') {
+        run_kernel(argv[1]);
+    } else if (argc == 3 && std::string(argv[1]) == "-f") {
+        run_kernel(argv[2]);
+    } else {
+        print_help(argv[0]);
+        return 1;
+    }
 
-    run_kernel(file_name);
+    return 0;
+}
+
+int main(int argc, char* argv[])
+{
+    try {
+        return run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "Error: " << e.what() << "\n";
+        return 1;
+    }
 }
