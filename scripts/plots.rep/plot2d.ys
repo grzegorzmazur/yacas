@@ -181,6 +181,9 @@ Plot2D'adaptive(_func, _var, {_a,_b,_c}, {_fa, _fb, _fc}, _depth, _epsilon) <--
 	If(
 		depth<=0 Or
 		(
+		  // always refine next to a singularity: comparisons with Infinity below may stay unevaluated
+		  IsNumericList({fa, fa1, fb, fb1, fc})
+		  And
 		  // condition for the values not to oscillate too rapidly
 		  sign'change(fa, fa1, fb) + sign'change(fa1, fb, fb1) + sign'change(fb, fb1, fc) <= 2
 		  And
