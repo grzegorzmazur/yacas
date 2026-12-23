@@ -49,10 +49,11 @@ int install(const std::string& prefix)
 
 void run_kernel(const std::string& file_name)
 {
+    // yacas gets the path in a string, where a backslash is an escape character
     const std::string scripts_path =
         (boost::dll::program_location().parent_path().parent_path() /
          "share/yacas/scripts/")
-            .string();
+            .generic_string();
 
     if (!fs::exists(scripts_path + "yacasinit.ys"))
         throw std::runtime_error("yacas scripts not found in " + scripts_path);
