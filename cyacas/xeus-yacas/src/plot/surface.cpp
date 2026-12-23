@@ -154,7 +154,7 @@ namespace {
                 if (i == m_nodes.end())
                     continue;
                 // the function has no value here, leave a hole
-                if (!i->second)
+                if (!i->second.has_value())
                     return;
                 cell.push_back(*i->second);
             }
@@ -204,13 +204,13 @@ namespace {
 
             for (std::size_t i = 0; i < cell.size(); ++i) {
                 const double a = area(vertices, corner(i));
-                if (a > flat && (!smallest || a < smallest_area)) {
+                if (a > flat && (!smallest.has_value() || a < smallest_area)) {
                     smallest = i;
                     smallest_area = a;
                 }
             }
 
-            if (!smallest)
+            if (!smallest.has_value())
                 return;
 
             result.push_back(corner(*smallest));

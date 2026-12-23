@@ -31,8 +31,7 @@ namespace {
     class Camera {
     public:
         // center is where the center of the cube is drawn
-        explicit Camera(Pixel center) :
-            m_center(center), m_front(view_direction())
+        explicit Camera(Pixel center) : m_center(center)
         {
             const double r = std::hypot(m_front[0], m_front[1]);
             m_right = {-m_front[1] / r, m_front[0] / r, 0};
@@ -52,7 +51,7 @@ namespace {
     private:
         Pixel m_center;
         // directions to the observer, to the right and up on the image
-        Point m_front;
+        Point m_front = view_direction();
         Point m_right;
         Point m_up;
     };
@@ -268,7 +267,7 @@ namespace {
                                         ? height_color(c[2] + H)
                                         : shaded(function_color(n), polygon);
 
-                result.push_back({polygon, color, scene.camera.closeness(c)});
+                result.emplace_back(polygon, color, scene.camera.closeness(c));
             }
 
         std::ranges::stable_sort(result, {}, &Face::closeness);

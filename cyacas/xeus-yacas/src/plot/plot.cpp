@@ -218,8 +218,8 @@ namespace {
         plot.y_squares = options.squares("ypoints");
 
         for (LispObject* points : arguments(values))
-            plot.functions.push_back(
-                {"", read_points(points, dimension, precision)});
+            plot.functions.emplace_back(
+                "", read_points(points, dimension, precision));
 
         const auto labels = options.labels(dimension == 2 ? "yname" : "zname");
         for (std::size_t n = 0; n < plot.functions.size() && n < labels.size();
