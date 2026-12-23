@@ -9,13 +9,13 @@
 #include <utility>
 #include <vector>
 
-#include "yacas/lispatom.h"
+#include "xeus-yacas/plot/data.hpp"
+#include "xeus-yacas/plot/html.hpp"
+#include "xeus-yacas/plot/plotly.hpp"
+#include "xeus-yacas/plot/surface.hpp"
+#include "xeus-yacas/plot/svg.hpp"
 
-#include "data.hpp"
-#include "html.hpp"
-#include "plotly.hpp"
-#include "surface.hpp"
-#include "svg.hpp"
+#include "yacas/lispatom.h"
 
 namespace nl = nlohmann;
 
@@ -218,8 +218,8 @@ namespace {
         plot.y_squares = options.squares("ypoints");
 
         for (LispObject* points : arguments(values))
-            plot.functions.push_back(
-                {"", read_points(points, dimension, precision)});
+            plot.functions.emplace_back(
+                "", read_points(points, dimension, precision));
 
         const auto labels = options.labels(dimension == 2 ? "yname" : "zname");
         for (std::size_t n = 0; n < plot.functions.size() && n < labels.size();

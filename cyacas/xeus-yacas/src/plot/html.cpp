@@ -1,11 +1,11 @@
-#include "html.hpp"
+#include "xeus-yacas/plot/html.hpp"
 
 #include <format>
 
 #include <xeus/xguid.hpp>
 #include <xtl/xbase64.hpp>
 
-#include "text.hpp"
+#include "xeus-yacas/plot/text.hpp"
 
 namespace nl = nlohmann;
 

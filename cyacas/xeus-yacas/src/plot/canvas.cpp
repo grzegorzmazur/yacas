@@ -1,12 +1,12 @@
-#include "canvas.hpp"
+#include "xeus-yacas/plot/canvas.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <limits>
 
-#include "style.hpp"
-#include "text.hpp"
+#include "xeus-yacas/plot/style.hpp"
+#include "xeus-yacas/plot/text.hpp"
 
 using namespace plotting;
 
@@ -128,8 +128,8 @@ std::string plotting::shortened(const std::string& s, std::size_t max_length)
 
     for (std::size_t i = 0; i < s.size(); ++i) {
         // these are never the first byte of a character in UTF-8
-        const auto byte = static_cast<unsigned char>(s[i]);
-        if (byte >= 0x80 && byte < 0xC0)
+        if (const auto byte = static_cast<unsigned char>(s[i]);
+            byte >= 0x80 && byte < 0xC0)
             continue;
         if (length == max_length)
             return s.substr(0, i) + "...";
@@ -199,7 +199,7 @@ std::vector<Tick> plotting::ticks(const Range& range)
     for (int i = 0; i <= last - first; ++i) {
         // adding zero turns -0 into 0
         const double value = (first + i) * step + 0.;
-        result.push_back({value, std::format("{:.{}g}", value, digits)});
+        result.emplace_back(value, std::format("{:.{}g}", value, digits));
     }
     return result;
 }

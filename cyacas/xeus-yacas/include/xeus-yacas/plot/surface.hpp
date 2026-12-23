@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <vector>
 
-#include "data.hpp"
+#include "xeus-yacas/plot/data.hpp"
 
 namespace plotting {
     /// Surface made of polygons which are convex when seen from above.
