@@ -283,11 +283,8 @@ y1  11  31  21
 */
     Local(refine);
 
-    refine := False;
-
-    If (IsInfinity(f11) Or IsInfinity(f12) Or IsInfinity(f13) Or
-        IsInfinity(f21) Or IsInfinity(f22) Or IsInfinity(f23) Or
-        IsInfinity(f31) Or IsInfinity(f32) Or IsInfinity(f33), refine := True);
+    // always refine next to a singularity (Infinity, Undefined): the comparisons below need numbers
+    refine := Not IsNumericList({f11, f12, f13, f21, f22, f23, f31, f32, f33});
 
     // condition for the values not to oscillate too rapidly
     If (Not refine,
