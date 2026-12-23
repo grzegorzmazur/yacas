@@ -42,8 +42,8 @@ Common build options
    Use bundled copy of MathJax. Enabled by default.
 
 `ENABLE_CYACAS_XEUS`
-   Build native yacas kernel for Jupyter. Requires Boost, xeus 6 and
-   xeus-zmq 4. Disabled by default. Once yacas is installed, execute
+   Build native yacas kernel for Jupyter. Requires Boost, xeus 6,
+   xeus-zmq 4 and xtl. Disabled by default. Once yacas is installed, execute
    ``xeus-yacas install --user`` to make the kernel available in Jupyter.
 
 `ENABLE_JYACAS`
