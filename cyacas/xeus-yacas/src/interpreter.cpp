@@ -74,16 +74,18 @@ void YacasInterpreter::configure_impl()
     m_yacas->Evaluate(std::string("DefaultDirectory(\"") + m_scripts_path +
                       std::string("\");"));
     m_yacas->Evaluate("Load(\"yacasinit.ys\");");
-    m_yacas->Evaluate("Plot2D'outputs();");
-    m_yacas->Evaluate("UnProtect(Plot2D'outputs);");
-    m_yacas->Evaluate("Plot2D'outputs() := {{\"default\", \"png\"}, {\"png\", "
-                      "\"Plot2D'png\"}}");
-    m_yacas->Evaluate("Protect(Plot2D'outputs);");
-    m_yacas->Evaluate("Plot3DS'outputs();");
-    m_yacas->Evaluate("UnProtect(Plot3DS'outputs);");
-    m_yacas->Evaluate("Plot3DS'outputs() := {{\"default\", \"png\"}, {\"png\", "
-                      "\"Plot3DS'png\"}}");
-    m_yacas->Evaluate("Protect(Plot3DS'outputs);");
+
+    // show plots in the notebook by default, keep the other backends available
+    for (const std::string plot : {"Plot2D", "Plot3DS"}) {
+        const std::string outputs = plot + "'outputs";
+
+        m_yacas->Evaluate(outputs + "();");
+        m_yacas->Evaluate("UnProtect(" + outputs + ");");
+        m_yacas->Evaluate("[Local(o); o := " + outputs +
+                          "(); o[\"default\"] := \"png\"; " + outputs +
+                          "() := Eval(o);];");
+        m_yacas->Evaluate("Protect(" + outputs + ");");
+    }
 }
 
 void YacasInterpreter::execute_request_impl(send_reply_callback cb,
