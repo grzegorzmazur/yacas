@@ -38,6 +38,14 @@ private:
 
     nl::json interrupt_request_impl() override;
 
+    nl::json evaluate(int execution_counter,
+                      const std::string& code,
+                      bool silent);
+
+    nl::json report_error(const std::string& message, bool silent);
+
+    std::string tex_form();
+
     std::string m_scripts_path;
     std::unique_ptr<std::ostringstream> m_side_effects;
     std::unique_ptr<CYacas> m_yacas;

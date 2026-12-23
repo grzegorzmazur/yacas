@@ -1,10 +1,14 @@
 #include "xeus-yacas/xeus-yacas.hpp"
 
+#include <fstream>
 #include <regex>
 #include <set>
+#include <vector>
 
 #include <xeus/xhelper.hpp>
 #include <xtl/xbase64.hpp>
+
+#include "yacas/standard.h"
 
 YacasInterpreter::YacasInterpreter(const std::string& scripts_path) :
     m_scripts_path(scripts_path)
@@ -35,7 +39,24 @@ void YacasInterpreter::execute_request_impl(send_reply_callback cb,
                                             int execution_counter,
                                             const std::string& code,
                                             xeus::execute_request_config config,
-                                            nl::json user_expressions)
+                                            nl::json /*user_expressions*/)
+{
+    nl::json reply;
+
+    // xeus sends neither a reply nor an idle status if an exception escapes
+    // from here, which leaves the frontend waiting forever
+    try {
+        reply = evaluate(execution_counter, code, config.silent);
+    } catch (const std::exception& e) {
+        reply = report_error(e.what(), config.silent);
+    }
+
+    cb(reply);
+}
+
+nl::json YacasInterpreter::evaluate(int execution_counter,
+                                    const std::string& code,
+                                    bool silent)
 {
     m_side_effects->str("");
     m_side_effects->clear();
@@ -44,57 +65,103 @@ void YacasInterpreter::execute_request_impl(send_reply_callback cb,
                                  ']'};
     m_yacas->Evaluate(code_block);
 
-    if (m_yacas->IsError()) {
-        publish_execution_error("Error", m_yacas->Error(), {});
-        // publish_execution_error() does not print the error message to stderr,
-        // so we do it ourselves
-        publish_stream("stderr", m_yacas->Error());
-        const nl::json error{{"status", "error"},
-                             {"ename", "Error"},
-                             {"evalue", m_yacas->Error()},
-                             {"traceback", nl::json::array()}};
-        cb(error);
+    const std::string side_effects{m_side_effects->str()};
+
+    if (!silent && !side_effects.empty())
+        publish_stream("stdout", side_effects);
+
+    if (m_yacas->IsError())
+        return report_error(m_yacas->Error(), silent);
+
+    std::string text_result = m_yacas->Result();
+    if (!text_result.empty() && text_result.back() == ';')
+        text_result.pop_back();
+
+    // the result is empty if a pretty printer is active, as it has already
+    // written its output to the standard output
+    if (silent || text_result.empty())
+        return xeus::create_successful_reply();
+
+    nl::json pub_data{{"text/plain", text_result}};
+
+    static const std::regex rx("File\\(\"([^\"]+)\", *\"([^\"]+)\"\\)",
+                               std::regex_constants::ECMAScript);
+    std::smatch m;
+    if (std::regex_match(text_result, m, rx)) {
+        std::ifstream f(m[1].str(), std::ios_base::in | std::ios_base::binary);
+        const std::string content{std::istreambuf_iterator<char>(f),
+                                  std::istreambuf_iterator<char>()};
+        const std::string mime_type = m[2].str();
+
+        if (content.empty())
+            publish_stream("stderr",
+                           "File " + m[1].str() +
+                               " is missing or empty (plotting requires "
+                               "gnuplot)\n");
+        else if (mime_type.starts_with("text/") || mime_type == "image/svg+xml")
+            pub_data[mime_type] = content;
+        else
+            pub_data[mime_type] = xtl::base64encode(content);
     } else {
-        std::string text_result = m_yacas->Result();
-        if (!text_result.empty() && text_result.back() == ';')
-            text_result.pop_back();
-
-        nl::json pub_data{{"text/plain", text_result}};
-
-        const std::string side_effects{m_side_effects->str()};
-
-        m_side_effects->clear();
-        m_side_effects->str("");
-
-        if (!side_effects.empty())
-            publish_stream("stdout", side_effects);
-
-        std::regex rx("File\\(\"([^\"]+)\", *\"([^\"]+)\"\\)",
-                      std::regex_constants::ECMAScript);
-        std::smatch m;
-        if (std::regex_match(text_result, m, rx)) {
-            std::ifstream f(m[1], std::ios_base::in | std::ios_base::binary);
-            const std::string img{
-                std::istreambuf_iterator<char>(f),
-                std::istreambuf_iterator<char>()};
-            pub_data[m[2]] = xtl::base64encode(img);
-        } else {
-            m_yacas->Evaluate(std::string("TeXForm(Hold(") + text_result +
-                              "));");
-            std::string tex_result = m_yacas->Result();
-            tex_result = tex_result.substr(1, tex_result.size() - 3);
+        const std::string tex_result = tex_form();
+        if (!tex_result.empty())
             pub_data["text/latex"] = tex_result;
-        }
-
-        publish_execution_result(
-            execution_counter, std::move(pub_data), nl::json::object());
-
-        const nl::json result{{"status", "ok"},
-                              {"execution_count", execution_counter},
-                              {"payload", nl::json::array()},
-                              {"user_expressions", nl::json::object()}};
-        cb(result);
     }
+
+    publish_execution_result(
+        execution_counter, std::move(pub_data), nl::json::object());
+
+    return xeus::create_successful_reply();
+}
+
+nl::json YacasInterpreter::report_error(const std::string& message, bool silent)
+{
+    // frontends display only the traceback
+    const std::vector<std::string> traceback{message};
+
+    if (!silent)
+        publish_execution_error("Error", message, traceback);
+
+    return xeus::create_error_reply("Error", message, traceback);
+}
+
+// TeX representation of the last result, or an empty string if there is none.
+// Works on the expression itself, as the printed form of a result can not
+// always be parsed back. Does not go through CYacas::Evaluate(), which would
+// overwrite %.
+std::string YacasInterpreter::tex_form()
+{
+    LispEnvironment& env = m_yacas->getDefEnv().getEnv();
+    const LispPtr& result = m_yacas->ResultExpression();
+
+    if (!result)
+        return "";
+
+    const auto stack_top = env.iStack.size();
+    InputStatus input_status = env.iInputStatus;
+    std::string tex;
+
+    try {
+        LispPtr hold(LispAtom::New(env, "Hold"));
+        hold->Nixed() = result->Copy();
+        LispPtr args(LispSubList::New(hold));
+
+        LispPtr tex_result;
+        env.iEvalDepth = 0;
+        InternalApplyString(
+            env, tex_result, env.HashTable().LookUp("\"TeXForm\""), args);
+
+        const LispString* s = tex_result ? tex_result->String() : nullptr;
+        if (s && s->size() > 2 && s->front() == '"' && s->back() == '"')
+            tex = s->substr(1, s->size() - 2);
+    } catch (const LispError&) {
+        // no TeX representation, plain text is good enough
+        env.iInputStatus.RestoreFrom(input_status);
+    }
+
+    env.iStack.resize(stack_top);
+
+    return tex;
 }
 
 nl::json YacasInterpreter::complete_request_impl(const std::string& code,
@@ -134,14 +201,15 @@ nl::json YacasInterpreter::complete_request_impl(const std::string& code,
     return xeus::create_complete_reply(matches, start, cursor);
 }
 
-nl::json YacasInterpreter::inspect_request_impl(const std::string& code,
-                                                int cursor_pos,
-                                                int detail_level)
+nl::json YacasInterpreter::inspect_request_impl(const std::string& /*code*/,
+                                                int /*cursor_pos*/,
+                                                int /*detail_level*/)
 {
     return xeus::create_inspect_reply();
 }
 
-nl::json YacasInterpreter::is_complete_request_impl(const std::string& code)
+nl::json YacasInterpreter::is_complete_request_impl(
+    const std::string& /*code*/)
 {
     return xeus::create_is_complete_reply("unknown");
 }
