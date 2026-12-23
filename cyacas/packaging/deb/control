@@ -15,7 +15,8 @@ Build-Depends: debhelper (>=9),
                libqt5svg5-dev,
                libboost-dev,
                xeus-dev (>= 6),
-               xeus-zmq-dev (>= 4)
+               xeus-zmq-dev (>= 4),
+               xtl-dev
 Homepage: http://www.yacas.org
 
 Package: yacas-common
