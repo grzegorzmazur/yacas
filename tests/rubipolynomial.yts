@@ -213,7 +213,33 @@ Verify(RubiPolynomial'Show("FactorSquareFreeList[Plus[Power[x, 3], Times[-1, Pow
 
 // Simplify: bottom up, each part the smallest of itself, Expand, Together
 // and Factor of it by leaf count (#504)
+// powers of one kernel: E^(2 x) is (E^x)^2, x^(2 n) is (x^n)^2 (#539)
+Testing("Factor, powers of a kernel");
+Verify(RubiPolynomial'Show("Factor[Plus[1, Times[2, Power[E, x]], Power[E, Times[2, x]]]]"), "Power(Plus(1,Power(E,x)),2)");
+Verify(RubiPolynomial'Show("Factor[Plus[-1, Power[E, Times[2, x]]]]"), "Times(Plus(-1,Power(E,x)),Plus(1,Power(E,x)))");
+Verify(RubiPolynomial'Show("Factor[Plus[-1, Power[x, Times[2, n]]]]"), "Times(Plus(-1,Power(x,n)),Plus(1,Power(x,n)))");
+Verify(RubiPolynomial'Show("Factor[Plus[1, Times[2, Power[f, Plus[c, Times[d, x]]]], Power[f, Plus[Times[2, c], Times[2, d, x]]]]]"),
+       "Power(Plus(1,Power(f,Plus(c,Times(d,x)))),2)");
+Verify(RubiPolynomial'Show("Factor[Plus[-1, Power[E, Times[Rational[1, 2], x]], Times[-1, Power[E, x]], Power[E, Times[Rational[3, 2], x]]]]"),
+       "Times(Plus(-1,Power(E,Times(Rational(1,2),x))),Plus(1,Power(E,x)))");
+Verify(RubiPolynomial'Show("Factor[Plus[-1, Power[E, x]]]"), "Plus(-1,Power(E,x))");
+Verify(RubiPolynomial'Show("Factor[Plus[2, Power[-1, Rational[1, 3]], Times[-1, Power[-1, Rational[2, 3]]]]]"),
+       "Plus(2,Power(-1,Rational(1,3)),Times(-1,Power(-1,Rational(2,3))))");
+// over a common denominator, as Mathematica's -E^(-2 x) (-1 + E^x) (1 + E^x)
+Verify(RubiPolynomial'Show("Factor[Plus[-1, Power[E, Times[-2, x]]]]"),
+       "Times(-1,Power(E,Times(-2,x)),Plus(-1,Power(E,x)),Plus(1,Power(E,x)))");
+Verify(RubiPolynomial'Show("Cancel[Times[Plus[-1, Power[E, Times[2, x]]], Power[Plus[-1, Power[E, x]], -1]]]"), "Plus(1,Power(E,x))");
+Verify(RubiPolynomial'Show("Expand[Power[Plus[1, Power[E, x]], 2]]"), "Plus(1,Times(2,Power(E,x)),Power(E,Times(2,x)))");
+Verify(RubiPolynomial'Show("Simplify[Times[x, Power[Plus[1, Times[2, Power[E, x]], Power[E, Times[2, x]]], -1]]]"),
+       "Times(Power(Plus(1,Power(E,x)),-2),x)");
+
 Testing("Simplify");
+// logarithms of numbers taken apart where that is simpler (#544)
+Verify(RubiPolynomial'Show("Simplify[Times[Ln[4], Power[Ln[2], -1]]]"), "2");
+Verify(RubiPolynomial'Show("FullSimplify[Times[Ln[8], Power[Ln[4], -1]]]"), "Rational(3,2)");
+Verify(RubiPolynomial'Show("Simplify[Times[Ln[Rational[1, 4]], Power[Ln[2], -1]]]"), "-2");
+Verify(RubiPolynomial'Show("Simplify[Ln[4]]"), "Ln(4)");
+Verify(RubiPolynomial'Show("Simplify[Times[Ln[6], Power[Ln[2], -1]]]"), "Times(Power(Ln(2),-1),Ln(6))");
 Verify(RubiPolynomial'Show("Simplify[Plus[Power[Plus[a, b], 2], Times[-1, Power[a, 2]], Times[-2, a, b]]]"), "Power(b,2)");
 Verify(RubiPolynomial'Show("Simplify[Plus[Power[x, 2], Times[2, x], 1]]"), "Power(Plus(1,x),2)");
 Verify(RubiPolynomial'Show("FullSimplify[Plus[Power[x, 2], Times[2, x], 1]]"), "Power(Plus(1,x),2)");

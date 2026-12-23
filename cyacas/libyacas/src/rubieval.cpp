@@ -119,6 +119,12 @@ LispPtr RubiEvaluator::Fresh(const std::string& name)
     return LispPtr(LispAtom::New(env_, name + "$" + std::to_string(++fresh_)));
 }
 
+const LispPtr* RubiEvaluator::Value(const LispString* aSymbol) const
+{
+    const auto it = values_.find(aSymbol);
+    return it == values_.end() ? nullptr : &it->second;
+}
+
 LispPtr RubiEvaluator::call(const LispPtr& h, const Args& as) const
 {
     Args xs{h};
