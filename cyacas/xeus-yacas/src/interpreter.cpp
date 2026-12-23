@@ -10,6 +10,8 @@
 #include <xeus/xhelper.hpp>
 #include <xtl/xbase64.hpp>
 
+#include "xeus-yacas/plot.hpp"
+
 #include "yacas/standard.h"
 #include "yacas/yacas_version.h"
 
@@ -75,17 +77,8 @@ void YacasInterpreter::configure_impl()
                       std::string("\");"));
     m_yacas->Evaluate("Load(\"yacasinit.ys\");");
 
-    // show plots in the notebook by default, keep the other backends available
-    for (const std::string plot : {"Plot2D", "Plot3DS"}) {
-        const std::string outputs = plot + "'outputs";
-
-        m_yacas->Evaluate(outputs + "();");
-        m_yacas->Evaluate("UnProtect(" + outputs + ");");
-        m_yacas->Evaluate("[Local(o); o := " + outputs +
-                          "(); o[\"default\"] := \"png\"; " + outputs +
-                          "() := Eval(o);];");
-        m_yacas->Evaluate("Protect(" + outputs + ");");
-    }
+    // draw plots in the notebook by default, keep the other backends available
+    m_yacas->Evaluate(plotly_backend_definition);
 }
 
 void YacasInterpreter::execute_request_impl(send_reply_callback cb,
@@ -131,6 +124,16 @@ nl::json YacasInterpreter::evaluate(int execution_counter,
 
     if (m_yacas->IsError())
         return report_error(m_yacas->Error(), silent);
+
+    if (!silent) {
+        nl::json plot = plot_mime_bundle(m_yacas->ResultExpression(),
+                                         m_yacas->getDefEnv().getEnv());
+        if (!plot.is_null()) {
+            publish_execution_result(
+                execution_counter, std::move(plot), nl::json::object());
+            return xeus::create_successful_reply();
+        }
+    }
 
     std::string text_result = m_yacas->Result();
     if (!text_result.empty() && text_result.back() == ';')

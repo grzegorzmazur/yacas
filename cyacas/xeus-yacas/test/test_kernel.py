@@ -3,10 +3,11 @@
 
 usage: test_kernel.py path/to/bin/xeus-yacas [unittest options]
 
-Needs jupyter_client. Plots are tested only if gnuplot is available.
+Needs jupyter_client. Images made by gnuplot are tested only if it is available.
 """
 
 import base64
+import json
 import os
 import queue
 import shutil
@@ -15,12 +16,16 @@ import sys
 import tempfile
 import time
 import unittest
+import xml.etree.ElementTree
 
 from jupyter_client.kernelspec import KernelSpecManager
 from jupyter_client.manager import KernelManager
 
 # seconds, much more than needed even on a busy machine
 TIMEOUT = 60
+
+PLOTLY = "application/vnd.plotly.v1+json"
+SVG = "image/svg+xml"
 
 KERNEL = None
 
@@ -129,6 +134,68 @@ class KernelTest(unittest.TestCase):
         process = self.manager.provisioner.process
         self.client.shutdown()
         self.assertEqual(process.wait(timeout=TIMEOUT), 0)
+
+    def plot(self, code):
+        """Draw a plot, check that it can be shown, return the Plotly figure."""
+        output = self.execute(code)
+        self.assertEqual(set(output), {PLOTLY, SVG, "text/html", "text/plain"})
+        self.assertIn("svg", xml.etree.ElementTree.fromstring(output[SVG]).tag)
+        # NaN and Infinity aren't valid in JSON
+        figure = json.dumps(output[PLOTLY], allow_nan=False)
+        self.assertNotIn("$", output["text/plain"])
+        # the same figure and image are also in the page
+        page = output["text/html"]
+        self.assertEqual(page.count("</script>"), 1)
+        script = page.split("const figure = ")[1].split(";\n")[0]
+        self.assertEqual(json.loads(script), json.loads(figure))
+        self.assertIn(base64.b64encode(output[SVG].encode()).decode(), page)
+        return output[PLOTLY]
+
+    def test_plot_2d(self):
+        figure = self.plot("Plot2D({x^2,2*x},0:3)")
+        square, line = figure["data"]
+        self.assertEqual((square["name"], line["name"]), ("x^2", "2*x"))
+        self.assertEqual((square["x"][0], square["x"][-1]), (0, 3))
+        for x, y in zip(square["x"], square["y"]):
+            self.assertAlmostEqual(y, x * x, places=6)
+        self.assertEqual(figure["layout"]["xaxis"]["range"], [0, 3])
+
+    def test_plot_2d_pole(self):
+        for function in ("1/x", "1/x^2"):
+            with self.subTest(function):
+                (curve,) = self.plot(f"Plot2D({function},-1:1)")["data"]
+                gaps = [x for x, y in zip(curve["x"], curve["y"]) if y is None]
+                self.assertEqual(len(gaps), 1)
+                self.assertAlmostEqual(gaps[0], 0)
+
+    def test_plot_2d_label(self):
+        """Names of functions must not end the script or be taken for HTML."""
+        figure = self.plot(
+            "Xeus'Plot2D'Data({{{0,1},{1,Infinity},{2,Undefined},{3,2}}},"
+            '{{"yname",{"a<b></script>"}},{"xname","x"},{"xrange",{0,3}}})'
+        )
+        self.assertEqual(figure["data"][0]["name"], "a&lt;b&gt;&lt;/script&gt;")
+        self.assertEqual(figure["data"][0]["y"], [1, None, None, 2])
+
+    def test_plot_3d(self):
+        figure = self.plot("Plot3DS(x*y,0:1,0:2)")
+        (surface,) = figure["data"]
+        points = list(zip(surface["x"], surface["y"], surface["z"]))
+        for x, y, z in points:
+            self.assertAlmostEqual(z, x * y, places=6)
+        # the triangles cover the whole rectangle
+        area = 0
+        for triangle in zip(surface["i"], surface["j"], surface["k"]):
+            a, b, c = (points[n] for n in triangle)
+            area += (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+        self.assertAlmostEqual(area / 2, 2, places=6)
+
+    def test_plot_3d_range(self):
+        """The colors are spread over the visible part of the surface."""
+        figure = self.plot("Plot3DS(1/(x^2+y^2),-1:1,-1:1,zrange=0:20)")
+        self.assertEqual(figure["layout"]["scene"]["zaxis"]["range"], [0, 20])
+        (surface,) = figure["data"]
+        self.assertEqual((surface["cmin"], surface["cmax"]), (0, 20))
 
     def test_plot_data(self):
         for plot in ("Plot2D(x,0:1,output=data)", "Plot3DS(x*y,0:1,0:1,output=data)"):
