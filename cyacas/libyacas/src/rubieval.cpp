@@ -13,6 +13,7 @@
 #include "yacas/rubirules.h"
 #include "yacas/standard.h"
 
+#include <algorithm>
 #include <cctype>
 #include <string>
 
@@ -188,25 +189,162 @@ LispPtr RubiEvaluator::substitute(const LispPtr& e, const Bindings& b, bool mark
 }
 
 bool RubiEvaluator::Match(const LispPtr& aPattern, const LispPtr& aExpression,
-                          const RubiMatcher::Continuation& aAccept)
+                          const RubiMatcher::Continuation& aAccept, RubiMatcher::Check* aCheck)
 {
-    RubiMatcher matcher(env_, [this](const LispPtr& test, const Bindings& b) {
-        return isTrue(Evaluate(Substitute(test, b)));
-    });
+    RubiMatcher matcher(
+        env_, [this](const LispPtr& test, const Bindings& b) { return isTrue(Evaluate(Substitute(test, b))); },
+        aCheck);
     return matcher.Match(aPattern, aExpression, aAccept);
 }
+
+namespace {
+
+// the conjuncts of a rule's top-level condition and the pattern variables
+// each one uses; how many can be tested while matching (#572)
+struct Conjuncts {
+    bool conditional = false;
+    Args tests;
+    std::vector<std::vector<const LispString*>> variables;
+    std::size_t early = 0;
+};
+
+void patternNames(const LispPtr& p, const LispString* pattern, std::vector<const LispString*>& out)
+{
+    const Args es = elements(p);
+    if (es.empty())
+        return;
+    if (headName(p) == pattern && es.size() == 3 && !es[1]->SubList() && es[1]->String())
+        out.push_back(es[1]->String());
+    for (const LispPtr& e : es)
+        patternNames(e, pattern, out);
+}
+
+// the atoms of e among names; whether e names one of avoid
+bool uses(const LispPtr& e, const std::vector<const LispString*>& names, const std::vector<const LispString*>& avoid,
+          std::vector<const LispString*>& out)
+{
+    if (!e->SubList()) {
+        const LispString* s = e->String();
+        if (!s)
+            return false;
+        if (std::find(avoid.begin(), avoid.end(), s) != avoid.end())
+            return true;
+        if (std::find(names.begin(), names.end(), s) != names.end() && std::find(out.begin(), out.end(), s) == out.end())
+            out.push_back(s);
+        return false;
+    }
+    bool any = false;
+    for (const LispPtr& x : elements(e))
+        any = uses(x, names, avoid, out) || any;
+    return any;
+}
+
+// tests the conjuncts in order as the matcher binds the variables they use
+class EarlyTests : public RubiMatcher::Check {
+public:
+    EarlyTests(const Conjuncts& c, std::function<bool(const LispPtr&, const Bindings&)> test) :
+        c_(c), test_(std::move(test))
+    {
+    }
+
+    bool Bound(const Bindings& b) override
+    {
+        while (done_ < c_.early) {
+            for (const LispString* v : c_.variables[done_])
+                if (std::none_of(b.begin(), b.end(), [v](const RubiMatcher::Binding& x) { return x.name == v; }))
+                    return true;
+            if (!test_(c_.tests[done_], b))
+                return false;
+            ++done_;
+        }
+        return true;
+    }
+    std::size_t Mark() const override { return done_; }
+    void Restore(std::size_t mark) override { done_ = mark; }
+
+private:
+    const Conjuncts& c_;
+    std::function<bool(const LispPtr&, const Bindings&)> test_;
+    std::size_t done_ = 0;
+};
+
+} // namespace
 
 std::optional<LispPtr> RubiEvaluator::Apply(const LispPtr& aLhs, const LispPtr& aRhs, const LispPtr& aExpression,
                                             const std::function<void()>& aCommit)
 {
+    // the conjuncts of the condition at the top of the right-hand side, by
+    // rule (the cache keeps the rules it knows alive)
+    static std::map<const LispEnvironment*, std::map<const LispObject*, std::pair<LispPtr, Conjuncts>>> cache;
+    auto& known = cache[&env_];
+    auto it = known.find(aRhs.ptr());
+    if (it == known.end()) {
+        if (known.size() > 100000)
+            known.clear();
+        Conjuncts c;
+        const Args as = arguments(aRhs);
+        if (headName(aRhs) == Condition_ && as.size() == 2) {
+            c.conditional = true;
+            c.tests = headName(as[1]) == And_ ? arguments(as[1]) : Args{as[1]};
+            std::vector<const LispString*> names;
+            patternNames(aLhs, Pattern_, names);
+            const std::vector<const LispString*> avoid{env_.HashTable().LookUp("Int"),
+                                                       env_.HashTable().LookUp("Subst"),
+                                                       env_.HashTable().LookUp("Unintegrable")};
+            // only cheap tests without side effects, so that what is
+            // evaluated stays what Mathematica evaluates: structural and
+            // number tests
+            static const char* const cheap[] = {"FreeQ",   "IntegerQ", "IntegersQ", "RationalQ", "FractionQ",
+                                                "HalfIntegerQ", "NumberQ", "NumericQ", "AtomQ", "EvenQ",
+                                                "OddQ",    "IGtQ",     "ILtQ",      "IGeQ",      "ILeQ",
+                                                "SameQ",   "UnsameQ",  "Not"};
+            std::vector<const LispString*> allowed;
+            for (const char* s : cheap)
+                allowed.push_back(env_.HashTable().LookUp(s));
+            std::function<bool(const LispPtr&)> isCheap = [&](const LispPtr& e) {
+                const LispString* h = headName(e);
+                if (!h || std::find(allowed.begin(), allowed.end(), h) == allowed.end())
+                    return false;
+                if (h == Not_)
+                    return arguments(e).size() == 1 && isCheap(arguments(e)[0]);
+                return true;
+            };
+            bool stop = false;
+            for (const LispPtr& test : c.tests) {
+                std::vector<const LispString*> vs;
+                stop = uses(test, names, avoid, vs) || !isCheap(test) || stop;
+                c.variables.push_back(vs);
+                if (!stop)
+                    ++c.early;
+            }
+        }
+        it = known.emplace(aRhs.ptr(), std::make_pair(aRhs, std::move(c))).first;
+    }
+    const Conjuncts& c = it->second.second;
+    auto test = [this](const LispPtr& t, const Bindings& b) { return isTrue(Evaluate(Substitute(t, b))); };
+
     // the result is evaluated once the matcher is done: evaluating it inside
     // the matcher's continuation would keep the matcher's frames on the
     // stack for every rule applied within
     std::optional<LispPtr> body;
-    Match(aLhs, aExpression, [&](const Bindings& b) {
-        body = rightHandSide(Substitute(aRhs, b));
-        return body.has_value();
-    });
+    if (c.conditional && c.early > 0) {
+        // the whole right-hand side as before once the match is complete:
+        // the conjuncts tested early are cheap, and the values go into the
+        // body as they did without the early tests
+        EarlyTests early(c, test);
+        Match(
+            aLhs, aExpression,
+            [&](const Bindings& b) {
+                body = rightHandSide(Substitute(aRhs, b));
+                return body.has_value();
+            },
+            &early);
+    } else {
+        Match(aLhs, aExpression, [&](const Bindings& b) {
+            body = rightHandSide(Substitute(aRhs, b));
+            return body.has_value();
+        });
+    }
     if (!body)
         return std::nullopt;
     if (aCommit)

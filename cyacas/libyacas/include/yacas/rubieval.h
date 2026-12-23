@@ -96,12 +96,20 @@ public:
     /// The result of the rule aLhs :> aRhs on aExpression, if it applies.
     /// aCommit, when given, is called once the rule applies, before its
     /// result is evaluated: after the match and every condition succeeded.
+    /// The leading conjuncts of a condition at the top of aRhs that are
+    /// cheap tests without side effects (FreeQ, IntegerQ, IGtQ, Not of
+    /// them, ...) are also tested while aLhs is matched (#572): after each
+    /// new binding, the next ones in order whose pattern variables are all
+    /// bound. Partial matches that can't satisfy the condition are dropped
+    /// early; the matches and what the right-hand side evaluates stay the
+    /// same.
     std::optional<LispPtr> Apply(const LispPtr& aLhs, const LispPtr& aRhs, const LispPtr& aExpression,
                                  const std::function<void()>& aCommit = {});
 
     /// RubiMatcher::Match, with conditions in the pattern decided by this
     /// evaluator.
-    bool Match(const LispPtr& aPattern, const LispPtr& aExpression, const RubiMatcher::Continuation& aAccept);
+    bool Match(const LispPtr& aPattern, const LispPtr& aExpression, const RubiMatcher::Continuation& aAccept,
+               RubiMatcher::Check* aCheck = nullptr);
 
     /// aExpression with the bound symbols replaced by their values. A value
     /// put in as an argument is wrapped as RubiEvaluated(value), which
