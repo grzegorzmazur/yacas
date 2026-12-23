@@ -117,7 +117,8 @@ jobs:
           init-shell: bash
           create-args: >-
             --channel conda-forge
-            xeus=6 xeus-zmq=4 xtl libboost-devel python jupyter_client
+            xeus=6 xeus-zmq=4 nlohmann_json xtl libboost-devel
+            python jupyter_client
             ${{ matrix.packages }}
 
       - name: Configure
