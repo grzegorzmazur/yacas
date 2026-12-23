@@ -298,6 +298,7 @@ public:
         env_(env),
         Plus_(name("Plus")), Times_(name("Times")), Power_(name("Power")),
         Rational_(name("Rational")), Complex_(name("Complex")), Derivative_(name("Derivative")),
+        E_(name("E")), Ln_(name("Ln")),
         zero_(integer(ZZ(0))), one_(integer(ZZ(1))), minusOne_(integer(ZZ(-1)))
     {
     }
@@ -696,7 +697,7 @@ private:
     int fromTheEnd(const Args& a, const Args& b);
 
     LispEnvironment& env_;
-    const LispString *Plus_, *Times_, *Power_, *Rational_, *Complex_, *Derivative_;
+    const LispString *Plus_, *Times_, *Power_, *Rational_, *Complex_, *Derivative_, *E_, *Ln_;
     LispPtr zero_, one_, minusOne_;
 };
 
@@ -1090,6 +1091,27 @@ LispPtr Canonicalizer::times(const Args& in, int depth)
 
 LispPtr Canonicalizer::power(const LispPtr& b, const LispPtr& e)
 {
+    // E^Log(z) is z and E^(c Log(z)) is z^c, one Log(z) among the factors
+    // (#547)
+    if (!b->SubList() && b->String() == E_) {
+        if (is(e, Ln_, 1))
+            return args(e)[0];
+        if (head(e) == Times_) {
+            const Args fs = args(e);
+            std::size_t logs = 0, at = 0;
+            for (std::size_t i = 0; i < fs.size(); ++i)
+                if (is(fs[i], Ln_, 1)) {
+                    ++logs;
+                    at = i;
+                }
+            if (logs == 1) {
+                Args rest = fs;
+                rest.erase(rest.begin() + static_cast<long>(at));
+                return power(args(fs[at])[0], times(rest));
+            }
+        }
+    }
+
     const auto nb = numeric(b);
     const auto ne = numeric(e);
 

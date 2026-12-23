@@ -146,6 +146,16 @@ Verify(RubiCanonical'Of(I^(1/3)), "Power(-1,Rational(1,6))");
 Verify(RubiCanonical'Of(Sqrt(-I)), "Times(-1,Power(-1,Rational(3,4)))");
 Verify(RubiCanonical'Of(I*Sqrt(2)/2), "Times(Complex(0,1),Power(2,Rational(-1,2)))");
 
+// E^Log(z) is z, E^(c Log(z)) is z^c (#547)
+Testing("RubiCanonical E to a multiple of a Log");
+Verify(RubiCanonical'Raw(Power(E, Ln(z))), "z");
+Verify(RubiCanonical'Raw(Power(E, Times(b, Power(x, 2), Ln(f)))), "Power(f,Times(b,Power(x,2)))");
+Verify(RubiCanonical'Raw(Times(Power(f, a), Power(E, Times(b, Ln(f))))), "Power(f,Plus(a,b))");
+Verify(RubiCanonical'Raw(Power(E, Times(x, Ln(2)))), "Power(2,x)");
+Verify(RubiCanonical'Raw(Power(E, Times(2, Ln(z)))), "Power(z,2)");
+Verify(RubiCanonical'Raw(Power(E, Plus(x, Ln(z)))), "Power(E,Plus(x,Ln(z)))");
+Verify(RubiCanonical'Raw(Power(E, Times(Ln(a), Ln(b)))), "Power(E,Times(Ln(a),Ln(b)))");
+
 Testing("RubiCanonical order");
 Verify(RubiCanonical'Of(b + a), "Plus(a,b)");
 Verify(RubiCanonical'Of(B + b + A + a), "Plus(a,A,b,B)");

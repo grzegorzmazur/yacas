@@ -178,6 +178,33 @@ Verify(RubiTrackSteps(False, 0, False), True);
 Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("G[10]"))), "55");
 Verify(RubiStepCount(), 0);
 Verify(TrapError(RubiTrackSteps(G, -1, False), "error"), "error");
+// as in Rubi, no steps count while $StepCounter is Null, as in IntHide's
+// Block (#538), and none are logged; an integer value counts them
+Verify(RubiTrackSteps(G, 0, True), True);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("List[G[3], Block[List[Set[$StepCounter, Null]], G[3]]]"))), "{2,2}");
+Verify(RubiStepCount(), 5);
+Verify(Length(RubiStepLog()), 5);
+Verify(RubiTrackSteps(G, 0, False), True);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("Block[List[Set[$StepCounter, 0]], G[3]]"))), "2");
+Verify(RubiStepCount(), 5);
+// a result remembered while steps were hidden is computed again when they
+// count; one remembered while they counted counts no steps when hidden
+Verify(RubiTrackSteps(G, 0, False), True);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("List[Block[List[Set[$StepCounter, Null]], G[4]], G[4]]"))), "{3,3}");
+Verify(RubiStepCount(), 9);
+Verify(RubiTrackSteps(G, 0, False), True);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("List[G[5], Block[List[Set[$StepCounter, Null]], G[5]]]"))), "{5,5}");
+Verify(RubiStepCount(), 15);
+// the limit counts the hidden steps
+Verify(RubiTrackSteps(G, 3, False), True);
+Verify(TrapError(RubiEvaluate(RubiFromFullForm("Block[List[Set[$StepCounter, Null]], G[3]]")), "limit"), "limit");
+// nor does a rule that ends in Unintegrable count, as in Rubi (#542)
+Verify(RubiDefineRules("RubiRule[4, \"gu\", G[Pattern[n, Blank[Symbol]]], Unintegrable[n]]"), 1);
+Verify(RubiTrackSteps(G, 0, True), True);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("List[G[y], G[2]]"))), "{Unintegrable(y),1}");
+Verify(RubiStepCount(), 3);
+Verify(Length(RubiStepLog()), 3);
+Verify(RubiTrackSteps(False, 0, False), True);
 Verify(RubiClearRules(G), True);
 
 // Rubi's rules as utils/rubi/rubi_convert.py writes them (issue #425)

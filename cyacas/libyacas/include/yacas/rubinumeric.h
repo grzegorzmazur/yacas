@@ -44,8 +44,10 @@ std::optional<RubiNumber> RubiNumeric(LispEnvironment& aEnvironment, const LispP
 enum class RubiZero { Yes, No, Unknown };
 
 /// Whether e is zero: numerically, at several points (as Mathematica's
-/// PossibleZeroQ). Unknown when no evaluation decides, e.g. when e
-/// contains a function the evaluation doesn't know.
+/// PossibleZeroQ), complex ones and, before saying Yes, real ones of either
+/// sign, where branch cuts of logarithms and roots may make it nonzero.
+/// Unknown when no evaluation decides, e.g. when e contains a function the
+/// evaluation doesn't know.
 RubiZero RubiPossibleZero(LispEnvironment& aEnvironment, const LispPtr& e);
 
 /// Whether a value is zero, nonzero, or too close to tell.

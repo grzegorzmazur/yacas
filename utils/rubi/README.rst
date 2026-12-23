@@ -55,6 +55,16 @@ Python 3, standard library only, except for the harness's numeric check.
     uses the standard library. The CI workflow ``rubi-harness.yml`` runs it
     on ``tests/rubi/sample.tsv``.
 
+``dump_downvalues.wls [RUBI]`` / ``downvalue_order.py ORDER``
+    The order in which Mathematica tries Rubi's rules (issue #424). It puts
+    a definition before earlier ones whose patterns it finds more general,
+    so its order can differ from ``Rubi.m``'s load order, which the engine
+    follows. ``dump_downvalues.wls`` needs the Wolfram Engine
+    (``wolframscript -file utils/rubi/dump_downvalues.wls > order.txt``)
+    and prints each rule's load index in Mathematica's order;
+    ``downvalue_order.py order.txt`` lists the rules tried before rules
+    loaded earlier.
+
 Modules:
 
 ``mparse.py``

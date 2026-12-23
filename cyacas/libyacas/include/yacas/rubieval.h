@@ -118,6 +118,10 @@ public:
     /// A new symbol, name$n.
     LispPtr Fresh(const std::string& name);
 
+    /// The value aSymbol has in this evaluation (from Set, or Block while
+    /// its body is evaluated), if any.
+    const LispPtr* Value(const LispString* aSymbol) const;
+
 private:
     // Substitute, values in arguments marked as evaluated when mark
     LispPtr substitute(const LispPtr& e, const RubiMatcher::Bindings& b, bool mark) const;

@@ -61,6 +61,12 @@
 /// again gives the same result at once and counts the same steps. Reading
 /// or clearing rules forgets the results. RubiTrackSteps(False, 0, False)
 /// stops all this; RubiStepCount() gives the steps so far.
+///
+/// As in Rubi, a rule that applies while $StepCounter has a value other
+/// than an integer (Null in IntHide's Block) is not counted or logged, and
+/// neither is a rule that holds ShowStep, Identity, DeactivateTrig,
+/// Defer[Int], Unintegrable, CannotIntegrate or Preprocess, which Rubi's
+/// ModifyRule leaves uncounted; the limit counts them.
 
 #include "lispobject.h"
 
