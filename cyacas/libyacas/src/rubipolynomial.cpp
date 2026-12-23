@@ -17,7 +17,9 @@
 #include <functional>
 #include <iterator>
 #include <map>
+#include <numeric>
 #include <string>
+#include <tuple>
 #include <unordered_map>
 #include <utility>
 
@@ -259,8 +261,16 @@ private:
     // independent variables, so what holds for these polynomials holds for
     // the expressions; I is a kernel (Complex(a, b) is a + b I), so some
     // common factors over the Gaussian rationals are missed.
+    //
+    // Powers b^(c t) of the same b and t, c positive rational numbers, are
+    // powers of one kernel, b^(t/L) with L the least common multiple of the
+    // denominators of the c, as in Mathematica, whose Factor(1 + 2 E^x +
+    // E^(2 x)) is (1 + E^x)^2 (#539): E^(2 x) is (E^x)^2, alone too, and
+    // E^x with E^(x/2) is (E^(x/2))^2.
     struct Kernels {
         Args list;
+        // kernels that are powers of others: {kernel, index, power}
+        std::vector<std::tuple<LispPtr, std::size_t, unsigned>> powers;
         std::size_t index(const LispPtr& k) const
         {
             for (std::size_t i = 0; i < list.size(); ++i)
@@ -269,6 +279,17 @@ private:
             return list.size();
         }
     };
+    // b^e as {b, c, t}, e = c t with c the numerical content of e, a
+    // positive rational number {p, q}; none when e is a number or c is not
+    // positive
+    struct PowerOf {
+        LispPtr base;
+        long p, q;
+        LispPtr t;
+    };
+    std::optional<PowerOf> powerOf(const LispPtr& k);
+    std::optional<std::pair<long, long>> smallRational(const LispPtr& e) const;
+    std::vector<std::tuple<LispPtr, LispPtr, unsigned>> mergePowers(Kernels& ks);
     struct Polynomial {
         RubiPoly p;
         yacas::mp::ZZ den;
@@ -650,6 +671,161 @@ void Polynomials::collectKernels(const LispPtr& e, Kernels& ks)
             collectKernels(a, ks);
 }
 
+// e as {p, q}, p/q in lowest terms, q > 0, both small
+std::optional<std::pair<long, long>> Polynomials::smallRational(const LispPtr& e) const
+{
+    if (auto n = smallInteger(e))
+        return std::make_pair(*n, 1L);
+    if (is(e, "Rational") && args(e).size() == 2) {
+        auto n = smallInteger(args(e)[0]), d = smallInteger(args(e)[1]);
+        if (n && d && *d > 0)
+            return std::make_pair(*n, *d);
+    }
+    return std::nullopt;
+}
+
+std::optional<Polynomials::PowerOf> Polynomials::powerOf(const LispPtr& k)
+{
+    if (!is(k, "Power") || args(k).size() != 2)
+        return std::nullopt;
+    const LispPtr b = args(k)[0], e = args(k)[1];
+    // numerical exponents stay as they are: (-1)^(1/3) and (-1)^(2/3) are
+    // separate kernels, as in Mathematica
+    if ((!e->SubList() && e->Number(env_.Precision())) || is(e, "Rational") || is(e, "Complex"))
+        return std::nullopt;
+    // the numerical coefficient of a term and the rest of it
+    auto split = [&](const LispPtr& u) -> std::optional<std::tuple<long, long, Args>> {
+        if (auto c = smallRational(u))
+            return std::make_tuple(c->first, c->second, Args{});
+        if (is(u, "Times") && !args(u).empty())
+            if (auto c = smallRational(args(u)[0])) {
+                Args rest = args(u);
+                rest.erase(rest.begin());
+                return std::make_tuple(c->first, c->second, rest);
+            }
+        if (is(u, "Rational") || is(u, "Complex") || (!u->SubList() && u->Number(env_.Precision())))
+            return std::nullopt;
+        return std::make_tuple(1L, 1L, Args{u});
+    };
+    auto product = [&](const Args& fs) { return fs.size() == 1 ? fs[0] : make("Times", fs); };
+    if (!is(e, "Plus")) {
+        auto c = split(e);
+        if (!c || std::get<0>(*c) <= 0)
+            return std::nullopt;
+        return PowerOf{b, std::get<0>(*c), std::get<1>(*c), product(std::get<2>(*c))};
+    }
+    // a sum's content: the gcd of the numerators over the lcm of the
+    // denominators of its terms' coefficients
+    long p = 0, q = 1;
+    std::vector<std::tuple<long, long, Args>> terms;
+    for (const LispPtr& u : args(e)) {
+        auto c = split(u);
+        if (!c)
+            return std::nullopt;
+        terms.push_back(*c);
+        const long n = std::get<0>(*c), d = std::get<1>(*c);
+        p = std::gcd(p, std::abs(n));
+        q = std::lcm(q, d);
+        if (q > 1000000)
+            return std::nullopt;
+    }
+    if (p == 0)
+        return std::nullopt;
+    // content p/q' with q' = q / gcd: the coefficients n/d over p/q
+    if (p == 1 && q == 1)
+        return PowerOf{b, 1, 1, e};
+    Args ts;
+    for (const auto& [n, d, rest] : terms) {
+        // (n/d) / (p/q) = n q / (d p), an integer
+        const long m = n * (q / d) / p;
+        Args fs{atom(std::to_string(m))};
+        fs.insert(fs.end(), rest.begin(), rest.end());
+        ts.push_back(eval("Times", fs));
+    }
+    const long g = std::gcd(p, q);
+    return PowerOf{b, p / g, q / g, eval("Plus", ts)};
+}
+
+// the powers of one kernel in ks merged (see Kernels): taken out of the
+// list, the kernels they are powers of put in; {kernel, of, power}
+std::vector<std::tuple<LispPtr, LispPtr, unsigned>> Polynomials::mergePowers(Kernels& ks)
+{
+    struct Group {
+        LispPtr base, t;
+        long lcm = 1;
+        std::vector<std::pair<std::size_t, PowerOf>> members;
+    };
+    std::vector<Group> groups;
+    for (std::size_t i = 0; i < ks.list.size(); ++i) {
+        auto po = powerOf(ks.list[i]);
+        if (!po)
+            continue;
+        auto g = std::find_if(groups.begin(), groups.end(), [&](const Group& h) {
+            return RubiSame(h.base, po->base) && RubiSame(h.t, po->t);
+        });
+        if (g == groups.end()) {
+            groups.push_back(Group{po->base, po->t});
+            g = groups.end() - 1;
+        }
+        g->lcm = std::lcm(g->lcm, po->q);
+        g->members.emplace_back(i, *po);
+    }
+    std::vector<std::tuple<LispPtr, LispPtr, unsigned>> out;
+    std::vector<bool> gone(ks.list.size(), false);
+    Args added;
+    for (const Group& g : groups) {
+        // the members are the kernel to the powers c L, positive integers
+        std::vector<unsigned> powers;
+        bool small = g.lcm <= 64;
+        for (const auto& member : g.members) {
+            const long k = member.second.p * (g.lcm / member.second.q);
+            small = small && k <= 64;
+            powers.push_back(static_cast<unsigned>(k));
+        }
+        if (!small || (g.members.size() == 1 && powers[0] == 1))
+            continue;
+        // the kernel: a member to the power 1, else b^(t/L), distributed
+        // over a sum as the members' exponents are
+        LispPtr v;
+        for (std::size_t j = 0; j < g.members.size(); ++j)
+            if (powers[j] == 1)
+                v = ks.list[g.members[j].first];
+        if (!v) {
+            const LispPtr r = make("Rational", {atom("1"), atom(std::to_string(g.lcm))});
+            LispPtr e;
+            if (is(g.t, "Plus")) {
+                Args ts;
+                for (const LispPtr& u : args(g.t))
+                    ts.push_back(eval("Times", {r, u}));
+                e = eval("Plus", ts);
+            } else {
+                e = eval("Times", {r, g.t});
+            }
+            v = eval("Power", {g.base, e});
+            // b^(t/L) may be no such power after all (E^(Log(y)/2) is
+            // Sqrt(y)): then the members stay kernels
+            if (!kernel(v) || !powerOf(v))
+                continue;
+            added.push_back(v);
+        }
+        for (std::size_t j = 0; j < g.members.size(); ++j) {
+            const std::size_t i = g.members[j].first;
+            if (RubiSame(ks.list[i], v))
+                continue;
+            gone[i] = true;
+            out.emplace_back(ks.list[i], v, powers[j]);
+        }
+    }
+    Args list;
+    for (std::size_t i = 0; i < ks.list.size(); ++i)
+        if (!gone[i])
+            list.push_back(ks.list[i]);
+    for (const LispPtr& v : added)
+        list.push_back(v);
+    ks.list = list;
+    return out;
+}
+
 // the kernels of es, the last in canonical order first: the polynomials'
 // main variable, the one whose leading coefficient a GCD makes positive
 Polynomials::Kernels Polynomials::kernels(const Args& es)
@@ -657,8 +833,11 @@ Polynomials::Kernels Polynomials::kernels(const Args& es)
     Kernels ks;
     for (const LispPtr& e : es)
         collectKernels(e, ks);
+    const auto powers = mergePowers(ks);
     std::stable_sort(ks.list.begin(), ks.list.end(),
                      [&](const LispPtr& a, const LispPtr& b) { return RubiOrder(env_, a, b) < 0; });
+    for (const auto& [k, v, n] : powers)
+        ks.powers.emplace_back(k, ks.index(v), n);
     return ks;
 }
 
@@ -704,7 +883,12 @@ Polynomials::Polynomial Polynomials::polynomial(const LispPtr& e, const Kernels&
         }
         return r;
     }
-    return {RubiPoly::variable(n, ks.index(e)), ZZ(1)};
+    const std::size_t i = ks.index(e);
+    if (i == n)
+        for (const auto& [k, j, m] : ks.powers)
+            if (RubiSame(k, e))
+                return {RubiPoly::variable(n, j).pow(m), ZZ(1)};
+    return {RubiPoly::variable(n, i), ZZ(1)};
 }
 
 LispPtr Polynomials::expression(const RubiPoly& p, const yacas::mp::ZZ& den, const Kernels& ks)
