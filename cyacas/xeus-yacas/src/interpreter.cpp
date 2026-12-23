@@ -31,12 +31,11 @@ void YacasInterpreter::configure_impl()
     m_yacas->Evaluate("Protect(Plot3DS'outputs);");
 }
 
-nl::json YacasInterpreter::execute_request_impl(int execution_counter,
-                                                const std::string& code,
-                                                bool silent,
-                                                bool store_history,
-                                                nl::json user_expressions,
-                                                bool allow_stdin)
+void YacasInterpreter::execute_request_impl(send_reply_callback cb,
+                                            int execution_counter,
+                                            const std::string& code,
+                                            xeus::execute_request_config config,
+                                            nl::json user_expressions)
 {
     m_side_effects->str("");
     m_side_effects->clear();
@@ -54,7 +53,7 @@ nl::json YacasInterpreter::execute_request_impl(int execution_counter,
                              {"ename", "Error"},
                              {"evalue", m_yacas->Error()},
                              {"traceback", nl::json::array()}};
-        return error;
+        cb(error);
     } else {
         std::string text_result = m_yacas->Result();
         if (!text_result.empty() && text_result.back() == ';')
@@ -94,7 +93,7 @@ nl::json YacasInterpreter::execute_request_impl(int execution_counter,
                               {"execution_count", execution_counter},
                               {"payload", nl::json::array()},
                               {"user_expressions", nl::json::object()}};
-        return result;
+        cb(result);
     }
 }
 
@@ -169,8 +168,14 @@ nl::json YacasInterpreter::kernel_info_request_impl()
     return result;
 }
 
-void YacasInterpreter::shutdown_request_impl()
+nl::json YacasInterpreter::shutdown_request_impl(bool restart)
 {
     m_yacas.reset();
     m_side_effects.reset();
+    return xeus::create_shutdown_reply(restart);
+}
+
+nl::json YacasInterpreter::interrupt_request_impl()
+{
+    return xeus::create_interrupt_reply();
 }

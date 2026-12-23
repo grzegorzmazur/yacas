@@ -9,8 +9,7 @@
 #include <xeus/xkernel.hpp>
 #include <xeus/xkernel_configuration.hpp>
 
-#include <xeus-zmq/xserver_shell_main.hpp>
-#include <xeus-zmq/xserver_zmq.hpp>
+#include <xeus-zmq/xserver_zmq_split.hpp>
 #include <xeus-zmq/xzmq_context.hpp>
 
 #include "xeus-yacas/xeus-yacas.hpp"
