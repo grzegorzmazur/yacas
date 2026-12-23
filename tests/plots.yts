@@ -7,6 +7,18 @@ Verify(FromString((ToString()Write(Plot2D(b,b=-1:1,output=data,points=4))) : ";"
 Verify(FromString((ToString()Write(Plot3DS(a,-1:1,-1:1,output=data,points=2))) : ";") Read() - {{{-1,-1,-1},{-1,0,-1},{-1,1.,-1},{0,-1,0},{0,0,0},{0,1.,0},{1.,-1,1.},{1.,0,1.},{1.,1.,1.}}}, {{{0,0,0},{0,0,0},{0,0,0},{0,0,0},{0,0,0},{0,0,0},{0,0,0},{0,0,0},{0,0,0}}});
 Verify(FromString((ToString()Write(Plot3DS(x1,x1 = -1:1,x2 = -1:1,output=data,points=2))) : ";") Read() - {{{-1,-1,-1},{-1,0,-1},{-1,1.,-1},{0,-1,0},{0,0,0},{0,1.,0},{1.,-1,1.},{1.,0,1.},{1.,1.,1.}}}, {{{0,0,0},{0,0,0},{0,0,0},{0,0,0},{0,0,0},{0,0,0},{0,0,0},{0,0,0},{0,0,0}}});
 
+// the backends using gnuplot return the name of the file they make; gnuplot
+// itself is not needed here, and its replacement must not print anything, as
+// test-yacas.bat takes any output for a failure
+silent'command := If(SystemName() = "Windows", "cd .", "true");
+Retract("Plot2D'gnuplot'command",1);
+Retract("Plot3DS'gnuplot'command",1);
+Plot2D'gnuplot'command(file) := silent'command;
+Plot3DS'gnuplot'command(file) := silent'command;
+Verify(Plot2D(a,-1:1,output=png,filename="plot"), File("plot","image/png"));
+Verify(Plot2D(a,-1:1,output=svg,filename="plot"), File("plot","image/svg+xml"));
+Verify(Plot3DS(a,-1:1,-1:1,output=png,points=2,filename="plot"), File("plot","image/png"));
+Verify(Plot3DS(a,-1:1,-1:1,output=svg,points=2,filename="plot"), File("plot","image/svg+xml"));
 
 // test NFunction
 Builtin'Precision'Set(10);
