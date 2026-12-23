@@ -41,9 +41,10 @@ Common build options
 `ENABLE_CYACAS_GUI_PRIVATE_MATHJAX`
    Use bundled copy of MathJax. Enabled by default.
 
-`ENABLE_CYACAS_KERNEL`
-   Build native yacas kernel for Jupyter Notebook. Requires Boost, ZeroMQ and
-   zmqpp. Disabled by default.
+`ENABLE_CYACAS_XEUS`
+   Build native yacas kernel for Jupyter. Requires Boost, xeus 6 and
+   xeus-zmq 4. Disabled by default. Once yacas is installed, execute
+   ``xeus-yacas install --user`` to make the kernel available in Jupyter.
 
 `ENABLE_JYACAS`
    Build the Java yacas engine and text console for it. Disabled by default.
@@ -114,7 +115,7 @@ yacas-online
      mkdir build_js
      cd build_js
      cmake -DCMAKE_TOOLCHAIN_FILE=<EMSCRIPTEN_ROOT>/cmake/Modules/Platform/Emscripten.cmake \
-     -DENABLE_CYACAS_GUI=No -DENABLE_CYACAS_KERNEL=No -DENABLE_JYACAS=No \
+     -DENABLE_CYACAS_GUI=No -DENABLE_JYACAS=No \
      -DENABLE_DOCS=No -DCMAKE_BUILD_TYPE=Release ..
      make
      cd ..
