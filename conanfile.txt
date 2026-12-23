@@ -1,0 +1,16 @@
+# Dependencies of the unit tests (ENABLE_CYACAS_UNIT_TESTS), installed with
+#
+#   conan install . --build=missing -s build_type=Release
+#   cmake --preset conan-release -DENABLE_CYACAS_UNIT_TESTS=ON
+#
+# Everything else yacas needs still has to come from the system.
+
+[test_requires]
+gtest/1.18.0
+
+[generators]
+CMakeDeps
+CMakeToolchain
+
+[layout]
+cmake_layout
