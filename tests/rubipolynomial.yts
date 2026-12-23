@@ -234,6 +234,12 @@ Verify(RubiPolynomial'Show("Simplify[Times[x, Power[Plus[1, Times[2, Power[E, x]
        "Times(Power(Plus(1,Power(E,x)),-2),x)");
 
 Testing("Simplify");
+// logarithms of numbers taken apart where that is simpler (#544)
+Verify(RubiPolynomial'Show("Simplify[Times[Ln[4], Power[Ln[2], -1]]]"), "2");
+Verify(RubiPolynomial'Show("FullSimplify[Times[Ln[8], Power[Ln[4], -1]]]"), "Rational(3,2)");
+Verify(RubiPolynomial'Show("Simplify[Times[Ln[Rational[1, 4]], Power[Ln[2], -1]]]"), "-2");
+Verify(RubiPolynomial'Show("Simplify[Ln[4]]"), "Ln(4)");
+Verify(RubiPolynomial'Show("Simplify[Times[Ln[6], Power[Ln[2], -1]]]"), "Times(Power(Ln(2),-1),Ln(6))");
 Verify(RubiPolynomial'Show("Simplify[Plus[Power[Plus[a, b], 2], Times[-1, Power[a, 2]], Times[-2, a, b]]]"), "Power(b,2)");
 Verify(RubiPolynomial'Show("Simplify[Plus[Power[x, 2], Times[2, x], 1]]"), "Power(Plus(1,x),2)");
 Verify(RubiPolynomial'Show("FullSimplify[Plus[Power[x, 2], Times[2, x], 1]]"), "Power(Plus(1,x),2)");
