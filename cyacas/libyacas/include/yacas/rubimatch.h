@@ -65,7 +65,15 @@
 /// against 2*x gives {a, y} = {2, x}, then {x, 2}, then {1, 2*x}, and
 /// y_^n_. against x^2 gives {x, 2} before {x^2, 1}.
 /// The order decides which match a rule uses when its condition holds for
-/// several.
+/// several. Arguments of a call (not Plus or Times) that match in one way
+/// only, a plain x_, x_h or x_. or an atom, are matched before the others
+/// (#572): that keeps the order of the matches and binds the variables
+/// they share with the others, Int[...]'s x_Symbol above all, earlier.
+///
+/// A Check, if set, is asked after every new binding whether the bindings
+/// so far can still lead to an accepted match (the evaluator tests the
+/// conjuncts of a rule's condition there, #572); Mark and Restore keep its
+/// state in step with backtracking.
 
 #include "lispobject.h"
 #include "lispstring.h"
@@ -90,7 +98,15 @@ public:
     /// Decides the test of a Condition pattern, given the bindings so far.
     using Test = std::function<bool(const LispPtr& test, const Bindings&)>;
 
-    explicit RubiMatcher(LispEnvironment& env, Test test = nullptr);
+    /// Asked after each new binding; false rejects the bindings so far.
+    struct Check {
+        virtual ~Check() = default;
+        virtual bool Bound(const Bindings& b) = 0;
+        virtual std::size_t Mark() const = 0;
+        virtual void Restore(std::size_t mark) = 0;
+    };
+
+    explicit RubiMatcher(LispEnvironment& env, Test test = nullptr, Check* check = nullptr);
 
     /// The first match of aPattern against aExpression: whether there is
     /// one, its bindings (in the order the variables were bound) in aOut.
@@ -113,6 +129,7 @@ private:
     bool share(const LispString* h, const std::vector<LispPtr>& ps, std::size_t i, const std::vector<LispPtr>& es,
                std::vector<bool>& used, const Next& k);
     bool canTakeSeveral(const LispString* h, const LispPtr& p) const;
+    bool matchesOnce(const LispPtr& p) const;
     bool isOptional(const LispPtr& p) const;
     std::size_t sequenceMinimum(const LispPtr& p) const;
     std::size_t required(const std::vector<LispPtr>& ps, std::size_t i) const;
@@ -127,6 +144,7 @@ private:
 
     LispEnvironment& env_;
     Test test_;
+    Check* check_;
     const LispString* Pattern_;
     const LispString* Plus_;
     const LispString* Times_;

@@ -63,9 +63,10 @@ bool RubiSame(const LispPtr& a, const LispPtr& b)
     return !ia.getObj() && !ib.getObj();
 }
 
-RubiMatcher::RubiMatcher(LispEnvironment& env, Test test) :
+RubiMatcher::RubiMatcher(LispEnvironment& env, Test test, Check* check) :
     env_(env),
     test_(std::move(test)),
+    check_(check),
     Pattern_(env.HashTable().LookUp("Pattern")),
     Plus_(env.HashTable().LookUp("Plus")),
     Times_(env.HashTable().LookUp("Times")),
@@ -200,8 +201,11 @@ bool RubiMatcher::matchPattern(const LispString* name, const LispPtr& p, const L
     }
     return match(p, e, [&] {
         bindings_.push_back(Binding{name, e});
-        if (k())
+        const std::size_t mark = check_ ? check_->Mark() : 0;
+        if ((!check_ || check_->Bound(bindings_)) && k())
             return true;
+        if (check_)
+            check_->Restore(mark);
         bindings_.pop_back();
         return false;
     });
@@ -256,8 +260,17 @@ bool RubiMatcher::matchArguments(const LispPtr& p, const LispPtr& e, const Next&
         const LispPtr seq = call(Sequence_, rest);
         return matchSequence(front, first, 0, [&] { return match(ps.back(), seq, k); });
     }
-    if (ps.size() == es.size())
-        return matchSequence(ps, es, 0, k);
+    if (ps.size() == es.size()) {
+        // the arguments that match in one way only first (#572)
+        Args qs{ps[0]}, fs{es[0]};
+        for (int once = 1; once >= 0; --once)
+            for (std::size_t i = 1; i < ps.size(); ++i)
+                if (matchesOnce(ps[i]) == (once == 1)) {
+                    qs.push_back(ps[i]);
+                    fs.push_back(es[i]);
+                }
+        return matchSequence(qs, fs, 0, k);
+    }
     // trailing optional arguments with defaults may be left out: f(x_, y_:0)
     if (ps.size() < es.size())
         return false;
@@ -271,6 +284,21 @@ bool RubiMatcher::matchArguments(const LispPtr& p, const LispPtr& e, const Next&
         return matchDefault(ps[i], ps[i], [&] { return defaults(i + 1); });
     };
     return matchSequence(present, es, 0, [&] { return defaults(es.size()); });
+}
+
+// whether p matches an argument in one way at most: an atom, x_, x_h, or
+// x_. (present)
+bool RubiMatcher::matchesOnce(const LispPtr& p) const
+{
+    if (!p->SubList())
+        return true;
+    LispPtr q = p;
+    if (isOptional(q))
+        q = arguments(q)[0];
+    if (headName(q) != Pattern_ || arguments(q).size() != 2)
+        return false;
+    const LispPtr b = arguments(q)[1];
+    return headName(b) == Blank_ && arguments(b).size() <= 1;
 }
 
 bool RubiMatcher::matchSequence(const Args& ps, const Args& es, std::size_t i, const Next& k)

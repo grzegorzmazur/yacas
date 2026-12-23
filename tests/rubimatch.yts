@@ -146,7 +146,7 @@ Verify(RubiMatch'Of(f(Pattern(x, Blank()), Pattern(x, Blank()) + Pattern(y, Blan
 Verify(RubiMatch'Of(Int(Pattern(u, Blank())*(Pattern(a, Blank()) + Pattern(b, Blank())*Pattern(x, Blank()))^Pattern(m, Blank()),
                         Pattern(x, Blank(Symbol))),
                     Int(x^2*(1 + 2*x)^3, x)),
-       "{{u,Power(x,2)},{a,1},{b,2},{x,x},{m,3}}");
+       "{{x,x},{u,Power(x,2)},{m,3},{a,1},{b,2}}");
 // the order of the matches, from the documentation of ReplaceList
 Verify(RubiMatch'ListOf(Pattern(x, Blank()) + Pattern(y, Blank()), a + b + c),
        "{{{x,a},{y,Plus(b,c)}},{{x,b},{y,Plus(a,c)}},{{x,c},{y,Plus(a,b)}},{{x,Plus(a,b)},{y,c}},{{x,Plus(a,c)},{y,b}},{{x,Plus(b,c)},{y,a}}}");
@@ -191,15 +191,15 @@ Verify(RubiMatch'Of((Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank()
 Verify(RubiMatch'Of((Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank()))*Pattern(x, Blank()))^Optional(Pattern(m, Blank())), 3*x),
        "{{a,0},{b,3},{x,x},{m,1}}");
 Verify(RubiMatch'Of((Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank()))*Pattern(x, Blank()))^Optional(Pattern(m, Blank())), (2 + x)^5),
-       "{{a,2},{b,1},{x,x},{m,5}}");
+       "{{m,5},{a,2},{b,1},{x,x}}");
 Verify(RubiMatch'Of((Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank()))*Pattern(x, Blank()))^Optional(Pattern(m, Blank())), 1/(2 + 3*x)),
-       "{{a,2},{b,3},{x,x},{m,-1}}");
+       "{{m,-1},{a,2},{b,3},{x,x}}");
 Verify(RubiMatch'Of((Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank()))*Pattern(x, Blank()))^Optional(Pattern(m, Blank())), x^2),
-       "{{a,0},{b,1},{x,x},{m,2}}");
+       "{{m,2},{a,0},{b,1},{x,x}}");
 Verify(RubiMatch'Of(Int(Pattern(u, Blank())*(Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank()))*Pattern(x, Blank()))^Optional(Pattern(m, Blank())),
                         Pattern(x, Blank(Symbol))),
                     Int(x^2*(1 + x), x)),
-       "{{u,Power(x,2)},{a,1},{b,1},{x,x},{m,1}}");
+       "{{x,x},{u,Power(x,2)},{a,1},{b,1},{m,1}}");
 Verify(RubiMatch'Of(Int((Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank()))*Pattern(x, Blank()))^Optional(Pattern(m, Blank())),
                         Pattern(x, Blank(Symbol))),
                     Int(5*x^3, x)),
@@ -207,7 +207,7 @@ Verify(RubiMatch'Of(Int((Optional(Pattern(a, Blank())) + Optional(Pattern(b, Bla
 Verify(RubiMatch'Of(Int(Optional(Pattern(u, Blank()))*(Pattern(a, Blank()) + Optional(Pattern(b, Blank()))*Pattern(x, Blank())^Optional(Pattern(n, Blank())))^Optional(Pattern(p, Blank())),
                         Pattern(x, Blank(Symbol))),
                     Int(x*(1 - x^2)^(1/2), x)),
-       "{{u,x},{a,1},{b,-1},{x,x},{n,2},{p,Rational(1,2)}}");
+       "{{x,x},{u,x},{p,Rational(1,2)},{a,1},{b,-1},{n,2}}");
 // present before left out
 Verify(RubiMatch'ListOf(Optional(Pattern(a, Blank()))*Pattern(x, Blank()), 2*y),
        "{{{a,2},{x,y}},{{a,y},{x,2}},{{a,1},{x,Times(2,y)}}}");
