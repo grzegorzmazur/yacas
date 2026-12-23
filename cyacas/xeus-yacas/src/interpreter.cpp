@@ -1,5 +1,7 @@
 #include "xeus-yacas/xeus-yacas.hpp"
 
+#include <algorithm>
+#include <cctype>
 #include <fstream>
 #include <regex>
 #include <set>
@@ -9,6 +11,54 @@
 #include <xtl/xbase64.hpp>
 
 #include "yacas/standard.h"
+
+namespace {
+    // Wrap the code in a block, so that a cell can contain many statements.
+    // Returns an empty string if there is nothing to evaluate.
+    std::string as_block(const std::string& code)
+    {
+        // length of the code without trailing whitespace and comments
+        std::size_t length = 0;
+
+        for (std::size_t i = 0; i < code.size(); ++i) {
+            const char c = code[i];
+
+            if (std::isspace(static_cast<unsigned char>(c)))
+                continue;
+
+            if (c == '/' && i + 1 < code.size() && code[i + 1] == '/') {
+                i = code.find('\n', i);
+                if (i == std::string::npos)
+                    break;
+                continue;
+            }
+
+            if (c == '/' && i + 1 < code.size() && code[i + 1] == '*') {
+                const std::size_t end = code.find("*/", i + 2);
+                if (end == std::string::npos) {
+                    // unterminated, let the parser complain
+                    length = code.size();
+                    break;
+                }
+                i = end + 1;
+                continue;
+            }
+
+            if (c == '"')
+                for (i += 1; i < code.size() && code[i] != '"'; ++i)
+                    if (code[i] == '\\')
+                        i += 1;
+
+            length = std::min(i + 1, code.size());
+        }
+
+        if (length == 0)
+            return "";
+
+        return '[' + code.substr(0, length) +
+               (code[length - 1] != ';' ? ";" : "") + ']';
+    }
+}
 
 YacasInterpreter::YacasInterpreter(const std::string& scripts_path) :
     m_scripts_path(scripts_path)
@@ -58,11 +108,14 @@ nl::json YacasInterpreter::evaluate(int execution_counter,
                                     const std::string& code,
                                     bool silent)
 {
+    const std::string code_block = as_block(code);
+
+    if (code_block.empty())
+        return xeus::create_successful_reply();
+
     m_side_effects->str("");
     m_side_effects->clear();
 
-    const std::string code_block{'[' + code + (code.back() != ';' ? ";" : "") +
-                                 ']'};
     m_yacas->Evaluate(code_block);
 
     const std::string side_effects{m_side_effects->str()};
