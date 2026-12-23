@@ -1,12 +1,12 @@
-#include "svg.hpp"
+#include "xeus-yacas/plot/svg.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <format>
 
-#include "canvas.hpp"
-#include "style.hpp"
+#include "xeus-yacas/plot/canvas.hpp"
+#include "xeus-yacas/plot/style.hpp"
 
 using namespace plotting;
 

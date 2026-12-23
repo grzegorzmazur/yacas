@@ -1,11 +1,11 @@
-#include "plotly.hpp"
+#include "xeus-yacas/plot/plotly.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <string>
 
-#include "style.hpp"
-#include "text.hpp"
+#include "xeus-yacas/plot/style.hpp"
+#include "xeus-yacas/plot/text.hpp"
 
 namespace nl = nlohmann;
 

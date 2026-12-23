@@ -1,4 +1,4 @@
-#include "surface.hpp"
+#include "xeus-yacas/plot/surface.hpp"
 
 #include <algorithm>
 #include <cmath>

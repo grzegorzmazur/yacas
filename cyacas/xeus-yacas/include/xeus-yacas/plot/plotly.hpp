@@ -5,8 +5,8 @@
 
 #include <xeus/xjson.hpp>
 
-#include "data.hpp"
-#include "surface.hpp"
+#include "xeus-yacas/plot/data.hpp"
+#include "xeus-yacas/plot/surface.hpp"
 
 namespace plotting {
     /// Plotly figure of a plot made by Plot2D.

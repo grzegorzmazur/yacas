@@ -1,4 +1,4 @@
-#include "text.hpp"
+#include "xeus-yacas/plot/text.hpp"
 
 #include <utility>
 

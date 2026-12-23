@@ -8,7 +8,7 @@
 #include <numbers>
 #include <string>
 
-#include "data.hpp"
+#include "xeus-yacas/plot/data.hpp"
 
 /// The look shared by the interactive figure and the static image.
 namespace plotting {

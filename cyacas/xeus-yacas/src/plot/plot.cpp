@@ -9,13 +9,13 @@
 #include <utility>
 #include <vector>
 
-#include "yacas/lispatom.h"
+#include "xeus-yacas/plot/data.hpp"
+#include "xeus-yacas/plot/html.hpp"
+#include "xeus-yacas/plot/plotly.hpp"
+#include "xeus-yacas/plot/surface.hpp"
+#include "xeus-yacas/plot/svg.hpp"
 
-#include "data.hpp"
-#include "html.hpp"
-#include "plotly.hpp"
-#include "surface.hpp"
-#include "svg.hpp"
+#include "yacas/lispatom.h"
 
 namespace nl = nlohmann;
 

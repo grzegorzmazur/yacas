@@ -4,8 +4,8 @@
 #include <string>
 #include <vector>
 
-#include "data.hpp"
-#include "surface.hpp"
+#include "xeus-yacas/plot/data.hpp"
+#include "xeus-yacas/plot/surface.hpp"
 
 namespace plotting {
     /// SVG image of a plot made by Plot2D.

@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-#include "data.hpp"
+#include "xeus-yacas/plot/data.hpp"
 
 /// The parts common to the static images of curves and of surfaces.
 namespace plotting {
