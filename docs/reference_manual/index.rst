@@ -38,6 +38,7 @@ the usage of the functions that are useful when doing calculations.
    consts
    vars
    io
+   codegen
    plot
    strings
    random

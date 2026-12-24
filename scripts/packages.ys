@@ -4,6 +4,7 @@ Defun(DefFileList,{}) {
     "base.rep/math.ys",
     "c_form.rep/code.ys",
     "calendar.rep/code.ys",
+    "codegen.rep/code.ys",
     "complex.rep/code.ys",
     "constants.rep/code.ys",
     "controlflow.rep/code.ys",

@@ -9,6 +9,7 @@ set (YACAS_TESTS
   calculus.yts
   calendar.yts
   canprove.yts
+  codegen.yts
   comments.yts
   complex.yts
   cyclotomic.yts
