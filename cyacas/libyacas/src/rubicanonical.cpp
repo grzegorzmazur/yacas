@@ -298,7 +298,7 @@ public:
         env_(env),
         Plus_(name("Plus")), Times_(name("Times")), Power_(name("Power")),
         Rational_(name("Rational")), Complex_(name("Complex")), Derivative_(name("Derivative")),
-        E_(name("E")), Ln_(name("Ln")),
+        E_(name("E")), Ln_(name("Ln")), Pi_(name("Pi")),
         zero_(integer(ZZ(0))), one_(integer(ZZ(1))), minusOne_(integer(ZZ(-1)))
     {
         static const char* const names[2][6] = {{"Sin", "Cos", "Tan", "Cot", "Sec", "Csc"},
@@ -720,7 +720,7 @@ private:
     int fromTheEnd(const Args& a, const Args& b);
 
     LispEnvironment& env_;
-    const LispString *Plus_, *Times_, *Power_, *Rational_, *Complex_, *Derivative_, *E_, *Ln_;
+    const LispString *Plus_, *Times_, *Power_, *Rational_, *Complex_, *Derivative_, *E_, *Ln_, *Pi_;
     // Sin, Cos, Tan, Cot, Sec, Csc and Sinh ... Csch
     const LispString* trig_[2][6];
     LispPtr zero_, one_, minusOne_;
@@ -1252,6 +1252,23 @@ LispPtr Canonicalizer::power(const LispPtr& b, const LispPtr& e)
         if (auto r = numberPower(*nb, *ne))
             return *r;
         return make(Power_, {b, e});
+    }
+
+    // E^(I*Pi*n/2) is I^n (#568)
+    if (!b->SubList() && b->String() == E_ && is(e, Times_, 2)) {
+        const Args cp = args(e);
+        const auto c = numeric(cp[0]);
+        if (c && !cp[1]->SubList() && cp[1]->String() == Pi_ && exactZero(c->re) && c->im.exact) {
+            const Q h = c->im.q * Q(2);
+            if (h.isInt() && small(h.n)) {
+                const long n = ((toLong(h.n) % 4) + 4) % 4;
+                if (n == 0)
+                    return one_;
+                if (n == 2)
+                    return minusOne_;
+                return expr(Num{Real::of(Q(0)), Real::of(Q(n == 1 ? 1 : -1))});
+            }
+        }
     }
 
     if (nb) {
