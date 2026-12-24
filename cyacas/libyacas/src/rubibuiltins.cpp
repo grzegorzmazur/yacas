@@ -69,6 +69,149 @@ int compare(const Q& a, const Q& b)
     return l < r ? -1 : (r < l ? 1 : 0);
 }
 
+// ------------------------------------------------ integer factors (#600)
+
+// a b mod m, for 0 <= a, b < m
+ZZ mulMod(ZZ a, const ZZ& b, const ZZ& m)
+{
+    a *= b;
+    a %= m;
+    return a;
+}
+
+// a^e mod m, for 0 <= a < m and e >= 0
+ZZ powMod(const ZZ& a, const ZZ& e, const ZZ& m)
+{
+    ZZ r(1);
+    for (unsigned long i = e.no_bits(); i-- > 0;) {
+        r = mulMod(r, r, m);
+        if (e.test(i))
+            r = mulMod(r, a, m);
+    }
+    return r;
+}
+
+// whether n, odd and above 2^32, is prime: Miller-Rabin with the primes up
+// to 37 as bases, which decides it below 3*10^23 and takes a larger
+// composite for a prime with a chance under 4^-12
+bool probablePrime(const ZZ& n)
+{
+    ZZ n1 = n;
+    n1 -= 1;
+    ZZ d = n1;
+    unsigned long s = 0;
+    while (d.is_even()) {
+        d >>= 1;
+        ++s;
+    }
+    for (int a : {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37}) {
+        ZZ x = powMod(ZZ(a), d, n);
+        bool prime = x == 1 || x == n1;
+        for (unsigned long r = 1; r < s && !prime; ++r) {
+            x = mulMod(x, x, n);
+            prime = x == n1;
+        }
+        if (!prime)
+            return false;
+    }
+    return true;
+}
+
+// |a - b|
+ZZ distance(ZZ a, const ZZ& b)
+{
+    a -= b;
+    a.abs();
+    return a;
+}
+
+// a factor of n (odd, composite, no factor below 2^16) other than 1 and n,
+// by Pollard's rho in Brent's form with x^2 + c for c = 1, 2, giving up
+// after 2^18 steps for each c
+std::optional<ZZ> rho(const ZZ& n)
+{
+    constexpr unsigned long batch = 64;
+    constexpr unsigned long limit = 1ul << 18;
+    for (int c = 1; c <= 2; ++c) {
+        auto f = [&](ZZ x) {
+            x = mulMod(x, x, n);
+            x += c;
+            if (x >= n)
+                x -= n;
+            return x;
+        };
+        ZZ y(2);
+        ZZ x;
+        ZZ ys;
+        ZZ q(1);
+        ZZ g(1);
+        for (unsigned long r = 1; g == 1 && r <= limit; r *= 2) {
+            x = y;
+            for (unsigned long i = 0; i < r; ++i)
+                y = f(y);
+            for (unsigned long k = 0; k < r && g == 1; k += batch) {
+                ys = y;
+                for (unsigned long i = 0; i < std::min(batch, r - k); ++i) {
+                    y = f(y);
+                    q = mulMod(q, distance(x, y), n);
+                }
+                g = gcd(q, n);
+            }
+        }
+        // the batch's product reached a multiple of n: step through it again
+        for (unsigned long i = 0; g == n && i < batch; ++i) {
+            ys = f(ys);
+            g = gcd(distance(x, ys), n);
+            if (g == 1)
+                g = n;
+            else
+                break;
+        }
+        if (!(g == 1) && !(g == n))
+            return g;
+    }
+    return std::nullopt;
+}
+
+// the prime factors of n > 0 into powers, each counted sign times: trial
+// division below 2^16, then Miller-Rabin and Pollard's rho on what is left;
+// false when rho gives up
+bool factorInto(ZZ n, std::map<ZZ, long>& powers, long sign)
+{
+    for (int p = 2; p < 65536 && n > ZZ(1); p += p == 2 ? 1 : 2) {
+        ZZ pp(p);
+        pp *= p;
+        if (pp > n)
+            break;
+        for (ZZ r = n; (r %= p).is_zero(); r = n) {
+            n /= p;
+            powers[ZZ(p)] += sign;
+        }
+    }
+    std::vector<ZZ> rest;
+    if (n > ZZ(1))
+        rest.push_back(n);
+    ZZ small(65536);
+    small *= 65536;
+    while (!rest.empty()) {
+        const ZZ m = rest.back();
+        rest.pop_back();
+        // m has no factor below 2^16, so below 2^32 it is prime
+        if (m < small || probablePrime(m)) {
+            powers[m] += sign;
+            continue;
+        }
+        const auto g = rho(m);
+        if (!g)
+            return false;
+        ZZ h = m;
+        h /= *g;
+        rest.push_back(*g);
+        rest.push_back(h);
+    }
+    return true;
+}
+
 class Builtins {
 public:
     Builtins(LispEnvironment& env, RubiEvaluator& ev) : env_(env), ev_(ev) {}
@@ -77,6 +220,10 @@ public:
     // -f(-a) when a is syntactically negative, for the odd functions
     // Mathematica takes the sign out of besides the trig ones (#595)
     std::optional<LispPtr> oddValue(const std::string& f, const LispPtr& a);
+    // FactorInteger(q) for a rational q of any size, as Mathematica gives it:
+    // {{p, k}, ...} by increasing p, k < 0 for the denominator's primes,
+    // {-1, 1} first for q < 0 (#600)
+    Result factorInteger(const LispPtr& q);
 
 private:
     LispPtr derivative(const LispPtr& u, const LispPtr& x);
@@ -906,6 +1053,28 @@ std::optional<LispPtr> Builtins::oddValue(const std::string& f, const LispPtr& a
     return ev_.Evaluate(make("Times", {atom("-1"), make(f, {minusA})}));
 }
 
+Result Builtins::factorInteger(const LispPtr& x)
+{
+    const auto q = exact(x);
+    if (!q)
+        return std::nullopt;
+    if (q->n.is_zero())
+        return make("List", {make("List", {atom("0"), atom("1")})});
+    ZZ num = q->n;
+    num.abs();
+    std::map<ZZ, long> powers;
+    if (!factorInto(num, powers, 1) || !factorInto(q->d, powers, -1))
+        return std::nullopt;
+    Args pairs;
+    if (q->n.is_negative())
+        pairs.push_back(make("List", {atom("-1"), atom("1")}));
+    if (powers.empty() && !q->n.is_negative())
+        pairs.push_back(make("List", {atom("1"), atom("1")}));
+    for (const auto& [p, k] : powers)
+        pairs.push_back(make("List", {atom(p.to_string()), atom(std::to_string(k))}));
+    return make("List", pairs);
+}
+
 // D(u, x): what isn't known stays D(v, x) for the part v
 LispPtr Builtins::derivative(const LispPtr& u, const LispPtr& x)
 {
@@ -1648,42 +1817,6 @@ Result Builtins::numbers(const std::string& f, const Args& xs)
             return std::nullopt;
         return atom(std::to_string(*o));
     }
-    if (f == "FactorInteger" && n == 1) {
-        auto q = exact(xs[0]);
-        if (!q)
-            return std::nullopt;
-        // factors of numbers that fit in 64 bits, by trial division
-        auto fits = [](const ZZ& z) { return z.no_bits() < 63; };
-        if (!fits(q->n) || !fits(q->d))
-            return std::nullopt;
-        std::map<unsigned long long, long> powers;
-        auto factor = [&](unsigned long long m, long sign) {
-            for (unsigned long long p = 2; p * p <= m; p += p == 2 ? 1 : 2)
-                while (m % p == 0) {
-                    powers[p] += sign;
-                    m /= p;
-                }
-            if (m > 1)
-                powers[m] += sign;
-        };
-        std::string ns = q->n.to_string();
-        const bool negative = !ns.empty() && ns[0] == '-';
-        if (negative)
-            ns.erase(0, 1);
-        const unsigned long long num = std::stoull(ns), den = std::stoull(q->d.to_string());
-        if (num == 0)
-            return make("List", {make("List", {atom("0"), atom("1")})});
-        factor(num, 1);
-        factor(den, -1);
-        Args pairs;
-        if (negative)
-            pairs.push_back(make("List", {atom("-1"), atom("1")}));
-        if (powers.empty() && !negative)
-            pairs.push_back(make("List", {atom("1"), atom("1")}));
-        for (const auto& [p, k] : powers)
-            pairs.push_back(make("List", {atom(std::to_string(p)), atom(std::to_string(k))}));
-        return make("List", pairs);
-    }
     return std::nullopt;
 }
 
@@ -1879,6 +2012,9 @@ std::optional<LispPtr> RubiBuiltin(LispEnvironment& aEnvironment, RubiEvaluator&
             m[s] = true;
         return m;
     }();
+    // integers and rationals of any size (#600)
+    if (f && *f == "FactorInteger" && args.size() == 1)
+        return Builtins(aEnvironment, aEvaluator).factorInteger(args[0]);
     // ArcTanh(-z) = -ArcTanh(z) and so on (#595)
     if (f && args.size() == 1 && OddFunctions.contains(*f))
         return Builtins(aEnvironment, aEvaluator).oddValue(*f, args[0]);
