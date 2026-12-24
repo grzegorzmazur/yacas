@@ -95,6 +95,9 @@ private:
     // what Mathematica makes of f(a), f a trig or hyperbolic function: by
     // the sign of a, an imaginary factor and multiples of Pi/2 (#560)
     std::optional<LispPtr> trigValue(const std::string& f, const LispPtr& a);
+    // f(a) for f in TrigFunctions or OddFunctions: trigValue, or -f(-a) when
+    // a is syntactically negative, as Mathematica evaluates it (#595)
+    std::optional<LispPtr> elementaryValue(const std::string& f, const LispPtr& a);
     bool syntacticallyNegative(const LispPtr& e) const;
     // ------------------------------------------------------------ helpers
 
@@ -446,6 +449,14 @@ std::optional<LispPtr> Builtins::derivativeOf(const std::string& f, const LispPt
 namespace {
 const char* const Circular[] = {"Sin", "Cos", "Tan", "Cot", "Sec", "Csc"};
 const char* const Hyperbolic[] = {"Sinh", "Cosh", "Tanh", "Coth", "Sech", "Csch"};
+
+// the functions Builtins::trigValue evaluates (#560)
+const std::set<std::string, std::less<>> TrigFunctions{"Sin",  "Cos",  "Tan",  "Cot",  "Sec",  "Csc",
+                                                       "Sinh", "Cosh", "Tanh", "Coth", "Sech", "Csch"};
+// the other odd functions Mathematica takes the sign out of (#595)
+const std::set<std::string, std::less<>> OddFunctions{
+    "ArcSin", "ArcTan", "ArcCot", "ArcCsc", "ArcSinh", "ArcTanh", "ArcCoth", "ArcCsch",
+    "Erf", "Erfi", "FresnelS", "FresnelC", "SinIntegral", "SinhIntegral", "InverseErf"};
 
 // the index of h among fs, or -1
 int indexOf(const LispString* h, const char* const (&fs)[6])
@@ -889,6 +900,16 @@ std::optional<LispPtr> Builtins::trigValue(const std::string& f, const LispPtr& 
     return std::nullopt;
 }
 
+std::optional<LispPtr> Builtins::elementaryValue(const std::string& f, const LispPtr& a)
+{
+    if (!OddFunctions.contains(f))
+        return trigValue(f, a);
+    if (!syntacticallyNegative(a))
+        return std::nullopt;
+    const LispPtr minusA = ev_.Evaluate(make("Times", {atom("-1"), a}));
+    return ev_.Evaluate(make("Times", {atom("-1"), make(f, {minusA})}));
+}
+
 // D(u, x): what isn't known stays D(v, x) for the part v
 LispPtr Builtins::derivative(const LispPtr& u, const LispPtr& x)
 {
@@ -1105,20 +1126,9 @@ Result Builtins::call(const std::string& f, const Args& xs)
         return ev_.Evaluate(make("Times", {e, make("Power", {xs[1], atom("-1")})}));
     }
 
-    // #560
-    if (n == 1 && (f == "Sin" || f == "Cos" || f == "Tan" || f == "Cot" || f == "Sec" || f == "Csc" || f == "Sinh"
-                   || f == "Cosh" || f == "Tanh" || f == "Coth" || f == "Sech" || f == "Csch"))
-        return trigValue(f, xs[0]);
-    // the other odd functions Mathematica takes the sign out of, as #560 does
-    // for Sin: ArcTanh(-z) = -ArcTanh(z) and so on (#595)
-    if (n == 1 && syntacticallyNegative(xs[0])) {
-        static const std::set<std::string> odd{"ArcSin",  "ArcTan", "ArcCot",     "ArcCsc",       "ArcSinh",
-                                               "ArcTanh", "ArcCoth", "ArcCsch",   "Erf",          "Erfi",
-                                               "FresnelS", "FresnelC", "SinIntegral", "SinhIntegral", "InverseErf"};
-        if (odd.count(f))
-            return ev_.Evaluate(
-                make("Times", {atom("-1"), make(f, {ev_.Evaluate(make("Times", {atom("-1"), xs[0]}))})}));
-    }
+    // #560, #595
+    if (n == 1 && (TrigFunctions.contains(f) || OddFunctions.contains(f)))
+        return elementaryValue(f, xs[0]);
     // Log(1) = 0, Log(E) = 1, Log(E^k) = k for a number k (#498)
     if (f == "Ln" && n == 1) {
         if (isInteger(xs[0]) && *xs[0]->String() == "1")
@@ -1862,9 +1872,6 @@ std::optional<LispPtr> RubiBuiltin(LispEnvironment& aEnvironment, RubiEvaluator&
                               // #560
                               "Sin", "Cos", "Tan", "Cot", "Sec", "Csc", "Sinh", "Cosh", "Tanh", "Coth", "Sech",
                               "Csch",
-                              // #595
-                              "ArcSin", "ArcTan", "ArcCot", "ArcCsc", "ArcSinh", "ArcTanh", "ArcCoth", "ArcCsch",
-                              "Erf", "Erfi", "FresnelS", "FresnelC", "SinIntegral", "SinhIntegral", "InverseErf",
                               // #486
                               "Expand", "Distribute", "Coefficient", "CoefficientList", "Exponent", "PolynomialQ",
                               "Numerator", "Denominator", "Together", "PolynomialQuotient", "PolynomialRemainder",
@@ -1875,6 +1882,9 @@ std::optional<LispPtr> RubiBuiltin(LispEnvironment& aEnvironment, RubiEvaluator&
             m[s] = true;
         return m;
     }();
+    // the odd functions of #595, which aren't in names
+    if (f && OddFunctions.contains(*f))
+        return Builtins(aEnvironment, aEvaluator).call(*f, args);
     if (!f || !names.count(*f))
         return std::nullopt;
     if (auto r = RubiPolynomial(aEnvironment, aEvaluator, *f, args))
