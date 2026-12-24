@@ -90,6 +90,11 @@ private:
     std::pair<LispPtr, LispPtr> sineCosine(const LispPtr& a, bool hyperbolic);
     LispPtr trigToExp(const LispPtr& u);
     LispPtr evaluate(const LispPtr& e) { return ev_.Evaluate(e); }
+
+    // what Mathematica makes of f(a), f a trig or hyperbolic function: by
+    // the sign of a, an imaginary factor and multiples of Pi/2 (#560)
+    std::optional<LispPtr> trigValue(const std::string& f, const LispPtr& a);
+    bool syntacticallyNegative(const LispPtr& e) const;
     // ------------------------------------------------------------ helpers
 
     LispPtr atom(const std::string& s) const { return LispPtr(LispAtom::New(env_, s)); }
@@ -435,7 +440,6 @@ std::optional<LispPtr> Builtins::derivativeOf(const std::string& f, const LispPt
     return std::nullopt;
 }
 
-// D(u, x): what isn't known stays D(v, x) for the part v
 // ------------------------------------------------------- trig (#559)
 
 namespace {
@@ -695,6 +699,123 @@ LispPtr Builtins::trigToExp(const LispPtr& u)
     return evaluate(walk(u));
 }
 
+// ------------------------------------------- trig function values (#560)
+
+// a number below 0, a product led by one, or a sum whose first term is such
+bool Builtins::syntacticallyNegative(const LispPtr& e) const
+{
+    if (auto q = exact(e))
+        return q->n.is_negative();
+    if (isFloat(e))
+        return e->String()->front() == '-';
+    const LispString* h = head(e);
+    if (h && (*h == "Times" || *h == "Plus") && !args(e).empty()) {
+        const LispPtr first = args(e)[0];
+        return *h == "Times" ? (exact(first) || isFloat(first)) && syntacticallyNegative(first)
+                             : syntacticallyNegative(first);
+    }
+    return false;
+}
+
+std::optional<LispPtr> Builtins::trigValue(const std::string& f, const LispPtr& a)
+{
+    static const std::vector<std::string> circular{"Sin", "Cos", "Tan", "Cot", "Sec", "Csc"};
+    static const std::vector<std::string> hyperbolic{"Sinh", "Cosh", "Tanh", "Coth", "Sech", "Csch"};
+    const auto ci = std::find(circular.begin(), circular.end(), f);
+    const auto hi = std::find(hyperbolic.begin(), hyperbolic.end(), f);
+    const bool isCircular = ci != circular.end();
+    const int k = static_cast<int>(isCircular ? ci - circular.begin() : hi - hyperbolic.begin());
+    const LispPtr i = make("Complex", {atom("0"), atom("1")}), minusI = make("Complex", {atom("0"), atom("-1")});
+    auto call1 = [&](const std::string& g, const LispPtr& x) { return make(g, {x}); };
+    auto times = [&](const Args& fs) { return ev_.Evaluate(make("Times", fs)); };
+
+    // f(0)
+    if (isInteger(a) && *a->String() == "0") {
+        if (k == 0 || k == 2)
+            return atom("0");
+        if (k == 1 || k == 4)
+            return atom("1");
+        return std::nullopt;
+    }
+
+    // Sin(I b) = I Sinh(b), Cos(I b) = Cosh(b), Sinh(I b) = I Sin(b), ...
+    {
+        const Args fs = head(a) && *head(a) == "Times" ? args(a) : Args{a};
+        if (!fs.empty() && is(fs[0], "Complex", 2) && isInteger(args(fs[0])[0]) && *args(fs[0])[0]->String() == "0") {
+            const LispPtr b = times({minusI, a});
+            const std::vector<std::string>& other = isCircular ? hyperbolic : circular;
+            // the factor: I for Sin/Tan, -I for Cot/Csc, 1 for Cos/Sec
+            static const int factor[] = {1, 0, 1, -1, 0, -1};
+            const LispPtr g = call1(other[k], b);
+            if (factor[k] == 0)
+                return ev_.Evaluate(g);
+            return times({factor[k] > 0 ? i : minusI, g});
+        }
+    }
+
+    // shifts by multiples of Pi/2
+    if (isCircular) {
+        LispPtr rest;
+        std::optional<Q> c;
+        auto piCoefficient = [&](const LispPtr& t) -> std::optional<Q> {
+            if (!t->SubList() && t->String() && *t->String() == "Pi")
+                return Q{ZZ(1), ZZ(1)};
+            if (is(t, "Times", 2) && !args(t)[1]->SubList() && args(t)[1]->String() && *args(t)[1]->String() == "Pi")
+                return exact(args(t)[0]);
+            return std::nullopt;
+        };
+        if (auto p = piCoefficient(a)) {
+            c = p;
+            rest = atom("0");
+        } else if (head(a) && *head(a) == "Plus") {
+            Args others;
+            for (const LispPtr& t : args(a)) {
+                auto p = c ? std::nullopt : piCoefficient(t);
+                if (p)
+                    c = p;
+                else
+                    others.push_back(t);
+            }
+            if (c)
+                rest = ev_.Evaluate(make("Plus", others));
+        }
+        if (c) {
+            // q = 2 c, the number of quarter turns, if an integer
+            ZZ twice = c->n;
+            twice *= ZZ(2);
+            ZZ r = twice;
+            r %= c->d;
+            if (r.is_zero()) {
+                twice /= c->d;
+                ZZ m(k == 2 || k == 3 ? 2 : 4);
+                ZZ q = twice;
+                q %= m;
+                if (q.is_negative())
+                    q += m;
+                const long n = std::stol(q.to_string());
+                // f(r + n Pi/2): {function, sign} by f and n
+                static const char* const fn[6][4] = {{"Sin", "Cos", "Sin", "Cos"}, {"Cos", "Sin", "Cos", "Sin"},
+                                                     {"Tan", "Cot", "", ""},       {"Cot", "Tan", "", ""},
+                                                     {"Sec", "Csc", "Sec", "Csc"}, {"Csc", "Sec", "Csc", "Sec"}};
+                static const int sign[6][4] = {{1, 1, -1, -1}, {1, -1, -1, 1}, {1, -1, 0, 0},
+                                               {1, -1, 0, 0},  {1, -1, -1, 1}, {1, 1, -1, -1}};
+                const LispPtr g = call1(fn[k][n], rest);
+                return sign[k][n] > 0 ? ev_.Evaluate(g) : times({atom("-1"), g});
+            }
+        }
+    }
+
+    // Sin(-b) = -Sin(b), Cos(-b) = Cos(b), ...
+    if (syntacticallyNegative(a)) {
+        const LispPtr b = times({atom("-1"), a});
+        const bool even = k == 1 || k == 4;
+        const LispPtr g = call1(f, b);
+        return even ? ev_.Evaluate(g) : times({atom("-1"), g});
+    }
+    return std::nullopt;
+}
+
+// D(u, x): what isn't known stays D(v, x) for the part v
 LispPtr Builtins::derivative(const LispPtr& u, const LispPtr& x)
 {
     if (freeQ(u, x))
@@ -909,6 +1030,11 @@ Result Builtins::call(const std::string& f, const Args& xs)
             return ev_.Evaluate(e);
         return ev_.Evaluate(make("Times", {e, make("Power", {xs[1], atom("-1")})}));
     }
+
+    // #560
+    if (n == 1 && (f == "Sin" || f == "Cos" || f == "Tan" || f == "Cot" || f == "Sec" || f == "Csc" || f == "Sinh"
+                   || f == "Cosh" || f == "Tanh" || f == "Coth" || f == "Sech" || f == "Csch"))
+        return trigValue(f, xs[0]);
     // Log(1) = 0, Log(E) = 1, Log(E^k) = k for a number k (#498)
     if (f == "Ln" && n == 1) {
         if (isInteger(xs[0]) && *xs[0]->String() == "1")
@@ -1649,6 +1775,9 @@ std::optional<LispPtr> RubiBuiltin(LispEnvironment& aEnvironment, RubiEvaluator&
                               "Derivative",
                               // #553
                               "Gamma", "ExpIntegralE",
+                              // #560
+                              "Sin", "Cos", "Tan", "Cot", "Sec", "Csc", "Sinh", "Cosh", "Tanh", "Coth", "Sech",
+                              "Csch",
                               // #486
                               "Expand", "Distribute", "Coefficient", "CoefficientList", "Exponent", "PolynomialQ",
                               "Numerator", "Denominator", "Together", "PolynomialQuotient", "PolynomialRemainder",
