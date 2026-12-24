@@ -892,3 +892,10 @@ Verify(Regress495Print(a/(b/c)), "a/(b/c)");
 Verify(Regress495Print((a/b)/c), "a/b/c");
 Verify(Regress495Print(a/(b*c)), "a/(b*c)");
 Verify(Regress495Print(a-(b-c)), "a-(b-c)");
+
+// PolyLog's formula for a negative integer order took any negative order,
+// and a symbolic order broke its predicate (#598)
+Verify(Type(PolyLog(-3/2, y)), "PolyLog");
+Verify(Type(PolyLog(n, y)), "PolyLog");
+Verify(PolyLog(-1, y), y/(1-y)^2);
+Verify(PolyLog(-2, y), (y^2+y)/(1-y)^3);
