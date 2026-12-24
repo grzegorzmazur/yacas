@@ -3,7 +3,10 @@ RuleBase("<-",{left,right});
 HoldArg("<-",left);
 HoldArg("<-",right);
 
-LocalSymbols(LocResult) [
+// The right side of a rule is evaluated in LocPredicate, so the variables which
+// are visible there are local symbols: otherwise they would hide variables of
+// the same name used in the rule.
+LocalSymbols(LocResult,patterns,expression,old,exp,tr,result,head) [
 
   Set(LocResult,True);
   10 # LocPredicate(exp_IsAtom) <--
@@ -49,7 +52,6 @@ LocalSymbols(LocResult) [
   20 # LocPredicate(_exp) <-- False;
 
   LocChange(_exp) <-- LocResult;
-]; // LocalSymbols(LocResult)
 
 UnFence("LocPredicate",1);
 UnFence("LocChange",1);
@@ -95,6 +97,12 @@ CompilePatterns(patterns) := LocPatterns(LocProcess(patterns));
   ];
   expression;
 ];
+
+// a rule can use the local variables of the caller
+UnFence("/:",2);
+UnFence("/::",2);
+
+]; // LocalSymbols(LocResult,...)
 
 LocalSymbols(a, b, var, body) [
 RuleBase("Where",{left,right});

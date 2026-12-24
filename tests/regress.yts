@@ -448,6 +448,34 @@ TestYacas(Integrate(x) x^(1/2), (2/3)*Sqrt(x)^(3));
 
 Verify(a[2]*Sin(x)/:{Sin(_x) <- sin(x)},a[2]*sin(x));
 
+// variables used in the rules of /: and in the arguments of Substitute were
+// hidden by internal variables of the same name, and local variables of the
+// caller were not visible (#624)
+[
+  Local(patterns, expression, old, exp, tr, result, head, r);
+  {patterns, expression, old, exp, tr, result, head} := {1, 2, 3, 4, 5, 6, 7};
+  r := (ff(a) /: {ff(_x) <- x*{patterns, expression, old, exp, tr, result, head}});
+  Verify(r, a*{1, 2, 3, 4, 5, 6, 7});
+  r := (ff(ff(a)) /:: {ff(_x) <- x*(patterns + expression + old + exp + tr + result + head)});
+  Verify(Eval(r), 784*a);
+  r := (ff(a) + b /: {a <- result});
+  Verify(r, ff(6) + b);
+];
+
+[
+  Local(ex, tl, op, body, predicate, change);
+  {ex, tl, op, body, predicate, change} := {1, 2, 3, 4, 5, 6};
+  Verify(gg(ff(a), b) /: {a <- {ex, tl, op, body, predicate, change}}, gg(ff({1, 2, 3, 4, 5, 6}), b));
+  Verify(Substitute(ff(1, 2), {{x}, x = 1}, {{x}, body + predicate + change}), ff(15, 2));
+  Verify(Substitute(ff(1, 4), {{x}, x = body}, {{x}, 0}), ff(1, 0));
+];
+
+RegressRewrite(k) := (a*x /: {x <- k});
+Verify(Eval(RegressRewrite(3)), 3*a);
+
+RegressRewrite(k) := (hh(hh(a)) /:: {hh(_y) <- y + k});
+Verify(Eval(RegressRewrite(3)), a + 6);
+
 // There was a bug, reported by Sebastian Ferraro, which caused the determinant
 // to return "Undefined" when one of the elements of the diagonal of a matrix
 // was zero. This was due to the numeric determinant algorithm applying
