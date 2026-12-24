@@ -46,10 +46,18 @@
 ///   exponents: 2*2^x is 2^(1+x), 20*2^x*5^x is 2^(2+x)*5^(1+x), 2^x/4 is
 ///   2^(-2+x);
 /// - -1*(a + b) is -a - b; other numbers are not distributed over sums;
+/// - the trig functions of one argument with integer exponents, taken
+///   together as Sin^a*Cos^b, are written with Tan, Cot, Sec and Csc
+///   wherever Mathematica writes them so (#562): Sin/Cos is Tan,
+///   Sin^2/Cos^3 is Sec*Tan^2, Cos/Sin^2 is Cot*Csc, Tan*Cos is Sin,
+///   Sin*Csc is 1, 1/(Sin*Cos) is Csc*Sec; likewise Sinh ... Csch.
+///   Other exponents stay: Sqrt(Sin(x))/Cos(x) is Sec(x)*Sqrt(Sin(x));
 /// - the factors are sorted, the number first.
 ///
 /// Power
 /// - x^0 is 1, x^1 is x, 1^x is 1, 0^r is 0 for a positive number r;
+/// - a trig function raised to a negative integer is its reciprocal raised
+///   to the opposite: Sin(x)^-2 is Csc(x)^2, 1/Tan(x) is Cot(x) (#562);
 /// - a number raised to an integer is computed exactly (powers of I
 ///   included: I^2 is -1, I^-1 is -I);
 /// - rationals raised to fractions are brought to the radical form above:

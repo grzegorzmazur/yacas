@@ -316,6 +316,9 @@ private:
     LispPtr logParts(const LispPtr& r);
     // u with such logarithms taken apart; null when there are none
     LispPtr logsExpanded(const LispPtr& u);
+    // forms of u by Sin(w)^2 + Cos(w)^2 = 1 and Cosh(w)^2 - Sinh(w)^2 = 1
+    // (#570), as Simplify's candidates
+    Args pythagorean(const LispPtr& u);
 
     LispEnvironment& env_;
     RubiEvaluator& ev_;
@@ -1097,8 +1100,8 @@ constexpr long MaxFactorLeaves = 400;
 
 // Simplify(u), a start on Mathematica's (#504): bottom up, each
 // subexpression replaced by the smallest of it, Expand, Together and Factor
-// of it by leaf count (Mathematica's default complexity), the first of
-// equals
+// of it, and its forms by Sin^2 + Cos^2 = 1 and Cosh^2 - Sinh^2 = 1 (#570),
+// by leaf count (Mathematica's default complexity), the first of equals
 LispPtr Polynomials::simplify(const LispPtr& u)
 {
     if (!u->SubList() || is(u, "Rational") || is(u, "Complex"))
@@ -1158,6 +1161,8 @@ LispPtr Polynomials::simplifyNew(const LispPtr& u)
         consider(factor(v, true));
     if (const LispPtr w = logsExpanded(v))
         consider(w);
+    for (const LispPtr& c : pythagorean(v))
+        consider(c);
     return best;
 }
 
@@ -1221,6 +1226,55 @@ LispPtr Polynomials::logsExpanded(const LispPtr& u)
     };
     const LispPtr w = walk(u);
     return changed ? ev_.Evaluate(w) : LispPtr();
+}
+
+// u with the even powers of Sin and Cosh written in Cos and Sinh, and u with
+// those of Cos and Sinh written in Sin and Cosh, each as it is, expanded and
+// over a common denominator; none when u has no such powers (#570)
+Args Polynomials::pythagorean(const LispPtr& u)
+{
+    // F(w)^2 is c + s*G(w)^2
+    struct Swap {
+        const char* f;
+        const char* g;
+        int c, s;
+    };
+    static const Swap swaps[2][2] = {{{"Sin", "Cos", 1, -1}, {"Cosh", "Sinh", 1, 1}},
+                                     {{"Cos", "Sin", 1, -1}, {"Sinh", "Cosh", -1, 1}}};
+    Args out;
+    for (const auto& set : swaps) {
+        bool found = false;
+        std::function<LispPtr(const LispPtr&)> walk = [&](const LispPtr& e) -> LispPtr {
+            if (!e->SubList())
+                return e;
+            if (is(e, "Power") && args(e).size() == 2) {
+                const Args be = args(e);
+                const auto n = smallInteger(be[1]);
+                if (n && *n != 0 && *n % 2 == 0 && *n >= -1000 && *n <= 1000) {
+                    for (const Swap& s : set) {
+                        if (is(be[0], s.f) && args(be[0]).size() == 1) {
+                            found = true;
+                            const LispPtr g2 = make("Power", {make(s.g, args(be[0])), atom("2")});
+                            const LispPtr sum = make("Plus", {atom(std::to_string(s.c)), make("Times", {atom(std::to_string(s.s)), g2})});
+                            return make("Power", {sum, atom(std::to_string(*n / 2))});
+                        }
+                    }
+                }
+            }
+            Args es = elements(e);
+            for (std::size_t i = 1; i < es.size(); ++i)
+                es[i] = walk(es[i]);
+            return list(es);
+        };
+        const LispPtr r = walk(u);
+        if (!found)
+            continue;
+        const LispPtr v = ev_.Evaluate(r);
+        out.push_back(v);
+        out.push_back(expand(v, nullptr));
+        out.push_back(fractionOf(v));
+    }
+    return out;
 }
 
 // ---------------------------------------------------------------- division
