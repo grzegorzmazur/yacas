@@ -135,6 +135,9 @@ LocalSymbols(Verbose) [
 HoldArg("V",aNumberBody);
 UnFence("V",1);
 
+// aVar is a local symbol, so that the caller's variable can have that name
+LocalSymbols(aVar)
+[
 Function("++",{aVar})
 [
    MacroSet(aVar,MathAdd(Eval(aVar),1));
@@ -149,6 +152,7 @@ Function("--",{aVar})
 ];
 UnFence("--",1);
 HoldArg("--",aVar);
+];
 
 
 Function("TableForm",{list})
@@ -179,6 +183,11 @@ a_IsNonNegativeInteger % b_IsPositiveInteger <-- Mod(a,b);
 
 Protect(%);
 
+// The arguments are evaluated where the parameters are visible, so the
+// parameters are local symbols: otherwise they would hide variables of the
+// same name in the caller's code.
+LocalSymbols(predicate,body,ifthen,otherwise)
+[
 RuleBase("if",{predicate,body});
 (if(True) _body) <-- Eval(body);
 HoldArg("if",body);
@@ -196,4 +205,5 @@ RuleBase("else",{ifthen,otherwise});
 HoldArg("else",ifthen);
 HoldArg("else",otherwise);
 UnFence("else",2);
+];
 

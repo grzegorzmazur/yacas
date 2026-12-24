@@ -146,6 +146,11 @@ Function("HoldArgNr",{function,arity,index})
 
 
 
+// Both sides are evaluated where the parameters and the local variables are
+// visible, so these are local symbols: otherwise they would hide variables of
+// the same name in the caller's code.
+LocalSymbols(aLeftAssign,aRightAssign,frst,scnd,lst,oper,args,arity,var)
+[
 /* := assignment. */
 RuleBase(":=",{aLeftAssign,aRightAssign});
 UnFence(":=",2);
@@ -254,6 +259,4 @@ Rule("UnHoldable",1,20,True)
   True;
 ];
 
-
-
-
+];
