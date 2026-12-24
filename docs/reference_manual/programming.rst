@@ -572,6 +572,14 @@ and ``*/`` may delimit a multi-line comment.
    replaced, not the return value of the function (see example); so at
    the second stage of evaluation, a new function may be called.
 
+   Variables which the backquoted expression itself declares with
+   :func:`Local` are renamed, so they do not hide variables with the
+   same name in the values of the {@var} (see example). The new names
+   start with a dollar sign.
+
+   If the expression contains another backquote, everything inside
+   that one is left to be substituted when it is evaluated.
+
    One way to view backquoting is to view it as a parametric
    expression generator. {@var} pairs get substituted with the value
    of the variable {var} even in contexts where nothing would be
@@ -609,6 +617,16 @@ and ``*/`` may delimit a multi-line comment.
      Out> True;
      In> a
      Out> Sin(x);
+
+   Here the backquoted expression has a variable {t} of its own, which is
+   not the {t} in the value of {expr}::
+
+     In> t:=5
+     Out> 5;
+     In> expr:=Hold(t+1)
+     Out> t+1;
+     In> `[Local(t); t:=10; t*(@expr);]
+     Out> 60;
 
 
    .. seealso:: :func:`MacroSet`, :func:`MacroLocal`,
@@ -696,6 +714,19 @@ and ``*/`` may delimit a multi-line comment.
    back-quoting mechanism.  Apart from that, the two are similar, and
    all transformation rules can also be applied to macros.
 
+   To evaluate a parameter only once, assign it to a local variable.
+   The variables which the body of a macro declares with :func:`Local`
+   are renamed whenever the macro is expanded, so they do not hide
+   variables with the same name in the arguments. This is not the case
+   for variables introduced in other ways, like the variable of
+   :func:`ForEach` or the parameters of :func:`Lambda`. Use
+   :func:`LocalSymbols` for these. To let the caller choose the name of
+   a variable, declare it with {Local(@x)}.
+
+   In a backquoted expression in the body of a macro, the parameters of
+   the macro are substituted when the macro is expanded, and other
+   variables preceded by {@} when the backquoted expression is evaluated.
+
    Macros can co-exist with functions with the same name but different
    arity.  For instance, one can have a function {foo(a,b)} with two
    arguments, and a macro {foo(a,b,c)} with three arguments.
@@ -726,8 +757,22 @@ and ``*/`` may delimit a multi-line comment.
         In> i
         Out> 10;
 
+      The variable {tmp} of the following macro is not the {tmp} of the
+      caller::
+
+        In> Macro("swap",{x,y}) [Local(tmp); tmp:=@x; @x:=@y; @y:=tmp;];
+        Out> True;
+        In> tmp:=1
+        Out> 1;
+        In> b:=2
+        Out> 2;
+        In> swap(tmp,b)
+        Out> 1;
+        In> {tmp,b}
+        Out> {2,1};
+
    .. seealso:: :func:`RuleBase`, :func:`Backquoting`,
-                :func:`DefMacroRuleBaseListed`
+                :func:`DefMacroRuleBaseListed`, :func:`LocalSymbols`
 
 .. function:: DefMacroRuleBaseListed(name, params)
 

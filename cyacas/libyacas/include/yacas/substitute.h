@@ -3,7 +3,9 @@
 
 #include "lispobject.h"
 #include "lispenvironment.h"
+#include "noncopyable.h"
 
+#include <utility>
 #include <vector>
 
 /** Behaviour for substituting sub-expressions.
@@ -54,27 +56,51 @@ private:
     std::vector<const LispString*> iNewNames;
 };
 
-/** subst behaviour for backquote mechanism as in LISP.
- * When typing `(...) all occurrences of @a will be
- * replaced with:
- * 1) a evaluated if a is an atom
- * 2) function call with function name replaced by evaluated
- *    head of function if a is a function. For instance, if
- *    a is f(x) and f is g, then f(x) gets replaced by g(x)
+/** Expands a template, which is the argument of a backquote or the body of a
+ * macro, as in LISP.
+ *
+ * 1) @a is replaced with the value of a.
+ * 2) @f(x) is replaced with g(x) if the value of f is g.
+ * 3) Variables which the template itself declares with Local() are renamed, so
+ *    that they can't hide variables of the same name in the expressions that
+ *    replace @a.
+ * 4) In a backquote inside the template, only the parameters of the macro are
+ *    replaced. The rest is left for when that backquote is evaluated.
+ *
+ * The new names are only unique as long as the expander exists, so it has to be
+ * kept until the expression has been evaluated.
  */
-class BackQuoteBehaviour final: public SubstBehaviourBase
+class TemplateExpander final: NonCopyable
 {
 public:
-    BackQuoteBehaviour(LispEnvironment& aEnvironment)
-        : iEnvironment(aEnvironment) {};
-    bool Matches(LispPtr& aResult, LispPtr& aElement) override;
-    
+    enum Kind { Backquote, Macro };
+
+    TemplateExpander(LispEnvironment& aEnvironment, Kind aKind);
+    ~TemplateExpander();
+
+    /// Expand a template. For a macro, the local frame with its parameters has
+    /// to be the current one. To be called once.
+    void Expand(LispPtr& aResult, LispPtr& aTemplate);
+
 private:
+    using Renaming = std::pair<const LispString*, LispPtr>;
+
+    void FindLocals(LispPtr& aTerm);
+    void RenameLocals();
+    bool IsParameter(const LispString* aName) const;
+    void ExpandTerm(LispPtr& aResult, LispPtr& aTerm, bool aNested);
+    void ExpandArguments(LispPtr& aResult,
+                         LispPtr& aHead,
+                         LispPtr& aArguments,
+                         bool aNested);
+    bool Unquote(LispPtr& aResult, LispPtr& aTerm, bool aNested);
+
     LispEnvironment& iEnvironment;
+    const Kind iKind;
+    /// variables declared in the template, with their new names
+    std::vector<Renaming> iLocals;
+    bool iRenamed;
 };
-
-
-
 
 #endif
 
