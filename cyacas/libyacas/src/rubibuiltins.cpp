@@ -83,12 +83,29 @@ ZZ mulMod(ZZ a, const ZZ& b, const ZZ& m)
 ZZ powMod(const ZZ& a, const ZZ& e, const ZZ& m)
 {
     ZZ r(1);
-    for (unsigned long i = e.no_bits(); i-- > 0;) {
+    unsigned long i = e.no_bits();
+    while (i > 0) {
+        --i;
         r = mulMod(r, r, m);
         if (e.test(i))
             r = mulMod(r, a, m);
     }
     return r;
+}
+
+// whether a^d, squared up to s - 1 times, reaches n - 1 (or a^d is 1):
+// whether n passes Miller-Rabin's test for the base a
+bool strongProbablePrime(const ZZ& n, const ZZ& n1, const ZZ& d, unsigned long s, int a)
+{
+    ZZ x = powMod(ZZ(a), d, n);
+    if (x == 1 || x == n1)
+        return true;
+    for (unsigned long r = 1; r < s; ++r) {
+        x = mulMod(x, x, n);
+        if (x == n1)
+            return true;
+    }
+    return false;
 }
 
 // whether n, odd and above 2^32, is prime: Miller-Rabin with the primes up
@@ -104,16 +121,9 @@ bool probablePrime(const ZZ& n)
         d >>= 1;
         ++s;
     }
-    for (int a : {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37}) {
-        ZZ x = powMod(ZZ(a), d, n);
-        bool prime = x == 1 || x == n1;
-        for (unsigned long r = 1; r < s && !prime; ++r) {
-            x = mulMod(x, x, n);
-            prime = x == n1;
-        }
-        if (!prime)
+    for (int a : {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37})
+        if (!strongProbablePrime(n, n1, d, s, a))
             return false;
-    }
     return true;
 }
 
@@ -125,52 +135,103 @@ ZZ distance(ZZ a, const ZZ& b)
     return a;
 }
 
+// Pollard's rho in Brent's form for n with x^2 + c: a factor of n other than
+// 1 and n, or nothing after about 2^17 steps
+class Brent {
+public:
+    Brent(const ZZ& n, int c) : n_(n), c_(c) {}
+
+    std::optional<ZZ> factor()
+    {
+        constexpr unsigned long limit = 1UL << 16;
+        ZZ g(1);
+        unsigned long r = 1;
+        while (g == 1 && r <= limit) {
+            x_ = y_;
+            for (unsigned long i = 0; i < r; ++i)
+                y_ = f(y_);
+            g = cycle(r);
+            r *= 2;
+        }
+        if (g == n_)
+            g = backtrack();
+        if (g == 1 || g == n_)
+            return std::nullopt;
+        return g;
+    }
+
+private:
+    static constexpr unsigned long batch = 64;
+
+    ZZ f(ZZ x) const
+    {
+        x = mulMod(x, x, n_);
+        x += c_;
+        if (x >= n_)
+            x -= n_;
+        return x;
+    }
+
+    // r more steps from y, the distances to x multiplied up batch by batch:
+    // the gcd of the product with n once it is not 1
+    ZZ cycle(unsigned long r)
+    {
+        ZZ g(1);
+        unsigned long k = 0;
+        while (k < r && g == 1) {
+            ys_ = y_;
+            const unsigned long steps = std::min(batch, r - k);
+            for (unsigned long i = 0; i < steps; ++i) {
+                y_ = f(y_);
+                q_ = mulMod(q_, distance(x_, y_), n_);
+            }
+            g = gcd(q_, n_);
+            k += batch;
+        }
+        return g;
+    }
+
+    // the last batch's product was a multiple of n: its steps one by one
+    ZZ backtrack()
+    {
+        for (unsigned long i = 0; i < batch; ++i) {
+            ys_ = f(ys_);
+            const ZZ g = gcd(distance(x_, ys_), n_);
+            if (!(g == 1))
+                return g;
+        }
+        return n_;
+    }
+
+    const ZZ& n_;
+    int c_;
+    ZZ x_;
+    ZZ y_{2};
+    ZZ ys_;
+    ZZ q_{1};
+};
+
 // a factor of n (odd, composite, no factor below 2^16) other than 1 and n,
-// by Pollard's rho in Brent's form with x^2 + c for c = 1, 2, giving up
-// after 2^18 steps for each c
+// by Pollard's rho in Brent's form with x^2 + c for c = 1, 2
 std::optional<ZZ> rho(const ZZ& n)
 {
-    constexpr unsigned long batch = 64;
-    constexpr unsigned long limit = 1ul << 18;
-    for (int c = 1; c <= 2; ++c) {
-        auto f = [&](ZZ x) {
-            x = mulMod(x, x, n);
-            x += c;
-            if (x >= n)
-                x -= n;
-            return x;
-        };
-        ZZ y(2);
-        ZZ x;
-        ZZ ys;
-        ZZ q(1);
-        ZZ g(1);
-        for (unsigned long r = 1; g == 1 && r <= limit; r *= 2) {
-            x = y;
-            for (unsigned long i = 0; i < r; ++i)
-                y = f(y);
-            for (unsigned long k = 0; k < r && g == 1; k += batch) {
-                ys = y;
-                for (unsigned long i = 0; i < std::min(batch, r - k); ++i) {
-                    y = f(y);
-                    q = mulMod(q, distance(x, y), n);
-                }
-                g = gcd(q, n);
-            }
-        }
-        // the batch's product reached a multiple of n: step through it again
-        for (unsigned long i = 0; g == n && i < batch; ++i) {
-            ys = f(ys);
-            g = gcd(distance(x, ys), n);
-            if (g == 1)
-                g = n;
-            else
-                break;
-        }
-        if (!(g == 1) && !(g == n))
+    for (int c = 1; c <= 2; ++c)
+        if (auto g = Brent(n, c).factor())
             return g;
-    }
     return std::nullopt;
+}
+
+// n with the factors p divided out, each counted sign times in powers
+void divideOut(ZZ& n, int p, std::map<ZZ, long>& powers, long sign)
+{
+    ZZ r = n;
+    r %= p;
+    while (r.is_zero()) {
+        n /= p;
+        powers[ZZ(p)] += sign;
+        r = n;
+        r %= p;
+    }
 }
 
 // the prime factors of n > 0 into powers, each counted sign times: trial
@@ -178,15 +239,14 @@ std::optional<ZZ> rho(const ZZ& n)
 // false when rho gives up
 bool factorInto(ZZ n, std::map<ZZ, long>& powers, long sign)
 {
-    for (int p = 2; p < 65536 && n > ZZ(1); p += p == 2 ? 1 : 2) {
+    int p = 2;
+    while (p < 65536 && n > ZZ(1)) {
         ZZ pp(p);
         pp *= p;
         if (pp > n)
             break;
-        for (ZZ r = n; (r %= p).is_zero(); r = n) {
-            n /= p;
-            powers[ZZ(p)] += sign;
-        }
+        divideOut(n, p, powers, sign);
+        p += p == 2 ? 1 : 2;
     }
     std::vector<ZZ> rest;
     if (n > ZZ(1))
@@ -223,7 +283,7 @@ public:
     // FactorInteger(q) for a rational q of any size, as Mathematica gives it:
     // {{p, k}, ...} by increasing p, k < 0 for the denominator's primes,
     // {-1, 1} first for q < 0 (#600)
-    Result factorInteger(const LispPtr& q);
+    Result factorInteger(const LispPtr& q) const;
 
 private:
     LispPtr derivative(const LispPtr& u, const LispPtr& x);
@@ -1053,7 +1113,7 @@ std::optional<LispPtr> Builtins::oddValue(const std::string& f, const LispPtr& a
     return ev_.Evaluate(make("Times", {atom("-1"), make(f, {minusA})}));
 }
 
-Result Builtins::factorInteger(const LispPtr& x)
+Result Builtins::factorInteger(const LispPtr& x) const
 {
     const auto q = exact(x);
     if (!q)
