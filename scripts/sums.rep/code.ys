@@ -128,6 +128,10 @@ n1_IsRationalOrNumber *** n2_IsRationalOrNumber <--
 
 /* Sums */
 
+// The pattern variables are local symbols, so that they don't hide variables of
+// the same name in the summand.
+LocalSymbols(sumvar,sumfrom,sumto,sumbody)
+[
 RuleBase("Sum",{sumvar'arg,sumfrom'arg,sumto'arg,sumbody'arg});
 
 5  # Sum(_sumvar,sumfrom_IsNumber,sumto_IsNumber,_sumbody)_(sumfrom>sumto) <-- 0;
@@ -150,6 +154,7 @@ LocalSymbols(sumi,sumsum)[
 UnFence("Sum",4);
 HoldArg("Sum",sumvar'arg);
 HoldArg("Sum",sumbody'arg);
+];
 
 Function() Add(val, ...);
 
