@@ -151,11 +151,20 @@ integration, calculating limits etc.
 
    This function integrates the expression `expr` with respect to the
    variable `var`. In the case of definite integral, the integration
-   is carried out from :math:`var=x1` to :math:`var=x2`". Some simple integration
-   rules have currently been implemented.  Polynomials, some quotients
-   of polynomials, trigonometric functions and their inverses,
-   hyperbolic functions and their inverses, {Exp}, and {Ln}, and
-   products of these functions with polynomials can be integrated.
+   is carried out from :math:`var=x1` to :math:`var=x2`.
+
+   The antiderivative comes from Rubi, the rule-based integrator
+   (https://rulebasedintegration.org/), whose rules cover rational and
+   algebraic functions, exponentials and logarithms, trigonometric and
+   hyperbolic functions and their inverses, and their products and
+   compositions, with results in terms of special functions such as
+   :func:`Erf` where needed. Where Rubi finds no antiderivative, and in the
+   Java version of yacas, which lacks Rubi's engine, yacas's own integrator
+   is tried: it integrates polynomials, some quotients of polynomials,
+   trigonometric functions and their inverses, hyperbolic functions and
+   their inverses, :func:`Exp` and :func:`Ln`, and products of these
+   functions with polynomials. When neither finds an antiderivative, the
+   integral is returned unevaluated. No constant of integration is added.
 
    :Example:
 
@@ -165,6 +174,12 @@ integration, calculating limits etc.
       Out> Sin(b)-Sin(a);
       In> Integrate(x) Cos(x)
       Out> Sin(x);
+      In> Integrate(x) Ln(x)^2
+      Out> 2*x-2*x*Ln(x)+x*Ln(x)^2;
+      In> Integrate(x) Sqrt(1-x^2)
+      Out> (Sqrt(1-x^2)*x+ArcSin(x))/2;
+      In> Integrate(x) Exp(Sin(x))
+      Out> Integrate(x)Exp(Sin(x));
 
 
    .. seealso:: :func:`D`, :func:`UniqueConstant`

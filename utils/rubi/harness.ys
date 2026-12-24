@@ -4,6 +4,7 @@
  *
  *   Harness'Rubi(x, Hold(integrand), Hold(optimal));
  *   Harness'Legacy(x, integrand, Hold(optimal));
+ *   Harness'Default(x, integrand, Hold(optimal));
  *   Harness'Check(x, integrand);
  *
  * Rubi gets the integrand unevaluated, as Mathematica's Rubi does: yacas's
@@ -80,11 +81,18 @@ Function("Harness'Rubi", {x, f, opt})
   True;
 ];
 
-// the legacy integrator, Integrate(x) f
+// the legacy integrator alone (#445)
 Function("Harness'Legacy", {x, f, opt})
+  Harness'Yacas(TrapError({Integrate'Legacy(x, f)}, {}), opt);
+
+// Integrate(x) f: Rubi, and the legacy integrator where Rubi gives no
+// antiderivative (#445)
+Function("Harness'Default", {x, f, opt})
+  Harness'Yacas(TrapError({Eval(`Integrate(@x)(@f))}, {}), opt);
+
+// the tags for r, {antiderivative} or {} on an error, from yacas's integrators
+Function("Harness'Yacas", {r, opt})
 [
-  Local(r);
-  r := TrapError({Eval(`Integrate(@x)(@f))}, {});
   Harness'Y := Hold(Harness'Nothing);
   Harness'Tag("optleaf", Harness'Leaf(opt));
   If(r = {},

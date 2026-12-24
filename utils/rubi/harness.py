@@ -5,13 +5,16 @@ usage:
   harness.py run TSV --yacas BIN --scripts DIR [options] -o RESULTS
       integrate the problems of TSV (from `rubi_convert.py tests`, e.g.
       tests/rubi/sample.tsv) with Rubi (RubiIntegrate's engine), the legacy
-      integrator (Integrate) or both, and grade each result; write one row
-      per problem and integrator to RESULTS
+      integrator alone (Integrate'Legacy), Integrate as it is (Rubi, then
+      the legacy integrator where Rubi gives no antiderivative) or several,
+      and grade each result; write one row per problem and integrator to
+      RESULTS
   harness.py report RESULTS [-o REPORT]
       a Markdown report of RESULTS, per section of the test suite
 
 Options of run:
-  --integrator rubi|legacy|both   (default both)
+  --integrator rubi|legacy|default|both|all
+                    (default both: rubi and legacy; all: the three)
   --timeout S       seconds for one integration (default 30)
   --check-timeout S seconds for the symbolic derivative check (default 5)
   --numeric-timeout S  seconds for the numeric check (default 60)
@@ -62,6 +65,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HARNESS_YS = os.path.join(HERE, 'harness.ys')
+
+# Harness'Rubi, Harness'Legacy and Harness'Default in harness.ys
+INTEGRATORS = ('rubi', 'legacy', 'default')
 
 COLUMNS = ['file', 'index', 'var', 'integrator', 'status', 'check', 'suite_steps', 'steps', 'leaf', 'optimal_leaf',
            'seconds', 'integrand', 'result']
@@ -180,7 +186,7 @@ def integrate(worker, problem, integrator, timeout, check_timeout, numeric):
     x, f = problem['var'], problem['integrand']
     row = {k: problem[k] for k in ('file', 'index', 'var', 'integrand')}
     row.update(integrator=integrator, suite_steps=problem['steps'], check='')
-    function = 'Harness\'Rubi' if integrator == 'rubi' else 'Harness\'Legacy'
+    function = 'Harness\'' + integrator.capitalize()
     start = time.monotonic()
     tags = worker.send('%s(%s, %s, Hold(%s));' % (function, x, held(f) if integrator == 'rubi' else f,
                                                  problem['optimal']), timeout)
@@ -450,7 +456,7 @@ def run(args):
         problems = [p for p in problems if re.search(args.match, p['file'])]
     if args.limit:
         problems = problems[:args.limit]
-    integrators = ['rubi', 'legacy'] if args.integrator == 'both' else [args.integrator]
+    integrators = {'both': ['rubi', 'legacy'], 'all': list(INTEGRATORS)}.get(args.integrator, [args.integrator])
     checks = numeric_checker() is not None
     if not checks:
         print('mpmath not found: no numeric checks', file=sys.stderr)
@@ -543,7 +549,7 @@ def table(groups, integrators):
 
 def report(args):
     rows = read_tsv(args.results)
-    integrators = [i for i in ('rubi', 'legacy') if any(r['integrator'] == i for r in rows)]
+    integrators = [i for i in INTEGRATORS if any(r['integrator'] == i for r in rows)]
     sections = collections.OrderedDict()
     for r in sorted(rows, key=lambda r: (section(r['file']), r['file'], int(r['index']))):
         sections.setdefault(section(r['file']), []).append(r)
@@ -584,7 +590,7 @@ def main(argv=None):
     r.add_argument('tsv')
     r.add_argument('--yacas', required=True)
     r.add_argument('--scripts', required=True)
-    r.add_argument('--integrator', choices=('rubi', 'legacy', 'both'), default='both')
+    r.add_argument('--integrator', choices=INTEGRATORS + ('both', 'all'), default='both')
     r.add_argument('--timeout', type=float, default=30)
     r.add_argument('--check-timeout', type=float, default=5)
     r.add_argument('--numeric-timeout', type=float, default=60)

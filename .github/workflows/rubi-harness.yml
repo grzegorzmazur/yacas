@@ -1,11 +1,12 @@
 name: Rubi harness
 
 # Runs the Rubi test harness (utils/rubi/harness.py, issue #438) on the
-# 2,000-problem sample of Rubi's test suite with Rubi and with the legacy
-# integrator, with 10 s per integration. That takes about an hour, so it
-# runs on pushes to the rubi branch and by hand (Actions > Rubi harness >
-# Run workflow, on any branch), not on every pull request. The report is the
-# job summary; the results are an artifact.
+# 2,000-problem sample of Rubi's test suite with Rubi, with the legacy
+# integrator alone and with Integrate (Rubi, then the legacy integrator where
+# Rubi gives no antiderivative; #445), with 10 s per integration. That takes
+# about two hours, so it runs on pushes to the rubi branch and by hand
+# (Actions > Rubi harness > Run workflow, on any branch), not on every pull
+# request. The report is the job summary; the results are an artifact.
 
 on:
   push:
@@ -41,7 +42,7 @@ jobs:
         run: >
           python3 utils/rubi/harness.py run tests/rubi/sample.tsv
           --yacas build/cyacas/yacas/yacas --scripts scripts
-          --jobs 4 --timeout 10 --check-timeout 3 --progress 500
+          --integrator all --jobs 4 --timeout 10 --check-timeout 3 --progress 500
           -o rubi-harness-results.tsv
 
       - name: Report

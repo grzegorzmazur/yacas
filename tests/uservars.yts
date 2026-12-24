@@ -23,11 +23,11 @@ Verify(Max(1, 2), 2);
 Verify(Multiply({2, 3}), 6);
 
 // integrate.rep evaluated its table of antiderivatives when loaded
-Verify(Integrate(u) Sqrt(u), (2*Sqrt(u)^3)/3);
-Verify(Integrate(u) 1/u^2, -u^(-1));
+Verify(Integrate(u) Sqrt(u), If(Rubi'Available(), (2*u^(3/2))/3, (2*Sqrt(u)^3)/3));
+Verify(Integrate(u) 1/u^2, If(Rubi'Available(), -1/u, -u^(-1)));
 Verify(Integrate(u) u^(-1), Ln(u));
 Verify(Integrate(u) Abs(u), (Abs(u)*u)/2);
-Verify(Integrate(u) u^2*Exp(u), u^2*Exp(u)-2*(u-1)*Exp(u));
+Verify(Integrate(u) u^2*Exp(u), If(Rubi'Available(), 2*Exp(u)-2*Exp(u)*u+Exp(u)*u^2, u^2*Exp(u)-2*(u-1)*Exp(u)));
 
 // transforms.rep evaluated its table of transforms when loaded
 Verify(LaplaceTransform(u, v, u^3), 6/v^4);

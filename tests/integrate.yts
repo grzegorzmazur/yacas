@@ -12,38 +12,40 @@ TestNonIntegrable(_expr) <-- Verify(Type(expr) = "Integrate",True);
 // The following two used to get the interpreter into an infinite
 // loop. Fixed in version 1.0.51
 // FIXED!!! TestNonIntegrable(Integrate(x)(x*Ln(x)));
-TestNonIntegrable(Integrate(x)Sin(Exp(x)));
+// Rubi integrates it (#445)
+If(Rubi'Available(), Verify(Integrate(x)Sin(Exp(x)), SinIntegral(Exp(x))), TestNonIntegrable(Integrate(x)Sin(Exp(x))));
 Verify(Integrate(x) x^(-1),Ln(x)); // Well done Jonathan! ;-)
 Verify(Integrate(x) 1/x,Ln(x) );
 
-Verify(Integrate(x) 1/x^2, -x^(-1));
-Verify(Integrate(x) 6/x^2, (-6)*x^-1);
-Verify(Integrate(x) (x + 4)/(x + 3)^2, Ln(x+3)-(x+3)^(-1));
+Verify(Integrate(x) 1/x^2, If(Rubi'Available(), -1/x, -x^(-1)));
+Verify(Integrate(x) 6/x^2, If(Rubi'Available(), -6/x, (-6)*x^-1));
+Verify(Integrate(x) (x + 4)/(x + 3)^2, If(Rubi'Available(), Ln(x+3)-1/(x+3), Ln(x+3)-(x+3)^(-1)));
 Verify(Integrate(x) 1/(4 * x^2 + 1), ArcTan(2*x)/2);
 Verify(Integrate(x) (x-1)/(x^2-1), Ln(x+1));
 
-Verify(Integrate(x) x/(x^3+1), Ln(3*(1-x+x^2))/6+Sqrt(1/3)*ArcTan((4*x-2)/Sqrt(12))-Ln(3*(x+1))/3);
+Verify(Integrate(x) x/(x^3+1), If(Rubi'Available(), Ln(1-x+x^2)/6-(3^(-1/2)*ArcTan(3^(-1/2)*(1-2*x))+Ln(x+1)/3), Ln(3*(1-x+x^2))/6+Sqrt(1/3)*ArcTan((4*x-2)/Sqrt(12))-Ln(3*(x+1))/3));
 
-Verify(Integrate(x) 3/Sin(x),3*Ln(1/Sin(x)-Cos(x)/Sin(x)) );
+Verify(Integrate(x) 3/Sin(x), If(Rubi'Available(), -3*ArcTanh(Cos(x)), 3*Ln(1/Sin(x)-Cos(x)/Sin(x))));
 
 Verify(Integrate(x) Ln(x), x*Ln(x)-x );
 Verify(Integrate(x) x^5000, x^5001/5001 );
 Verify(Integrate(x) 1/Tan(x), Ln(Sin(x)) );
 Verify(Integrate(x) 1/Cosh(x)^2, Tanh(x) );
-Verify(Integrate(x) 1/Sqrt(3-x^2), ArcSin(x/Sqrt(3)) );
-Verify(Integrate(x) Erf(x), x*Erf(x)+1/(Exp(x^2)*Sqrt(Pi)) );
-Verify(Integrate(x) Sin(x)/(2*y+4),(-Cos(x))/(2*(y+2)));
+Verify(Integrate(x) 1/Sqrt(3-x^2), If(Rubi'Available(), ArcSin(3^(-1/2)*x), ArcSin(x/Sqrt(3))));
+Verify(Integrate(x) Erf(x), If(Rubi'Available(), Exp(-x^2)/Sqrt(Pi)+x*Erf(x), x*Erf(x)+1/(Exp(x^2)*Sqrt(Pi))));
+Verify(Integrate(x) Sin(x)/(2*y+4), If(Rubi'Available(), -Cos(x)/(2*y+4), (-Cos(x))/(2*(y+2))));
 
-Verify(Integrate(x)x^2*Exp(-x), (-2)*(x+1)*Exp(-x)-x^2*Exp(-x));
+Verify(Integrate(x)x^2*Exp(-x), If(Rubi'Available(), -(2*Exp(-x)+2*Exp(-x)*x+Exp(-x)*x^2), (-2)*(x+1)*Exp(-x)-x^2*Exp(-x)));
 
 TestNonIntegrable(Integrate(x) x^(1/x));
 TestNonIntegrable(Integrate(x) x^(Sin(x)));
-TestNonIntegrable(Integrate(x) Exp(x^2));
-TestNonIntegrable(Integrate(x) Sin(x^2));
+// Rubi integrates these two (#445)
+If(Rubi'Available(), TestYacas(Integrate(x) Exp(x^2), -(I*Erf(x*I)*Sqrt(Pi))/2), TestNonIntegrable(Integrate(x) Exp(x^2)));
+If(Rubi'Available(), Verify(Integrate(x) Sin(x^2), 2^(-1/2)*Sqrt(Pi)*FresnelS(Sqrt(2)*Sqrt(1/Pi)*x)), TestNonIntegrable(Integrate(x) Sin(x^2)));
 
 TestYacas(Integrate(x,0,A)Sin(x),1 - Cos(A));
 TestYacas(Integrate(x,0,A)x^2,(A^3)/3);
-TestYacas(Integrate(x,0,A)Sin(B*x),1/B-Cos(A*B)/B);
+TestYacas(Integrate(x,0,A)Sin(B*x), If(Rubi'Available(), 1/B-Cos(B*A)/B, 1/B-Cos(A*B)/B));
 TestYacas(Integrate(x,0,A)(x^2+2*x+1)/(x+1),(A^2)/2+A);
 TestYacas(Integrate(x,0,A)(x+1)/(x^2+2*x+1),Ln(A+1));
 
