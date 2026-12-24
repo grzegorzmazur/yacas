@@ -399,9 +399,10 @@ namespace yacas {
             Limb carry = 0;
 
             for (unsigned i = 0; i < na; ++i) {
-                const Limb v = *p + *q++ + carry;
-                carry = v < *p;
-                *p++ = v;
+                // *q + carry can be 2^32, which a Limb would wrap to 0 (#601)
+                const Limb2 s = static_cast<Limb2>(*p) + *q++ + carry;
+                carry = static_cast<Limb>(s >> LIMB_BITS);
+                *p++ = static_cast<Limb>(s);
                 assert(p <= _limbs.data() + _limbs.size());
             }
 
@@ -444,8 +445,10 @@ namespace yacas {
             Limb borrow = 0;
 
             for (unsigned i = 0; i < na; ++i) {
-                const Limb v = *p - *q++ - borrow;
-                borrow = v > *p;
+                // *q + borrow can be 2^32, which a Limb would wrap to 0 (#601)
+                const Limb2 s = static_cast<Limb2>(*q++) + borrow;
+                const Limb v = static_cast<Limb>(*p - s);
+                borrow = s > *p;
                 *p++ = v;
                 assert(p <= _limbs.data() + _limbs.size());
             }
@@ -733,14 +736,15 @@ namespace yacas {
             for (unsigned jj = 0; jj < m; ++jj) {
                 const unsigned j = m - 1 - jj;
 
+                // the estimate from A's two leading limbs, the upper one
+                // possibly dropped as zero (#601)
                 Limb2 qs = 0;
                 if (n + j < A._limbs.size()) {
                     qs = A._limbs[n + j];
                     qs <<= LIMB_BITS;
-
-                    if (n + j < A._limbs.size() + 1)
-                        qs += A._limbs[n + j - 1];
                 }
+                if (n + j - 1 < A._limbs.size())
+                    qs += A._limbs[n + j - 1];
 
                 qs /= B_leading_digit;
 
