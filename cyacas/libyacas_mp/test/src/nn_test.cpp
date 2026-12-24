@@ -131,6 +131,40 @@ TEST(YMP_NNTest, shift)
     ASSERT_TRUE(a.is_zero());
 }
 
+// a limb 0xFFFFFFFF of the second operand with a carry or borrow coming in
+// from the limb below: the carry or borrow must not be lost (#601)
+TEST(YMP_NNTest, add_sub_carry)
+{
+    NN a("18446744073709551615"); // 2^64 - 1
+    a += NN("18446744069414584321"); // 2^64 - 2^32 + 1
+    ASSERT_EQ(a, NN("36893488143124135936"));
+
+    a = NN("115292150460684697600");
+    a -= NN("110680464442257309396");
+    ASSERT_EQ(a, NN("4611686018427388204"));
+
+    a = NN("36893488143124135936");
+    a -= NN("18446744069414584321");
+    ASSERT_EQ(a, NN("18446744073709551615"));
+
+    a = NN("21267647932558653966460912964485513216");
+    a %= NN("9223372036854775783");
+    ASSERT_EQ(a, NN("2305843009213694102"));
+}
+
+// a quotient digit estimated from A's two leading limbs when the upper one
+// was dropped as zero (#601)
+TEST(YMP_NNTest, div_rem_estimate)
+{
+    NN a("340282366841710300976780385948788588545");
+    a /= NN(1u);
+    ASSERT_EQ(a, NN("340282366841710300976780385948788588545"));
+
+    a = NN("340282366841710300976780385948788588545");
+    a %= NN(1u);
+    ASSERT_TRUE(a.is_zero());
+}
+
 TEST(YMP_NNTest, sqr)
 {
     NN a;
