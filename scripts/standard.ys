@@ -76,7 +76,7 @@ LocalSymbols(Numeric) [
   Set(Numeric,False);
 
   // evaluate numerically with given precision
-  LocalSymbols(prev'Numeric, prev'digits, numeric'result) Macro("N",{expr,digits})
+  LocalSymbols(prev'Numeric, prev'digits, numeric'result, errorString) Macro("N",{expr,digits})
   [ // we were in non-numeric mode
       Local(prev'Numeric, prev'digits, numeric'result,errorString);
       Set(prev'digits, Builtin'Precision'Get());
@@ -118,7 +118,9 @@ LocalSymbols(Numeric) [
 
 ]; //LocalSymbols(Numeric)
 
-LocalSymbols(Verbose) [
+// aNumberBody, prevVerbose and result are local symbols, so that the argument of
+// V can use variables with these names
+LocalSymbols(Verbose,aNumberBody,prevVerbose,result) [
   Set(Verbose,False);
   Function("V",{aNumberBody})
   [
@@ -129,11 +131,11 @@ LocalSymbols(Verbose) [
     Set(Verbose,prevVerbose);
     result;
   ];
+  HoldArg("V",aNumberBody);
+  UnFence("V",1);
   Function("InVerboseMode",{}) Verbose;
 
-]; // LocalSymbols(Verbose)
-HoldArg("V",aNumberBody);
-UnFence("V",1);
+]; // LocalSymbols(Verbose,...)
 
 Function("++",{aVar})
 [
