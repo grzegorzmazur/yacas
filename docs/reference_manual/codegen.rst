@@ -254,6 +254,40 @@ Code writers
               result.dx = 2. * t2 * std::cos(t1) * y;
       Out> True;
 
+Common subexpressions
+---------------------
+
+.. function:: CSE(expr)
+              CSE(expr, prefix)
+
+   common subexpression elimination
+
+   :param expr: an expression, or a list of expressions
+   :param prefix: string, the prefix of the names
+
+   Finds the subexpressions which occur more than once in ``expr``, and gives them
+   names. Returns ``{expr', {{name, value}, ...}}``, where ``expr'`` is ``expr``
+   with the subexpressions replaced by their names. The values can use the names
+   which come before them. The elements of a list share the names.
+
+   The names are the prefix and a number, or unique constants if there is no
+   prefix. They are never those of variables in ``expr``.
+
+   Rational numbers and lists get no names. Functions with a variable of their own,
+   like ``Sum`` and ``Integrate``, and unevaluated derivatives and limits are taken
+   as a whole.
+
+   :Example:
+
+   ::
+
+      In> CSE(Sin(x+y)^2 + Cos(x+y))
+      Out> {Sin(C36)^2+Cos(C36),{{C36,x+y}}};
+      In> CSE({Exp(-x^2), x*Exp(-x^2)}, "t")
+      Out> {{t1,x*t1},{{t1,Exp(-x^2)}}};
+
+   .. seealso:: :func:`WriteCFunction`
+
 Functions of your own
 ---------------------
 
