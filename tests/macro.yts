@@ -80,4 +80,28 @@
   ],25);
 ];
 
+// a nested backquote must not change the template: what came after it kept the
+// values of the first expansion (#628)
+[
+  Macro(foo,{x}) {@x,`(0),@x};
+  Verify(foo(1),{1,0,1});
+  Verify(foo(2),{2,0,2});
+  Retract(foo,1);
+];
+[
+  Local(x,r);
+  r:={};
+  ForEach(x,{1,2,3}) DestructiveAppend(r,`{`(0),@x});
+  Verify(r,{{0,1},{0,2},{0,3}});
+];
 
+// the infix operator @ was taken for the prefix one (#628)
+[
+  Local(x);
+  x:=-3;
+  Verify(`("Abs" @ (@x)),3);
+  Verify(`{"Abs" @ x,@x},{3,-3});
+  Macro(foo,{x}) "Abs" @ (@x);
+  Verify(foo(-4),4);
+  Retract(foo,1);
+];
