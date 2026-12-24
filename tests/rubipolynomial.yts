@@ -99,6 +99,14 @@ Verify(RubiPolynomial'Show("PolynomialRemainder[Power[Plus[d, Times[e, x]], -1],
 // a denominator free of x is a coefficient
 Verify(RubiPolynomial'Show("PolynomialQuotient[Times[Power[x, 2], Power[b, -1]], Plus[x, 1], x]"), "Plus(Times(-1,Power(b,-1)),Times(Power(b,-1),x))");
 
+// the gcd of numerator and denominator cancelled before the decomposition,
+// as Mathematica does: a^2 - b^2 x^2 is not split by Factor (#616)
+Testing("Apart, cancelled first");
+Verify(RubiPolynomial'Show("Apart[Times[Power[Plus[a, Times[b, x]], 2], Power[Plus[Power[a, 2], Times[-1, Power[b, 2], Power[x, 2]]], -2]], x]"),
+       "Power(Plus(a,Times(-1,b,x)),-2)");
+Verify(RubiPolynomial'Show("Apart[Times[Plus[a, Times[b, x]], Power[Plus[Power[a, 2], Times[-1, Power[b, 2], Power[x, 2]]], -1]], x]"),
+       "Power(Plus(a,Times(-1,b,x)),-1)");
+
 Testing("Apart, linear factors");
 Verify(RubiPolynomial'Show("Apart[Times[Power[x, -4], Power[Plus[a, Times[b, x]], -2]], x]"),
        "Plus(Times(Power(a,-2),Power(x,-4)),Times(-2,Power(a,-3),b,Power(x,-3)),Times(3,Power(a,-4),Power(b,2),Power(x,-2)),Times(-4,Power(a,-5),Power(b,3),Power(x,-1)),Times(Power(a,-4),Power(b,4),Power(Plus(a,Times(b,x)),-2)),Times(4,Power(a,-5),Power(b,4),Power(Plus(a,Times(b,x)),-1)))");

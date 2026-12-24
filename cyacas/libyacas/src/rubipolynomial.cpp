@@ -1754,6 +1754,9 @@ Result Polynomials::apartGeneral(const LispPtr& num, const LispPtr& den, const L
 Result Polynomials::apart(const LispPtr& u, const LispPtr& x)
 {
     auto [num, den] = together(u);
+    // with their gcd cancelled first, as Mathematica's Apart does (#616)
+    if (const LispPtr r = cancelled(num, den))
+        std::tie(num, den) = fraction(r);
     if (!occurs(den, x) || !polynomialQ(num, form(x)))
         return u;
     // linear factors with their exponents, the rest of the numerator, and
