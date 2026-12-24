@@ -257,7 +257,7 @@ FrobeniusNorm(matrix_IsMatrix) <--
 
 GaussianDeterminant(matrix):=
 [
-  Local(n,s,result);
+  Local(i,j,k,n,s,result);
   n:=Length(matrix);
 	result:=1;
 
@@ -301,7 +301,7 @@ GaussianDeterminant(matrix):=
   Computes a determinant recursively by summing the product of each (nonzero) element on the first row of the matrix
   by +/- the determinant of the submatrix with the corresponding row and column deleted.
   */
-  Local(result);
+  Local(i,result);
   If(Equals(Length(matrix),1),matrix[1][1],[
     result:=0;
     For(i:=1,i <= Length(matrix),i++)
@@ -329,7 +329,7 @@ GaussianDeterminant(matrix):=
 
 Function("Sparsity",{matrix})
 [
-	Local(rows,cols,nonzero);
+	Local(i,j,rows,cols,nonzero);
 	nonzero:=0;
 	rows:=Length(matrix);
 	cols:=Length(matrix[1]);
@@ -756,7 +756,7 @@ MatrixPower(x_IsSquareMatrix, n_IsNegativeInteger) <--
 //////
 10 # MatrixSolve(matrix_IsDiagonal,b_IsVector) <--
 [
-	Local(rowsm,rowsb,x);
+	Local(i,rowsm,rowsb,x);
         rowsm:=Length(matrix);
 	rowsb:=Length(b);
 	Check(rowsm=rowsb,"MatrixSolve: Matrix and vector must have same number of rows");
@@ -769,7 +769,7 @@ MatrixPower(x_IsSquareMatrix, n_IsNegativeInteger) <--
 // Backward Substitution
 15 # MatrixSolve(matrix_IsUpperTriangular,b_IsVector) <--
 [
-        Local(rowsm,rowsb,x,s);
+        Local(i,j,rowsm,rowsb,x,s);
         rowsm:=Length(matrix);
         rowsb:=Length(b);
         Check(rowsm=rowsb,"MatrixSolve: Matrix and vector must have same number of rows");
@@ -792,7 +792,7 @@ MatrixPower(x_IsSquareMatrix, n_IsNegativeInteger) <--
 // Forward Substitution
 15 # MatrixSolve(matrix_IsLowerTriangular,b_IsVector) <--
 [
-	Local(rowsm,rowsb,x,s);
+	Local(i,j,rowsm,rowsb,x,s);
 	rowsm:=Length(matrix);
 	rowsb:=Length(b);
 	Check(rowsm=rowsb,"MatrixSolve: Matrix and vector must have same number of rows");
@@ -815,7 +815,7 @@ MatrixPower(x_IsSquareMatrix, n_IsNegativeInteger) <--
 // pivoting not implemented yet
 20 # MatrixSolve(matrix_IsMatrix,b_IsVector) <--
 [
-	Local(aug,rowsm,rowsb,x,s);
+	Local(i,j,k,aug,rowsm,rowsb,x,s);
         rowsm:=Length(matrix);
         rowsb:=Length(b);
         Check(rowsm=rowsb,"MatrixSolve: Matrix and vector must have same number of rows");
@@ -877,7 +877,7 @@ MatrixPower(x_IsSquareMatrix, n_IsNegativeInteger) <--
 
 10 # Cholesky(A_IsMatrix) <--
 [
-	Local(matrix,n,k,j);
+	Local(matrix,n,k,i,j);
 	n:=Length(A);
 	matrix:=ZeroMatrix(n);
 
@@ -913,7 +913,7 @@ MatrixPower(x_IsSquareMatrix, n_IsNegativeInteger) <--
 //	Gerald Recktenwald, Sec 8.4
 10 # LU(A_IsSquareMatrix) <--
 [
-	Local(n,matrix,L,U);
+	Local(i,j,k,n,matrix,L,U);
 	n:=Length(A);
 	L:=ZeroMatrix(n,n);
 	U:=ZeroMatrix(n,n);
@@ -952,7 +952,7 @@ MatrixPower(x_IsSquareMatrix, n_IsNegativeInteger) <--
 //	http://www4.ncsu.edu/~kksivara/ma505/handouts/lu-pivot.pdf
 10 # LDU(A_IsSquareMatrix) <--
 [
-	Local(n,matrix,L,D,U);
+	Local(i,j,k,n,matrix,L,D,U);
 	n:=Length(A);
 	L:=ZeroMatrix(n,n);
 	D:=ZeroMatrix(n,n);
@@ -996,7 +996,7 @@ MatrixPower(x_IsSquareMatrix, n_IsNegativeInteger) <--
 //  http://www4.ncsu.edu/~kksivara/ma505/handouts/lu-pivot.pdf
 10 # PLDU(A_IsSquareMatrix) <--
 [
-	Local(n,matrix,P,L,D,U);
+	Local(i,j,k,n,tmp,matrix,P,L,D,U);
 	n:=Length(A);
 	P:=Identity(n);
 	L:=ZeroMatrix(n,n);
@@ -1064,8 +1064,8 @@ MatrixPower(x_IsSquareMatrix, n_IsNegativeInteger) <--
 10 # DAG(matrixP_IsSquareMatrix, vectorI_IsVector) <--
 [
 	Local(i,j,n,diagonals,
-		vectorP,vectorP1,vectorC,vectorR,
-		matrixI,matrixX,matrixM,matrixL,matrixD,matrixU,matrixJ,matrixLL,matrixM1,matrixB,matrixInvM,matrixInvU,matrixInvD,matrixInvL,matrixInv);
+		vectorP,vectorP1,vectorC,vectorC1,vectorR,
+		matrixP1,matrixI,matrixX,matrixM,matrixL,matrixD,matrixU,matrixJ,matrixLL,matrixM1,matrixB,matrixInvM,matrixInvU,matrixInvD,matrixInvL,matrixInv);
 	n:=Length(matrixP);
 	matrixI:=Identity(n);
 	vectorC:=matrixI[1];
