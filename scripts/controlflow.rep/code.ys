@@ -153,5 +153,12 @@ UnFence("Until",2);
 HoldArgNr("Until",2,1);
 HoldArgNr("Until",2,2);
 
-
-
+/* Conditional(predicate, x, y) is x if the predicate is True and y if it is
+ * False. Unlike If(), it stays as it is while the predicate is neither, so it
+ * can be used to write functions defined piecewise. Unlike in "if ... else",
+ * all the arguments are evaluated.
+ */
+RuleBase("Conditional",{predicate,then,otherwise});
+10 # Conditional(True, _x, _y) <-- x;
+10 # Conditional(False, _x, _y) <-- y;
+20 # Conditional(_p, _x, _y)_(x = y) <-- x;
