@@ -336,3 +336,12 @@ Verify(RubiUtilities'Show("Cosh[ArcSinh[z]]"), "Power(Plus(1,Power(z,2)),Rationa
 Verify(RubiUtilities'Show("Sinh[ArcCosh[z]]"), "Times(Power(Plus(-1,z),Rational(1,2)),Power(Plus(1,z),Rational(1,2)))");
 Verify(RubiUtilities'Show("Tanh[ArcTanh[z]]"), "z");
 Verify(RubiUtilities'Show("Sin[ArcSinh[z]]"), "Sin(ArcSinh(z))");
+// the other odd functions Mathematica takes the sign out of (#595)
+Testing("odd functions");
+Verify(RubiUtilities'Show("ArcTanh[Times[-1, Sin[x]]]"), "Times(-1,ArcTanh(Sin(x)))");
+Verify(RubiUtilities'Show("ArcSin[Plus[-1, x]]"), "Times(-1,ArcSin(Plus(1,Times(-1,x))))");
+Verify(RubiUtilities'Show("Erf[Times[-2, x]]"), "Times(-1,Erf(Times(2,x)))");
+Verify(RubiUtilities'Show("SinIntegral[Rational[-1, 2]]"), "Times(-1,SinIntegral(Rational(1,2)))");
+Verify(RubiUtilities'Show("ArcCos[Times[-1, x]]"), "ArcCos(Times(-1,x))");
+Verify(RubiUtilities'Show("Erf[Plus[a, Times[-1, x]]]"), "Erf(Plus(a,Times(-1,x)))");
+Verify(RubiUtilities'Show("Sin[ArcSin[Times[-1, z]]]"), "Times(-1,z)");

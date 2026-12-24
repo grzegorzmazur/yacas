@@ -22,6 +22,7 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -1108,6 +1109,16 @@ Result Builtins::call(const std::string& f, const Args& xs)
     if (n == 1 && (f == "Sin" || f == "Cos" || f == "Tan" || f == "Cot" || f == "Sec" || f == "Csc" || f == "Sinh"
                    || f == "Cosh" || f == "Tanh" || f == "Coth" || f == "Sech" || f == "Csch"))
         return trigValue(f, xs[0]);
+    // the other odd functions Mathematica takes the sign out of, as #560 does
+    // for Sin: ArcTanh(-z) = -ArcTanh(z) and so on (#595)
+    if (n == 1 && syntacticallyNegative(xs[0])) {
+        static const std::set<std::string> odd{"ArcSin",  "ArcTan", "ArcCot",     "ArcCsc",       "ArcSinh",
+                                               "ArcTanh", "ArcCoth", "ArcCsch",   "Erf",          "Erfi",
+                                               "FresnelS", "FresnelC", "SinIntegral", "SinhIntegral", "InverseErf"};
+        if (odd.count(f))
+            return ev_.Evaluate(
+                make("Times", {atom("-1"), make(f, {ev_.Evaluate(make("Times", {atom("-1"), xs[0]}))})}));
+    }
     // Log(1) = 0, Log(E) = 1, Log(E^k) = k for a number k (#498)
     if (f == "Ln" && n == 1) {
         if (isInteger(xs[0]) && *xs[0]->String() == "1")
@@ -1851,6 +1862,9 @@ std::optional<LispPtr> RubiBuiltin(LispEnvironment& aEnvironment, RubiEvaluator&
                               // #560
                               "Sin", "Cos", "Tan", "Cot", "Sec", "Csc", "Sinh", "Cosh", "Tanh", "Coth", "Sech",
                               "Csch",
+                              // #595
+                              "ArcSin", "ArcTan", "ArcCot", "ArcCsc", "ArcSinh", "ArcTanh", "ArcCoth", "ArcCsch",
+                              "Erf", "Erfi", "FresnelS", "FresnelC", "SinIntegral", "SinhIntegral", "InverseErf",
                               // #486
                               "Expand", "Distribute", "Coefficient", "CoefficientList", "Exponent", "PolynomialQ",
                               "Numerator", "Denominator", "Together", "PolynomialQuotient", "PolynomialRemainder",
