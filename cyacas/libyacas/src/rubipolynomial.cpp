@@ -302,6 +302,7 @@ private:
     bool kernel(const LispPtr& e) const;
     Result polynomialGcd(const Args& xs);
     LispPtr cancel(const LispPtr& u);
+    bool commonFactor(const LispPtr& num, const LispPtr& den, const LispPtr& x);
     LispPtr cancelled(const LispPtr& num, const LispPtr& den);
     LispPtr factoredDenominator(const LispPtr& den, const RubiPoly& g, const RubiPoly& dp, const Kernels& ks);
     Result discriminant(const LispPtr& u, const LispPtr& x);
@@ -921,6 +922,14 @@ Result Polynomials::polynomialGcd(const Args& xs)
     for (const LispPtr& x : xs)
         g = RubiPoly::gcd(g, polynomial(x, ks).p);
     return expression(g, yacas::mp::ZZ(1), ks);
+}
+
+// whether num and den have a polynomial gcd in which x occurs
+bool Polynomials::commonFactor(const LispPtr& num, const LispPtr& den, const LispPtr& x)
+{
+    const Kernels ks = kernels({num, den});
+    const std::size_t i = ks.index(x);
+    return i < ks.list.size() && RubiPoly::gcd(polynomial(num, ks).p, polynomial(den, ks).p).has(i);
 }
 
 // num/den with their polynomial gcd cancelled; null when there is none
@@ -1754,9 +1763,12 @@ Result Polynomials::apartGeneral(const LispPtr& num, const LispPtr& den, const L
 Result Polynomials::apart(const LispPtr& u, const LispPtr& x)
 {
     auto [num, den] = together(u);
-    // with their gcd cancelled first, as Mathematica's Apart does (#616)
-    if (const LispPtr r = cancelled(num, den))
-        std::tie(num, den) = fraction(r);
+    // with their gcd cancelled first, as Mathematica's Apart does (#616);
+    // only a gcd in x: cancelling factors free of x would only rewrite the
+    // linear ones, d + c d x as d (1 + c x) next to another d + c d x
+    if (commonFactor(num, den, x))
+        if (const LispPtr r = cancelled(num, den))
+            std::tie(num, den) = fraction(r);
     if (!occurs(den, x) || !polynomialQ(num, form(x)))
         return u;
     // linear factors with their exponents, the rest of the numerator, and
