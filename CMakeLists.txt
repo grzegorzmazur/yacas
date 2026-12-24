@@ -53,6 +53,8 @@ set (YACAS_SCRIPTS
     scripts/c_form.rep/code.ys.def
     scripts/calendar.rep/code.ys
     scripts/calendar.rep/code.ys.def
+    scripts/codegen.rep/code.ys
+    scripts/codegen.rep/code.ys.def
     scripts/complex.rep/code.ys
     scripts/complex.rep/code.ys.def
     scripts/complex.rep/om.ys

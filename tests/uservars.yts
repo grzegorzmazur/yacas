@@ -33,6 +33,15 @@ Verify(Integrate(u) u^2*Exp(u), u^2*Exp(u)-2*(u-1)*Exp(u));
 Verify(LaplaceTransform(u, v, u^3), 6/v^4);
 Verify(LaplaceTransform(u, v, Sin(u)), 1/(v^2+1));
 
+// codegen.rep and c_form.rep
+Verify(ToString() WriteCFunction("f", {u, v}, u*Sin(u + v) + Max(u + v, 0)),
+"double f(double u, double v)
+{
+    const double t1 = u + v;
+    return u * sin(t1) + (t1 < 0 ? 0. : t1);
+}
+");
+
 // functions that used these symbols internally
 Verify(Factor(u^3 - u), (u+1)*(u-1)*u);
 Verify(Simplify(Apart(1/(u^2 - 1), u) - (1/(2*(u-1)) - 1/(2*(u+1)))), 0);
