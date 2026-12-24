@@ -184,7 +184,7 @@ Verify( Sign(-Infinity), -1 );
 Verify( Limit(n, Infinity) (n+1)/(2*n+3)*I, Complex(0,1/2) );
 Verify( Limit(x, Infinity) x*I, Complex(0,Infinity) ); //Changed Ayal: I didn't like the old definition
 
-Verify(Integrate(x) z^100, z^100*x );
+Verify(Integrate(x) z^100, If(Rubi'Available(), x*z^100, z^100*x) );
 Verify(Integrate(x) x^(-1),Ln(x) );
 
 NumericEqual(
@@ -267,7 +267,7 @@ Verify((a==2) != False, True);
 
 Verify( Integrate(x) x^5000, x^5001/5001 );
 
-Verify( Integrate(x) Sin(x)/2, (-Cos(x))/2 );
+Verify( Integrate(x) Sin(x)/2, If(Rubi'Available(), -Cos(x)/2, (-Cos(x))/2) );
 
 Verify( 2^(-10), 1/1024 );
 
@@ -324,7 +324,7 @@ Verify(Undefined*0,Undefined);
 Verify(Groebner({x*(y-1),y*(x-1)}),{x*y-x,x*y-y,y-x,y^2-y});
 
 // Reported by Yannick Versley
-Verify((Integrate(x,a,b)Cos(x)^2) - ((b-Sin((-2)*b)/2)/2-(a-Sin((-2)*a)/2)/2),0);
+Verify((Integrate(x,a,b)Cos(x)^2) - If(Rubi'Available(), (b+Sin(b)*Cos(b))/2-(a+Sin(a)*Cos(a))/2, ((b-Sin((-2)*b)/2)/2-(a-Sin((-2)*a)/2)/2)),0);
 Verify(D(t) Integrate(x,a,b) f(x,t),Integrate(x,a,b)Deriv(t)f(x,t));
 
 // This was returning FWatom(Sin(x))
@@ -443,8 +443,8 @@ Verify(MathPower(0,0.55), 0);
 Verify(Assoc(x-1, Factors(x^6-1))[2], 1);
 
 /* Bug #18 */
-//Changed, see next line TestYacas(Integrate(x) x^(1/2), 2/3*x^(3/2));
-TestYacas(Integrate(x) x^(1/2), (2/3)*Sqrt(x)^(3));
+// the legacy integrator gives (2/3)*Sqrt(x)^3, Rubi 2/3*x^(3/2) (#445)
+TestYacas(Integrate(x) x^(1/2), If(Rubi'Available(), 2/3*x^(3/2), (2/3)*Sqrt(x)^(3)));
 
 Verify(a[2]*Sin(x)/:{Sin(_x) <- sin(x)},a[2]*sin(x));
 

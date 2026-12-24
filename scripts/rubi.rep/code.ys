@@ -12,6 +12,9 @@
  * one integration the engine remembers the integrals it has done, so an
  * integral that comes up again costs nothing; it still counts its steps.
  *
+ * Integrate(x) f uses it first where yacas has the engine (Rubi'Available),
+ * and the legacy integrator when it gives no antiderivative (#445).
+ *
  * RubiSteps(x) f gives the steps of the same integration, also when it
  * fails: {{rule, integrand}, ...} in the order the rules applied, rule being
  * the rule's name (its file and line in Rubi's sources) and integrand what it
@@ -28,6 +31,10 @@ LocalSymbols(x, f, log, limit, r, y, steps, step, file, found, a, e, names) [
 
 10 # (RubiIntegrate(_x)(_f)) <-- Rubi'Integrate(x, f);
 10 # (RubiSteps(_x)(_f)) <-- Rubi'Steps(x, f);
+
+// whether this yacas has the Rubi engine's builtins: cyacas has, jyacas
+// (which reads the same scripts) has not (#444)
+Function("Rubi'Available", {}) Type(RubiEvaluate(1)) != "RubiEvaluate";
 
 // declare the rule files with the engine, unless that was done
 Function("Rubi'Init", {})
