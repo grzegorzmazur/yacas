@@ -30,12 +30,24 @@ LocalSymbols(nNum,mNum)
 20 #  (_n < -Infinity)_(Not(IsInfinity(n))) <-- False;
 
 // Lots of known identities go here
-30 # (_n1/_n2) < 0  <--  (n1 < 0) != (n2 < 0);
-30 # (_n1*_n2) < 0  <--  (n1 < 0) != (n2 < 0);
+
+// The comparisons in the predicates and bodies below may stay unevaluated, when
+// the sign of an expression isn't known, so they can't be used as True or False.
+
+// A constant factor only decides the direction of the comparison
+30 # ((_n1*_n2) < 0)_IsNumber(N(Eval(n1)))  <--  If(n1 < 0, 0 < n2, n2 < 0);
+31 # ((_n1*_n2) < 0)_IsNumber(N(Eval(n2)))  <--  If(n2 < 0, 0 < n1, n1 < 0);
+30 # ((_n1/_n2) < 0)_IsNumber(N(Eval(n1)))  <--  If(n1 < 0, 0 < n2, n2 < 0);
+31 # ((_n1/_n2) < 0)_IsNumber(N(Eval(n2)))  <--  If(n2 < 0, 0 < n1, n1 < 0);
+
+// Both factors are negative, or neither is. Nothing is said when only one is:
+// the other may be zero
+32 # ((_n1*_n2) < 0)_((n1 < 0) = (n2 < 0))  <--  False;
+32 # ((_n1/_n2) < 0)_((n1 < 0) = (n2 < 0))  <--  False;
 
 // This doesn't sadly cover the case where a and b have opposite signs
-30 # ((_n1+_n2) < 0)_((n1 < 0) And (n2 < 0))  <--  True;
-30 # ((_n1+_n2) < 0)_((n1 > 0) And (n2 > 0))  <--  False;
+30 # ((_n1+_n2) < 0)_((n1 < 0) = True And (n2 < 0) = True)  <--  True;
+30 # ((_n1+_n2) < 0)_((n1 > 0) = True And (n2 > 0) = True)  <--  False;
 30 #  _x^a_IsOdd  < 0  <--  x < 0;
 30 #  _x^a_IsEven < 0  <--  False; // This is wrong for complex x
 
@@ -59,7 +71,7 @@ LocalSymbols(nNum,mNum)
 40 # (Sqrt(_x))_(x < 0) >= 0      <--  False;
 
 // Deal with negated terms
-50 # -(_x) < 0 <-- Not((x<0) Or (x=0));
+50 # -(_x) < 0 <-- 0 < x;
 
 // Define each of {>,<=,>=} in terms of <
 50 # _n >  _m <-- m < n;

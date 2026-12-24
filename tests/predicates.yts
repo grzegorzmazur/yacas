@@ -224,3 +224,26 @@ Verify(IsEvenFunction(2*x,x), False);
 Verify(IsEvenFunction(1/x,x), False);
 Verify(IsEvenFunction(2/x,x), False);
 Verify(IsEvenFunction(2*1/x,x), False);
+
+NextTest("Comparisons of expressions with 0");
+
+// a sign which isn't known was taken for a known one (#603)
+Verify(u*v < 0, Hold(u*v < 0));
+Verify(u/v < 0, Hold(u/v < 0));
+Verify(u*v >= 0, Not (Hold(u*v < 0)));
+Verify(2*u < 0, u < 0);
+Verify(-2*u < 0, 0 < 2*u);
+Verify(u/2 < 0, u < 0);
+Verify(u/(-2) < 0, 0 < u/2);
+Verify(-u < 0, 0 < u);
+Verify(-3*u^2 < 0, 0 < 3*u^2);
+// and this was an error
+Verify(u + v < 0, Hold(u + v < 0));
+Verify(u + 1 >= 0, Not (Hold(u + 1 < 0)));
+// known signs
+Verify(u^2*v^2 < 0, False);
+Verify(u^2/v^2 < 0, False);
+Verify(u*u < 0, False);
+Verify(-2*Pi < 0, True);
+Verify(-Pi/Sqrt(2) < 0, True);
+Verify(-Pi - Sqrt(2) < 0, True);
