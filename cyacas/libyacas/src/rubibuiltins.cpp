@@ -22,6 +22,7 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -73,6 +74,9 @@ public:
     Builtins(LispEnvironment& env, RubiEvaluator& ev) : env_(env), ev_(ev) {}
 
     Result call(const std::string& f, const Args& xs);
+    // -f(-a) when a is syntactically negative, for the odd functions
+    // Mathematica takes the sign out of besides the trig ones (#595)
+    std::optional<LispPtr> oddValue(const std::string& f, const LispPtr& a);
 
 private:
     LispPtr derivative(const LispPtr& u, const LispPtr& x);
@@ -445,6 +449,12 @@ std::optional<LispPtr> Builtins::derivativeOf(const std::string& f, const LispPt
 namespace {
 const char* const Circular[] = {"Sin", "Cos", "Tan", "Cot", "Sec", "Csc"};
 const char* const Hyperbolic[] = {"Sinh", "Cosh", "Tanh", "Coth", "Sech", "Csch"};
+
+// the odd functions Mathematica takes the sign out of, besides the trig and
+// hyperbolic ones of trigValue (#595)
+const std::set<std::string, std::less<>> OddFunctions{
+    "ArcSin", "ArcTan", "ArcCot", "ArcCsc", "ArcSinh", "ArcTanh", "ArcCoth", "ArcCsch",
+    "Erf", "Erfi", "FresnelS", "FresnelC", "SinIntegral", "SinhIntegral", "InverseErf"};
 
 // the index of h among fs, or -1
 int indexOf(const LispString* h, const char* const (&fs)[6])
@@ -886,6 +896,14 @@ std::optional<LispPtr> Builtins::trigValue(const std::string& f, const LispPtr& 
         return even ? ev_.Evaluate(g) : times({atom("-1"), g});
     }
     return std::nullopt;
+}
+
+std::optional<LispPtr> Builtins::oddValue(const std::string& f, const LispPtr& a)
+{
+    if (!syntacticallyNegative(a))
+        return std::nullopt;
+    const LispPtr minusA = ev_.Evaluate(make("Times", {atom("-1"), a}));
+    return ev_.Evaluate(make("Times", {atom("-1"), make(f, {minusA})}));
 }
 
 // D(u, x): what isn't known stays D(v, x) for the part v
@@ -1861,6 +1879,9 @@ std::optional<LispPtr> RubiBuiltin(LispEnvironment& aEnvironment, RubiEvaluator&
             m[s] = true;
         return m;
     }();
+    // ArcTanh(-z) = -ArcTanh(z) and so on (#595)
+    if (f && args.size() == 1 && OddFunctions.contains(*f))
+        return Builtins(aEnvironment, aEvaluator).oddValue(*f, args[0]);
     if (!f || !names.count(*f))
         return std::nullopt;
     if (auto r = RubiPolynomial(aEnvironment, aEvaluator, *f, args))
