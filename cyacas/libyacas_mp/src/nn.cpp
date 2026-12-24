@@ -400,7 +400,7 @@ namespace yacas {
 
             for (unsigned i = 0; i < na; ++i) {
                 // *q + carry can be 2^32, which a Limb would wrap to 0 (#601)
-                const Limb2 s = static_cast<Limb2>(*p) + *q++ + carry;
+                const auto s = static_cast<Limb2>(*p) + *q++ + carry;
                 carry = static_cast<Limb>(s >> LIMB_BITS);
                 *p++ = static_cast<Limb>(s);
                 assert(p <= _limbs.data() + _limbs.size());
@@ -446,7 +446,7 @@ namespace yacas {
 
             for (unsigned i = 0; i < na; ++i) {
                 // *q + borrow can be 2^32, which a Limb would wrap to 0 (#601)
-                const Limb2 s = static_cast<Limb2>(*q++) + borrow;
+                const auto s = static_cast<Limb2>(*q++) + borrow;
                 const Limb v = static_cast<Limb>(*p - s);
                 borrow = s > *p;
                 *p++ = v;
