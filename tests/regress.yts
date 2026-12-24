@@ -893,6 +893,13 @@ Verify(Regress495Print((a/b)/c), "a/b/c");
 Verify(Regress495Print(a/(b*c)), "a/(b*c)");
 Verify(Regress495Print(a-(b-c)), "a-(b-c)");
 
+// PolyLog's formula for a negative integer order took any negative order,
+// and a symbolic order broke its predicate (#598)
+Verify(Type(PolyLog(-3/2, y)), "PolyLog");
+Verify(Type(PolyLog(n, y)), "PolyLog");
+Verify(PolyLog(-1, y), y/(1-y)^2);
+Verify(PolyLog(-2, y), (y^2+y)/(1-y)^3);
+
 // big integer addition and subtraction lost a carry or borrow when a limb of
 // the second operand was 2^32-1 and one came in from below (#601)
 Verify((2^64-1) + (2^64-2^32+1), 36893488143124135936);
