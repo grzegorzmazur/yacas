@@ -526,6 +526,9 @@ Function("MatrixColumn",{matrix,col})
   result;
 ];
 
+// local symbols, so that func can use variables with these names
+LocalSymbols(func,m,n,i,j,result)
+[
 Function("GenMatrix",{func,m,n})
 [
   Local(i,j,result);
@@ -539,6 +542,7 @@ Function("GenMatrix",{func,m,n})
 ];
 HoldArg("GenMatrix",func);
 UnFence("GenMatrix",3);
+];
 
 // The arguments of the following functions
 // should be checked

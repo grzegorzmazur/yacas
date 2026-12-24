@@ -26,7 +26,9 @@ DivisorsList(n_IsPositiveInteger) <--
    Look at Programming in Yacas: Evaluating Variables in the Wrong
    Scope */
 
-Function ("SumForDivisors",{sumvar,n,sumbody}) LocalSymbols(s,d)
+LocalSymbols(s,d,sumvar,n,sumbody)
+[
+Function ("SumForDivisors",{sumvar,n,sumbody})
 [
    Local(s,d);
    s:=0;
@@ -41,6 +43,7 @@ Function ("SumForDivisors",{sumvar,n,sumbody}) LocalSymbols(s,d)
 UnFence("SumForDivisors",3);
 HoldArg("SumForDivisors",sumvar);
 HoldArg("SumForDivisors",sumbody); 
+];
 
 /* Returns a list of the square-free divisors of n */
 SquareFreeDivisorsList(n_IsPositiveInteger) <--

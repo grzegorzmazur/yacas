@@ -1,6 +1,11 @@
 
 
 
+// The expression can use local variables of the caller, so D is not fenced. The
+// parameters are local symbols, so that they don't hide variables of the same
+// name.
+LocalSymbols(aVar,aCount,aFunc)
+[
 RuleBase("D",{aVar,aFunc});
 RuleBase("D",{aVar,aCount,aFunc});
 
@@ -32,6 +37,9 @@ Rule("D",3,3,True)
 
 HoldArg("D",aVar);
 HoldArg("D",aFunc);
+UnFence("D",2);
+UnFence("D",3);
+];
 
 5 # (Deriv(_var,1)_func) <-- Deriv(var)func;
 5 # (Deriv(_var,0)_func) <-- func;
