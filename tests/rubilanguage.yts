@@ -105,6 +105,13 @@ Verify(RubiLanguage'Show("Min[Part[List[a, -2], 2], 0]"), "-2");
 Verify(RubiLanguage'Show("List[GCD[12, 18], GCD[Rational[1, 2], Rational[1, 3]], GCD[-4, 6], LCM[4, 6], GCD[0, 5]]"), "{6,Rational(1,6),2,12,5}");
 Verify(RubiLanguage'Show("List[IntegerPart[Rational[7, 2]], IntegerPart[Rational[-7, 2]], FractionalPart[Rational[7, 2]], FractionalPart[Rational[-7, 2]], IntegerPart[3]]"), "{3,-3,Rational(1,2),Rational(-1,2),3}");
 Verify(RubiLanguage'Show("List[FactorInteger[12], FactorInteger[-12], FactorInteger[Rational[4, 9]], FactorInteger[1], FactorInteger[7]]"), "{{{2,2},{3,1}},{{-1,1},{2,2},{3,1}},{{2,2},{3,-2}},{{1,1}},{{7,1}}}");
+// integers of any size (#600): a power of 2 times small primes, the prime
+// 2^63-25, a product of two primes above 2^32 (Pollard's rho), and a
+// rational with a large denominator
+Verify(RubiLanguage'Show("FactorInteger[217824477277121937408]"), "{{2,50},{3,1},{64489,1}}");
+Verify(RubiLanguage'Show("FactorInteger[9223372036854775783]"), "{{9223372036854775783,1}}");
+Verify(RubiLanguage'Show("FactorInteger[18446744400127067027]"), "{{4294967311,1},{4294967357,1}}");
+Verify(RubiLanguage'Show("FactorInteger[Rational[-7, 5387039565333547777523712]]"), "{{-1,1},{2,-70},{3,-3},{7,1},{13,-2}}");
 Verify(RubiLanguage'Show("List[CoprimeQ[4, 9], CoprimeQ[4, 6], Mod[7, 3], Mod[-7, 3], Mod[7, -3], Sign[-3], Sign[0], Sign[Plus[Power[2, Rational[1, 2]], -2]]]"), "{True,False,1,2,-1,-1,0,-1}");
 // #510
 Verify(RubiLanguage'Show("List[Floor[Rational[7, 2]], Floor[Rational[-7, 2]], Floor[-3], Floor[x]]"), "{3,-4,-3,Floor(x)}");

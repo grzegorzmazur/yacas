@@ -874,3 +874,12 @@ Verify([
     Clear(arg);
     r;
 ], 4);
+
+// big integer addition and subtraction lost a carry or borrow when a limb of
+// the second operand was 2^32-1 and one came in from below (#601)
+Verify((2^64-1) + (2^64-2^32+1), 36893488143124135936);
+Verify(115292150460684697600 - 110680464442257309396, 4611686018427388204);
+Verify(36893488143124135936 - (2^64-2^32+1), 18446744073709551615);
+// and division dropped A's leading limb from the quotient estimate when it
+// was zero (#601)
+Verify(Div(340282366841710300976780385948788588545, 1), 340282366841710300976780385948788588545);
