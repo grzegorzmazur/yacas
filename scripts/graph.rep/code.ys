@@ -1,5 +1,5 @@
 Graph(edges_IsList) <-- [
-    Local(v, e, f, t);
+    Local(v, e, f, t, vertices);
 
     vertices := {};
 
@@ -42,7 +42,7 @@ AdjacencyList(g_IsGraph) <-- [
 ];
 
 AdjacencyMatrix(g_IsGraph) <-- [
-    Local(vertices, adjacent, n, I, A, v, a, i, j);
+    Local(vertices, adjacent, n, I, A, L, v, a, i, j);
 
     vertices := Vertices(g);
 

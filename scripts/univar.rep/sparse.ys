@@ -59,7 +59,7 @@ Function("AddTerms",{terms1,terms2})
 
 Function("SubstractTerms",{terms1,terms2})
 [
-  Local(result,t);
+  Local(result,t,begining);
   begining :=1 ;
   ForEach (t,terms2)
      begining := AddTerm(terms1,{t[1],-t[2]},1);
