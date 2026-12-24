@@ -63,3 +63,13 @@ Verify(TrapError(Cos := True, False), False);
 Protect(item);
 Verify(Simplify(x+x), 2*x);
 UnProtect(item);
+
+NextTest("Conditional");
+// (#604)
+
+Verify(Conditional(1 < 2, a, b), a);
+Verify(Conditional(1 > 2, a, b), b);
+Verify(Conditional(x > 0, a, a), a);
+Verify(Conditional(x > 0, 1 + 1, b), Conditional(0 < x, 2, b));
+Verify(D(x) Conditional(x > 0, x^2, y), Conditional(0 < x, 2*x, 0));
+Verify(D(z) Conditional(x > 0, x^2, y), 0);

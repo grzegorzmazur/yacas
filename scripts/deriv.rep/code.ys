@@ -78,6 +78,8 @@ HoldArg("D",aFunc);
 	UnList({Atom("if"),cond,Deriv(var)body});
 2 # (Deriv(_var)((_left) else (_right))) <--
         UnList({Atom("else"), (Deriv(var)left), (Deriv(var)right) } );
+2 # (Deriv(_var)Conditional(_p, _x, _y)) <--
+        Conditional(p, Deriv(var)x, Deriv(var)y);
 
 3 # (Deriv(_var)(_x ^ _n)) <-- (x^n)*Deriv(var)(n*Ln(x));
 
