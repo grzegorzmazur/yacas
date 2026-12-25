@@ -13,6 +13,12 @@ try:
         n=os.path.basename(f)[:-3]; res=[]
         for k in range(N):
             r=b.execute_async_script("const [src,a,done]=arguments; const w=new Worker(URL.createObjectURL(new Blob([src]))); const t=setTimeout(()=>{w.terminate();done('TIMEOUT')},40000); const fin=x=>{clearTimeout(t);w.terminate();done(x)}; w.onmessage=e=>fin(e.data); w.onerror=e=>fin('onerror '+e.message); w.postMessage(a)",W,[u,n,C]); res.append(json.dumps(r))
+        first=collections.Counter()
         good=json.load(open('.diag/expected.json')); bad=[json.loads(r) for r in res if json.loads(r)!=good]
-        print(f'{n}: {len(bad)} of {N} wrong',[ (C[i]+' => '+x[i][:90]) if isinstance(x,list) else x for x in bad[:3] for i in ([next((i for i in range(len(C)) if x[i]!=good[i]),0)] if isinstance(x,list) else [0])],flush=True)
+        print(f'{n} worker: {len(bad)} of {N} wrong', collections.Counter(str(x)[:60] if not isinstance(x,list) else 'wrong at '+C[next(i for i in range(len(C)) if x[i]!=good[i])] for x in bad), flush=True)
+        res=[]
+        for k in range(N):
+            b.get(u+'d.html')
+            r=b.execute_async_script("const [u,n,c,done]=arguments; const s=document.createElement('script'); s.src=u+n+'.js'; s.onload=async()=>{try{const m=await createE({locateFile:f=>u+f}); m._start(); done(c.map(q=>m.UTF8ToString(m._evaluate(m.stringToNewUTF8(q)))))}catch(q){done('EXC '+q)}}; document.head.append(s)",u,n,C); res.append(r)
+        print(f'{n} page: {sum(r!=good for r in res)} of {N} wrong', collections.Counter(str(r)[:60] for r in res if r!=good), flush=True)
 finally: b.quit()

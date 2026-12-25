@@ -10,13 +10,8 @@ jobs:
       matrix:
         include:
           - {name: a_base, opt: -O3, lto: lto, eh: -fwasm-exceptions, extra: ""}
-          - {name: b_nolto, opt: -O3, lto: "no", eh: -fwasm-exceptions, extra: ""}
-          - {name: c_O1, opt: -O1, lto: "no", eh: -fwasm-exceptions, extra: ""}
-          - {name: d_Os, opt: -Os, lto: "no", eh: -fwasm-exceptions, extra: ""}
-          - {name: e_neweh, opt: -O3, lto: lto, eh: "-fwasm-exceptions -sWASM_LEGACY_EXCEPTIONS=0", extra: ""}
-          - {name: f_jseh, opt: -O3, lto: lto, eh: "-fexceptions", extra: ""}
-          - {name: g_nobulk, opt: -O3, lto: lto, eh: -fwasm-exceptions, extra: "-mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint"}
-          - {name: h_noprobe, opt: -O3, lto: lto, eh: -fwasm-exceptions, extra: "-DNO_PROBE"}
+          - {name: b_inline, opt: -O3, lto: "no", eh: -fwasm-exceptions, extra: "-flto=full -mllvm -inline-threshold=3000"}
+          - {name: c_Oz, opt: -Oz, lto: "no", eh: -fwasm-exceptions, extra: ""}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/emscripten
