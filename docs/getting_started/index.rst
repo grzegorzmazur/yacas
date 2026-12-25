@@ -120,3 +120,30 @@ yacas can be compiled to WebAssembly with `Emscripten
 
 The console program is for Node.js: ``node build_wasm/cyacas/yacas/yacas.js -pc
 --rootdir scripts``.
+
+yacas online
+~~~~~~~~~~~~
+
+`JupyterLite <https://jupyterlite.readthedocs.io>`_ with the yacas kernel is a
+web site where everything, also the kernel, runs in the browser. It needs only a
+server for static files. To build it, install Emscripten and Ninja, and execute
+
+.. code-block:: bash
+
+   python3 -m venv venv
+   source venv/bin/activate
+   pip install -r cyacas/xeus-yacas/lite/requirements.txt
+   cyacas/xeus-yacas/lite/build.sh build_lite
+   python3 -m http.server --directory build_lite/site/out
+
+and open http://localhost:8000/yacas_online.html.
+
+Another page can show a console in a frame, with code to run at the start:
+
+.. code-block:: html
+
+   <iframe src="https://example.org/yacas/repl/index.html?kernel=yacas&amp;code=Factor(x%5E6-1)"
+       width="100%" height="300"></iframe>
+
+A calculation can be stopped only by restarting the kernel, which forgets the
+definitions. JupyterLite doesn't pass interrupts to the kernel.
