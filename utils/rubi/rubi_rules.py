@@ -174,9 +174,14 @@ def convert(root=rs.DEFAULT_ROOT):
 def definitions(root=rs.DEFAULT_ROOT):
     """The definitions in IntegrationUtilityFunctions.m by the symbol they
     define: [(line, statement)], in source order. Values of symbols ($Name =
-    ...) count as definitions of the symbol."""
+    ...) count as definitions of the symbol, default values (If[Not[NumberQ[
+    $TimeLimit]], $TimeLimit=5.0]) too."""
     defs = {}
     for line, stmt in rs.read_utilities(root):
+        # a default value: If[Not[NumberQ[$TimeLimit]], $TimeLimit=5.0]
+        if (isinstance(stmt, Expr) and stmt.head is S('If') and len(stmt.args) == 2
+                and isinstance(stmt.args[1], Expr) and stmt.args[1].head is S('Set')):
+            stmt = stmt.args[1]
         if not (isinstance(stmt, Expr) and stmt.head in (S('SetDelayed'), S('Set')) and len(stmt.args) == 2):
             continue
         lhs = stmt.args[0]

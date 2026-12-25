@@ -29,6 +29,18 @@ Verify(RubiLanguage'Show("Scan[Function[If[Greater[Slot[1], 2], Return[Slot[1]]]
 Verify(RubiLanguage'Show("Scan[f, List[1, 2]]"), "Null");
 Verify(RubiLanguage'Show("Module[List[Set[v, 0], Set[w, 0]], CompoundExpression[Scan[Function[If[FreeQ[Slot[1], x], Set[v, Plus[Slot[1], v]], Set[w, Plus[Slot[1], w]]]], Plus[a, b, x, Power[x, 2]]], List[v, w]]]"), "{Plus(a,b),Plus(x,Power(x,2))}");
 
+Testing("TimeConstrained (#689)");
+// its seconds stand for a number of calls evaluated (RubiWork), not time
+Verify(RubiLanguage'Show("TimeConstrained[Plus[1, 2], 1, failed]"), "3");
+Verify(RubiLanguage'Show("TimeConstrained[CompoundExpression[Set[i, 0], While[True, Set[i, Plus[i, 1]]], i], 1, failed]"), "failed");
+Verify(RubiLanguage'Show("TimeConstrained[CompoundExpression[Set[i, 0], While[True, Set[i, Plus[i, 1]]], i], Rational[1, 100]]"), "$Aborted");
+// the outermost limit passed gives up
+Verify(RubiLanguage'Show("TimeConstrained[List[TimeConstrained[CompoundExpression[Set[i, 0], While[True, Set[i, Plus[i, 1]]], i], 10, inner], 2], Rational[1, 100], outer]"), "outer");
+Verify(RubiLanguage'Show("TimeConstrained[List[TimeConstrained[CompoundExpression[Set[i, 0], While[True, Set[i, Plus[i, 1]]], i], Rational[1, 1000], inner], 2], 1, outer]"), "{inner,2}");
+// without a positive number of seconds, no limit
+Verify(RubiLanguage'Show("TimeConstrained[Plus[1, 2], t, failed]"), "3");
+Verify(IsInteger(RubiWork()) And RubiWork() > 0, True);
+
 Testing("compound heads");
 Verify(RubiLanguage'Show("Head[u][v]"), "Symbol(v)");
 Verify(RubiLanguage'Show("Function[Head[Slot[1]]][Sin[x]][y]"), "Sin(y)");
