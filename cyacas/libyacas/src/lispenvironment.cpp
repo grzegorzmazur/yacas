@@ -176,18 +176,19 @@ void LispEnvironment::GetVariable(const LispString* aVariable, LispPtr& aResult)
     auto i = iGlobals.find(aVariable);
 
     if (i != iGlobals.end()) {
-        LispGlobalVariable* l = &i->second;
-        if (l->iEvalBeforeReturn) {
-            iEvaluator->Eval(*this, aResult, l->iValue);
-            // re-lookup the global variable, as this pointer might now be
-            // invalid due to the evaluation actually changing the global
-            // itself.
-            l = &iGlobals.find(aVariable)->second;
+        if (i->second.iEvalBeforeReturn) {
+            // The evaluation can change or clear the variable itself, so the
+            // expression has to be kept and the variable looked up again.
+            LispPtr expression(i->second.iValue);
+            iEvaluator->Eval(*this, aResult, expression);
 
-            l->iValue = aResult;
-            l->iEvalBeforeReturn = false;
+            i = iGlobals.find(aVariable);
+            if (i != iGlobals.end()) {
+                i->second.iValue = aResult;
+                i->second.iEvalBeforeReturn = false;
+            }
         } else {
-            aResult = l->iValue;
+            aResult = i->second.iValue;
         }
     }
 }
