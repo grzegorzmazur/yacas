@@ -85,7 +85,9 @@ bool BackQuoteBehaviour::Matches(LispPtr& aResult, LispPtr& aElement)
         return false;
 
     if (*ptr->String() == "`") {
-        aResult = (aElement);
+        // a copy: the caller links the rest of the result to it, which must
+        // not change the template
+        aResult = aElement->Copy();
         return true;
     }
 
@@ -93,7 +95,8 @@ bool BackQuoteBehaviour::Matches(LispPtr& aResult, LispPtr& aElement)
         return false;
 
     ptr = ptr->Nixed();
-    if (!ptr)
+    // with two arguments it is the infix operator, which applies a function
+    if (!ptr || !!ptr->Nixed())
         return false;
 
     if (ptr->String()) {
