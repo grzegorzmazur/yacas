@@ -102,7 +102,8 @@ HoldArgNr("ForEachInArray",3,3);
 
 
 /*TODO remove? Not yet. If the code above can be made to work we can do away with this version. */
-TemplateFunction("ForEach",{item,list,body})
+// foreachtail is a local symbol, so that body can use a variable of that name
+LocalSymbols(foreachtail) TemplateFunction("ForEach",{item,list,body})
 [
   If(And(Equals(IsGeneric(list),True),
          Equals(GenericTypeName(list),"Array")
@@ -133,11 +134,16 @@ HoldArgNr("ForEach",3,3);
 DefMacroRuleBase("Lambda",{args,body});
 
 
+// The pattern variables are local symbols: otherwise they would hide variables
+// of the same name used in the function that is applied.
+LocalSymbols(applyoper,applyargs,args,body)
+[
 10 # Apply(_applyoper,_applyargs) _ (Or(IsString(applyoper), IsList(applyoper))) <-- ApplyPure(applyoper,applyargs);
 20 # Apply(applyoper_IsAtom,_applyargs) <-- ApplyPure(String(applyoper),applyargs);
 
 30 # Apply(Lambda(_args,_body),_applyargs) <-- `ApplyPure(Hold({@args,@body}),applyargs);
 UnFence("Apply",2);
+];
 
 
 TemplateFunction("Until",{predicate,body})

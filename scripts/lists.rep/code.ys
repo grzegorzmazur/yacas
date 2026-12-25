@@ -369,7 +369,8 @@ UnFence("Table",5);
 
 
 
-TemplateFunction("MapSingle",{func,list})
+// local symbols, so that func can use variables with these names
+LocalSymbols(mapsingleresult,mapsingleitem) TemplateFunction("MapSingle",{func,list})
 [
   Local(mapsingleresult);
   mapsingleresult:={};
