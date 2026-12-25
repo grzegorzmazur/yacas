@@ -54,14 +54,7 @@ MultiSimp(_expr) <--
 30 # MultiSimp2(_expr) <-- expr;
 
 MultiContent(multi_IsMulti)
-<--
-[
-  Local(least,gcd);
-  Set(least, MultiDegree(multi));
-  Set(gcd,MultiLeadingCoef(multi));
-  ScanMultiNomial("MultiContentScan",multi);
-  CreateTerm(MultiVars(multi),MultiContentTerm(multi));
-];
+   <-- CreateTerm(MultiVars(multi),MultiContentTerm(multi));
 
 MultiContentTerm(multi_IsMulti)
 <--
