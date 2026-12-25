@@ -23,6 +23,12 @@ using C = std::complex<long double>;
 using R = long double;
 using Args = std::vector<LispPtr>;
 
+// the relative precision the evaluation counts on: long double's, except
+// where long double is IEEE quad, as in WebAssembly, whose C library
+// computes powl, expl, logl and the complex functions in double (#712)
+constexpr R Epsilon = std::numeric_limits<R>::digits > 64 ? R(std::numeric_limits<double>::epsilon())
+                                                          : std::numeric_limits<R>::epsilon();
+
 constexpr int Probes = 8;
 // points from RealPoints on give the symbols real values (#558)
 constexpr int RealPoints = 1000;
@@ -425,7 +431,7 @@ private:
         if (!finite(v))
             return std::nullopt;
         // the size of the derivative, by a central difference
-        const R h = std::cbrt(std::numeric_limits<R>::epsilon()) * std::max<R>(1, std::abs(a->value));
+        const R h = std::cbrt(Epsilon) * std::max<R>(1, std::abs(a->value));
         const R d = std::abs(f(a->value + h) - f(a->value - h)) / (2 * h);
         const R e = (std::isfinite(d) ? d : std::numeric_limits<R>::infinity()) * a->error + std::abs(v);
         return RubiNumber{v, e, a->opaque, a->symbolic};
@@ -560,7 +566,7 @@ std::optional<RubiNumber> RubiNumeric(LispEnvironment& aEnvironment, const LispP
 
 RubiZero RubiZeroValue(const RubiNumber& n)
 {
-    const R eps = std::numeric_limits<R>::epsilon();
+    const R eps = Epsilon;
     const R size = std::abs(n.value);
     if (!std::isfinite(n.error))
         return RubiZero::Unknown;
