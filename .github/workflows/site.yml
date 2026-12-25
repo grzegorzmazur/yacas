@@ -1,0 +1,71 @@
+# Publishes www.yacas.org: the pages from the branch gh-pages, with yacas online
+# from this branch in place of their directory yacas_online.
+#
+# Runs only when started by hand. In Settings > Pages, the source has to be
+# "GitHub Actions".
+name: Web site
+
+on: workflow_dispatch
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/emscripten
+
+      - name: Build yacas online
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          pip install --only-binary :all: --require-hashes -r cyacas/xeus-yacas/lite/requirements.txt
+          cyacas/xeus-yacas/lite/build.sh "$RUNNER_TEMP/lite"
+
+      - name: Test
+        run: |
+          python3 -m venv "$RUNNER_TEMP/test"
+          "$RUNNER_TEMP/test/bin/pip" install --only-binary :all: selenium
+          "$RUNNER_TEMP/test/bin/python" cyacas/xeus-yacas/test/test_lite.py "$RUNNER_TEMP/lite/site/out" chrome
+        timeout-minutes: 15
+
+      - uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+          path: pages
+
+      - name: Leave out the old version
+        run: git -C pages rm -r -q --ignore-unmatch yacas_online
+
+      - uses: actions/jekyll-build-pages@v1
+        with:
+          source: pages
+          destination: _site
+
+      - name: Add yacas online
+        run: |
+          # the pages are built as root
+          sudo chown -R "$USER" _site
+          cp -r "$RUNNER_TEMP/lite/site/out" _site/yacas_online
+
+      - uses: actions/upload-pages-artifact@v5
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

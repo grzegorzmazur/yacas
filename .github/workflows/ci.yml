@@ -95,33 +95,70 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     name: WebAssembly (Emscripten)
     runs-on: ubuntu-24.04
-    env:
-      EMSCRIPTEN_VERSION: 4.0.9
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install Emscripten
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ninja-build
-          git clone --depth 1 --branch "$EMSCRIPTEN_VERSION" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
-          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSCRIPTEN_VERSION"
-          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSCRIPTEN_VERSION"
+      - uses: ./.github/actions/emscripten
 
       - name: Configure
         run: |
-          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           emcmake cmake -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DENABLE_CYACAS_GUI=OFF
 
       - name: Build
-        run: |
-          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-          cmake --build build
+        run: cmake --build build
 
       - name: Test
         run: ctest --test-dir build --no-tests=error --output-on-failure --timeout 900 --parallel 4
+
+  # the Jupyter kernel in the browser
+  online:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    name: yacas online, build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/emscripten
+
+      - name: Build
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          pip install --only-binary :all: --require-hashes -r cyacas/xeus-yacas/lite/requirements.txt
+          cyacas/xeus-yacas/lite/build.sh "$RUNNER_TEMP/lite"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: yacas-online
+          path: ${{ runner.temp }}/lite/site/out
+
+  # Safari doesn't work yet, see #709
+  online-test:
+    needs: online
+    name: yacas online, ${{ matrix.browser }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chrome
+          - browser: firefox
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: yacas-online
+          path: site
+
+      - name: Test
+        run: |
+          python3 -m venv venv
+          venv/bin/pip install --only-binary :all: selenium
+          venv/bin/python cyacas/xeus-yacas/test/test_lite.py site ${{ matrix.browser }}
+        timeout-minutes: 15
 
   # the Jupyter kernel is off by default and needs xeus, which only conda-forge
   # has for all the systems
