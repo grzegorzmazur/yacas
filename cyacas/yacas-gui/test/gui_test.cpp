@@ -9,6 +9,7 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
@@ -16,6 +17,7 @@
 #include <QtGui/QDesktopServices>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
+#include <QtWebEngineCore/QWebEngineSettings>
 #include <QtWebEngineWidgets/QWebEngineView>
 #include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QApplication>
@@ -141,6 +143,10 @@ private slots:
     void import_script();
     void import_line_ends();
     void math_bar();
+    void context_menu();
+    void webgl();
+    void scripts_path();
+    void quit();
     void many_cells();
     void stop();
     void restart();
@@ -538,7 +544,7 @@ void GuiTest::open()
         QString("3"));
 
     // it is what is in the file
-    QVERIFY(!_window->windowTitle().startsWith("*"));
+    QCOMPARE(_window->windowTitle(), QString("my.notebook"));
 }
 
 // another notebook is opened in a new window
@@ -704,6 +710,80 @@ void GuiTest::math_bar()
     QVERIFY(wait_for(shown + ".length === 1"));
     js(cell + ".find('input[value=Derivative]').click().parent().dblclick()");
     QTRY_COMPARE(inputs().last(), QString("D(y)Sin(y)"));
+}
+
+void GuiTest::context_menu()
+{
+    QWebEngineView* view = _window->findChild<QWebEngineView*>("webEngineView");
+
+    // it would delete the notebook
+    QVERIFY(!view->pageAction(QWebEnginePage::Reload)->isVisible());
+    QVERIFY(view->pageAction(QWebEnginePage::Copy)->isVisible());
+}
+
+void GuiTest::webgl()
+{
+    const auto enabled = [this] {
+        return _window->findChild<QWebEngineView*>("webEngineView")
+            ->settings()
+            ->testAttribute(QWebEngineSettings::WebGLEnabled);
+    };
+
+    QVERIFY(enabled());
+    _prefs->set_enable_WebGL(false);
+    QVERIFY(!enabled());
+    _prefs->set_enable_WebGL(true);
+    QVERIFY(enabled());
+}
+
+// a directory of scripts that doesn't exist any more
+void GuiTest::scripts_path()
+{
+    calculate("a:=1");
+    const auto type = [this] {
+        return js(output + "[0].yacasExpression").toString();
+    };
+
+    QTemporaryDir dir;
+    _prefs->set_custom_scripts_path(dir.path() + "/");
+
+    QString message;
+    when_open<QMessageBox>([&message](QMessageBox* m) {
+        message = m->text();
+        m->accept();
+    });
+
+    // the preferences dialog doesn't accept such a directory, but the settings
+    // can have it
+    QSettings().setValue("Engine/scripts_path_default", false);
+    MainWindow* second = MainWindow::create(*_prefs);
+    QVERIFY(message.contains(dir.path()));
+    QVERIFY(_prefs->get_scripts_path_default());
+    second->close();
+
+    calculate("2+2");
+    QCOMPARE(type(), QString("4"));
+}
+
+void GuiTest::quit()
+{
+    QPointer<MainWindow> second = MainWindow::create(*_prefs);
+    QSignalSpy ready(second, &MainWindow::ready);
+    QVERIFY(ready.wait(30000));
+
+    calculate("1+1");
+
+    // all windows stay if the user cancels
+    press(QMessageBox::Cancel);
+    trigger("action_Quit");
+    QVERIFY(_window->isVisible());
+    QVERIFY(second && second->isVisible());
+
+    press(QMessageBox::Close);
+    trigger("action_Quit");
+    QVERIFY(!_window->isVisible());
+    // closed windows are deleted
+    QTRY_VERIFY(!second);
 }
 
 // Yacas calculates one cell while the result of another one is converted

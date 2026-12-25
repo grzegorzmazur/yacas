@@ -6,17 +6,6 @@ var currentExpression = 1;
 var numberOfLines = 1;
 var currentInputCell = null;
 
-//Function stops scrolling event, and just scrool the window
-//Otherwise Code-Mirror editor kept scrolling one line up even if there was no line to scroll
-function scrollListener(e) {
-
-    const dx = e.wheelDeltaX;
-    const dy = -1 * e.wheelDeltaY;
-
-    window.scrollBy(dx, dy);
-    e.preventDefault();
-}
-
 function findPreviousExpression(number) {
     var previous = $("#expression_" + number).prev("tbody");
     if (previous.length === 0)
@@ -123,11 +112,6 @@ function load() {
     const mathBarReady = MathBar.initializeFunctions("mathbar/functions.json");
 
     defineYacasMode();
-
-    //To keep CodeMirror editor from bad scrolling
-    document.body.addEventListener("mousewheel", function (e) {
-        scrollListener(e);
-    });
 
     $("#inputExpression").autosize();
 

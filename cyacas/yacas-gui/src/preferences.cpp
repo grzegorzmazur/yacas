@@ -118,10 +118,8 @@ QString Preferences::get_cwd() const
 
 void Preferences::set_cwd(const QString& cwd)
 {
-    if (get_cwd() != cwd) {
-        _settings.setValue("working_directory", cwd);
-        emit changed();
-    }
+    // nothing that is displayed depends on it
+    _settings.setValue("working_directory", cwd);
 }
 
 bool Preferences::get_enable_WebGL() const
