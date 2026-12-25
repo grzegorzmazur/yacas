@@ -1,5 +1,24 @@
 /* Standard arithmetic */
 
+// Evaluate expr for the elements list1'item and list2'item of two lists of the
+// same length. Map would evaluate the elements again, and is much slower.
+RuleBase("Internal'CombineLists",{expr,list1,list2});
+HoldArg("Internal'CombineLists",expr);
+Internal'CombineLists(_expr,_list1,_list2) <--
+[
+  Local(list1'item,list2'item,result);
+  result:={};
+  While(list1 != {})
+  [
+    Set(list1'item,Head(list1));
+    Set(list2'item,Head(list2));
+    DestructiveInsert(result,1,Eval(expr));
+    Set(list1,Tail(list1));
+    Set(list2,Tail(list2));
+  ];
+  DestructiveReverse(result);
+];
+
 
 /* Addition */
 
@@ -43,7 +62,7 @@
 
 //  220 # + x_IsList          <-- MapSingle("+",x);	// this rule is never active
 
-220 # (xlist_IsList + ylist_IsList)_(Length(xlist)=Length(ylist)) <-- Map("+",{xlist,ylist});
+220 # (xlist_IsList + ylist_IsList)_(Length(xlist)=Length(ylist)) <-- Internal'CombineLists(list1'item+list2'item,xlist,ylist);
 
 SumListSide(_x, y_IsList) <--
 [
@@ -111,13 +130,8 @@ LocalSymbols(x)
 140 # (x_IsNumber - _y) + z_IsNumber <-- x+z-y;
 
 /* TODO move to this precedence everywhere? */
-LocalSymbols(x,y,xarg,yarg)
-[
-  10 # ((x_IsList) - (y_IsList))_(Length(x)=Length(y)) <--
-  [
-    Map({{xarg,yarg},xarg-yarg},{x,y});
-  ];
-];
+10 # ((x_IsList) - (y_IsList))_(Length(x)=Length(y)) <--
+	 Internal'CombineLists(list1'item-list2'item,x,y);
 
 240 # (x_IsList - y_IsNonObject)_Not(IsList(y)) <-- -(y-x);
 
@@ -240,7 +254,7 @@ LocalSymbols(x,y,xarg,yarg)
  * matrices, since they are lists also.
  */
 230 # (aLeft_IsList * aRight_IsList)_(Length(aLeft)=Length(aRight)) <--
-	 Map("*",{aLeft,aRight});
+	 Internal'CombineLists(list1'item*list2'item,aLeft,aRight);
 // fractions
 242 # (x_IsInteger / y_IsInteger) * (v_IsInteger / w_IsInteger) <-- (x*v)/(y*w);
 243 #  x_IsInteger * (y_IsInteger / z_IsInteger) <--  (x*y)/z;
@@ -335,7 +349,7 @@ LocalSymbols(x,y,xarg,yarg)
 230 # _x / (_y / _z) <-- (x*z)/y;
 
 240 # (xlist_IsList / ylist_IsList)_(Length(xlist)=Length(ylist)) <--
-	 Map("/",{xlist,ylist});
+	 Internal'CombineLists(list1'item/list2'item,xlist,ylist);
 
 
 250 # (x_IsList / _y)_(Not(IsList(y))) <--
@@ -416,7 +430,7 @@ LocalSymbols(x,y,xarg,yarg)
 
 200 # x_IsMatrix ^ n_IsPositiveInteger <-- x*(x^(n-1));
 204 # (xlist_IsList ^ nlist_IsList)_(Length(xlist)=Length(nlist)) <--
-	 Map("^",{xlist,nlist});
+	 Internal'CombineLists(list1'item^list2'item,xlist,nlist);
 205 # (xlist_IsList ^ n_IsConstant)_(Not(IsList(n))) <--
 	 Map({{xx},xx^n},{xlist});
 206 # (_x ^ n_IsList)_(Not(IsList(x))) <-- Map({{xx},x^xx},{n});

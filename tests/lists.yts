@@ -198,3 +198,22 @@ Verify(RegressScale(10), 70);
   ForEach(e, {1, 2}) sum := sum + e*foreachtail;
   Verify(sum, 9);
 ];
+
+// Operations on two lists don't evaluate the elements again
+listsum := {elementA, elementB};
+elementA := 3;
+Verify(listsum + {1, 1}, Hold({elementA+1, elementB+1}));
+Verify(listsum - {1, 1}, Hold({elementA-1, elementB-1}));
+Verify(listsum * {2, 2}, Hold({2*elementA, 2*elementB}));
+Verify(listsum / {2, 2}, Hold({elementA/2, elementB/2}));
+Verify(listsum ^ {2, 2}, Hold({elementA^2, elementB^2}));
+Verify({listsum} + {{1, 1}}, Hold({{elementA+1, elementB+1}}));
+Clear(listsum, elementA);
+Verify({1, 2, x} + {4, y, 1}, {5, y+2, x+1});
+Verify({1, 2, x} - {4, y, x}, {-3, 2-y, 0});
+Verify({1, 2, x} * {4, y, x}, {4, 2*y, x^2});
+Verify({1, 2, x} / {4, y, x}, {1/4, 2/y, 1});
+Verify({1, 2, x} ^ {4, y, 2}, {1, 2^y, x^2});
+Verify({} + {}, {});
+Verify({{1, x}, {y, 2}} + {{1, 1}, {y, 3}}, {{2, x+1}, {2*y, 5}});
+Verify({list1, list2, expr, result} + {1, 1, 1, 1}, {list1+1, list2+1, expr+1, result+1});
