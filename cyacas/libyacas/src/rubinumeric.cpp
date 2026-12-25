@@ -573,6 +573,12 @@ RubiZero RubiZeroValue(const RubiNumber& n)
 
 RubiZero RubiPossibleZero(LispEnvironment& aEnvironment, const LispPtr& e)
 {
+    // a value clearly away from zero at a point settles it; this costs far
+    // less than the exact evaluation below, whose numbers grow with the
+    // degree
+    if (const auto n = RubiNumeric(aEnvironment, e, 0); n && !n->opaque && RubiZeroValue(*n) == RubiZero::No)
+        return RubiZero::No;
+
     // rational functions exactly: a nonzero one vanishes at a random point
     // with a negligible probability
     {
