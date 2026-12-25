@@ -111,15 +111,15 @@ SturmVariations(_S) <--
 30 # MinimumBound(_p) <-- -Infinity;
 
 
-BoundRealRoots(_p) <--
-[
-  BoundRealRoots(p,MinimumBound(p),MaximumBound(p));
-];
+// The bounds are often not needed, and finding them takes some time. If they are
+// Undefined, they are calculated when they are used.
+BoundRealRoots(_p) <-- BoundRealRoots(p,Undefined,Undefined);
 
 BoundRealRoots(_p,_Mmin,_Mmax) <--
 [
-  Local(S,N,work,result,Vmin,Vmax,a,b,Va,Vb,c,Vc,x);
+  Local(S,N,work,result,Vmin,Vmax,a,b,Va,Vb,c,Vc,x,given);
 
+  given:=p;
   result:={};
   if (IsZero(p Where x==0))
   [
@@ -136,6 +136,8 @@ BoundRealRoots(_p,_Mmin,_Mmax) <--
 
 //Echo("N = ",N);
   
+  if (N>=1 And Mmax=Undefined) [Mmax:=MaximumBound(given);];
+  if (N>1  And Mmin=Undefined) [Mmin:=MinimumBound(given);];
 //Echo("Mmin,Mmax = ",Mmin,Mmax);
   work:={};
   if (N=1)
@@ -216,9 +218,7 @@ FindRealRoots(_p) <--
 //Echo("0...");
   p:=SquareFree(Rationalize(p));
 //Echo("1...");
-//Echo("2...",MinimumBound(p));
-//Echo("3...",MaximumBound(p));
-  FindRealRoots(p,MinimumBound(p),MaximumBound(p));
+  FindRealRoots(p,Undefined,Undefined);
 ];
 
 FindRealRoots(_p,_Mmin,_Mmax) <--
