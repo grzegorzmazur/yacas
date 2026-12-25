@@ -7,8 +7,6 @@
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QSplashScreen>
 
-#include "yacasrequest.h"
-
 #include "preferences.h"
 
 void addSplashScreen(MainWindow* widget);
@@ -26,8 +24,6 @@ int main(int argc, char* argv[])
 #ifndef _WIN32
         app.setAttribute(Qt::AA_DontShowIconsInMenus);
 #endif
-
-        qRegisterMetaType<YacasRequest::State>("YacasRequest::State");
 
         Preferences prefs(app);
 

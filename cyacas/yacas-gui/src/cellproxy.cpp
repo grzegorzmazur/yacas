@@ -189,15 +189,11 @@ CellProxy::CellProxy(QWebEnginePage* page,
     _page(page),
     _idx(idx),
     _expr(expr),
-    _yacas_server(yacas_server),
     _yacas2tex(yacas2tex),
     _request(new YacasRequest(as_block(expr)))
 {
-    connect(_request,
-            SIGNAL(state_changed(YacasRequest::State)),
-            this,
-            SLOT(on_request_state_changed(YacasRequest::State)));
-    _yacas_server.submit(_request);
+    connect(_request, &YacasRequest::answered, this, &CellProxy::on_answered);
+    yacas_server.submit(_request);
 }
 
 CellProxy::~CellProxy()
@@ -205,11 +201,8 @@ CellProxy::~CellProxy()
     delete _request;
 }
 
-void CellProxy::on_request_state_changed(YacasRequest::State state)
+void CellProxy::on_answered()
 {
-    if (state != YacasRequest::READY)
-        return;
-
     const QString result = _request->result().trimmed();
 
     QVariantMap answer;

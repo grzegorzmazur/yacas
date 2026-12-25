@@ -3,7 +3,6 @@
 
 #include "mainwindow.h"
 #include "preferences.h"
-#include "yacasrequest.h"
 #include "yacastext.h"
 
 #include <QtCore/QElapsedTimer>
@@ -138,6 +137,12 @@ private slots:
     void use_script();
     void import_script();
     void import_line_ends();
+    void many_cells();
+    void stop();
+    void restart();
+    void delete_while_busy();
+    void close_while_busy();
+    void deep_recursion();
     void save();
     void save_failure();
     void close_and_save();
@@ -595,6 +600,83 @@ void GuiTest::import_line_ends()
     QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("3"));
 }
 
+// Yacas calculates one cell while the result of another one is converted
+void GuiTest::many_cells()
+{
+    js("for (let i = 1; i <= 40; ++i) calculate('Expand((x+' + i + ')^10)')");
+    QVERIFY(wait_for("$('img[src*=progressbar]').length === 0", 60000));
+    QCOMPARE(js("$('tbody.Expression').length").toInt(), 40);
+}
+
+void GuiTest::stop()
+{
+    QAction* stop = _window->findChild<QAction*>("action_Stop");
+    QTRY_VERIFY(!stop->isEnabled());
+
+    js("calculate('While(True) 1;'); calculate('1+1')");
+    QTRY_VERIFY(stop->isEnabled());
+    stop->trigger();
+
+    QVERIFY(wait_for("$('img[src*=progressbar]').length === 0"));
+    QVERIFY(js(cell + ".prev().hasClass('Error')").toBool());
+    QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("2"));
+    QTRY_VERIFY(!stop->isEnabled());
+}
+
+// This is when one restarts yacas. The window didn't react any more.
+void GuiTest::restart()
+{
+    QAction* stop = _window->findChild<QAction*>("action_Stop");
+
+    calculate("a:=1");
+    js("calculate('While(True) TrapError(D(x)Sin(x),1)'); "
+       "calculate('2+2')");
+    QTRY_VERIFY(stop->isEnabled());
+
+    press(QMessageBox::Yes);
+    trigger("action_Restart");
+
+    // no cell is left waiting
+    QVERIFY(wait_for("$('img[src*=progressbar]').length === 0"));
+    QCOMPARE(js("$('tbody.Error').length").toInt(), 2);
+
+    calculate("a");
+    QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("a"));
+
+    // the action still works
+    QTRY_VERIFY(!stop->isEnabled());
+    js("calculate('While(True) 1')");
+    QTRY_VERIFY(stop->isEnabled());
+    stop->trigger();
+    QVERIFY(wait_for("$('img[src*=progressbar]').length === 0"));
+}
+
+void GuiTest::delete_while_busy()
+{
+    js("calculate('For(i:=0,i<20000,i++) 1; 1'); calculate('2+2')");
+    js(cell + ".prev().find('.InputTextarea')[0].editor.focus(); "
+              "deleteCurrent()");
+    QVERIFY(wait_for("$('img[src*=progressbar]').length === 0"));
+    QCOMPARE(inputs(), QStringList("2+2"));
+}
+
+void GuiTest::close_while_busy()
+{
+    js("calculate('While(True) 1'); calculate('1+1')");
+    QTRY_VERIFY(_window->findChild<QAction*>("action_Stop")->isEnabled());
+    _window.reset();
+    QTest::qWait(200);
+}
+
+void GuiTest::deep_recursion()
+{
+    calculate("f(n):=If(n=0,0,1+f(n-1))");
+    calculate("MaxEvalDepth(100000); f(500)");
+    QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("500"));
+    calculate("f(100000)");
+    QVERIFY(js(cell + ".hasClass('Error')").toBool());
+}
+
 // #356: the program crashed and left an empty file
 void GuiTest::save()
 {
@@ -713,8 +795,6 @@ int main(int argc, char* argv[])
     // keep apart from the settings of the user
     app.setApplicationName("yacas-gui-test");
     app.setOrganizationName("yacas.org");
-
-    qRegisterMetaType<YacasRequest::State>("YacasRequest::State");
 
     GuiTest test;
     return QTest::qExec(&test, argc, argv);

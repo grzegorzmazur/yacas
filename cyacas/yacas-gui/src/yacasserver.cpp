@@ -1,6 +1,6 @@
 #include "yacasserver.h"
 
-#include <QDebug>
+#include <QCoreApplication>
 #include <QMutexLocker>
 
 YacasServer::YacasServer(const QString& scripts_path, QObject* parent) :
@@ -10,22 +10,51 @@ YacasServer::YacasServer(const QString& scripts_path, QObject* parent) :
 
     _engine = new YacasEngine(scripts_path, _requests);
     _engine->moveToThread(&_engine_thread);
+
+    // as much as the main thread usually has, for deep recursion; the default
+    // is only 512 KB on macOS and 1 MB on Windows
+    _engine_thread.setStackSize(8 * 1024 * 1024);
+
     _engine_thread.start();
-    connect(&_engine_thread, SIGNAL(finished()), _engine, SLOT(deleteLater()));
-    connect(
-        this, SIGNAL(start_processing()), _engine, SLOT(on_start_processing()));
-    connect(_engine, SIGNAL(busy(bool)), this, SLOT(on_engine_busy(bool)));
+    connect(this,
+            &YacasServer::start_processing,
+            _engine,
+            &YacasEngine::on_start_processing);
+    connect(_engine, &YacasEngine::busy, this, &YacasServer::busy);
+    connect(_engine, &YacasEngine::processed, this, [](YacasRequest* request) {
+        emit request->answered();
+    });
 
     emit start_processing();
 }
 
 YacasServer::~YacasServer()
 {
-    _requests.shutdown = true;
-    _requests.cnd.wakeAll();
+    QQueue<YacasRequest*> waiting;
 
+    {
+        QMutexLocker lock(&_requests.mtx);
+        _requests.shutdown = true;
+        _requests.waiting.swap(waiting);
+        _requests.cnd.wakeAll();
+    }
+
+    // Stop the current evaluation. Once may not be enough, because a script
+    // can handle the error.
     _engine_thread.quit();
-    _engine_thread.wait();
+    do
+        _engine->cancel();
+    while (!_engine_thread.wait(50));
+
+    delete _engine;
+
+    // deliver the last answers of the engine
+    QCoreApplication::sendPostedEvents(this);
+
+    for (YacasRequest* request : waiting) {
+        request->set_answer(YacasRequest::ERROR, "Not evaluated", "");
+        emit request->answered();
+    }
 }
 
 void YacasServer::submit(YacasRequest* request)
@@ -43,9 +72,4 @@ void YacasServer::cancel()
 QStringList YacasServer::symbols() const
 {
     return _engine->symbols();
-}
-
-void YacasServer::on_engine_busy(bool b)
-{
-    busy(b);
 }

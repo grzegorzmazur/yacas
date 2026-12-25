@@ -88,6 +88,8 @@ private slots:
     void handle_prefs_changed();
         
 private:
+    // start yacas, or start it again
+    void _start_yacas();
     // ask for a name of a file to write, "" if the user cancels
     QString _ask_save_name(const QString& title,
                            const QString& name,

@@ -9,10 +9,7 @@
 YacasEngine::YacasEngine(const QString& scripts_path,
                          YacasRequestQueue& requests,
                          QObject* parent) :
-    QObject(parent),
-    _requests(requests),
-    _yacas(new CYacas(_side_effects)),
-    _idx(1)
+    QObject(parent), _requests(requests), _yacas(new CYacas(_side_effects))
 {
     if (!QFile(scripts_path + "yacasinit.ys").exists())
         throw std::runtime_error(QString("Invalid yacas scripts path: %1")
@@ -62,57 +59,56 @@ QStringList YacasEngine::symbols() const
 
 void YacasEngine::on_start_processing()
 {
-    for (;;) {
+    QMutexLocker lock(&_requests.mtx);
 
-        QMutexLocker lock(&_requests.mtx);
+    while (!_requests.shutdown) {
+        if (_requests.waiting.empty()) {
+            emit busy(false);
 
-        if (_requests.shutdown)
-            return;
+            // a request can come before this thread waits for it
+            while (_requests.waiting.empty() && !_requests.shutdown)
+                _requests.cnd.wait(&_requests.mtx);
 
-        busy(false);
+            if (_requests.shutdown)
+                return;
 
-        _requests.cnd.wait(&_requests.mtx);
+            emit busy(true);
+        }
 
-        if (_requests.shutdown)
-            return;
+        YacasRequest* request = _requests.waiting.dequeue();
 
+        // a late cancel() of the previous request
         _yacas->getDefEnv().getEnv().stop_evaluation = false;
 
-        busy(true);
-
-        while (!_requests.waiting.empty()) {
-            YacasRequest* request = _requests.waiting.dequeue();
-
-            // Beware of low flying butterflies
-            _requests.mtx.unlock();
-
-            const QString expr = request->take();
-
-            _side_effects.clear();
-            _side_effects.str("");
-            _yacas->Evaluate((expr + ";").toStdString());
-
-            _update_symbols();
-
-            if (!_yacas->IsError()) {
-                QString result = QString::fromStdString(_yacas->Result());
-                result = result.left(result.length() - 1).trimmed();
-
-                request->answer(_idx++,
-                                YacasRequest::EXPRESSION,
-                                result,
-                                QString::fromStdString(_side_effects.str()));
-            } else {
-                QString msg = QString::fromStdString(_yacas->Error());
-                request->answer(_idx++,
-                                YacasRequest::ERROR,
-                                msg.trimmed(),
-                                QString::fromStdString(_side_effects.str()));
-            }
-
-            _requests.mtx.lock();
-        }
+        // Beware of low flying butterflies
+        lock.unlock();
+        _process(request);
+        lock.relock();
     }
+}
+
+void YacasEngine::_process(YacasRequest* request)
+{
+    _side_effects.clear();
+    _side_effects.str("");
+    _yacas->Evaluate((request->expr() + ";").toStdString());
+
+    _update_symbols();
+
+    const QString side_effects = QString::fromStdString(_side_effects.str());
+
+    if (!_yacas->IsError()) {
+        const QString result = QString::fromStdString(_yacas->Result());
+        request->set_answer(YacasRequest::EXPRESSION,
+                            result.left(result.length() - 1).trimmed(),
+                            side_effects);
+    } else {
+        request->set_answer(YacasRequest::ERROR,
+                            QString::fromStdString(_yacas->Error()).trimmed(),
+                            side_effects);
+    }
+
+    emit processed(request);
 }
 
 void YacasEngine::_update_symbols()

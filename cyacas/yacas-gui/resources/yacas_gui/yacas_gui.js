@@ -317,6 +317,10 @@ function printResults(result) {
 
     var ExpressionElement = $("#expression_" + number);
 
+    // the cell has been deleted in the meantime
+    if (ExpressionElement.length === 0)
+        return;
+
     if (result.hasOwnProperty("side_effects")) {
         var outRow = ExpressionElement.children(".Out");
         addSideEffects(number, result["side_effects"], outRow);
