@@ -92,6 +92,8 @@ public:
     Polynomials(LispEnvironment& env, RubiEvaluator& ev) : env_(env), ev_(ev) {}
 
     Result call(const std::string& f, const Args& xs);
+    // Apart(u) and Apart(u, x) (#616)
+    Result apartCall(const Args& xs);
 
 private:
     // a variable form, base^unit: x is x^1
@@ -302,6 +304,7 @@ private:
     bool kernel(const LispPtr& e) const;
     Result polynomialGcd(const Args& xs);
     LispPtr cancel(const LispPtr& u);
+    bool commonFactor(const LispPtr& num, const LispPtr& den, const LispPtr& x);
     LispPtr cancelled(const LispPtr& num, const LispPtr& den);
     LispPtr factoredDenominator(const LispPtr& den, const RubiPoly& g, const RubiPoly& dp, const Kernels& ks);
     Result discriminant(const LispPtr& u, const LispPtr& x);
@@ -921,6 +924,29 @@ Result Polynomials::polynomialGcd(const Args& xs)
     for (const LispPtr& x : xs)
         g = RubiPoly::gcd(g, polynomial(x, ks).p);
     return expression(g, yacas::mp::ZZ(1), ks);
+}
+
+// Apart(u) and Apart(u, x): u's gcd in x cancelled first, as Mathematica's
+// Apart does (#616). Only a gcd in x: cancelling factors free of x would only
+// rewrite the linear ones, d + c d x as d (1 + c x) next to another d + c d x.
+Result Polynomials::apartCall(const Args& xs)
+{
+    const auto x = xs.size() == 2 ? std::optional<LispPtr>(xs[1]) : variable(xs[0]);
+    if (!x)
+        return xs[0];
+    const auto [num, den] = together(xs[0]);
+    if (!commonFactor(num, den, *x))
+        return apart(xs[0], *x);
+    const LispPtr r = cancelled(num, den);
+    return apart(r ? r : xs[0], *x);
+}
+
+// whether num and den have a polynomial gcd in which x occurs
+bool Polynomials::commonFactor(const LispPtr& num, const LispPtr& den, const LispPtr& x)
+{
+    const Kernels ks = kernels({num, den});
+    const std::size_t i = ks.index(x);
+    return i < ks.list.size() && RubiPoly::gcd(polynomial(num, ks).p, polynomial(den, ks).p).has(i);
 }
 
 // num/den with their polynomial gcd cancelled; null when there is none
@@ -1974,12 +2000,6 @@ Result Polynomials::call(const std::string& f, const Args& xs)
     }
     if ((f == "Simplify" || f == "FullSimplify") && n >= 1)
         return simplify(xs[0]);
-    if (f == "Apart" && (n == 1 || n == 2)) {
-        auto x = n == 2 ? std::optional<LispPtr>(xs[1]) : variable(xs[0]);
-        if (!x)
-            return xs[0];
-        return apart(xs[0], *x);
-    }
     if ((f == "PolynomialQuotient" || f == "PolynomialRemainder" || f == "PolynomialQuotientRemainder") && n == 3) {
         auto qr = division(xs[0], xs[1], xs[2]);
         if (!qr || f == "PolynomialQuotientRemainder")
@@ -1994,7 +2014,10 @@ Result Polynomials::call(const std::string& f, const Args& xs)
 std::optional<LispPtr> RubiPolynomial(LispEnvironment& aEnvironment, RubiEvaluator& aEvaluator, const std::string& f,
                                       const std::vector<LispPtr>& args)
 {
-    return Polynomials(aEnvironment, aEvaluator).call(f, args);
+    Polynomials p(aEnvironment, aEvaluator);
+    if (f == "Apart" && (args.size() == 1 || args.size() == 2))
+        return p.apartCall(args);
+    return p.call(f, args);
 }
 
 void RubiForgetRemembered(LispEnvironment& aEnvironment)
