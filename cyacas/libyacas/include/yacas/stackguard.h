@@ -41,4 +41,20 @@ inline void CheckStack()
         stackguard_detail::Check(sp);
 }
 
+#if defined(__EMSCRIPTEN__)
+#include <functional>
+namespace stackguard_detail {
+    extern std::uintptr_t segment_limit; // 0: new stacks not available
+    extern int switches;
+    void OnNewStack(const std::function<void()>& f);
+}
+inline bool StackIsLow()
+{
+    volatile char frame[128];
+    frame[0] = 0;
+    const auto sp = reinterpret_cast<std::uintptr_t>(&frame[0]);
+    return sp < stackguard_detail::segment_limit;
+}
+#endif
+
 #endif

@@ -5,36 +5,27 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {name: a_base, opt: -O3, lto: lto, eh: -fwasm-exceptions, extra: ""}
-          - {name: b_inline, opt: -O3, lto: "no", eh: -fwasm-exceptions, extra: "-flto=full -mllvm -inline-threshold=3000"}
-          - {name: c_Oz, opt: -Oz, lto: "no", eh: -fwasm-exceptions, extra: ""}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/emscripten
-      - run: bash .diag/build.sh "${{ matrix.name }}" "${{ matrix.opt }}" "${{ matrix.lto }}" "${{ matrix.eh }}" "${{ matrix.extra }}"
+      - run: bash .diag/build.sh jspi 1MB
       - uses: actions/upload-artifact@v7
         with:
-          name: v-${{ matrix.name }}
+          name: v
           path: out
   safari:
     needs: build
-    if: always()
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          pattern: v-*
+          name: v
           path: variants
-          merge-multiple: true
       - run: |
           sw_vers; uname -m
           sudo safaridriver --enable
           python3 -m venv venv
           venv/bin/pip install -q selenium
-          venv/bin/python .diag/variants.py
-        timeout-minutes: 15
+          venv/bin/python .diag/segments.py
+        timeout-minutes: 20

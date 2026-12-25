@@ -73,6 +73,13 @@ void BasicEvaluator::Eval(LispEnvironment& aEnvironment,
 {
     assert(aExpression);
 
+#if defined(__EMSCRIPTEN__)
+    if (StackIsLow()) {
+        stackguard_detail::OnNewStack([&] { Eval(aEnvironment, aResult, aExpression); });
+        return;
+    }
+#endif
+
     if (aEnvironment.stop_evaluation) {
         aEnvironment.stop_evaluation = false;
         ShowStack(aEnvironment, aEnvironment.CurrentOutput());
