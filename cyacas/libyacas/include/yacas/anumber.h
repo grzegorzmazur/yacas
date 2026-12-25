@@ -35,7 +35,9 @@ static_assert(ANumberMaxPrecision * 4LL <= INT_MAX);
 
 /* Class ANumber represents an arbitrary precision number. it is
  * basically an array of PlatWord objects, with the first element
- * being the least significant. iExp <= 0 for integers.
+ * being the least significant. The first iExp words are the fraction, and
+ * the whole is multiplied by 10^iTensExp. A decimal like 1.5 is stored as
+ * 15*10^-1, so iExp == 0 doesn't mean that the number is an integer.
  */
 class ANumber : public std::vector<PlatWord>
 {
