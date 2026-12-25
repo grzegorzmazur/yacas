@@ -140,6 +140,7 @@ private slots:
     void use_script();
     void import_script();
     void import_line_ends();
+    void math_bar();
     void many_cells();
     void stop();
     void restart();
@@ -666,6 +667,43 @@ void GuiTest::import_line_ends()
     QTRY_COMPARE(inputs(), (QStringList{"s:=\"a\nb\"", "Length(s)"}));
     QVERIFY(wait_for("$('img[src*=progressbar]').length === 0"));
     QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("3"));
+}
+
+void GuiTest::math_bar()
+{
+    calculate("x^2");
+
+    const QString button = cell + ".find('.MathBarButton')";
+    const QString shown = cell + ".find('.MathBar:visible:not(:animated)')";
+
+    // shown and hidden by the same button
+    for (int i = 0; i < 2; ++i) {
+        js(button + ".click()");
+        QVERIFY(wait_for(shown + ".length === 1"));
+        js(button + ".click()");
+        QVERIFY(wait_for(cell + ".find('.MathBar:visible').length === 0"));
+    }
+
+    js(button + ".click()");
+    QVERIFY(wait_for(shown + ".length === 1"));
+    QCOMPARE(js(cell + ".find('.MathBar').length").toInt(), 1);
+
+    js(cell + ".find('input[value=Integrate]').click()");
+    js(cell + ".find('input[name=definite]').click()");
+    js(cell + ".find('input[name=from]').val('0')");
+    js(cell + ".find('input[name=to]').val('3')");
+    js(cell + ".find('button.submitButton').click()");
+
+    QTRY_COMPARE(inputs(), (QStringList{"x^2", "Integrate(x,0,3)x^2"}));
+    QVERIFY(wait_for("$('img[src*=progressbar]').length === 0"));
+    QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("9"));
+
+    // a double click evaluates too
+    calculate("Sin(y)");
+    js(button + ".click()");
+    QVERIFY(wait_for(shown + ".length === 1"));
+    js(cell + ".find('input[value=Derivative]').click().parent().dblclick()");
+    QTRY_COMPARE(inputs().last(), QString("D(y)Sin(y)"));
 }
 
 // Yacas calculates one cell while the result of another one is converted
