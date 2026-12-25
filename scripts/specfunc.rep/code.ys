@@ -21,6 +21,10 @@
 30 # LnGamma(x_IsConstant)_(InNumericMode()) <-- Internal'LnGammaNum(N(Eval(x)));
 
 5 # PolyGamma(0, Infinity) <-- Infinity;
+/// PolyGamma(0,x) is Gamma'(x)/Gamma(x), and PolyGamma(m,x) its m-th derivative
+10 # PolyGamma(0, n_IsPositiveInteger) <-- HarmonicNumber(n-1) - gamma;
+10 # PolyGamma(m_IsPositiveInteger, n_IsPositiveInteger) <--
+  (-1)^(m+1)*m! *(Zeta(m+1) - HarmonicNumber(n-1, m+1));
 
 /////////////////////////////////////////////////
 /// Riemann's Zeta function

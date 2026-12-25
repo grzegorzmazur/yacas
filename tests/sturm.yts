@@ -143,6 +143,11 @@ TestYacas(Monic(SquareFree(x^3+x^2)),x^2+x);
 TestYacas(Monic(SquareFree(x^8-x^3)),x^6-x);
 Verify(NumRealRoots(x^8-x^3),2);
 
+// Terms which cancel each other
+VerifyRoots((x+1)^2-x^2,{-0.5});
+VerifyRoots((x+1)^3-x^3-2,{-1.26376,0.26376});
+Verify(NumRealRoots((x+2)^3-x^3-9),2);
+
 // Roots of very different size, and small coefficients. In jyacas such small
 // numbers are 0.
 If(Interpreter() = "yacas",

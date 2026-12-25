@@ -11,7 +11,7 @@
 
 set -euo pipefail
 
-if [ $# -ne 1 ]; then
+if [[ $# -ne 1 ]]; then
     echo "usage: $0 <work directory>" >&2
     exit 1
 fi
@@ -43,10 +43,10 @@ library () {
     local name=$1 repository=$2 tag=$3
     shift 3
     local directory=$work_dir/$name-$tag
-    if [ -e "$directory/done" ]; then
-        return
+    if [[ -e "$directory/done" ]]; then
+        return 0
     fi
-    if [ ! -e "$directory" ]; then
+    if [[ ! -e "$directory" ]]; then
         git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" "https://github.com/$repository" "$directory"
     fi
     configure "$directory" "$directory/build_wasm" "$prefix" "$@"
@@ -84,6 +84,9 @@ EOF
 mkdir -p "$work_dir/site"
 cp "$lite_dir/jupyter-lite.json" "$work_dir/site"
 cd "$work_dir/site"
+# what JupyterLite remembers of the previous run, which makes it leave out the
+# settings
+rm -f .jupyterlite.doit.db
 jupyter lite build \
     --force \
     --contents "$lite_dir/files" \

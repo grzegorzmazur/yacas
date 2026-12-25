@@ -45,3 +45,16 @@ Verify(RegressDeriv(3), 6);
   Verify(D(x) {aVar, aCount, aFunc}*x, {2, 3, 4});
   Verify(D(x, 2) {aVar, aCount, aFunc}*x^2, {4, 6, 8});
 ];
+
+// Gamma and related functions
+Verify(D(x) Gamma(x), Gamma(x)*PolyGamma(0,x));
+TestYacas(D(x) Gamma(2*x+1), 2*Gamma(2*x+1)*PolyGamma(0,2*x+1));
+Verify(D(x) LnGamma(x), PolyGamma(0,x));
+Verify(D(x) Digamma(x), PolyGamma(1,x));
+Verify(D(x,3) LnGamma(x), PolyGamma(2,x));
+TestYacas(D(x) PolyGamma(n,x^2), 2*x*PolyGamma(n+1,x^2));
+Verify(PolyGamma(0,1), -gamma);
+Verify(PolyGamma(0,3), 3/2-gamma);
+Verify(PolyGamma(1,1), Pi^2/6);
+Verify(PolyGamma(1,3), Pi^2/6-5/4);
+Verify(PolyGamma(2,1), (-2)*Zeta(3));

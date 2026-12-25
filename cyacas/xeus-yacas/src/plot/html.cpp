@@ -10,11 +10,13 @@
 namespace nl = nlohmann;
 
 namespace {
-    // The same version as in yacas-gui. The hash is computed from the copy in
-    // third_party, browsers refuse to run a file which does not match it.
-    const char* const PLOTLY_URL = "https://cdn.plot.ly/plotly-1.49.0.min.js";
-    const char* const PLOTLY_HASH = "sha384-pADiyCW7GWDF6JYO+q8b+UTqY7/0I/"
-                                    "F7KW9npbYl9XgfsJxikWxzMnQOXVAfuAVW";
+    // Version 2.10 or newer is needed: older ones fail on pages with MathJax 3
+    // or 4, like those of JupyterLab. The hash is computed from the file in the
+    // npm package, browsers refuse to run a file which does not match it.
+    const char* const PLOTLY_URL = "https://cdn.jsdelivr.net/npm/"
+                                   "plotly.js-dist-min@4.4.0/plotly.min.js";
+    const char* const PLOTLY_HASH = "sha384-HCN1rBd9gj6OWLTZyn64U/kdmyhsL543"
+                                    "FvHq0tXwzZb4Hv2bMo9XesO2ugMBEzW5";
 
     // Uses the constants id, figure, url and integrity, defined in
     // html_figure().
@@ -23,16 +25,18 @@ namespace {
     window.yacasPlotly = window.yacasPlotly || new Promise(function (resolve, reject) {
         if (window.Plotly) {
             resolve(window.Plotly);
-        } else if (typeof window.define === "function" && window.define.amd) {
-            // plotly.js does not set window.Plotly on pages with RequireJS,
-            // such as those made by nbconvert
-            window.require([url], resolve, reject);
         } else {
             const script = document.createElement("script");
             script.src = url;
             script.integrity = integrity;
             script.crossOrigin = "anonymous";
-            script.onload = function () { resolve(window.Plotly); };
+            script.onload = function () {
+                // it is missing if the script has failed
+                if (window.Plotly)
+                    resolve(window.Plotly);
+                else
+                    reject();
+            };
             script.onerror = reject;
             document.head.appendChild(script);
         }
