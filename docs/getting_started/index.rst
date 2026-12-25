@@ -118,7 +118,7 @@ yacas can be compiled to WebAssembly with `Emscripten
    cmake --build build_wasm
    ctest --test-dir build_wasm
 
-The console program is for Node.js: ``node build_wasm/cyacas/yacas/yacas.js -pc
+The console program is for Node.js 25 or newer: ``node build_wasm/cyacas/yacas/yacas.js -pc
 --rootdir scripts``.
 
 yacas online
@@ -148,5 +148,6 @@ Another page can show a console in a frame, with code to run at the start:
 A calculation can be stopped only by restarting the kernel, which forgets the
 definitions. JupyterLite doesn't pass interrupts to the kernel.
 
-It doesn't work in Safari and on iPhones and iPads yet, because workers there have
-too little stack (#709).
+It needs Chrome or Edge 137, Firefox 153, Safari 27, or iOS or iPadOS 27, or
+newer: yacas uses JavaScript Promise Integration to continue on another stack
+when the one of the browser gets full.

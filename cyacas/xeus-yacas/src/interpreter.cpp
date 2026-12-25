@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <cctype>
 #include <fstream>
+#include <functional>
 #include <regex>
 #include <set>
+#include <utility>
 #include <vector>
 
 #include <xeus/xhelper.hpp>
@@ -12,6 +14,7 @@
 
 #include "xeus-yacas/plot.hpp"
 
+#include "yacas/stackguard.h"
 #include "yacas/standard.h"
 #include "yacas/yacas_version.h"
 
@@ -61,6 +64,17 @@ namespace {
         return '[' + code.substr(0, length) +
                (code[length - 1] != ';' ? ";" : "") + ']';
     }
+
+    // Calls a function which does calculations. In the browser, this returns at
+    // once.
+    void calculate(std::function<void()> function)
+    {
+#if defined(__EMSCRIPTEN__)
+        CallLater(std::move(function));
+#else
+        function();
+#endif
+    }
 }
 
 YacasInterpreter::YacasInterpreter(const std::string& scripts_path) :
@@ -73,12 +87,15 @@ void YacasInterpreter::configure_impl()
     m_side_effects = std::make_unique<std::ostringstream>();
     m_yacas = std::make_unique<CYacas>(*m_side_effects.get());
 
-    m_yacas->Evaluate(std::string("DefaultDirectory(\"") + m_scripts_path +
-                      std::string("\");"));
-    m_yacas->Evaluate("Load(\"yacasinit.ys\");");
+    calculate([this] {
+        m_yacas->Evaluate(std::string("DefaultDirectory(\"") + m_scripts_path +
+                          std::string("\");"));
+        m_yacas->Evaluate("Load(\"yacasinit.ys\");");
 
-    // draw plots in the notebook by default, keep the other backends available
-    m_yacas->Evaluate(plotly_backend_definition);
+        // draw plots in the notebook by default, keep the other backends
+        // available
+        m_yacas->Evaluate(plotly_backend_definition);
+    });
 }
 
 void YacasInterpreter::execute_request_impl(send_reply_callback cb,
@@ -87,17 +104,19 @@ void YacasInterpreter::execute_request_impl(send_reply_callback cb,
                                             xeus::execute_request_config config,
                                             nl::json /*user_expressions*/)
 {
-    nl::json reply;
+    calculate([this, cb, execution_counter, code, silent = config.silent] {
+        nl::json reply;
 
-    // xeus sends neither a reply nor an idle status if an exception escapes
-    // from here, which leaves the frontend waiting forever
-    try {
-        reply = evaluate(execution_counter, code, config.silent);
-    } catch (const std::exception& e) {
-        reply = report_error(e.what(), config.silent);
-    }
+        // xeus sends neither a reply nor an idle status if an exception escapes
+        // from here, which leaves the frontend waiting forever
+        try {
+            reply = evaluate(execution_counter, code, silent);
+        } catch (const std::exception& e) {
+            reply = report_error(e.what(), silent);
+        }
 
-    cb(reply);
+        cb(reply);
+    });
 }
 
 nl::json YacasInterpreter::evaluate(int execution_counter,
