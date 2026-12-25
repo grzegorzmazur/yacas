@@ -211,17 +211,21 @@ void MainWindow::open(const QString& fname)
 
 void MainWindow::_evaluate_inputs()
 {
-    if (!_inputs.isEmpty())
-        _call_page("openNotebook", QJsonArray::fromStringList(_inputs));
+    if (!_inputs.isEmpty()) {
+        QJsonArray arguments;
+        arguments.append(QJsonArray::fromStringList(_inputs));
+        _call_page("openNotebook", arguments);
+    }
 
     _inputs.clear();
 }
 
-void MainWindow::_call_page(const QString& function, const QJsonValue& argument)
+void MainWindow::_call_page(const QString& function,
+                            const QJsonArray& arguments)
 {
     // JSON takes care of quotes, line breaks and backslashes
     const QByteArray args =
-        QJsonDocument(QJsonArray{argument}).toJson(QJsonDocument::Compact);
+        QJsonDocument(arguments).toJson(QJsonDocument::Compact);
 
     _ui->webEngineView->page()->runJavaScript(
         QString("%1(...%2);").arg(function, QString::fromUtf8(args)));
@@ -325,7 +329,7 @@ void MainWindow::on_action_Use_triggered()
 
     _prefs.set_cwd(QFileInfo(fname).absolutePath());
 
-    _call_page("calculate", "Use(" + yacastext::quoted(fname) + ")");
+    _call_page("calculate", {"Use(" + yacastext::quoted(fname) + ")"});
 }
 
 void MainWindow::on_action_Import_triggered()
@@ -350,7 +354,7 @@ void MainWindow::on_action_Import_triggered()
     const QString script = QString::fromUtf8(*data).replace("\r\n", "\n");
 
     for (const QString& s : yacastext::statements(script))
-        _call_page("calculate", s);
+        _call_page("calculate", {s});
 }
 
 void MainWindow::on_action_Export_triggered()
@@ -434,13 +438,17 @@ void MainWindow::handle_prefs_changed()
     _ui->toolBar->setVisible(_prefs.get_enable_toolbar());
     _ui->webEngineView->settings()->setAttribute(
         QWebEngineSettings::WebGLEnabled, _prefs.get_enable_WebGL());
-    _ui->webEngineView->page()->runJavaScript(
-        QString("changeMathJaxScale(%1)").arg(_prefs.get_math_font_scale()));
-    QString font = _prefs.get_math_font();
-    if (font == "Default")
-        font = "TeX";
-    _ui->webEngineView->page()->runJavaScript(
-        QString("changeMathJaxFont(\"%1\")").arg(font));
+
+    // the names of the fonts in the preferences and in MathJax
+    static const QMap<QString, QString> fonts = {
+        {"TeX", "mathjax-tex"},
+        {"STIX", "mathjax-stix2"},
+    };
+
+    if (_ready)
+        _call_page("changeMathFont",
+                   {fonts.value(_prefs.get_math_font(), "mathjax-newcm"),
+                    static_cast<int>(_prefs.get_math_font_scale())});
 
     if (_scripts_path != _prefs.get_scripts_path()) {
         _scripts_path = _prefs.get_scripts_path();
@@ -556,11 +564,12 @@ void MainWindow::on_contentsChanged()
 
 void MainWindow::on_initComplete()
 {
+    _ready = true;
+
     handle_prefs_changed();
     _modified = false;
     _update_title();
 
-    _ready = true;
     _evaluate_inputs();
 
     emit ready();

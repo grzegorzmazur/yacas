@@ -118,7 +118,7 @@ def main():
             found = page.calculate(expression)
             if found != result:
                 sys.exit(f"{expression} is {found}, not {result}")
-            page.wait_for(OUTPUT + ".find('.MathJax_CHTML').length > 0")
+            page.wait_for(OUTPUT + ".find('mjx-container').length > 0")
         page.calculate("Plot2D({Sin(x),Cos(x)},-5:5)")
         page.wait_for(OUTPUT + ".find('svg').length > 0")
         page.picture()
