@@ -355,7 +355,9 @@ integration, calculating limits etc.
 
    The expansion is calculated with power series. If the power series of
    a function in "expr" isn't known, the derivatives are calculated
-   instead, which takes much longer for higher orders.
+   instead, which takes much longer for higher orders. If a derivative
+   isn't known either, "Taylor" returns unevaluated, except for functions
+   without any known value.
 
    :Example:
 
@@ -367,6 +369,12 @@ integration, calculating limits etc.
       x - -- + --- - ---- + ------
       6    120   5040   362880
       Out> True;
+      In> Taylor(x,0,1) Gamma(x+1)
+      Out> 1-gamma*x;
+      In> Taylor(x,0,1) Zeta(x+2)
+      Out> Taylor(x,0,1)Zeta(x+2);
+      In> Taylor(x,0,1) f(x)
+      Out> f(0)+(Deriv(0)f(0))*x;
 
 
    .. seealso:: :func:`D`, :func:`InverseTaylor`, :func:`ReversePoly`, :func:`BigOh`
