@@ -354,6 +354,7 @@ void MacroUserFunction::Evaluate(LispPtr& aResult,
         }
     }
 
+    TemplateExpander expander(aEnvironment, TemplateExpander::Macro);
     LispPtr substedBody;
     {
         // declare a new local stack.
@@ -380,8 +381,7 @@ void MacroUserFunction::Evaluate(LispPtr& aResult,
             if (matches) {
                 st.iSide = 1;
 
-                BackQuoteBehaviour behaviour(aEnvironment);
-                InternalSubstitute(substedBody, thisRule->Body(), behaviour);
+                expander.Expand(substedBody, thisRule->Body());
                 break;
             }
 

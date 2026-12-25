@@ -10,6 +10,8 @@
 // we need this only for digits_to_bits
 #include "yacas/numbers.h"
 
+#include <algorithm>
+
 LispEnvironment::LispEnvironment(YacasCoreCommands& aCoreCommands,
                                  LispUserFunctions& aUserFunctions,
                                  LispGlobal& aGlobals,
@@ -28,6 +30,7 @@ LispEnvironment::LispEnvironment(YacasCoreCommands& aCoreCommands,
     // iCleanup(),
     iEvalDepth(0),
     iMaxEvalDepth(1000),
+    iExpansionDepth(0),
     stop_evaluation(false),
     iEvaluator(new BasicEvaluator),
     iInputStatus(),
@@ -220,6 +223,17 @@ void LispEnvironment::NewLocal(const LispString* var, LispObject* val)
     assert(!_local_frames.empty());
 
     _local_vars.emplace_back(var, val);
+}
+
+bool LispEnvironment::IsInCurrentFrame(const LispString* aVariable) const
+{
+    assert(!_local_frames.empty());
+
+    return std::any_of(_local_vars.begin() + _local_frames.back().first,
+                       _local_vars.end(),
+                       [aVariable](const LispLocalVariable& v) {
+                           return v.var == aVariable;
+                       });
 }
 
 void LispEnvironment::CurrentLocals(LispPtr& aResult)
