@@ -106,6 +106,57 @@ Verify(Builtin'Precision'Get(),5);
   Verify(VerifyZero(res . res) , True);
 ];
 
+// The roots have to be the same, in any order
+VerifyRoots(p,expected) :=
+[
+  Local(roots);
+  roots:=BubbleSort(FindRealRoots(p),"<");
+  Verify(Length(roots),Length(expected));
+  If(Length(roots)=Length(expected),
+    [roots:=roots-expected; Verify(VerifyZero(roots . roots),True);]);
+];
+
+// The degrees in the Sturm sequence decrease by more than one
+Verify(Length(SturmSequence(x^5-x-1)),4);
+Verify(Length(SturmSequence(x^9-1)),3);
+VerifyRoots(x^8+x+1,{});
+VerifyRoots(x^7-3*x^3+x,{-1.23778,-0.58932,0,0.58932,1.23778});
+Verify(NumRealRoots(x^5-x-1),1);
+
+// Newton's method goes round in circles
+VerifyRoots(x^3-2*x+2,{-1.76929});
+VerifyRoots(x^5-x-1,{1.16730});
+// the derivative is 0 in the middle of the bounds
+VerifyRoots(x^3+1,{-1});
+
+// The root 0
+VerifyRoots(x*(x-1),{0,1});
+VerifyRoots(x*(x+2),{-2,0});
+VerifyRoots(x^3+x^2,{-1,0});
+VerifyRoots(x^8-x^3,{0,1});
+VerifyRoots(-x^5-2*x^3,{0});
+VerifyRoots(x^3,{0});
+VerifyRoots(x^3*(x-1)^2*(x+3),{-3,0,1});
+Verify(BoundRealRoots(x*(x-1))[1],{0,0});
+Verify(BoundRealRoots(x*(x-1))[2][1]>0,True);
+TestYacas(Monic(SquareFree(x^3+x^2)),x^2+x);
+TestYacas(Monic(SquareFree(x^8-x^3)),x^6-x);
+Verify(NumRealRoots(x^8-x^3),2);
+
+// Roots of very different size, and small coefficients. In jyacas such small
+// numbers are 0.
+If(Interpreter() = "yacas",
+[
+  Local(roots);
+  Verify(MinimumBound(x-10^12)>0,True);
+  Verify(MaximumBound(x-1/10^12)>0,True);
+  roots:=FindRealRoots((x-10^12)*(x-1/10^12));
+  Verify(Length(roots),2);
+  roots:=roots/{1/10^12,10^12}-1;
+  Verify(VerifyZero(roots . roots),True);
+  VerifyRoots((x+1/8)^7*(x+2),{-2,-0.125});
+]);
+
 TryRandomPoly(5,5,1000);
 TryRandomPoly(5,5,1000);
 TryRandomPoly(5,5,1000);
