@@ -238,7 +238,6 @@ private:
     std::optional<std::pair<Args, Args>> bezout(const Args& a, const Args& b);
     LispPtr polynomialOf(const Args& a, const LispPtr& x);
     std::optional<LispPtr> variable(const LispPtr& u);
-    std::optional<LispPtr> kernelVariable(const LispPtr& d);
     LispPtr replace(const LispPtr& e, const LispPtr& x, const LispPtr& v) const
     {
         if (RubiSame(e, x))
@@ -1435,50 +1434,17 @@ Result Polynomials::division(const LispPtr& u, const LispPtr& v, const LispPtr& 
 
 // ------------------------------------------------------------- partial fractions
 
-// the variable Apart(u) decomposes in: the one symbol every factor of the
-// denominator that is not a number has
+// the variable Apart(u) decomposes in: the last of its denominator's
+// variables in canonical order (#642). Mathematica's Variables: inside sums,
+// products and powers with rational exponents only; anything else that is
+// not a number, x^n with a symbolic n for one, is a variable as a whole.
+// Mathematica seems to decompose in the last of them: x for (a + b x)(c + d x),
+// x^n for (a + b x^n)(c + d x^n) (SmartApart on Rubi's symbolic powers, #523),
+// and x for g^2 (f + g x), which the one symbol every factor has, g, made a
+// decomposition in g (7.1.5 #37 cycled)
 std::optional<LispPtr> Polynomials::variable(const LispPtr& u)
 {
     const LispPtr d = together(u).second;
-    std::optional<std::vector<std::string>> common;
-    for (const LispPtr& f : factors(d)) {
-        if (isInteger(f))
-            continue;
-        std::vector<std::string> names;
-        std::function<void(const LispPtr&)> scan = [&](const LispPtr& e) {
-            if (!e->SubList()) {
-                if (e->String() && !e->Number(env_.Precision()) && (*e->String())[0] != '"')
-                    names.push_back(*e->String());
-                return;
-            }
-            for (const LispPtr& y : args(e))
-                scan(y);
-        };
-        scan(f);
-        std::sort(names.begin(), names.end());
-        names.erase(std::unique(names.begin(), names.end()), names.end());
-        if (!common)
-            common = names;
-        else {
-            std::vector<std::string> both;
-            std::set_intersection(common->begin(), common->end(), names.begin(), names.end(), std::back_inserter(both));
-            common = both;
-        }
-    }
-    if (common && common->size() == 1)
-        return atom(common->front());
-    return kernelVariable(d);
-}
-
-// Mathematica's Variables: inside sums, products and powers with rational
-// exponents only; anything else that is not a number, x^n with a symbolic n
-// for one, is a variable as a whole. Apart[u] in Mathematica decomposes in
-// the last of the denominator's variables in canonical order, it seems: x
-// for (a + b x)(c + d x), x^n for (a + b x^n)(c + d x^n) (SmartApart on
-// Rubi's symbolic powers, #523). Taken here only when that is such a
-// kernel; the symbols are variable()'s
-std::optional<LispPtr> Polynomials::kernelVariable(const LispPtr& d)
-{
     Args vs;
     std::function<void(const LispPtr&)> scan = [&](const LispPtr& e) {
         if ((!e->SubList() && e->Number(env_.Precision())) || is(e, "Rational") || is(e, "Complex"))
@@ -1504,8 +1470,6 @@ std::optional<LispPtr> Polynomials::kernelVariable(const LispPtr& d)
     for (const LispPtr& v : vs)
         if (RubiOrder(env_, v, last) > 0)
             last = v;
-    if (!last->SubList())
-        return std::nullopt;
     return last;
 }
 
