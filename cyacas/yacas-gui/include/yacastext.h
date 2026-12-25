@@ -14,6 +14,12 @@ namespace yacastext {
     // yet. Empty if there are only spaces and comments.
     QString terminated(const QString& code);
 
+    // The statements of a script, without the semicolons between them
+    QStringList statements(const QString& script);
+
+    // A string literal
+    QString quoted(const QString& text);
+
     // The items of the list {a,b,...}
     std::optional<QStringList> list_items(const QString& expr);
 
