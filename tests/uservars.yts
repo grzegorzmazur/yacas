@@ -52,3 +52,38 @@ Verify(Abs(N(BesselJ(0, 0.5)) - 0.93846980724) < 10^(-10), True);
 Verify(Abs(N(FresnelSin(0.5)) - 0.03089328719) < 10^(-10), True);
 Verify(Abs(N(PolyLog(2, 0.5)) - 0.5822405265) < 10^(-9), True);
 // (OdeSolve takes x as its variable, so it is tested in regress.yts)
+
+// functions which didn't declare all their local variables, and overwrote
+// the user's variables (#627)
+i := 1; j := 2; k := 3; r := 4; t := 5; L := 6; Q := 7; RR := 8; T := 9; len := 10;
+nd := 11; rho := 12; tmp := 13; result := 14; vertices := 15; matrixP1 := 16; vectorC1 := 17;
+
+Determinant({{1, 2, 4}, {3, 4, 4}, {1, 5, 6}});
+Sparsity({{1, 0}, {0, 1}});
+MatrixSolve({{1, 0}, {0, 2}}, {5, 6});
+MatrixSolve({{1, 3}, {0, 2}}, {5, 6});
+MatrixSolve({{1, 0}, {3, 2}}, {5, 6});
+MatrixSolve({{1, 2}, {3, 4}}, {5, 6});
+Cholesky({{4, -2, 4}, {-2, 10, 1}, {4, 1, 6}});
+LU({{2, 1, 1}, {2, 2, -1}, {4, -1, 6}});
+LDU({{2, 1, 1}, {2, 2, -1}, {4, -1, 6}});
+PLDU({{0, 1, 1}, {2, 2, -1}, {4, -1, 6}});
+ToString() DAG({{0, 1}, {1, 0}}, {1, 0});
+AdjacencyMatrix(Graph({a->d, d->f}));
+LagrangeInterpolant({1, 2, 3}, {1, 4, 9}, u);
+PolyPseudoDivide(3*u^3+u^2+u+5, 5*u^2-3*u+1, u);
+SubResultant(u^2+1, u^2-1, u);
+ExtendedEuclideanMonic(u^2-1, u-1);
+PSolve(u^2-5*u+3, u);
+Solve({u^2+v^2==2, u==v}, {u, v});
+DivisorsList(12);
+Moebius(12);
+Fibonacci(10);
+
+Verify(i, 1); Verify(j, 2); Verify(k, 3); Verify(r, 4); Verify(t, 5); Verify(L, 6);
+Verify(Q, 7); Verify(RR, 8); Verify(T, 9); Verify(len, 10); Verify(nd, 11); Verify(rho, 12);
+Verify(tmp, 13); Verify(vertices, 15);
+Verify(matrixP1, 16); Verify(vectorC1, 17);
+// Verify has a local variable of this name
+result14 := result;
+Verify(result14, 14);

@@ -504,7 +504,7 @@ Rule("PSolve", 1, 1, IsUniVar(uni) And Degree(uni) > 1 And ConstantTerm(uni) != 
 
 Rule("PSolve", 1, 10, IsUniVar(uni) And Degree(uni) = 2)
     [
-     Local(a,b,c,d);
+     Local(a,b,c,d,nd);
      c:=Coef(uni,0);
      b:=Coef(uni,1);
      a:=Coef(uni,2);

@@ -77,7 +77,7 @@ ExtendedEuclidean(_f,_g) <--
 
 ExtendedEuclideanMonic(_f,_g) <--
 [
-   Local(rho1, rho2, r1, r2, s1, s2, t1, t2, newrho, newr, news, newt, q);
+   Local(rho, rho1, rho2, r1, r2, s1, s2, t1, t2, newrho, newr, news, newt, q);
 
    rho1 := LeadingCoef(f);
    rho2 := LeadingCoef(g);

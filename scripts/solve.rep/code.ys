@@ -475,6 +475,7 @@ Solve'System(_eqns, _vars) <-- [
             solutions := solutions'final;
             solutions'final := {};
             ForEach (s, solutions) [
+                Local(t);
                 t := {};
                 ForEach (v, vars)
                     DestructiveAppend(t, v == s[2][Find(s[1], v)]);

@@ -5,7 +5,7 @@
 
 DivisorsList(n_IsPositiveInteger) <--
 [
- Local(nFactors,f,result,oldresult,x);
+ Local(nFactors,f,result,oldresult,x,k);
  nFactors:= Factors(n); 
  result := {1};
  ForEach (f,nFactors)   

@@ -238,7 +238,7 @@ Function("Subfactorial",{n})
 10 # Fibonacci(0) <-- 0;
 
 20 # Fibonacci(n_IsPositiveInteger) <-- [
-    Local(a,b,c);
+    Local(a,b,c,i);
     a := 0;
     b := 1;
     For(i:=1, i < n,i++) [
@@ -257,7 +257,7 @@ Function("Subfactorial",{n})
 10 # LucasU(0, p, q) <-- 0;
 
 20 # LucasU(n_IsPositiveInteger, p, q) <-- [
-    Local(a,b,c);
+    Local(a,b,c,i);
     a := 0;
     b := 1;
     For(i:=1,i < n) [

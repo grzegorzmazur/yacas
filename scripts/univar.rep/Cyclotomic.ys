@@ -25,7 +25,7 @@ UniVariate(x,0,L);
 
 Function("SubstituteInUniVar",{p,k})
 [
- Local(c,i,d,j,NL);
+ Local(c,i,d,j,L,NL);
  L  := p[3];  // The coefficients list  
  NL := {};    // The new coefficients list
  d  := Degree(p);
