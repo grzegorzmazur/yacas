@@ -159,6 +159,20 @@ Verify(RubiPolynomial'Show("Apart[Times[Plus[A, Times[B, Power[x, n]]], Power[Pl
 Verify(RubiPolynomial'Show("Apart[Times[Power[x, -1], Power[Plus[a, Times[b, Power[x, n]]], -1]]]"), "Times(Power(x,-1),Power(Plus(a,Times(b,Power(x,n))),-1))");
 Verify(RubiPolynomial'Show("Apart[Times[Power[Plus[a, x], -1], Power[Plus[b, y], -1]]]"), "Times(Power(Plus(a,x),-1),Power(Plus(b,y),-1))");
 
+Testing("Apart in a kernel with other powers of it (#654)");
+// x^(2 n) is (x^n)^2, whether the variable is x^n, x^(2 n) or none
+Verify(RubiPolynomial'Show("Apart[Times[Power[Plus[d, Times[e, Power[x, n]]], -1], Power[Plus[a, Times[c, Power[x, Times[2, n]]]], -1]]]"),
+       "Plus(Times(Power(e,2),Power(Plus(Times(c,Power(d,2)),Times(a,Power(e,2))),-1),Power(Plus(d,Times(e,Power(x,n))),-1)),Times(Power(Plus(Times(c,Power(d,2)),Times(a,Power(e,2))),-1),Plus(Times(c,d),Times(-1,c,e,Power(x,n))),Power(Plus(a,Times(c,Power(x,Times(2,n)))),-1)))");
+Verify(RubiPolynomial'Show("Apart[Times[Power[Plus[d, Times[e, Power[x, n]]], -1], Power[Plus[a, Times[c, Power[x, Times[2, n]]]], -1]], Power[x, n]]"),
+       RubiPolynomial'Show("Apart[Times[Power[Plus[d, Times[e, Power[x, n]]], -1], Power[Plus[a, Times[c, Power[x, Times[2, n]]]], -1]]]"));
+Verify(RubiPolynomial'Show("Apart[Times[Power[Plus[d, Times[e, Power[x, n]]], -1], Power[Plus[a, Times[c, Power[x, Times[2, n]]]], -1]], Power[x, Times[2, n]]]"),
+       RubiPolynomial'Show("Apart[Times[Power[Plus[d, Times[e, Power[x, n]]], -1], Power[Plus[a, Times[c, Power[x, Times[2, n]]]], -1]]]"));
+// E^(x/2) and E^x: powers of E^(x/2)
+Verify(RubiPolynomial'Show("Apart[Times[Power[Plus[1, Power[E, Times[Rational[1, 2], x]]], -1], Power[Plus[2, Power[E, x]], -1]]]"),
+       "Plus(Times(Rational(1,3),Power(Plus(1,Power(E,Times(Rational(1,2),x))),-1)),Times(Rational(1,3),Plus(1,Times(-1,Power(E,Times(Rational(1,2),x)))),Power(Plus(2,Power(E,x)),-1)))");
+// already in partial fractions
+Verify(RubiPolynomial'Show("Apart[Times[Power[x, n], Power[Plus[a, Times[c, Power[x, Times[2, n]]]], -1]]]"), "Times(Power(x,n),Power(Plus(a,Times(c,Power(x,Times(2,n)))),-1))");
+
 Testing("PolynomialGCD");
 Verify(RubiPolynomial'Show("PolynomialGCD[Plus[Power[x, 2], -1], Plus[x, -1]]"), "Plus(-1,x)");
 Verify(RubiPolynomial'Show("PolynomialGCD[Plus[Times[2, x], 2], Plus[Times[4, x], 4]]"), "Plus(2,Times(2,x))");
