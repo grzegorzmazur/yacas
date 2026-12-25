@@ -342,8 +342,12 @@ integration, calculating limits etc.
    "order". This is a polynomial which agrees with "expr" at the
    point "var = at", and furthermore the first "order" derivatives of
    the polynomial at this point agree with "expr". Taylor expansions
-   around removable singularities are correctly handled by taking the
-   limit as "var" approaches "at".
+   around removable singularities are correctly handled. The result is
+   :data:`Undefined` if there is a pole.
+
+   The expansion is calculated with power series. If the power series of
+   a function in "expr" isn't known, the derivatives are calculated
+   instead, which takes much longer for higher orders.
 
    :Example:
 

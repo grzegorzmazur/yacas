@@ -170,17 +170,32 @@ Function() Add(val, ...);
 // Add(1) should return 1
 30 # Add(_value) <-- value;
 
-/*COMMENT FROM AYAL: Jitse, I added some code to make Taylor2 work in the most general case too I believe.
-  Could you check to see if you agree with my changes? If that is correct, perhaps we can start calling Taylor2
-  by default in stead of Taylor1.
+/* Taylor calculates with power series (see taylor.ys). If the power series of a
+ * function in the expression isn't known, Taylor1 is used.
  */
 Function("Taylor",{taylorvariable,taylorat,taylororder,taylorfunction})
-  Taylor1(taylorvariable,taylorat,taylororder)(taylorfunction);
+[
+  Local(result);
+  result := False;
+  If((IsPositiveInteger(taylororder) Or IsZero(taylororder))
+      And IsAtom(taylorvariable) And IsFreeOf(taylorvariable,taylorat)
+      And Not IsInfinity(taylorat),
+  [
+    // The errors of the calculation with power series don't matter, but the
+    // user's have to stay
+    result := TrapError(Taylor'LPS'Expand(taylorvariable,taylorat,taylororder,taylorfunction),False);
+    Taylor'LPS'ClearErrors();
+  ]);
+  If(result = False,
+    Taylor1(taylorvariable,taylorat,taylororder)(taylorfunction),
+    result);
+];
 
-/*COMMENT FROM AYAL: this is the old slow but working version of Taylor series expansion. Jitse wrote a
- * faster version which resides in taylor.ys, and uses lazy power series. This slow but correct version is still
- * useful for tests (the old and the new routine should yield identical results).
+/* This calculates the derivatives. Their expressions often grow very large,
+ * so it can be slow.
  */
+LocalSymbols(taylorvariable,taylorat,taylororder,taylorfunction,n,result,dif,polf,term)
+[
 Function("Taylor1",{taylorvariable,taylorat,taylororder,taylorfunction})
 [
   Local(n,result,dif,polf);
@@ -225,6 +240,7 @@ Function("Taylor1",{taylorvariable,taylorat,taylororder,taylorfunction})
 */
   ];
   result;
+];
 ];
 
 
