@@ -17,60 +17,32 @@
  * MA 02110-1301  USA
  */
 
-Function("CSE'FindSimpleSubexpressions", {e, ss})
+// Common subexpression elimination, on the expression graph of codegen.rep.
+//
+// CSE(expr) returns {expr', {{name, value}, ...}}: every subexpression which
+// occurs more than once in expr is replaced in expr' by a name. The values use
+// the names before them. expr can be a list, whose elements share the names.
+//
+// The names are unique constants, or, for CSE(expr, prefix), the prefix and a
+// number. Names of variables in expr are left out.
+CSE(expr) := CSE(expr, Undefined);
+CSE(expr, prefix) :=
 [
-    If(Not IsAtom(e), [
-        Local(p, l);
-        l := Listify(e);
-
-        If(Apply("And",(MapSingle("IsAtom",l))) And Not Head(l) = List, [
-            Association'Set(ss, l, If (Association'Contains(ss, l), Association'Get(ss, l), 0) + 1);
-        ], [
-            ForEach(p, Tail(l))
-                ss := CSE'FindSimpleSubexpressions(p, ss);
-        ]);
-    ]);
-    ss;
+    Local(graph, node, w, vars);
+    graph := ExprGraph'Create();
+    Association'Set(graph, "exact", True);
+    node := ExprGraph'Add(graph, expr);
+    w := CodeWriter'Create(graph, {node}, {{"prefix", prefix}});
+    vars := CodeWriter'NewVariables(w, node);
+    {CSE'Expr(w, node), vars};
 ];
 
-Function("CSE'RemoveSporadicSubexpressions", {ss})
+10 # CSE'Expr(_w, node_IsList) <--
 [
-    Local(r, h);
-    r := {};
-    ForEach(h, Association'ToList(ss))
-        If (h[2] > 1, DestructiveAppend(r, UnList(h[1])));
-    r;
+    Local(result, i);
+    result := {};
+    ForEach(i, node) DestructiveAppend(result, CSE'Expr(w, i));
+    result;
 ];
-
-Function("CSE'TagSubexpressions", {l})
-[
-    Local(r);
-    r := {};
-    ForEach(i, l)
-        DestructiveAppend(r, {UniqueConstant(), i});
-    r;
-];
-
-// For an expression e:
-//   - find all simple subexpressions present more then once
-//   - generate unique ids for for each of them
-//   - substitute them with the ids in e
-//   - return simplified expression and list of substitutions
-Function("CSE", {e})
-[
-    Local(re, csl, t, i);
-
-    re := e;
-    csl := {};
-    t := {};
-   
-    Until(Length(t) = 0) [
-        t := CSE'TagSubexpressions(CSE'RemoveSporadicSubexpressions(CSE'FindSimpleSubexpressions(re, Association'Create())));
-        ForEach(i, t) [
-            re := Subst(i[2], i[1]) re;
-            DestructiveAppend(csl, i);
-        ];
-    ];
-
-    { re, csl };
-];
+20 # CSE'Expr(_w, _node) <--
+    ExprGraph'Build(Association'Get(w, "defs"), Association'Get(w, "names"), node, False);
