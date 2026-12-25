@@ -35,6 +35,10 @@ public:
     void on_initComplete();
     void on_contentsChanged();
 
+signals:
+    // the page is loaded, and expressions can be evaluated
+    void ready();
+
 protected:
     void closeEvent(QCloseEvent*);
     

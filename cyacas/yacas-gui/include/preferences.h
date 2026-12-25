@@ -10,6 +10,7 @@ class Preferences: public QObject {
             
 public:
     explicit Preferences(const QApplication&);
+    Preferences(const QString& scripts_path, const QString& resources_path);
     
     bool get_enable_toolbar() const;
     void set_enable_toolbar(bool);

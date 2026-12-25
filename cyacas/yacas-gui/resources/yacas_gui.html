@@ -53,8 +53,7 @@
             $( document ).ready(function () {
                 channel = new QWebChannel(qt.webChannelTransport, function(channel) {
                     yacas = channel.objects.yacas;
-                    load();
-                    yacas.on_initComplete();
+                    load().then(function () { yacas.on_initComplete(); });
                 });
             });
         </script>

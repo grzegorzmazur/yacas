@@ -526,6 +526,8 @@ void MainWindow::on_initComplete()
     handle_prefs_changed();
     _modified = false;
     _update_title();
+
+    emit ready();
 }
 
 void MainWindow::_save()

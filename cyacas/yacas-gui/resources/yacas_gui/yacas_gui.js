@@ -97,9 +97,10 @@ function hint(cm) {
     });
 }
 
+// returns a promise, which is fulfilled when expressions can be evaluated
 function load() {
 
-    MathBar.initializeFunctions("mathbar/functions.json");
+    const mathBarReady = MathBar.initializeFunctions("mathbar/functions.json");
 
     //To keep CodeMirror editor from bad scrolling
     document.body.addEventListener("mousewheel", function (e) {
@@ -167,6 +168,8 @@ function load() {
         },
         preventContextMenuForPopup: true
     });
+
+    return mathBarReady;
 }
 
 

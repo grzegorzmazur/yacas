@@ -43,8 +43,8 @@ function(windeployqt target)
 
     # Run windeployqt immediately after build
     add_custom_command(TARGET ${target} POST_BUILD
-        COMMAND "${CMAKE_COMMAND}" -E
-            env PATH="${_qt_bin_dir}" "${WINDEPLOYQT_EXECUTABLE}"
+        COMMAND "${WINDEPLOYQT_EXECUTABLE}"
+                --qtpaths \"${_qt_bin_dir}/qtpaths.exe\"
                 --dir \"$<TARGET_FILE_DIR:${target}>/windeployqt\"
                 --no-compiler-runtime
                 --no-opengl-sw
