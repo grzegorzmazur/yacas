@@ -32,6 +32,13 @@ jobs:
             build_type: Debug
             cxx_flags: -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer
             linker_flags: -fsanitize=address,undefined
+          # everything else has only one thread
+          - name: Linux (GCC, ThreadSanitizer)
+            os: ubuntu-24.04
+            build_type: RelWithDebInfo
+            cxx_flags: -fsanitize=thread
+            linker_flags: -fsanitize=thread
+            tests: Threads
           - name: macOS (Apple Clang)
             os: macos-latest
             build_type: Release
@@ -81,7 +88,7 @@ jobs:
         run: cmake --build build --config ${{ matrix.build_type }} --parallel
 
       - name: Test
-        run: ctest --test-dir build -C ${{ matrix.build_type }} --output-on-failure --timeout 900 --parallel 4
+        run: ctest --test-dir build -C ${{ matrix.build_type }} -R "${{ matrix.tests || '.' }}" --no-tests=error --output-on-failure --timeout 900 --parallel 4
 
   # the Jupyter kernel is off by default and needs xeus, which only conda-forge
   # has for all the systems
