@@ -79,6 +79,7 @@
 #include "lispstring.h"
 
 #include <functional>
+#include <utility>
 #include <vector>
 
 class LispEnvironment;
@@ -129,6 +130,11 @@ private:
     bool share(const LispString* h, const std::vector<LispPtr>& ps, std::size_t i, const std::vector<LispPtr>& es,
                std::vector<bool>& used, const Next& k);
     bool canTakeSeveral(const LispString* h, const LispPtr& p) const;
+    bool matchesCallOf(const LispString* h, const LispPtr& p) const;
+    std::pair<std::size_t, std::size_t> shareSizes(const LispString* h, const std::vector<LispPtr>& ps, std::size_t i,
+                                                   std::size_t n, std::size_t needed) const;
+    bool matchShare(const LispString* h, const LispPtr& p, const std::vector<LispPtr>& es, const std::vector<std::size_t>& left,
+                    const std::vector<std::size_t>& pick, std::vector<bool>& used, const Next& k);
     bool matchesOnce(const LispPtr& p) const;
     bool isOptional(const LispPtr& p) const;
     std::size_t sequenceMinimum(const LispPtr& p) const;
