@@ -131,3 +131,35 @@ Verify(RegressIfF(0), 0);
   RegressAssignF(x) := Eval(x + {oper, args, arity, var});
   Verify(RegressAssignF(10), {11, 12, 13, 14});
 ];
+
+// Trying a rule can add rules to the same function, when its predicate loads
+// a file. The last rules were not reached then, and the first one of those
+// added was not tried (#649)
+regressAdded := {};
+RegressAddRules(name) := [
+  If(Not Contains(regressAdded, name), [
+    regressAdded := Concat({name}, regressAdded);
+    If(name = "function", [
+      5 # RegressAdded(x_IsString) <-- string;
+      6 # RegressAdded(7) <-- seven;
+    ], [
+      5 # RegressAddedMacro(x_IsString) <-- string;
+      6 # RegressAddedMacro(7) <-- seven;
+    ]);
+  ]);
+  False;
+];
+10 # RegressAdded(_x)_RegressAddRules("function") <-- never;
+20 # RegressAdded(_x) <-- last;
+Verify(RegressAdded(1), last);
+Verify(RegressAdded(7), seven);
+Retract("RegressAdded", 1);
+regressAdded := {};
+10 # RegressAdded(_x)_RegressAddRules("function") <-- never;
+20 # RegressAdded(_x) <-- last;
+Verify(RegressAdded("a"), string);
+DefMacroRuleBase(RegressAddedMacro, {x});
+10 # RegressAddedMacro(_x)_RegressAddRules("macro") <-- never;
+20 # RegressAddedMacro(_x) <-- last;
+Verify(RegressAddedMacro(1), last);
+Verify(RegressAddedMacro("a"), string);
