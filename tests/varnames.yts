@@ -18,7 +18,7 @@
     aRightAssign, aVar, aindex, alist, ans, applyargs, applyoper, arg,
     arg'list, arglist, args, arity, as, b, body, change, count'from,
     count'to, d, diff, dig, digits, else, errorString, ex, exp, expr, expr1,
-    expr2, expression, f, f1, f2, foreachtail, frst, func, h, head, i,
+    expr2, expression, f, f1, f2, factor, foreachtail, frst, func, h, head, i,
     ifthen, ii, increment, index, item, j, k, left, list, lists, lst, m,
     mapsingleitem, mapsingleresult, message, n, nFactors, name, new'name,
     nr, numeric'result, old, old'name, oldPrec, oldresult, op, oper, orig,
@@ -80,6 +80,7 @@
     {D(xx1, 2) xx0*xx1^2, 6},
     {Sum(xx1, 1, 3, xx1*xx0), 18},
     {Product(xx1, 1, 3, xx1*xx0), 162},
+    {Product(xx1, 1, xx2, xx1*xx0), 3^xx2*xx2!},
     {SumForDivisors(xx1, 6, xx1 + xx0), 24},
     {Limit(xx1, 0) xx0 + xx1, 3},
 

@@ -269,7 +269,35 @@ integration, calculating limits etc.
       Out> 14;
 
 
-   .. seealso:: :func:`Factorize`
+   .. seealso:: :func:`Product`, :func:`Factorize`
+
+.. function:: Product(var, from, to, body)
+
+   find product of a sequence
+
+   :param var: variable to iterate over
+   :param from: integer value to iterate from
+   :param to: integer value to iterate up to
+   :param body: expression to evaluate for each iteration
+
+   The command finds the product of the values of "body" while the
+   variable "var" ranges over all integers from "from" up to "to". The
+   result is 1 if "to" is less than "from". Like :func:`Sum`, it doesn't
+   evaluate its arguments "var" and "body" until the actual loop is run.
+
+   If "to" isn't a number, the product is calculated if there is a known
+   rule for it, and otherwise returned unevaluated.
+
+   :Example:
+
+   ::
+
+      In> Product(i, 1, 3, i^2);
+      Out> 36;
+      In> Product(k, 1, n, 2*k);
+      Out> 2^n*n!;
+
+   .. seealso:: :func:`Sum`, :func:`Factorize`
 
 .. function:: Factorize(list)
 

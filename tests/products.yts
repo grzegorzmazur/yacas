@@ -4,3 +4,55 @@ Verify(Product(i,1,3,i), 6);
 Verify(Product(k,1,n,k), n!);
 Verify(Product(k,1,n,2), 2^n);
 Verify(Product(k,1,Infinity,1), 1);
+
+// Other factors, and products which don't start at 1
+Verify(Product(k,1,n,2*k), 2^n*n!);
+Verify(Product(k,1,n,a*k), a^n*n!);
+Verify(Product(k,1,n,k/3), n! /3^n);
+Verify(Product(k,2,n,k), n!);
+Verify(Product(k,3,n,k), n! /2);
+Verify(Product(k,2,n,3), 3^n/3);
+TestYacas(Product(k,3,n,2*k), 2^n*n! /8);
+Verify(Product(k,1,n,k^2), Hold(Product(k,1,n,k^2)));
+Verify(Product(k,1,Infinity,2), Infinity);
+Verify(Product(k,1,Infinity,1/2), 0);
+
+Verify(Product(k,3,1,k), 1);
+Verify(Product(k,1,3,x+k), (x+1)*(x+2)*(x+3));
+Verify(Product(i,1,3,Product(j,1,2,i+j)), 1440);
+
+// The factor is evaluated only for the values of the variable
+Verify(Product(k,1,3,If(k>1,k,1)), 6);
+Verify(Product(k,1,4,MathGcd(k,2)), 4);
+Verify(Product(k,1,n,If(k>1,k,1)), Hold(Product(k,1,n,If(k>1,k,1))));
+[
+  Local(count);
+  count := 0;
+  Product(k,1,3,[count++; k;]);
+  Verify(count, 3);
+  count := 0;
+  Verify(Product(k,2,1,[count++; k;]), 1);
+  Verify(count, 0);
+];
+
+// The variable can have a value
+[
+  Local(k);
+  k := 5;
+  Verify(Product(k,1,3,k), 6);
+  Verify(Product(k,1,n,k), n!);
+  Verify(k, 5);
+];
+
+// The factor can use variables of the caller, or be the value of one
+[
+  Local(factor, c, f);
+  c := 10;
+  Verify(Product(k,1,3,k+c), 1716);
+  Verify(Product(k,1,n,c*k), 10^n*n!);
+  factor := k+1;
+  Verify(Product(k,1,3,factor), 24);
+  Verify(Product(k,1,3,factor+1), 60);
+  factor := 2*k;
+  Verify(Product(k,1,n,factor), 2^n*n!);
+];
