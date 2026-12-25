@@ -106,31 +106,17 @@ Java
 * Execute ``ant jar``
 
 
-yacas-online
-~~~~~~~~~~~~
+WebAssembly
+~~~~~~~~~~~
 
-* build yacas using emscripten
+yacas can be compiled to WebAssembly with `Emscripten
+<https://emscripten.org>`_ 4.0.9 or newer:
 
-  .. code-block:: bash
+.. code-block:: bash
 
-     mkdir build_js
-     cd build_js
-     cmake -DCMAKE_TOOLCHAIN_FILE=<EMSCRIPTEN_ROOT>/cmake/Modules/Platform/Emscripten.cmake \
-     -DENABLE_CYACAS_GUI=No -DENABLE_JYACAS=No \
-     -DENABLE_DOCS=No -DCMAKE_BUILD_TYPE=Release ..
-     make
-     cd ..
+   emcmake cmake -S . -B build_wasm -DCMAKE_BUILD_TYPE=Release -DENABLE_CYACAS_GUI=OFF
+   cmake --build build_wasm
+   ctest --test-dir build_wasm
 
-  where ``<EMSCRIPTEN_ROOT>`` stands for the Emscripten root directory
-
-* copy
-
-  * ``build_js/cyacas/yacas/yacas.js``
-  * ``build_js/cyacas/yacas/yacas.js.mem``
-  * ``cyacas/yacas-gui/resources/yacas-online.html``
-  * ``cyacas/yacas-gui/resources/jquery/``
-  * ``cyacas/yacas-gui/resources/mathbar/``
-  * ``cyacas/yacas-gui/resources/plot3d/``
-  * ``cyacas/yacas-gui/resources/yacas_gui/``
-
-  to the installation directory
+The console program is for Node.js: ``node build_wasm/cyacas/yacas/yacas.js -pc
+--rootdir scripts``.

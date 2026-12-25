@@ -25,6 +25,15 @@ inline void CheckStack()
 {
 #if defined(_MSC_VER)
     const auto sp = reinterpret_cast<std::uintptr_t>(_AddressOfReturnAddress());
+#elif defined(__EMSCRIPTEN__)
+    // Return addresses and most local variables are on a stack of the browser,
+    // whose size and use can't be found out. The stack seen by the program holds
+    // only variables which have an address, so a function without them could
+    // recurse until the browser gives up. This variable, which becomes a part of
+    // the caller's frame, makes both stacks grow together.
+    volatile char frame[128];
+    frame[0] = 0;
+    const auto sp = reinterpret_cast<std::uintptr_t>(&frame[0]);
 #else
     const auto sp = reinterpret_cast<std::uintptr_t>(__builtin_frame_address(0));
 #endif

@@ -90,6 +90,39 @@ jobs:
       - name: Test
         run: ctest --test-dir build -C ${{ matrix.build_type }} -R "${{ matrix.tests || '.' }}" --no-tests=error --output-on-failure --timeout 900 --parallel 4
 
+  # the engine in Node.js, with the same tests as everywhere else
+  wasm:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    name: WebAssembly (Emscripten)
+    runs-on: ubuntu-24.04
+    env:
+      EMSCRIPTEN_VERSION: 4.0.9
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Emscripten
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+          git clone --depth 1 --branch "$EMSCRIPTEN_VERSION" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSCRIPTEN_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSCRIPTEN_VERSION"
+
+      - name: Configure
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          emcmake cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DENABLE_CYACAS_GUI=OFF
+
+      - name: Build
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          cmake --build build
+
+      - name: Test
+        run: ctest --test-dir build --no-tests=error --output-on-failure --timeout 900 --parallel 4
+
   # the Jupyter kernel is off by default and needs xeus, which only conda-forge
   # has for all the systems
   kernel:

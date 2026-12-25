@@ -72,7 +72,10 @@ install (PROGRAMS ${TEST_YACAS_CMD} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/yac
 
 if (ENABLE_CYACAS_CONSOLE)
     foreach (_test ${YACAS_TESTS})
-        if (WIN32)
+        if (EMSCRIPTEN)
+            # the emulator is Node.js
+            add_test (NAME cyacas-${_test} WORKING_DIRECTORY ${PROJECT_SOURCE_DIR} COMMAND "tests/test-yacas" "'${CMAKE_CROSSCOMPILING_EMULATOR}' '$<TARGET_FILE:yacas>' -pc --rootdir scripts" "tests" "${_test}")
+        elseif (WIN32)
             add_test (NAME cyacas-${_test} WORKING_DIRECTORY ${PROJECT_SOURCE_DIR} COMMAND "tests/test-yacas.bat" "$<TARGET_FILE:yacas> -pc --rootdir scripts" "tests" "${_test}")
         elseif (APPLE)
             add_test (NAME cyacas-${_test} WORKING_DIRECTORY ${PROJECT_SOURCE_DIR} COMMAND "tests/test-yacas" "$<TARGET_FILE:yacas> -pc --rootdir scripts" "tests" "${_test}")
@@ -81,7 +84,7 @@ if (ENABLE_CYACAS_CONSOLE)
         endif ()
     endforeach ()
 
-    if (UNIX)
+    if (UNIX AND NOT EMSCRIPTEN)
         # reading standard input through the console (StdUserInput, #413)
         add_test (NAME cyacas-stdin COMMAND sh -c "printf 'Echo({1, Read()});\\nx+y;\\n' | '$<TARGET_FILE:yacas>' -pc --rootdir '${PROJECT_SOURCE_DIR}/scripts'")
         set_tests_properties (cyacas-stdin PROPERTIES PASS_REGULAR_EXPRESSION "1 x\\+y")
