@@ -10,8 +10,10 @@ set (YACAS_TESTS
   calculus.yts
   calendar.yts
   canprove.yts
+  codegen.yts
   comments.yts
   complex.yts
+  cse.yts
   cyclotomic.yts
   deriv.yts
   dimensions.yts
@@ -55,7 +57,8 @@ set (YACAS_TESTS
   tr.yts
   trace.yts
   transforms.yts
-  uservars.yts)
+  uservars.yts
+  varnames.yts)
 
 # tests of features that only cyacas has
 set (YACAS_CYACAS_TESTS
@@ -70,6 +73,13 @@ set (YACAS_CYACAS_TESTS
   rubirules.yts)
 
 
+# the test runner: tests/test-yacas <yacas command> <test directory> <test>...
+if (WIN32)
+    set (TEST_YACAS_CMD ${CMAKE_CURRENT_SOURCE_DIR}/test-yacas.bat)
+else ()
+    set (TEST_YACAS_CMD ${CMAKE_CURRENT_SOURCE_DIR}/test-yacas)
+endif ()
+
 install (FILES ${YACAS_TESTS} ${YACAS_CYACAS_TESTS} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/yacas/tests COMPONENT app)
 install (PROGRAMS ${TEST_YACAS_CMD} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/yacas/tests COMPONENT app)
 # rule files rubirules.yts reads, as tests/rubi/... from the directory the tests run in
@@ -77,7 +87,10 @@ install (FILES rubi/test-rules-linear.m rubi/test-rules-sin.m rubi/test-rules-fi
 
 if (ENABLE_CYACAS_CONSOLE)
     foreach (_test ${YACAS_TESTS} ${YACAS_CYACAS_TESTS})
-        if (WIN32)
+        if (EMSCRIPTEN)
+            # the emulator is Node.js
+            add_test (NAME cyacas-${_test} WORKING_DIRECTORY ${PROJECT_SOURCE_DIR} COMMAND "tests/test-yacas" "'${CMAKE_CROSSCOMPILING_EMULATOR}' '$<TARGET_FILE:yacas>' -pc --rootdir scripts" "tests" "${_test}")
+        elseif (WIN32)
             add_test (NAME cyacas-${_test} WORKING_DIRECTORY ${PROJECT_SOURCE_DIR} COMMAND "tests/test-yacas.bat" "$<TARGET_FILE:yacas> -pc --rootdir scripts" "tests" "${_test}")
         elseif (APPLE)
             add_test (NAME cyacas-${_test} WORKING_DIRECTORY ${PROJECT_SOURCE_DIR} COMMAND "tests/test-yacas" "$<TARGET_FILE:yacas> -pc --rootdir scripts" "tests" "${_test}")
@@ -86,7 +99,7 @@ if (ENABLE_CYACAS_CONSOLE)
         endif ()
     endforeach ()
 
-    if (UNIX)
+    if (UNIX AND NOT EMSCRIPTEN)
         # reading standard input through the console (StdUserInput, #413)
         add_test (NAME cyacas-stdin COMMAND sh -c "printf 'Echo({1, Read()});\\nx+y;\\n' | '$<TARGET_FILE:yacas>' -pc --rootdir '${PROJECT_SOURCE_DIR}/scripts'")
         set_tests_properties (cyacas-stdin PROPERTIES PASS_REGULAR_EXPRESSION "1 x\\+y")

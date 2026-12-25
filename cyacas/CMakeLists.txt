@@ -5,16 +5,20 @@ if (APPLE)
   set(CMAKE_INSTALL_BUNDLE_PREFIX "/Applications" CACHE STRING "Directory to install application bundles to.")
 endif()
 
-if (CMAKE_CXX_COMPILER_ID STREQUAL GNU OR CMAKE_CXX_COMPILER_ID STREQUAL Clang OR CMAKE_CXX_COMPILER_ID STREQUAL AppleClang)
+if (EMSCRIPTEN)
+    # Position independent code is only needed by libraries loaded at run time
+    # and makes WebAssembly slower. Exceptions have to be on when compiling and
+    # when linking.
+    add_compile_options (-pedantic -Wall -fwasm-exceptions)
+    # The size of the stack decides how deeply expressions can be nested. When it
+    # is too big, the browser runs out of its own stack, which grows together
+    # with this one, before CheckStack() can stop the calculation.
+    add_link_options (-fwasm-exceptions -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=256KB)
+elseif (CMAKE_CXX_COMPILER_ID STREQUAL GNU OR CMAKE_CXX_COMPILER_ID STREQUAL Clang OR CMAKE_CXX_COMPILER_ID STREQUAL AppleClang)
     set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pedantic -Wall -fPIC")
 elseif (MSVC)
     set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /wd4800")
     add_definitions(-DYACAS_NO_CONSTEXPR -DYACAS_NO_ATOMIC_TYPES -DYACAS_UINT32_T_IN_GLOBAL_NAMESPACE)
-endif ()
-
-if (CMAKE_SYSTEM_NAME STREQUAL Emscripten)
-    set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -s DISABLE_EXCEPTION_CATCHING=0 -s ASSERTIONS=1 -s EXTRA_EXPORTED_RUNTIME_METHODS=['cwrap'] -s ALLOW_MEMORY_GROWTH=1")
-    set (CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} --embed-file ${PROJECT_SOURCE_DIR}/scripts@/share/yacas/scripts")
 endif ()
 
 include(CheckIPOSupported)
@@ -44,10 +48,6 @@ endif ()
 
 if (ENABLE_CYACAS_GUI)
     add_subdirectory (yacas-gui)
-endif ()
-
-if (ENABLE_CYACAS_KERNEL)
-    add_subdirectory (yacas-kernel)
 endif ()
 
 if (ENABLE_CYACAS_XEUS)

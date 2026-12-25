@@ -62,3 +62,31 @@ TestYacas(Deriv(x)HypergeometricPFQ({a,b},{c},x),a*b/c*HypergeometricPFQ({a+1,b+
 TestYacas(Deriv(x)Erf(a*x),2*a*Exp(-(a*x)^2)/Sqrt(Pi));
 TestYacas(Deriv(x)EllipticF(ArcSin(x),m),1/(Sqrt(1-x^2)*Sqrt(1-m*x^2)));
 TestYacas(Deriv(x)EllipticF(x,x),1/Sqrt(1-x*Sin(x)^2)+EllipticE(x,x)/(2*(x-1)*x)-EllipticF(x,x)/(2*x)-Sin(2*x)/(4*(x-1)*Sqrt(1-x*Sin(x)^2)));
+
+// the expression can use local variables of the caller, also when they are
+// named like the parameters of D (#625)
+RegressDeriv(a) := D(x) a*x;
+Verify(RegressDeriv(3), 3);
+
+RegressDeriv(a) := D(x, 2) a*x^2;
+Verify(RegressDeriv(3), 6);
+
+[
+  Local(aVar, aCount, aFunc);
+  {aVar, aCount, aFunc} := {2, 3, 4};
+  Verify(D(x) {aVar, aCount, aFunc}*x, {2, 3, 4});
+  Verify(D(x, 2) {aVar, aCount, aFunc}*x^2, {4, 6, 8});
+];
+
+// Gamma and related functions
+Verify(D(x) Gamma(x), Gamma(x)*PolyGamma(0,x));
+TestYacas(D(x) Gamma(2*x+1), 2*Gamma(2*x+1)*PolyGamma(0,2*x+1));
+Verify(D(x) LnGamma(x), PolyGamma(0,x));
+Verify(D(x) Digamma(x), PolyGamma(1,x));
+Verify(D(x,3) LnGamma(x), PolyGamma(2,x));
+TestYacas(D(x) PolyGamma(n,x^2), 2*x*PolyGamma(n+1,x^2));
+Verify(PolyGamma(0,1), -gamma);
+Verify(PolyGamma(0,3), 3/2-gamma);
+Verify(PolyGamma(1,1), Pi^2/6);
+Verify(PolyGamma(1,3), Pi^2/6-5/4);
+Verify(PolyGamma(2,1), (-2)*Zeta(3));

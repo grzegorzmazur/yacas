@@ -80,4 +80,106 @@
   ],25);
 ];
 
+// a nested backquote must not change the template: what came after it kept the
+// values of the first expansion (#628)
+[
+  Macro(foo,{x}) {@x,`(0),@x};
+  Verify(foo(1),{1,0,1});
+  Verify(foo(2),{2,0,2});
+  Retract(foo,1);
+];
+[
+  Local(x,r);
+  r:={};
+  ForEach(x,{1,2,3}) DestructiveAppend(r,`{`(0),@x});
+  Verify(r,{{0,1},{0,2},{0,3}});
+];
 
+// the infix operator @ was taken for the prefix one (#628)
+[
+  Local(x);
+  x:=-3;
+  Verify(`("Abs" @ (@x)),3);
+  Verify(`{"Abs" @ x,@x},{3,-3});
+  Macro(foo,{x}) "Abs" @ (@x);
+  Verify(foo(-4),4);
+  Retract(foo,1);
+];
+
+// variables which a macro declares with Local() are its own: they don't hide
+// variables of the same name in the arguments (#629)
+[
+  Local(tmp,other);
+  Macro(foo,{x,y}) [Local(tmp); tmp:=@x; @x:=@y; @y:=tmp;];
+  tmp:=1;
+  other:=2;
+  foo(tmp,other);
+  Verify({tmp,other},{2,1});
+  foo(other,tmp);
+  Verify({tmp,other},{1,2});
+  Retract(foo,2);
+];
+
+// the same for a backquote (#629)
+[
+  Local(t,expr);
+  t:=5;
+  expr:=Hold(t+1);
+  Verify(`[Local(t); t:=10; t*(@expr);],60);
+  Verify(t,5);
+];
+
+// also when a macro calls itself, or another one with the same variable (#629)
+[
+  Macro(foo,{n}) [Local(r); r:=@n; If(r=0,1,r*foo(r-1));];
+  Verify(foo(5),120);
+  Macro(bar,{n}) [Local(r); r:=1; r+(@n);];
+  Macro(foo,{n}) [Local(r); r:=@n; bar(r+bar(r));];
+  Verify(foo(10),22);
+  Retract(foo,1);
+  Retract(bar,1);
+];
+
+// a variable declared with Local(@x) is the caller's choice (#629)
+[
+  Local(i,s);
+  Macro(foo,{x,body}) [Local(@x); @x:=3; @body;];
+  i:=1;
+  Verify(foo(i,i^2),9);
+  Verify(i,1);
+  Retract(foo,2);
+];
+
+// functions named like one of the variables (#629)
+[
+  Function("foobar",{x}) x+1;
+  Macro(foo,{x}) [Local(foobar); foobar:=@x; foobar(foobar);];
+  Verify(foo(3),4);
+  Retract(foo,1);
+  Retract("foobar",1);
+];
+
+// after an error, the variables are still told apart (#629)
+[
+  Local(r);
+  Macro(foo,{x}) [Local(r); r:=1; Check(@x,"no"); r;];
+  Verify(TrapError(foo(False),2),2);
+  Macro(foo,{n}) [Local(r); r:=@n; If(r=0,1,r*foo(r-1));];
+  Verify(foo(3),6);
+  Retract(foo,1);
+];
+
+// parameters of a macro in a nested backquote (#629)
+[
+  Local(x);
+  Macro(foo,{x}) [Local(t); t:=10; `{@t,@x,Hold(@x)};];
+  Verify(foo(2+3),{10,5,Hold(2+3)});
+  x:=1000;
+  Verify(foo(2+3),{10,5,Hold(2+3)});
+  Verify(foo(x),{10,1000,Hold(x)});
+  Macro(foo,{f,x}) [Local(t); t:=4; `(@f(@t,@x));];
+  Verify(foo(Max,3),4);
+  Verify(foo(Min,3),3);
+  Retract(foo,1);
+  Retract(foo,2);
+];

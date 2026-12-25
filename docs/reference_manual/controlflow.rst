@@ -141,6 +141,36 @@ Conditional execution
       In> mysign(_x)_IsNumber(N(x)) <-- If(IsPositiveReal(x), 1, -1);
       Out> True;
 
+   .. seealso:: :func:`Conditional`
+
+.. function:: Conditional(pred, x, y)
+
+   expression with a condition
+
+   :param pred: a predicate
+   :param x: value if the predicate is :const:`True`
+   :param y: value if the predicate is :const:`False`
+
+   Unlike :func:`If`, :func:`Conditional` stays unevaluated while it is not known
+   whether the predicate is true, so it can be used to define functions
+   piecewise. All its arguments are evaluated. Its derivative is found branch by
+   branch.
+
+   :Example:
+
+   ::
+
+      In> f(x) := Conditional(x > 0, x^2, 0);
+      Out> True;
+      In> f(3);
+      Out> 9;
+      In> f(a);
+      Out> Conditional(0<a,a^2,0);
+      In> D(a) f(a);
+      Out> Conditional(0<a,2*a,0);
+
+   .. seealso:: :func:`If`
+
 Loops
 -----
 

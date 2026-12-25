@@ -4,8 +4,7 @@
 #include <QtWidgets/QMessageBox>
 
 PreferencesDialog::PreferencesDialog(Preferences& prefs, QWidget* parent) :
-    QDialog(parent),
-    _prefs(prefs)
+    QDialog(parent), _prefs(prefs)
 {
     setupUi(this);
 

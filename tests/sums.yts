@@ -48,6 +48,30 @@ Verify( Sum(i, 1, n, i*z^i), z*(1-(n+1)*z^n + n*z^(n+1))/(1-z)^2 );
 Verify( Sum(i, 1, n, i^2 * z^i), (z*(1+z-((n+1)^2)*(z^n) + (2*(n^2)+2*n-1)*z^(n+1) - (n^2)*z^(n+2))/(1-z)^3) );
 // <- New tests for Sum()
 
+// The summand is the value of a variable
+[
+  Local(term, other, s1, s2, k);
+  term := k+1;
+  other := term;
+  Verify(Sum(k, 1, 3, term), 9);
+  Verify(Sum(k, 3, 1, term), 0);
+  Verify(Simplify(Sum(k, 1, n, term)-(n^2+3*n)/2), 0);
+  term := x^k/k!;
+  Verify(Sum(k, 0, Infinity, term), Exp(x));
+  term := k;
+  Verify(Sum(k, 1, n, term), (n^2+n)/2);
+  term := {k, k^2};
+  Verify(Sum(k, 1, 3, term), {6, 14});
+  term := 7;
+  Verify(Sum(k, 1, 3, term), 21);
+  s1(u) := Sum(k, 1, 3, u);
+  Verify(s1(k^2), 14);
+  Verify(s1(a), 3*a);
+  // here k isn't the variable of the sum
+  s2(u) := Sum(k, 1, 3, u^k);
+  Verify(s2(k), k+k^2+k^3);
+];
+
 
 
 Verify(Add({1,2,3,4}), 10);
@@ -88,8 +112,8 @@ Verify(Taylor2(x,0,9) Sin(x), x - x^3/6 + x^5/120 - x^7/5040 + x^9/362880);
 Verify(Taylor2(x,0,6) Cos(x), 1 - x^2/2 + x^4/24 - x^6/720);
 Verify(Taylor2(x,0,6) Exp(x),
        1 + x + x^2/2 + x^3/6 + x^4/24 + x^5/120 + x^6/720);
-Verify(Taylor2(x,1,6) 1/x,
-       1 - (x-1) + (x-1)^2 - (x-1)^3 + (x-1)^4 - (x-1)^5 + (x-1)^6);
+TestYacas(Taylor2(x,1,6) 1/x,
+          1 - (x-1) + (x-1)^2 - (x-1)^3 + (x-1)^4 - (x-1)^5 + (x-1)^6);
 Verify(Taylor2(x,1,6) Ln(x),
        (x-1) - (x-1)^2/2 + (x-1)^3/3 - (x-1)^4/4 + (x-1)^5/5 - (x-1)^6/6);
 Verify(Taylor2(x,0,6) x/(Exp(x)-1),
@@ -100,6 +124,137 @@ TestYacas(Taylor2(x,0,14) Sin(Tan(x)) - Tan(Sin(x)),
 TestYacas((Taylor2(t,a+1,2) Exp(c*t)),
           Exp(c*(a+1)) + c*Exp(c*(a+1))*(t-a-1) 
                        + c^2*Exp(c*(a+1))*(t-a-1)^2/2);
+
+// The order of a sum or a product was wrong if leading terms cancel, so terms
+// were missing or it was an error
+TestYacas(Taylor2(x,0,4) (Exp(x)-1)/x, 1 + x/2 + x^2/6 + x^3/24 + x^4/120);
+TestYacas(Taylor2(x,0,2) x^2/(x*(Exp(x)-1)), 1 - x/2 + x^2/12);
+TestYacas(Taylor2(x,0,2) (1-Cos(x))/(x*Sin(x)), 1/2 + x^2/24);
+TestYacas(Taylor2(x,0,3) (x^2+2*x)/(x-1), -2*x - 3*x^2 - 3*x^3);
+
+// It was an error if the order of a composition or an inverse is greater than
+// that of the result
+Verify(Taylor2(x,0,1) 1/(1/x)^2, 0);
+Verify(Taylor2(x,0,2) Sin(x^5), 0);
+Verify(Taylor2(x,0,2) Cos(x^3), 1);
+TestYacas(Taylor2(x,0,4) Exp(Tan(x^2)), 1 + x^2 + x^4/2);
+
+// Poles: 1/x was 0
+[
+  Local(result);
+  ToString() [result := Taylor2(x,0,3) 1/x;];
+  Verify(result, Undefined);
+  ToString() [result := Taylor2(x,0,3) x+1/x;];
+  Verify(result, Undefined);
+  ToString() [result := Taylor2(x,0,3) 1/(x*(Exp(x)-1));];
+  Verify(result, Undefined);
+  // it can't be told whether this is a pole
+  ToString() [result := Taylor2(x,0,2) 1/(Sin(x)^2+Cos(x)^2-1);];
+  Verify(result, False);
+  Verify(IsError(), False);
+];
+
+// ArcTan took very long, and printed the coefficients
+[
+  Local(output, result);
+  output := ToString() [result := Taylor2(x,0,7) ArcTan(x);];
+  Verify(result, x - x^3/3 + x^5/5 - x^7/7);
+  Verify(output, "");
+];
+TestYacas(Taylor2(x,0,5) ArcTan(2*x), 2*x - 8*x^3/3 + 32*x^5/5);
+TestYacas(Taylor2(x,1,3) ArcTan(x),
+          Pi/4 + (x-1)/2 - (x-1)^2/4 + (x-1)^3/12);
+TestYacas(Taylor2(x,0,3) ArcTan(3-2*x),
+          ArcTan(3) - x/5 - 3*x^2/25 - 26*x^3/375);
+TestYacas(Taylor2(x,0,4) Sqrt(1+ArcTan(x)),
+          1 + x/2 - x^2/8 - 5*x^3/48 + 17*x^4/384);
+
+// f(a*x) was not expanded, and the x in Tan(x/3) was replaced twice
+TestYacas(Taylor2(x,0,5) Sin(2*x), 2*x - 4*x^3/3 + 4*x^5/15);
+TestYacas(Taylor2(x,0,3) Tan(x/3), x/3 + x^3/81);
+
+// The variable can have the name of one used in the implementation
+TestYacas(Taylor2(e1,0,3) 1/(1-2*e1), 1 + 2*e1 + 4*e1^2 + 8*e1^3);
+TestYacas(Taylor2(e1,0,3) Ln(1+Sin(e1)), e1 - e1^2/2 + e1^3/6);
+TestYacas(Taylor2(c,0,3) Ln(1+Sin(c)), c - c^2/2 + c^3/6);
+
+// Taylor used to calculate the derivatives. These took very long.
+TestYacas(Taylor(x,0,9) Tan(x),
+          x + x^3/3 + 2*x^5/15 + 17*x^7/315 + 62*x^9/2835);
+TestYacas(Taylor(x,0,4) x/(Exp(x)-1), 1 - x/2 + x^2/12 - x^4/720);
+TestYacas(Taylor(x,0,6) Sin(x)/x, 1 - x^2/6 + x^4/120 - x^6/5040);
+TestYacas(Taylor(x,0,3) Product(i,1,20,x+i)/20!,
+          1 + x*Sum(i,1,20,1/i) + x^2*Sum(i,1,19,Sum(j,i+1,20,1/(i*j)))
+            + x^3*Sum(i,1,18,Sum(j,i+1,19,Sum(k,j+1,20,1/(i*j*k)))));
+
+// The results have the form they had with derivatives
+Verify(Taylor(x,0,5) Sin(x), x - x^3/6 + x^5/120);
+Verify(Taylor(x,1,2) (x^2-1)/(x-1), x+1);
+Verify(Taylor(x,4,2) Sqrt(x), (x-4)/4 - (x-4)^2/64 + 2);
+Verify(Taylor(x,0,2) (a+b*x)^3, a^3 + 3*a^2*b*x + 3*a*b^2*x^2);
+
+// Gamma and its derivatives
+TestYacas(Taylor(x,0,2) Gamma(1+x), 1 - gamma*x + (gamma^2+Pi^2/6)*x^2/2);
+TestYacas(Taylor(x,0,3) LnGamma(1+x), -gamma*x + Pi^2*x^2/12 - Zeta(3)*x^3/3);
+TestYacas(Taylor(x,0,1) (x!), 1 - gamma*x);
+TestYacas(Taylor(x,3,1) Gamma(x), 2 + (3-2*gamma)*(x-3));
+Verify(Taylor(x,0,2) Gamma(x), Undefined);
+Verify(Taylor(x,0,2) x*Gamma(x), Undefined);
+
+// The derivative of the function isn't known. x can't be set to 0 in it if the
+// function has a value there.
+Verify(Taylor(x,0,0) Zeta(x+2), Pi^2/6);
+Verify(Taylor(x,0,2) Zeta(x+2), Hold(Taylor(x,0,2) Zeta(x+2)));
+Verify(Taylor(x,0,2) Sin(x)*Zeta(x+2), Hold(Taylor(x,0,2) Sin(x)*Zeta(x+2)));
+Verify(Taylor(x,0,2) BesselJ(0,x), Hold(Taylor(x,0,2) BesselJ(0,x)));
+Verify(Taylor(x,0,1) unknown(2*x), Hold(Taylor(x,0,1) unknown(2*x)));
+Verify(Taylor(x,0,1) unknown(x,0), Hold(Taylor(x,0,1) unknown(x,0)));
+// It can if it doesn't
+Verify(Taylor(x,0,1) unknown(x), Hold(unknown(0)+(Deriv(0)unknown(0))*x));
+Verify(Taylor(x,a,1) Zeta(2*x), Hold(Zeta(2*a)+(Deriv(a)Zeta(2*a))*(x-a)));
+
+// Functions of a+b*x
+TestYacas(Taylor(x,0,1) ArcTan(x+1/a), ArcTan(1/a) + x/(1+1/a^2));
+TestYacas(Taylor(x,a,3) Sin(x),
+          Sin(a) + Cos(a)*(x-a) - Sin(a)*(x-a)^2/2 - Cos(a)*(x-a)^3/6);
+TestYacas(Taylor(x,0,3) Cos(a-2*x),
+          Cos(a) + 2*Sin(a)*x - 2*Cos(a)*x^2 - 4*Sin(a)*x^3/3);
+TestYacas(Taylor(x,Pi,4) 1/Sin(x)^2, Undefined);
+TestYacas(Taylor(x,Pi,3) Sin(x)/(x-Pi), -1 + (x-Pi)^2/6);
+TestYacas(Taylor(x,0,3) Ln(2+3*x), Ln(2) + 3*x/2 - 9*x^2/8 + 9*x^3/8);
+TestYacas(Taylor(x,0,2) (8+x)^(1/3), 8^(1/3)*(1 + x/24 - x^2/576));
+TestYacas(Taylor(x,0,2) (1+x)^a, 1 + a*x + a*(a-1)*x^2/2);
+TestYacas(Taylor(x,0,3) (1+Sin(x))^(-1), 1 - x + x^2 - 5*x^3/6);
+TestYacas(Taylor(x,0,2) (1+Sin(x))^50, 1 + 50*x + 1225*x^2);
+
+// Coefficients which are zero, but not simplified
+TestYacas(Taylor(x,0,2) (x+(a+1)^2-a^2-2*a-1)/x, 1);
+TestYacas(Taylor(x,0,2) (x+Sin(a)^2+Cos(a)^2-1)/x, 1);
+Verify(Taylor(x,1,2) (Exp(x)-Exp(1))/(x-1),
+       Exp(1) + ((x-1)*Exp(1))/2 + ((x-1)^2*Exp(1))/6);
+Verify(Taylor(x,0,2) 1/(x+(a+1)^2-a^2-2*a-1), Undefined);
+
+// If the power series isn't known, the derivatives are still used
+Verify(Taylor(x,0,5) Sinh(x), x + x^3/6 + x^5/120);
+Verify(Taylor(x,0,2) {Sin(x),Cos(x)}, {x, 1-x^2/2});
+Verify(Taylor(x,0,2) Sinh(x)*Exp(x), x+x^2);
+Verify(Taylor(x,0,3) ArcSin(Sinh(x)), x+x^3/3);
+Verify(Taylor(x,Infinity,1) x/(1+x), 1);
+Verify(Taylor(x,0,3) (x^2/x)^3, x^3);
+Verify(Taylor(n,0,3) ArcSin(n), n+n^3/6);
+[
+  // Nothing is printed, and an error of the user stays
+  Local(output);
+  Assert("regress") False;
+  output := ToString() [
+    Verify(Taylor(x,0,3) Sinh(x), x+x^3/6);
+    Verify(Taylor(x,0,3) 1/x, Undefined);
+    TestYacas(Taylor(x,0,3) Sin(Cos(x)-1), -x^2/2);
+  ];
+  Verify(output, "");
+  Verify(GetErrorTableau(), {{"regress", True}});
+  ClearErrors();
+];
 
 // Consistency checks
 
@@ -380,3 +535,9 @@ Verify(pp, Taylor'LPS(0, {1,1,1/2,0}, x, Taylor'LPS'Compose(p1,p2)));
 
 ]; // LocalSymbols(p*)
 
+// the summand can use variables named like those inside Sum (#625)
+[
+  Local(sumvar, sumfrom, sumto, sumbody);
+  {sumvar, sumfrom, sumto, sumbody} := {1, 2, 3, 4};
+  Verify(Sum(k, 1, 3, k*{sumvar, sumfrom, sumto, sumbody}), {6, 12, 18, 24});
+];

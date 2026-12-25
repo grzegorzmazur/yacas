@@ -253,3 +253,24 @@ Verify(Im((-1)^(2/3)), Sin(2*Pi/3));
 Verify(Arg((-1)^(1/3)), Pi/3);
 Verify(Conjugate((-1)^(1/3)), -(-1)^(2/3));
 Verify(Simplify(Conjugate(x + (-1)^(2/3)) - x + (-1)^(1/3)), 0);
+
+// The sign of the quotient of Infinity and a number was lost, and fractions
+// were not recognized as negative exponents (#650)
+Verify(Infinity/2, Infinity);
+Verify(Infinity/(-2), -Infinity);
+Verify((-Infinity)/2, -Infinity);
+Verify((-Infinity)/(-2), Infinity);
+Verify(Infinity/(-2.5), -Infinity);
+Verify(Infinity/(-1/2), -Infinity);
+Verify(Infinity*(-1/2), -Infinity);
+Verify((1/2)*(-Infinity), -Infinity);
+Verify(Infinity/Complex(1,2), Infinity);
+Verify(Infinity^(-2), 0);
+Verify(Infinity^(-1/2), 0);
+Verify((-Infinity)^(-1/3), 0);
+Verify(Infinity^(1/2), Infinity);
+Verify(Limit(x,Infinity) -x/2, -Infinity);
+Verify(Limit(x,Infinity) (2*x^2+1)/(1-3*x), -Infinity);
+Verify(Limit(x,-Infinity) x^3/7, -Infinity);
+Verify(Limit(x,Infinity) Exp(-x/2), 0);
+Verify(Limit(x,Infinity) x^(-1/3), 0);

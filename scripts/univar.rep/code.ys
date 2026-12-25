@@ -208,6 +208,8 @@ Rule("Degree",1,0, IsUniVar(expr))
   b;
 ];
 
+199 # (aLeft_IsUniVar ^ aRight_IsRationalOrNumber)_(IsZero(aLeft)) <-- 0^aRight;
+
 200 # aLeft_IsUniVar ^ aRight_IsPositiveInteger <--
       RepeatedSquaresMultiply(aLeft,aRight);
 
@@ -504,7 +506,7 @@ Rule("PSolve", 1, 1, IsUniVar(uni) And Degree(uni) > 1 And ConstantTerm(uni) != 
 
 Rule("PSolve", 1, 10, IsUniVar(uni) And Degree(uni) = 2)
     [
-     Local(a,b,c,d);
+     Local(a,b,c,d,nd);
      c:=Coef(uni,0);
      b:=Coef(uni,1);
      a:=Coef(uni,2);

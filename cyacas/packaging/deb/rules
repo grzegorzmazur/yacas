@@ -24,7 +24,7 @@ build-stamp:
 	dh_testdir
 
 	# Add here commands to compile the package.
-	mkdir build && cd build && cmake -DCMAKE_BUILD_TYPE=$(BUILDTYPE) -DCMAKE_INSTALL_PREFIX=/usr -DENABLE_CYACAS_KERNEL=ON -DENABLE_DOCS=ON .. && make $(MAKEFLAGS)
+	mkdir build && cd build && cmake -DCMAKE_BUILD_TYPE=$(BUILDTYPE) -DCMAKE_INSTALL_PREFIX=/usr -DENABLE_CYACAS_XEUS=ON -DENABLE_DOCS=ON .. && make $(MAKEFLAGS)
 	# --- end custom part for compiling
 
 	touch build-stamp
@@ -61,7 +61,7 @@ install: build
 	mv debian/yacas/usr/share/pixmaps debian/yacas-gui/usr/share
 	mv debian/yacas/usr/share/icons debian/yacas-gui/usr/share
 	mkdir -p debian/yacas-kernel/usr/bin
-	mv debian/yacas/usr/bin/yacas-kernel debian/yacas-kernel/usr/bin
+	mv debian/yacas/usr/bin/xeus-yacas debian/yacas-kernel/usr/bin
 	mkdir -p debian/yacas-dev/usr
 	mv debian/yacas/usr/lib debian/yacas-dev/usr
 	mv debian/yacas/usr/include debian/yacas-dev/usr

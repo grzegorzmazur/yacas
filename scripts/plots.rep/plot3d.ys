@@ -197,7 +197,8 @@ HoldArgNr("Plot3DS", 4, 4);
 /// init'values is a list with values {x,y,f}; deltas is a list {delta'x, delta'y}.
 Plot3DS'get'data(_func, _var, _init'values, _deltas, _options'hash) <--
 [
-    Local(i, j, xa, ya, fa, xb, yb, fb, result, row'cache);
+    Local(i, j, xa, ya, fa, xb, yb, fb, units, result, row'cache);
+    units := {Plot'unit(deltas[1]), Plot'unit(deltas[2])};
     // compute all grid points in the 0th row in the y direction;
     // store this array in a temporary cache;
     // also store this in the final list ("result");
@@ -207,7 +208,7 @@ Plot3DS'get'data(_func, _var, _init'values, _deltas, _options'hash) <--
     For(i:=1, i<=options'hash["ypoints"], i++)
     [
         ya := N(Eval(init'values[2]+i*deltas[2]));
-        DestructiveAppend(row'cache, {init'values[1], ya, N(Eval(Apply({var, func}, {init'values[1], ya})))});
+        DestructiveAppend(row'cache, {init'values[1], ya, N(Eval(Apply({var, func}, Map("Plot'round", {{init'values[1], ya}, units}))))});
     ];
     result := row'cache;
     // now loop over the x direction
@@ -217,7 +218,7 @@ Plot3DS'get'data(_func, _var, _init'values, _deltas, _options'hash) <--
         // the 0th point
         xa := N(Eval(init'values[1]+i*deltas[1]));
         ya := init'values[2];
-        fa := N(Eval(Apply({var, func}, {xa, ya})));
+        fa := N(Eval(Apply({var, func}, Map("Plot'round", {{xa, ya}, units}))));
         DestructiveAppend(result, {xa, ya, fa});
         // now loop at each grid point in y direction
         For(j:=1, j<=options'hash["ypoints"], j++)
@@ -226,8 +227,8 @@ Plot3DS'get'data(_func, _var, _init'values, _deltas, _options'hash) <--
             //  r  a
             // xa, ya, fa are the values at the point a; the points p and r are stored as row'cache[j+1] and row'cache[j]. We just need to compute the point q and update the row'cache with the value at point a, and update xa, ya, fa also with b.
             yb := N(Eval(init'values[2] + j*deltas[2]));
-            fb := N(Eval(Apply({var, func}, {xa, yb})));
-            result := Concat(result, Plot3DS'adaptive(func, var, {row'cache[j][1], ya, xa, yb, row'cache[j][3], row'cache[j+1][3], fa, fb}, options'hash["depth"],
+            fb := N(Eval(Apply({var, func}, Map("Plot'round", {{xa, yb}, units}))));
+            result := Concat(result, Plot3DS'adaptive(func, var, {row'cache[j][1], ya, xa, yb, row'cache[j][3], row'cache[j+1][3], fa, fb}, units, options'hash["depth"],
                 // since we are dividing into "points" subintervals, we need to relax precision
                 options'hash["precision"] * options'hash["xpoints"] * options'hash["ypoints"], options'hash ));
             // update row'cache
@@ -239,7 +240,7 @@ Plot3DS'get'data(_func, _var, _init'values, _deltas, _options'hash) <--
         row'cache[options'hash["ypoints"] + 1] := {xa, ya, fa};
     ];
 
-    result;
+    MapSingle(Lambda({p}, {Plot'round(p[1], units[1]), Plot'round(p[2], units[2]), p[3]}), result);
 ];
 
 //////////////////////////////////////////////////
@@ -249,13 +250,14 @@ Plot3DS'get'data(_func, _var, _init'values, _deltas, _options'hash) <--
     Plot3DS'adaptive returns a list of triples of coordinates { {x1,y1,z1}, {x2,y2,z2},...} inside a given square. The corners of the square are not returned (they are already computed).
     All arguments except f() and var must be numbers. var is a two-element list containing the independent variables. The "square" argument contains the values of the function that have been already computed -- we don't want to recompute them once more.
     square = {x1, y1, x2, y2, f11, f12, f21, f22}
+    The function is evaluated at multiples of "units" (one for x and one for y), see Plot'unit.
 
     So the routine will return the list f13, f31, f33, f32, f23 and any points returned by recursive calls on subsquares.
     See the Algo book for the description of the algorithm.
 */
 
-10 # Plot3DS'adaptive(_func, _var, _square, 0, _epsilon, _options'hash) <-- {};
-20 # Plot3DS'adaptive(_func, _var, {_x1, _y1, _x2, _y2, _f11, _f12, _f21, _f22}, _depth, _epsilon, _options'hash) <--
+10 # Plot3DS'adaptive(_func, _var, _square, _units, 0, _epsilon, _options'hash) <-- {};
+20 # Plot3DS'adaptive(_func, _var, {_x1, _y1, _x2, _y2, _f11, _f12, _f21, _f22}, _units, _depth, _epsilon, _options'hash) <--
 [
     Local(x3, y3, f13, f31, f33, f32, f23, result);
 
@@ -266,11 +268,11 @@ Plot3DS'get'data(_func, _var, _init'values, _deltas, _options'hash) <--
     y3 := N(Eval((y1+y2)/2));
     // compute new values
     // use the confusing Map semantics: the list of all x's separately from the list of all y's
-    f13 := N(Eval(Apply({var, func}, {x1, y3})));
-    f31 := N(Eval(Apply({var, func}, {x3, y1})));
-    f33 := N(Eval(Apply({var, func}, {x3, y3})));
-    f32 := N(Eval(Apply({var, func}, {x3, y2})));
-    f23 := N(Eval(Apply({var, func}, {x2, y3})));
+    f13 := N(Eval(Apply({var, func}, Map("Plot'round", {{x1, y3}, units}))));
+    f31 := N(Eval(Apply({var, func}, Map("Plot'round", {{x3, y1}, units}))));
+    f33 := N(Eval(Apply({var, func}, Map("Plot'round", {{x3, y3}, units}))));
+    f32 := N(Eval(Apply({var, func}, Map("Plot'round", {{x3, y2}, units}))));
+    f23 := N(Eval(Apply({var, func}, Map("Plot'round", {{x2, y3}, units}))));
     result := {{x1,y3,f13}, {x3, y1, f31}, {x3, y3, f33}, {x3, y2, f32}, {x2, y3, f23}};
 /*
 y2  12  32  22
@@ -283,11 +285,8 @@ y1  11  31  21
 */
     Local(refine);
 
-    refine := False;
-
-    If (IsInfinity(f11) Or IsInfinity(f12) Or IsInfinity(f13) Or
-        IsInfinity(f21) Or IsInfinity(f22) Or IsInfinity(f23) Or
-        IsInfinity(f31) Or IsInfinity(f32) Or IsInfinity(f33), refine := True);
+    // always refine next to a singularity (Infinity, Undefined): the comparisons below need numbers
+    refine := Not IsNumericList({f11, f12, f13, f21, f22, f23, f31, f32, f33});
 
     // condition for the values not to oscillate too rapidly
     If (Not refine,
@@ -314,10 +313,10 @@ y1  11  31  21
             result,
             // then perform recursive calls on four quarters of the original square;
             // relax precision by factor of 4
-            Plot3DS'adaptive(func, var, {x1, y1, x3, y3, f11, f13, f31, f33}, depth-1, epsilon*4, options'hash),
-            Plot3DS'adaptive(func, var, {x1, y3, x3, y2, f13, f12, f33, f32}, depth-1, epsilon*4, options'hash),
-            Plot3DS'adaptive(func, var, {x3, y1, x2, y3, f31, f33, f21, f23}, depth-1, epsilon*4, options'hash),
-            Plot3DS'adaptive(func, var, {x3, y3, x2, y2, f33, f32, f23, f22}, depth-1, epsilon*4, options'hash)
+            Plot3DS'adaptive(func, var, {x1, y1, x3, y3, f11, f13, f31, f33}, units, depth-1, epsilon*4, options'hash),
+            Plot3DS'adaptive(func, var, {x1, y3, x3, y2, f13, f12, f33, f32}, units, depth-1, epsilon*4, options'hash),
+            Plot3DS'adaptive(func, var, {x3, y1, x2, y3, f31, f33, f21, f23}, units, depth-1, epsilon*4, options'hash),
+            Plot3DS'adaptive(func, var, {x3, y3, x2, y2, f33, f32, f23, f22}, units, depth-1, epsilon*4, options'hash)
         )
     );
 ];

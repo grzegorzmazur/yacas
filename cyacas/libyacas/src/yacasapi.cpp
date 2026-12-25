@@ -48,6 +48,8 @@ void CYacas::Evaluate(const std::string& aExpression)
 
     std::ostringstream iResultOutput;
 
+    _result_expression = nullptr;
+
     LispPtr result;
 
     InputStatus inputStatus = env.iInputStatus;
@@ -98,6 +100,8 @@ void CYacas::Evaluate(const std::string& aExpression)
         env.UnProtect(percent);
         env.SetVariable(percent, result, true);
         env.Protect(percent);
+
+        _result_expression = result;
     } catch (const LispError& error) {
         HandleError(error, env, env.iErrorOutput);
         // after the message, which names the place of the error

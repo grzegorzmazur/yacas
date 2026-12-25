@@ -102,7 +102,8 @@ HoldArgNr("ForEachInArray",3,3);
 
 
 /*TODO remove? Not yet. If the code above can be made to work we can do away with this version. */
-TemplateFunction("ForEach",{item,list,body})
+// foreachtail is a local symbol, so that body can use a variable of that name
+LocalSymbols(foreachtail) TemplateFunction("ForEach",{item,list,body})
 [
   If(And(Equals(IsGeneric(list),True),
          Equals(GenericTypeName(list),"Array")
@@ -133,11 +134,16 @@ HoldArgNr("ForEach",3,3);
 DefMacroRuleBase("Lambda",{args,body});
 
 
+// The pattern variables are local symbols: otherwise they would hide variables
+// of the same name used in the function that is applied.
+LocalSymbols(applyoper,applyargs,args,body)
+[
 10 # Apply(_applyoper,_applyargs) _ (Or(IsString(applyoper), IsList(applyoper))) <-- ApplyPure(applyoper,applyargs);
 20 # Apply(applyoper_IsAtom,_applyargs) <-- ApplyPure(String(applyoper),applyargs);
 
 30 # Apply(Lambda(_args,_body),_applyargs) <-- `ApplyPure(Hold({@args,@body}),applyargs);
 UnFence("Apply",2);
+];
 
 
 TemplateFunction("Until",{predicate,body})
@@ -153,5 +159,12 @@ UnFence("Until",2);
 HoldArgNr("Until",2,1);
 HoldArgNr("Until",2,2);
 
-
-
+/* Conditional(predicate, x, y) is x if the predicate is True and y if it is
+ * False. Unlike If(), it stays as it is while the predicate is neither, so it
+ * can be used to write functions defined piecewise. Unlike in "if ... else",
+ * all the arguments are evaluated.
+ */
+RuleBase("Conditional",{predicate,then,otherwise});
+10 # Conditional(True, _x, _y) <-- x;
+10 # Conditional(False, _x, _y) <-- y;
+20 # Conditional(_p, _x, _y)_(x = y) <-- x;

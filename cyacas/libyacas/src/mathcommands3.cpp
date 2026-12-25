@@ -746,9 +746,9 @@ void LispCurrentLine(LispEnvironment& aEnvironment, int aStackTop)
 
 void LispBackQuote(LispEnvironment& aEnvironment, int aStackTop)
 {
-    BackQuoteBehaviour behaviour(aEnvironment);
+    TemplateExpander expander(aEnvironment, TemplateExpander::Backquote);
     LispPtr result;
-    InternalSubstitute(result, ARGUMENT(1), behaviour);
+    expander.Expand(result, ARGUMENT(1));
     InternalEval(aEnvironment, RESULT, result);
 }
 

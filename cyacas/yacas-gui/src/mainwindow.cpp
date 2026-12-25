@@ -1,21 +1,27 @@
 #include "mainwindow.h"
 #include "cellproxy.h"
+#include "pagebridge.h"
 #include "preferences_dialog.h"
 #include "ui_mainwindow.h"
 
 #include <QtCore/QDebug>
+#include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QList>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QUrl>
 #include <QtCore/QVariant>
 
 #include <QtGui/QDesktopServices>
+#include <QtGui/QScreen>
 
-#include <QtWebEngineWidgets/QtWebEngineWidgets>
+#include <QtWebChannel/QWebChannel>
+#include <QtWebEngineCore/QWebEnginePage>
+#include <QtWebEngineWidgets/QWebEngineView>
 
 #include <QtPrintSupport/QPrintDialog>
 #include <QtWidgets/QFileDialog>
@@ -53,7 +59,7 @@ MainWindow::MainWindow(Preferences& prefs, QWidget* parent) :
 
     resize(size() * scale);
 
-    const qreal icon_size = 16 * scale;
+    const int icon_size = qRound(16 * scale);
     _ui->toolBar->setIconSize(QSize(icon_size, icon_size));
 
     _ui->webEngineView->setZoomFactor(scale);
@@ -119,18 +125,11 @@ void MainWindow::loadYacasPage()
     const QUrl url =
         QUrl::fromLocalFile(resources_dir.absoluteFilePath("yacas_gui.html"));
 
-    QWebChannel* c = new QWebChannel();
-    c->registerObject("yacas", this);
+    QWebChannel* c = new QWebChannel(this);
+    c->registerObject("yacas", new PageBridge(*this));
     _ui->webEngineView->page()->setWebChannel(c);
 
     _ui->webEngineView->load(url);
-}
-
-void MainWindow::print(QPrinter* printer)
-{
-#if QT_VERSION_MAJOR >= 5 && QT_VERSION_MINOR >= 8
-    _ui->webEngineView->page()->print(printer, [](bool) {});
-#endif
 }
 
 void MainWindow::on_action_New_triggered()
@@ -201,11 +200,8 @@ void MainWindow::on_action_Print_triggered()
     if (!_printer)
         _printer.reset(new QPrinter);
 
-    QScopedPointer<QPrintDialog> d(new QPrintDialog(_printer.data(), this));
-    d->setAttribute(Qt::WA_DeleteOnClose);
-    connect(d.data(), SIGNAL(accepted(QPrinter*)), SLOT(print(QPrinter*)));
-    d->show();
-    d.take();
+    if (QPrintDialog(_printer.data(), this).exec() == QDialog::Accepted)
+        _ui->webEngineView->print(_printer.data());
 }
 
 void MainWindow::on_action_Close_triggered()
@@ -485,19 +481,23 @@ void MainWindow::help(QString s, int cp)
     if (cp >= s.length())
         cp = s.length() - 1;
 
-    int b = QRegExp("[^a-zA-Z']").lastIndexIn(s, cp);
+    static const QRegularExpression non_word_rx("[^a-zA-Z']");
+
+    qsizetype b = s.lastIndexOf(non_word_rx, cp);
     if (b == cp && cp > 0)
-        b = QRegExp("[^a-zA-Z']").lastIndexIn(s, cp - 1);
+        b = s.lastIndexOf(non_word_rx, cp - 1);
 
     if (b == -1)
         b = 0;
 
-    QRegExp word_rx("[a-zA-Z']+");
+    static const QRegularExpression word_rx("[a-zA-Z']+");
 
-    if (word_rx.indexIn(s, b) == -1)
+    const QRegularExpressionMatch word = word_rx.match(s, b);
+
+    if (!word.hasMatch())
         return;
 
-    const QString key = word_rx.cap(0);
+    const QString key = word.captured(0);
 
     QDir doc_dir(QApplication::applicationDirPath());
 #ifdef __APPLE__
@@ -526,11 +526,8 @@ void MainWindow::on_initComplete()
     handle_prefs_changed();
     _modified = false;
     _update_title();
-}
 
-int MainWindow::getIsWebGLEnabled()
-{
-    return _prefs.get_enable_WebGL();
+    emit ready();
 }
 
 void MainWindow::_save()

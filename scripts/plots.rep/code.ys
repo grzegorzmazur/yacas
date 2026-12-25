@@ -37,6 +37,21 @@ If(
 
 
 
+/// utility functions: coordinates of grid points have rounding errors, and a
+/// function has to be evaluated without them: 1/(x-1) at 0.99999... would be a
+/// huge value, not Infinity. They are rounded to a multiple of a unit, which is
+/// small compared with "step", the distance between grid points, and large
+/// compared with the errors.
+Plot'unit(step) :=
+If(step = 0,
+	0,
+	Atom("1e":String(Floor(N(Ln(Abs(step))/Ln(10))) - Builtin'Precision'Get() - 5))
+);
+
+/// jyacas prints the product as 1000e-3, and the sum as 1
+Plot'round(x, unit) := If(unit = 0, x, N(MathFloor(x/unit + 0.5)*unit + 0));
+
+
 /// service function. WriteDataItem({1,2,3}, {}) will output "1 2 3" on a separate line.
 /// Writes data points to the current output stream, omits non-numeric values.
 WriteDataItem(tuple_IsList, _options'hash) <--

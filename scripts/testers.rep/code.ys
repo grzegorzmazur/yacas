@@ -54,6 +54,10 @@ Function("Testing",{aLeft})
 ];
 */
 
+// The parameters and local variables of the functions below are local symbols, so
+// that the expressions tested can use variables with these names.
+LocalSymbols(expr,rfail)
+[
 Function("KnownFailure",{expr})
 [
   Local(rfail);
@@ -62,6 +66,8 @@ Function("KnownFailure",{expr})
   If(rfail, Echo({"Known failure: ", expr, "resolved!"}));
 ];
 HoldArg("KnownFailure",expr);
+UnFence("KnownFailure",1);
+];
 
 
 /*
@@ -94,6 +100,8 @@ Macro("Verify",{aLeft,aRight})
 ];
 */
 
+LocalSymbols(aLeft,aRight,result)
+[
 
 Function("Verify",{aLeft,aRight})
 [
@@ -125,6 +133,7 @@ Function("Verify",{aLeft,aRight})
 ];
 HoldArg("Verify",aLeft);
 UnFence("Verify",2);
+];
 /*
 HoldArg("Verify",aRight);
 */
@@ -146,7 +155,7 @@ Function("LogicVerify",{aLeft,aRight})
 
 
 /* LogicTest compares the truth tables of two expressions. */
-LocalSymbols(TrueFalse)
+LocalSymbols(TrueFalse,t,h)
 [
   // Hold: MacroRuleBase evaluates its arguments, and var and expr are names
   MacroRuleBase(TrueFalse,Hold({var,expr}));
@@ -286,6 +295,8 @@ Macro ("TestYacas", {expr, ans})
 
 
 
+LocalSymbols(expr,ans,diff)
+[
 Function ("TestYacas", {expr, ans})
 [
 	Local(diff);
@@ -317,6 +328,8 @@ Function ("TestYacas", {expr, ans})
 
 HoldArg("TestYacas", expr);
 HoldArg("TestYacas", ans);
+UnFence("TestYacas",2);
+];
 
 
 

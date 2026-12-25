@@ -18,11 +18,19 @@ Rule(":",2,10,IsString(tail) And IsString(head)) ConcatStrings(head,tail);
 UnFence(":",2);
 
 
+// Like Apply and MapSingle, these are not fenced, so that the function can use
+// local variables of the caller. The parameters are local symbols, so that they
+// don't hide variables of the same name.
+LocalSymbols(func,arg,lst)
+[
 RuleBase("@",{func,arg});
 Rule("@",2,1,IsList(arg)) Apply(func,arg);
 Rule("@",2,2,True       ) Apply(func,{arg});
+UnFence("@",2);
 
 Function("/@",{func,lst}) Apply("MapSingle",{func,lst});
+UnFence("/@",2);
+];
 
 10 # (count'from_IsInteger .. count'to_IsInteger)_(count'from <= count'to) 
    <-- Table(i,i,count'from,count'to,1);

@@ -21,21 +21,27 @@ TruncRadian(_r) <--
 ];
 HoldArg("TruncRadian",r);
 
+/* Negative numbers are handled with the symmetry of the functions. With 2*Pi
+ * added to them, small ones would lose their digits.
+ */
 SinNum(x) :=
+If(x<0, -SinNum(-x),
 [
-  If(x<0 Or 113*x>710, x:=TruncRadian(x));	// 710/113 is close to 2*Pi
+  If(113*x>710, x:=TruncRadian(x));	// 710/113 is close to 2*Pi
   MathSin(x);
-];
+]);
 CosNum(x) :=
 [
-  If(x<0 Or 113*x>710, x:=TruncRadian(x));
+  x:=Abs(x);
+  If(113*x>710, x:=TruncRadian(x));
   MathCos(x);
 ];
 TanNum(x) :=
+If(x<0, -TanNum(-x),
 [
-  If(x<0 Or 113*x>710, x:=TruncRadian(x));
+  If(113*x>710, x:=TruncRadian(x));
   MathTan(x);
-];
+]);
 
 ArcSinNum(x) :=
 [

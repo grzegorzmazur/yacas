@@ -150,6 +150,36 @@ files, which simply read a specified file.
    implement the yacas expression ``expr``. Currently the exporter
    handles most expression types but not all.
 
+   Integers are written as integers, except in ratios of integers, which are exact
+   in yacas but would be integer divisions in C.
+
+   :Example:
+
+   ::
+
+      In> CForm(Sqrt(x)+x^(2/3))
+      Out> "sqrt(x) + pow(x, 2. / 3.)";
+
+   .. seealso:: :func:`CppForm`, :func:`IsCFormable`, :func:`WriteCFunction`
+
+.. function:: CppForm(expr)
+
+   export expression to C++ code
+
+   :param expr: expression to be exported
+
+   :func:`CppForm` is like :func:`CForm`, but the functions of the C library have
+   their C++ names, in namespace ``std``.
+
+   :Example:
+
+   ::
+
+      In> CppForm(Sqrt(x)+x^(2/3))
+      Out> "std::sqrt(x) + std::pow(x, 2. / 3.)";
+
+   .. seealso:: :func:`CForm`, :func:`WriteCppFunction`
+
 .. function:: IsCFormable(expr)
               IsCFormable(expr, funclist)
 

@@ -85,6 +85,7 @@ private:
     int iPrecision;
 
     friend LispObject* GcdInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment);
+    friend LispObject* ModFloat(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment, int aPrecision);
     friend LispObject* SqrtFloat(LispObject* int1, LispEnvironment& aEnvironment,int aPrecision);
     friend LispObject* PowerFloat(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment,int aPrecision);
 

@@ -35,7 +35,9 @@ static_assert(ANumberMaxPrecision * 4LL <= INT_MAX);
 
 /* Class ANumber represents an arbitrary precision number. it is
  * basically an array of PlatWord objects, with the first element
- * being the least significant. iExp <= 0 for integers.
+ * being the least significant. The first iExp words are the fraction, and
+ * the whole is multiplied by 10^iTensExp. A decimal like 1.5 is stored as
+ * 15*10^-1, so iExp == 0 doesn't mean that the number is an integer.
  */
 class ANumber : public std::vector<PlatWord>
 {
@@ -49,7 +51,6 @@ public:
       CopyFrom(aOther);
     }
     void CopyFrom(const ANumber& aOther);
-    bool ExactlyEqual(const ANumber& aOther);
     void SetTo(const std::string& aString,int aBase=10);
     int Precision() const;
     void SetPrecision(int aPrecision) {iPrecision = aPrecision;}
@@ -85,8 +86,6 @@ bool BaseGreaterThan(const ANumber& a1, const ANumber& a2);
 void BaseDivide(ANumber& aQuotient, ANumber& aRemainder, ANumber& a1, ANumber& a2);
 
 void IntegerDivide(ANumber& aQuotient, ANumber& aRemainder, ANumber& a1, ANumber& a2);
-
-bool Significant(ANumber& a);
 
 int WordDigits(int aPrecision, int aBase);
 

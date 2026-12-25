@@ -4,6 +4,9 @@
 #include "yacas/stackguard.h"
 #include "yacas/standard.h"
 
+#include <algorithm>
+#include <string>
+
 // Subst, Substitute, FullSubstitute
 void InternalSubstitute(LispPtr& aTarget,
                         LispPtr& aSource,
@@ -74,47 +77,150 @@ bool LocalSymbolBehaviour::Matches(LispPtr& aResult, LispPtr& aElement)
     return false;
 }
 
-bool BackQuoteBehaviour::Matches(LispPtr& aResult, LispPtr& aElement)
+TemplateExpander::TemplateExpander(LispEnvironment& aEnvironment, Kind aKind) :
+    iEnvironment(aEnvironment),
+    iKind(aKind),
+    iRenamed(false)
 {
-    if (!aElement->SubList())
-        return false;
-    LispObject* ptr = (*aElement->SubList());
-    if (!ptr)
-        return false;
-    if (!ptr->String())
-        return false;
+}
 
-    if (*ptr->String() == "`") {
-        aResult = (aElement);
-        return true;
+TemplateExpander::~TemplateExpander()
+{
+    if (iRenamed)
+        --iEnvironment.iExpansionDepth;
+}
+
+void TemplateExpander::Expand(LispPtr& aResult, LispPtr& aTemplate)
+{
+    FindLocals(aTemplate);
+    RenameLocals();
+    ExpandTerm(aResult, aTemplate, false);
+}
+
+// Collect the names in the calls of Local(). In Local(@a), the variable is the
+// caller's choice.
+void TemplateExpander::FindLocals(LispPtr& aTerm)
+{
+    LispPtr* subList = aTerm->SubList();
+    if (!subList || !*subList)
+        return;
+
+    CheckStack();
+
+    LispPtr& head = *subList;
+    const LispString* op = head->String();
+    const bool isLocal = op && *op == "Local";
+
+    for (LispPtr* p = isLocal ? &head->Nixed() : &head; !!*p;
+         p = &(*p)->Nixed()) {
+        const LispString* name = isLocal ? (*p)->String() : nullptr;
+        if (!name)
+            FindLocals(*p);
+        else if (std::none_of(iLocals.begin(),
+                              iLocals.end(),
+                              [name](const Renaming& l) {
+                                  return l.first == name;
+                              }))
+            iLocals.emplace_back(name, LispPtr());
+    }
+}
+
+// The number of expansions being evaluated is enough to tell the variables of
+// all of them apart, also when a macro calls itself. Unlike with a counter,
+// the symbol table doesn't grow with each expansion.
+void TemplateExpander::RenameLocals()
+{
+    if (iLocals.empty())
+        return;
+
+    const std::string suffix =
+        "'" + std::to_string(iEnvironment.iExpansionDepth++);
+    iRenamed = true;
+
+    for (auto& l : iLocals)
+        l.second = LispAtom::New(iEnvironment, "$" + *l.first + suffix);
+}
+
+bool TemplateExpander::IsParameter(const LispString* aName) const
+{
+    return iKind == Macro && aName && iEnvironment.IsInCurrentFrame(aName);
+}
+
+void TemplateExpander::ExpandTerm(LispPtr& aResult, LispPtr& aTerm, bool aNested)
+{
+    if (const LispString* name = aTerm->String()) {
+        for (const auto& l : iLocals)
+            if (l.first == name) {
+                aResult = l.second->Copy();
+                return;
+            }
+        aResult = aTerm->Copy();
+        return;
     }
 
-    if (*ptr->String() != "@")
-        return false;
+    LispPtr* subList = aTerm->SubList();
+    if (!subList || !*subList) {
+        aResult = aTerm->Copy();
+        return;
+    }
 
-    ptr = ptr->Nixed();
-    if (!ptr)
-        return false;
+    CheckStack();
 
-    if (ptr->String()) {
-        LispPtr cur(ptr);
-        /*
-                LispPtr result;
-                iEnvironment.iEvaluator->Eval(iEnvironment, result, cur);
-                InternalSubstitute(aResult, result,*this);
-        */
-        iEnvironment.iEvaluator->Eval(iEnvironment, aResult, cur);
-        return true;
+    LispPtr& head = *subList;
+    LispPtr newHead;
+
+    if (const LispString* op = head->String()) {
+        if (*op == "@" && Unquote(aResult, head->Nixed(), aNested))
+            return;
+        if (*op == "`")
+            aNested = true;
+        // not renamed: a function can have the same name as a variable
+        newHead = head->Copy();
     } else {
-        ptr = (*ptr->SubList());
-        LispPtr cur(ptr);
-        LispPtr args(ptr->Nixed());
-        LispPtr result;
-        iEnvironment.iEvaluator->Eval(iEnvironment, result, cur);
-        result->Nixed() = (args);
-        LispPtr result2(LispSubList::New(result));
-        InternalSubstitute(aResult, result2, *this);
+        ExpandTerm(newHead, head, aNested);
+    }
+
+    ExpandArguments(aResult, newHead, head->Nixed(), aNested);
+}
+
+void TemplateExpander::ExpandArguments(LispPtr& aResult,
+                                       LispPtr& aHead,
+                                       LispPtr& aArguments,
+                                       bool aNested)
+{
+    LispPtr* next = &aHead->Nixed();
+    *next = nullptr;
+    for (LispPtr* p = &aArguments; !!*p; p = &(*p)->Nixed()) {
+        ExpandTerm(*next, *p, aNested);
+        next = &(*next)->Nixed();
+    }
+    aResult = LispSubList::New(aHead);
+}
+
+// Replace @a or @f(x), given a or f(x). Returns false if it isn't for this
+// expansion.
+bool TemplateExpander::Unquote(LispPtr& aResult, LispPtr& aTerm, bool aNested)
+{
+    // with two arguments it is the infix operator, which applies a function
+    if (!aTerm || !!aTerm->Nixed())
+        return false;
+
+    LispPtr* call = aTerm->SubList();
+    if (call && !*call)
+        call = nullptr;
+
+    LispPtr& name = call ? *call : aTerm;
+
+    if (aNested && !IsParameter(name->String()))
+        return false;
+
+    if (!call) {
+        iEnvironment.iEvaluator->Eval(iEnvironment, aResult, name);
         return true;
     }
-    return false;
+
+    LispPtr function;
+    iEnvironment.iEvaluator->Eval(iEnvironment, function, name);
+    ExpandArguments(aResult, function, name->Nixed(), aNested);
+    return true;
 }

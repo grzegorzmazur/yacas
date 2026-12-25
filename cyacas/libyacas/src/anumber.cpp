@@ -142,6 +142,30 @@ int WordDigits(int aPrecision, int aBase)
     // return (aPrecision*bitsPerBase+WordBits)/WordBits;
 }
 
+// Append decimal digits to an integer
+static void
+AppendDecimalDigits(ANumber& aNumber, const char* first, const char* last)
+{
+    while (first != last) {
+        // as many digits at a time as fit in a word
+        PlatDoubleWord factor = 1;
+        PlatDoubleWord carry = 0;
+        for (; first != last && factor < 1000000000; ++first) {
+            factor *= 10;
+            carry = carry * 10 + DigitIndex(*first);
+        }
+
+        for (PlatWord& word : aNumber) {
+            const PlatDoubleWord dword = word * factor + carry;
+            word = static_cast<PlatWord>(dword);
+            carry = dword >> WordBits;
+        }
+
+        if (carry)
+            aNumber.push_back(static_cast<PlatWord>(carry));
+    }
+}
+
 void ANumber::SetTo(const std::string& str, int aBase)
 {
     clear();
@@ -184,52 +208,70 @@ void ANumber::SetTo(const std::string& str, int aBase)
     if (endFloatIndex - endIntIndex - 1 > iPrecision)
         iPrecision = endFloatIndex - endIntIndex - 1;
 
-    // Go to least significant digit first
-    const char* ptr = aString + endIntIndex - 1;
+    if (aBase == 10) {
+        // A decimal is stored as an integer times a power of ten. It is exact,
+        // and equal decimals are the same however they are written
+        push_back(0);
+        AppendDecimalDigits(*this, endptr, aString + endIntIndex);
 
-    // Now parse the integer part of the number.
-    ANumber factor2(iPrecision);
-    factor2[0] = 1;
-    while (ptr >= endptr) {
-        ANumber term(iPrecision);
-        term.CopyFrom(factor2);
-        WordBaseTimesInt(term, DigitIndex(*ptr));
-        WordBaseAdd(*this, term);
-        WordBaseTimesInt(factor2, aBase);
-        ptr--;
-    }
+        if (endFloatIndex > endIntIndex) {
+            const char* const first = aString + endIntIndex + 1;
+            const char* last = aString + endFloatIndex;
+            while (last != first && last[-1] == '0')
+                --last;
 
-    // Parse the fraction
-    if (endFloatIndex > endIntIndex) {
-        std::string fraction(aString + endIntIndex + 1);
+            AppendDecimalDigits(*this, first, last);
+            iTensExp = -static_cast<int>(last - first);
+        }
+    } else {
+        // Go to least significant digit first
+        const char* ptr = aString + endIntIndex - 1;
 
-        // Map to a char base number
-        const int nr = endFloatIndex - endIntIndex - 1;
-        LispString::value_type* fractionPtr = &fraction[0];
+        // Now parse the integer part of the number.
+        ANumber factor2(iPrecision);
+        factor2[0] = 1;
+        while (ptr >= endptr) {
+            ANumber term(iPrecision);
+            term.CopyFrom(factor2);
+            WordBaseTimesInt(term, DigitIndex(*ptr));
+            WordBaseAdd(*this, term);
+            WordBaseTimesInt(factor2, aBase);
+            ptr--;
+        }
 
-        std::reverse(fractionPtr, fractionPtr + nr);
-        std::transform(fractionPtr, fractionPtr + nr, fractionPtr, &DigitIndex);
+        // Parse the fraction
+        if (endFloatIndex > endIntIndex) {
+            std::string fraction(aString + endIntIndex + 1);
 
-        const std::string base = IntToBaseString(WordBase, aBase);
+            // Map to a char base number
+            const int nr = endFloatIndex - endIntIndex - 1;
+            LispString::value_type* fractionPtr = &fraction[0];
 
-        const int nrDigits = WordDigits(iPrecision, aBase);
+            std::reverse(fractionPtr, fractionPtr + nr);
+            std::transform(
+                fractionPtr, fractionPtr + nr, fractionPtr, &DigitIndex);
 
-        for (int i = 0; i < nrDigits; ++i) {
-            PlatWord word = 0;
-            std::string copied = fraction;
+            const std::string base = IntToBaseString(WordBase, aBase);
 
-            BaseMultiply(fraction, copied, base, aBase);
+            const int nrDigits = WordDigits(iPrecision, aBase);
 
-            const int nrc = fraction.size();
-            PlatDoubleWord factor = 1;
-            for (int j = nr; j < nrc; ++j) {
-                word += fraction[j] * factor;
-                factor = factor * aBase;
+            for (int i = 0; i < nrDigits; ++i) {
+                PlatWord word = 0;
+                std::string copied = fraction;
+
+                BaseMultiply(fraction, copied, base, aBase);
+
+                const int nrc = fraction.size();
+                PlatDoubleWord factor = 1;
+                for (int j = nr; j < nrc; ++j) {
+                    word += fraction[j] * factor;
+                    factor = factor * aBase;
+                }
+
+                fraction.resize(nr);
+                insert(begin(), word);
+                iExp++;
             }
-
-            fraction.resize(nr);
-            insert(begin(), word);
-            iExp++;
         }
     }
 
@@ -241,7 +283,7 @@ void ANumber::SetTo(const std::string& str, int aBase)
         if (aString[endFloatIndex + 1] == '+')
             endFloatIndex++;
 
-        iTensExp = std::atoi(aString + endFloatIndex + 1);
+        iTensExp += std::atoi(aString + endFloatIndex + 1);
     }
 
     DropTrailZeroes();
@@ -263,31 +305,6 @@ void ANumber::CopyFrom(const ANumber& aOther)
         resize(1);
         (*this)[0] = 0;
     }
-}
-
-bool ANumber::ExactlyEqual(const ANumber& aOther)
-{
-    if (iExp != aOther.iExp)
-        return false;
-    if (iTensExp != aOther.iTensExp)
-        return false;
-    if (iNegative != aOther.iNegative)
-        return false;
-    //  if (iPrecision != aOther.iPrecision) return false;
-    if (size() != aOther.size())
-        return false;
-
-    // TODO there HAS to be a faster way to copy...
-    int nr = size();
-    if (nr) {
-        const ANumber::value_type* sptr = &(aOther[0]);
-        ANumber::value_type* tptr = &((*this)[0]);
-        while (nr--) {
-            if (*tptr++ != *sptr++)
-                return false;
-        }
-    }
-    return true;
 }
 
 void Multiply(ANumber& aResult, ANumber& a1, ANumber& a2)
@@ -516,6 +533,43 @@ bool LessThan(ANumber& a1, ANumber& a2)
     return BaseGreaterThan(a1, a2);
 }
 
+// Write a decimal times a negative power of ten without the exponent, for
+// example 0.8e-1 as 0.08. Return false, and change nothing, if there would be
+// more than 4 zeros after the point
+static bool WriteOutExponent(std::string& aNumber, int aTensExp)
+{
+    const std::size_t start = aNumber[0] == '-' ? 1 : 0;
+    const std::size_t end = std::min(aNumber.find('.'), aNumber.size());
+
+    std::string digits = aNumber.substr(start, end - start);
+    if (end != aNumber.size())
+        digits += aNumber.substr(end + 1);
+
+    const std::size_t zeros = digits.find_first_not_of('0');
+    if (zeros == std::string::npos)
+        return false;
+    digits.erase(0, zeros);
+
+    // the number of digits before the point. It is less than digits.size(),
+    // because the exponent is negative
+    const int nr =
+        static_cast<int>(end - start) - static_cast<int>(zeros) + aTensExp;
+    if (nr < -4)
+        return false;
+
+    if (nr > 0)
+        digits.insert(nr, ".");
+    else
+        digits.insert(0, "0." + std::string(-nr, '0'));
+
+    while (digits.back() == '0')
+        digits.pop_back();
+
+    aNumber.replace(start, std::string::npos, digits);
+
+    return true;
+}
+
 void ANumberToString(std::string& aResult,
                      ANumber& aNumber,
                      int aBase,
@@ -642,6 +696,10 @@ void ANumberToString(std::string& aResult,
 
     // Handle tens exp
 TENSEXP:
+    if (aBase == 10 && aNumber.iTensExp < 0 &&
+        WriteOutExponent(aResult, aNumber.iTensExp))
+        return;
+
     if (aNumber.iTensExp != 0 && !(aResult[0] == '0' && aResult.size() == 1)) {
         aResult.push_back('e');
         aResult.append(std::to_string(aNumber.iTensExp));
@@ -1054,7 +1112,10 @@ void Divide(ANumber& aQuotient, ANumber& aRemainder, ANumber& a1, ANumber& a2)
 
     IntegerDivide(aQuotient, aRemainder, a1, a2);
 
-    NormalizeFloat(aQuotient, digitsNeeded);
+    if (aQuotient.IsZero())
+        aQuotient.DropTrailZeroes();
+    else
+        NormalizeFloat(aQuotient, digitsNeeded);
 }
 
 // void BaseSqrt(ANumber& aResult, const ANumber& N)
@@ -1143,21 +1204,6 @@ void Divide(ANumber& aQuotient, ANumber& aRemainder, ANumber& a1, ANumber& a2)
 //     aResult.iTensExp = resultTensExp;
 // }
 
-/*** Significant : return whether this number is not zero, up to
- * the number of digits specified behind the dot (as per aPrecision).
- */
-bool Significant(ANumber& a)
-{
-    int significantDigits = WordDigits(a.iPrecision, 10);
-    NormalizeFloat(a, significantDigits);
-    // hier
-    int nrExt = (a.size() - a.iExp) * ((WordBits) / 3);
-    if ((-a.iTensExp) > a.iPrecision + 2 + nrExt) {
-        return false;
-    }
-    return true;
-}
-
 void ANumber::RoundBits()
 {
     PlatWord* ptr = data();
@@ -1223,5 +1269,12 @@ void ANumber::DropTrailZeroes()
             erase(begin(), begin() + low);
             iExp -= low;
         }
+    }
+
+    // Zero has no sign and no exponent. A product with a zero factor would
+    // otherwise keep those of the other factor, and not be equal to 0.
+    if (IsZero()) {
+        iNegative = false;
+        iTensExp = 0;
     }
 }

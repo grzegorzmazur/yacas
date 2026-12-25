@@ -177,7 +177,7 @@ Plot3DS'svg(values_IsList, _options'hash) <--
         WriteString(Nl());
   ];
   SystemCall(Plot3DS'gnuplot'command(control'file));
-  File(png'file, "image/svg+xml");
+  File(svg'file, "image/svg+xml");
 ];
 
 

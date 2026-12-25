@@ -124,6 +124,32 @@ namespace {
  * internal version needs to be stored.
  */
 
+// Write a number with an integer value as an integer: without a fraction and
+// without an exponent. Return false if it has another value
+static bool MakeInteger(ANumber& aNumber)
+{
+    aNumber.DropTrailZeroes();
+
+    for (; aNumber.iTensExp > 0; --aNumber.iTensExp)
+        BaseTimesInt(aNumber, 10, WordBase);
+
+    aNumber.DropTrailZeroes();
+
+    if (aNumber.iExp != 0)
+        return false;
+
+    for (; aNumber.iTensExp < 0; ++aNumber.iTensExp) {
+        PlatDoubleWord carry = 0;
+        BaseDivideInt(aNumber, 10, WordBase, carry);
+        if (carry != 0)
+            return false;
+    }
+
+    aNumber.DropTrailZeroes();
+
+    return true;
+}
+
 LispObject*
 GcdInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment)
 {
@@ -133,10 +159,10 @@ GcdInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment)
     BigNumber a(*i1);
     BigNumber b(*i2);
 
-    if (!a.IsInt() && a.iNumber->iExp != 0)
+    if (!a.IsInt() && !MakeInteger(*a.iNumber))
         throw LispErrNotInteger();
 
-    if (!b.IsInt() && b.iNumber->iExp != 0)
+    if (!b.IsInt() && !MakeInteger(*b.iNumber))
         throw LispErrNotInteger();
 
     a.BecomeInt();
@@ -220,36 +246,28 @@ LispObject* ShiftRight(LispObject* int1,
     return new LispNumber(number);
 }
 
-static void DivideInteger(ANumber& aQuotient,
-                          ANumber& aRemainder,
-                          const char* int1,
-                          const char* int2,
-                          int aPrecision)
-{
-    ANumber a1(int1, aPrecision);
-    ANumber a2(int2, aPrecision);
-
-    if (a1.iExp != 0 || a2.iExp != 0)
-        throw LispErrNotInteger();
-
-    if (a2.IsZero())
-        throw LispErrInvalidArg();
-
-    IntegerDivide(aQuotient, aRemainder, a1, a2);
-}
-
 LispObject* ModFloat(LispObject* int1,
                      LispObject* int2,
                      LispEnvironment& aEnvironment,
                      int aPrecision)
 {
+    // the numbers, and not their text, which is rounded
+    BigNumber a(*int1->Number(aPrecision));
+    BigNumber b(*int2->Number(aPrecision));
+
+    a.BecomeFloat();
+    b.BecomeFloat();
+
+    if (!MakeInteger(*a.iNumber) || !MakeInteger(*b.iNumber))
+        throw LispErrNotInteger();
+
+    if (b.iNumber->IsZero())
+        throw LispErrInvalidArg();
+
     ANumber quotient(static_cast<int>(0));
     ANumber remainder(static_cast<int>(0));
-    DivideInteger(quotient,
-                  remainder,
-                  int1->String()->c_str(),
-                  int2->String()->c_str(),
-                  aPrecision);
+    IntegerDivide(quotient, remainder, *a.iNumber, *b.iNumber);
+
     return FloatToString(remainder, aEnvironment, 10);
 }
 
@@ -347,7 +365,16 @@ void BigNumber::ToString(std::string& aResult,
     }
     num.ChangePrecision(aBasePrecision);
 
-    if (!IsInt()) {
+    if (aBase != 10) {
+        // the exponent is a power of ten and can't be written in another base
+        for (; num.iTensExp > 0; --num.iTensExp)
+            BaseTimesInt(num, 10, WordBase);
+
+        for (; num.iTensExp < 0; ++num.iTensExp) {
+            PlatDoubleWord carry = 0;
+            BaseDivideInt(num, 10, WordBase, carry);
+        }
+    } else {
         for (;;) {
 
             const int ns = num.size();
@@ -657,10 +684,10 @@ int BigNumber::Sign() const
         return 1;
     }
 
-    if (iNumber->iNegative)
-        return -1;
     if (iNumber->IsZero())
         return 0;
+    if (iNumber->iNegative)
+        return -1;
     return 1;
 }
 
@@ -746,67 +773,54 @@ bool BigNumber::Equals(const BigNumber& aOther) const
     if (IsInt() && aOther.IsInt())
         return *_zz == *aOther._zz;
 
-    if (aOther.IsInt() && aOther._zz->is_zero()) {
-        BigNumber x(*this);
-        std::string s;
-        x.ToString(s, iPrecision);
-    }
+    if (Sign() != aOther.Sign())
+        return false;
 
-    if (IsInt() && _zz->is_zero()) {
-        BigNumber x(aOther);
-        std::string s;
-        x.ToString(s, iPrecision);
-    }
+    if (Sign() == 0)
+        return true;
+
+    // Numbers are stored with more digits than the precision, and the last ones
+    // contain rounding errors. So numbers are equal, if the difference is less
+    // than half a unit in the last digit of the more precise one. An integer
+    // is exact, and takes the precision of the other number.
+    int bits = std::max(iPrecision, aOther.iPrecision);
+    if (IsInt())
+        bits = aOther.iPrecision;
+    else if (aOther.IsInt())
+        bits = iPrecision;
+    const int digits = bits_to_digits(bits, 10);
 
     BigNumber x(*this);
     BigNumber y(aOther);
+    x.BecomeFloat(bits);
+    y.BecomeFloat(bits);
 
-    int precision = std::max(x.iPrecision, y.iPrecision);
+    ANumber& a = *x.iNumber;
+    ANumber& b = *y.iNumber;
+    a.iPrecision = std::max(a.iPrecision, digits);
+    b.iPrecision = std::max(b.iPrecision, digits);
+    a.iNegative = false;
+    b.iNegative = true;
 
-    x.BecomeFloat(precision);
-    y.BecomeFloat(precision);
-
-    if (x.iNumber->iExp == y.iNumber->iExp) {
-        x.iNumber->DropTrailZeroes();
-        y.iNumber->DropTrailZeroes();
-
-        if (x.iNumber->IsZero())
-            x.iNumber->iNegative = false;
-        if (y.iNumber->IsZero())
-            y.iNumber->iNegative = false;
-        if (x.iNumber->ExactlyEqual(*y.iNumber))
-            return true;
-        if (IsInt())
-            return false;
-        if (aOther.Sign() != Sign())
-            return false;
-    }
-
+    ANumber difference(digits);
     {
-        // TODO optimize!!!!
-        /*For tiny numbers like 1e-600, the following seemed necessary to
-    compare it with zero. if (precision< (35*-iNumber->iTensExp)/10) precision =
-    (35*-iNumber->iTensExp)/10; if (precision<
-    (35*-aOther.iNumber->iTensExp)/10) precision =
-    (35*-aOther.iNumber->iTensExp)/10;
-*/
-        BigNumber diff("0", precision);
-        BigNumber otherNeg(aOther);
-        otherNeg.Negate(aOther);
-        diff.Add(*this, otherNeg, bits_to_digits(precision, 10));
-
-        // if the numbers are float, make sure they are normalized
-        if (diff.iNumber->iExp || diff.iNumber->iTensExp) {
-            int pr = diff.iNumber->iPrecision;
-            if (pr < iPrecision)
-                pr = iPrecision;
-            if (pr < aOther.iPrecision)
-                pr = aOther.iPrecision;
-            NormalizeFloat(*diff.iNumber, WordDigits(pr, 10));
-        }
-
-        return !Significant(*diff.iNumber);
+        ANumber t(a);
+        ::Add(difference, t, b);
     }
+
+    if (difference.IsZero())
+        return true;
+
+    // Compare twice the difference, scaled up by the number of digits, with the
+    // larger of the two numbers
+    ANumber& larger = difference.iNegative ? b : a;
+    larger.iNegative = false;
+
+    difference.iNegative = false;
+    WordBaseTimesInt(difference, 2);
+    difference.iTensExp += digits;
+
+    return ::LessThan(difference, larger);
 }
 
 bool BigNumber::IsInt() const

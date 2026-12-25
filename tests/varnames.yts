@@ -1,0 +1,105 @@
+// Library functions which evaluate expressions of the caller, like the body of
+// a loop or a function to be applied, have variables of their own. These must
+// not hide variables of the same name in the caller's expressions (#630).
+//
+// Each expression in the table is evaluated once for each of the names, with
+// this name in place of xx0, as a local variable of the caller with the value 3.
+//
+// If this test fails for a function, use LocalSymbols for its parameters,
+// pattern variables and local variables. For a new function which evaluates
+// expressions of the caller, add an expression to the table and the names it
+// uses to the list. The variables of the test itself start with xx.
+
+[
+  Local(xxnames, xxtable, xxvalue, xxfailures);
+
+  xxnames := Hold({
+    a, a'item, aCount, aFunc, aLeft, aLeftAssign, aNumberBody, aRight,
+    aRightAssign, aVar, aindex, alist, ans, applyargs, applyoper, arg,
+    arg'list, arglist, args, arity, as, b, body, change, count'from,
+    count'to, d, diff, dig, digits, else, errorString, ex, exp, expr, expr1,
+    expr2, expression, f, f1, f2, factor, foreachtail, frst, func, h, head, i,
+    ifthen, ii, increment, index, item, j, k, left, list, lists, lst, m,
+    mapsingleitem, mapsingleresult, message, n, nFactors, name, new'name,
+    nr, numeric'result, old, old'name, oldPrec, oldresult, op, oper, orig,
+    otherwise, p, pat, patterns, pbody, pfrom, pi, post, pp, prec,
+    precision, predicate, prev'Numeric, prev'digits, prevVerbose, pto, pvar,
+    q, r, res, rest, result, rfail, right, s, scnd, setlistindex,
+    setlistresult, setlistterm, start, step, string, sumbody, sumfrom, sumi,
+    sumsum, sumto, sumvar, t, tail, then, tl, tr, u, v, val, value, var,
+    vars, x, y
+  });
+
+  xxtable := Hold({
+    // control structures
+    {if (True) xx0, 3},
+    {if (True) xx0 else 0, 3},
+    {if (False) 0 else xx0, 3},
+    {if (xx0 = 3) 1 else 2, 1},
+    {If(xx0 = 3, xx0, 0), 3},
+    {[Local(xx1); xx1 := xx0; xx1;], 3},
+    {[xx0 := xx0 + 1; xx0;], 4},
+    {[Local(xx1); xx1 := {1, 2, 4}; xx1[xx0] := xx0; xx1;], {1, 2, 3}},
+    {[Local(xx1, xx2); {xx1, xx2} := {xx0, xx0 + 1}; {xx1, xx2};], {3, 4}},
+    {[xx0++; xx0;], 4},
+    {[xx0--; xx0;], 2},
+    {[Local(xx1, xx2); xx2 := 0; For(xx1 := 1, xx1 <= xx0, xx1++) xx2 := xx2 + xx0; xx2;], 9},
+    {[Local(xx2); xx2 := 0; ForEach(xx1, {1, 2}) xx2 := xx2 + xx0*xx1; xx2;], 9},
+    {[Local(xx1); xx1 := 0; Until(xx1 >= xx0) xx1 := xx1 + xx0; xx1;], 3},
+    {[Local(xx1); xx1 := 0; While(xx1 < xx0) xx1 := xx1 + 1; xx1;], 3},
+
+    // functions which apply a function
+    {Apply(Lambda({xx1}, xx1 + xx0), {1}), 4},
+    {Lambda({xx1}, xx1 + xx0) @ 1, 4},
+    {MapSingle(Lambda({xx1}, xx1 + xx0), {1, 2}), {4, 5}},
+    {Lambda({xx1}, xx1 + xx0) /@ {1, 2}, {4, 5}},
+    {Map(Lambda({xx1, xx2}, xx1*xx2 + xx0), {{1, 2}, {3, 4}}), {6, 11}},
+    {MapArgs(xx3(1, 2), {{xx1}, xx1 + xx0}), xx3(4, 5)},
+    {Select(Lambda({xx1}, xx1 > xx0), {1, 2, 3, 4, 5}), {4, 5}},
+    {Table(xx1 + xx0, xx1, 1, 2, 1), {4, 5}},
+    {GenMatrix(Lambda({xx1, xx2}, xx1 + xx2 + xx0), 2, 2), {{5, 6}, {6, 7}}},
+
+    // substitution
+    {WithValue(xx1, 2, xx1 + xx0), 5},
+    {(xx1 + xx0) Where xx1 == 2, 5},
+    {(xx1 + 1) Where xx1 == xx0, 4},
+    {(xx1 + xx2 + xx0) Where {xx1 == 2, xx2 == xx0}, 8},
+    {(xx1(xx2) + xx3) /: {xx2 <- xx0}, xx1(3) + xx3},
+    {(xx1(xx2) + xx3) /: {xx1(_xx4) <- {xx4, xx0}}, {xx2, 3} + xx3},
+    {(xx1(xx2) + xx3) /:: {xx1(_xx4) <- {xx4, xx0}}, {xx2, 3} + xx3},
+    {Substitute(xx3(1, 2), {{xx1}, xx1 = 1}, {{xx1}, xx0}), xx3(3, 2)},
+
+    // evaluation in another mode
+    {N(xx0 + 1), 4},
+    {N(xx0 + 1, 20), 4},
+    {NonN(xx0/7), 3/7},
+    {V(xx0), 3},
+
+    // calculus
+    {D(xx1) xx0*xx1, 3},
+    {D(xx1, 2) xx0*xx1^2, 6},
+    {Sum(xx1, 1, 3, xx1*xx0), 18},
+    {Product(xx1, 1, 3, xx1*xx0), 162},
+    {Product(xx1, 1, xx2, xx1*xx0), 3^xx2*xx2!},
+    {SumForDivisors(xx1, 6, xx1 + xx0), 24},
+    {Limit(xx1, 0) xx0 + xx1, 3},
+
+    // tests
+    {ToString() Verify(xx0, 3), ""},
+    {ToString() TestYacas(xx0, 3), ""},
+    {ToString() KnownFailure(xx0 != 3), ""},
+    {ToString() LogicTest({xx1}, xx1 And xx0 = 3, xx1), ""}
+  });
+
+  xxfailures := {};
+  ForEach(xxname, xxnames)
+    ForEach(xxentry, xxtable)
+    [
+      MacroLocal(xxname);
+      MacroSet(xxname, 3);
+      xxvalue := TrapError(Eval(Subst(xx0, xxname) xxentry[1]), Failed);
+      If(Not(Equals(xxvalue, xxentry[2])),
+        DestructiveAppend(xxfailures, {xxname, xxentry[1], xxvalue}));
+    ];
+  Verify(xxfailures, {});
+];

@@ -44,6 +44,12 @@ that only holds for a positive integer would use a pattern such as
    this  function tests whether the two expressions would be displayed
    in the same way  if they were printed.
 
+   Numbers are calculated with a few more digits than the precision, and
+   the last ones contain rounding errors. So two numbers are equal if they
+   differ by less than half a unit in the last digit of the more precise
+   one. Only 0 is equal to 0. The operators {<}, {>}, {<=} and {>=} agree
+   with this.
+
    :Example:
 
    ::
@@ -56,6 +62,10 @@ that only holds for a positive integer would use a pattern such as
       Out> False;
       In> Expand(e1) = e2;
       Out> True;
+      In> (1/3.)*3 = 1;
+      Out> True;
+      In> 1e-50 = 2e-50;
+      Out> False;
 
 
    .. seealso:: :func:`!=`, :func:`Equals`

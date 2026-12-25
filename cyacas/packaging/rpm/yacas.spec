@@ -23,10 +23,11 @@ License:        LGPLv2+
 URL:            http://www.yacas.org
 Source:         v%{version}.tar.gz
 %if 0%{?suse_version}
-BuildRequires:  cmake gcc-c++ python-sphinx python-sphinx_rtd_theme libqt5-qtsvg-devel libQt5WebKitWidgets-devel libQt5PrintSupport-devel
+BuildRequires:  cmake gcc-c++ python-sphinx python-sphinx_rtd_theme
 %else
-BuildRequires:  cmake gcc-c++ python3-sphinx python3-sphinx_rtd_theme qt5-qtwebengine-devel qt5-qtsvg-devel
+BuildRequires:  cmake gcc-c++ python3-sphinx python3-sphinx_rtd_theme
 %endif
+BuildRequires:  cmake(Qt6Widgets) cmake(Qt6PrintSupport) cmake(Qt6Svg) cmake(Qt6WebChannel) cmake(Qt6WebEngineWidgets)
 %description
 Yacas is an easy to use, general purpose Computer Algebra System, a
 program for symbolic manipulation of mathematical expressions. It uses
@@ -40,7 +41,7 @@ algorithms used.
 %prep
 %setup -q
 %build
-cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo -DENABLE_DOCS=ON -DENABLE_CYACAS_KERNEL=OFF -DCMAKE_INSTALL_PREFIX=%{_prefix} .
+cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo -DENABLE_DOCS=ON -DCMAKE_INSTALL_PREFIX=%{_prefix} .
 %{__make} %{?_smp_mflags}
 %check
 %{__make} test

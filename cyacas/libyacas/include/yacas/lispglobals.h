@@ -20,9 +20,7 @@
 
 class LispGlobalVariable {
 public:
-    LispGlobalVariable(const LispGlobalVariable& aOther);
     LispGlobalVariable(LispPtr& aValue): iValue(aValue), iEvalBeforeReturn(false) {}
-    LispGlobalVariable& operator=(const LispGlobalVariable& aOther);
 
     void SetEvalBeforeReturn(bool aEval);
 
@@ -34,24 +32,9 @@ typedef std::unordered_map<LispStringSmartPtr, LispGlobalVariable, std::hash<con
 
 
 inline
-LispGlobalVariable::LispGlobalVariable(const LispGlobalVariable& aOther):
-    iValue(aOther.iValue),
-    iEvalBeforeReturn(false)
-{
-}
-
-inline
 void LispGlobalVariable::SetEvalBeforeReturn(bool aEval)
 {
     iEvalBeforeReturn = aEval;
-}
-
-
-inline
-LispGlobalVariable& LispGlobalVariable::operator=(const LispGlobalVariable& aOther)
-{
-    iValue = aOther.iValue;
-    return *this;
 }
 
 #endif

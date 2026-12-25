@@ -1,91 +1,28 @@
 {
     "app-id": "org.yacas.yacas-gui",
     "branch": "1.9",
-    "runtime": "org.freedesktop.Platform",
-    "runtime-version": "1.6",
-    "sdk": "org.freedesktop.Sdk",
+    "runtime": "org.kde.Platform",
+    "runtime-version": "6.11",
+    "sdk": "org.kde.Sdk",
+    "base": "io.qt.qtwebengine.BaseApp",
+    "base-version": "6.11",
     "command": "yacas-gui",
     "finish-args": [
-        "--socket=x11",
+        "--device=dri",
+        "--env=QTWEBENGINEPROCESS_PATH=/app/bin/QtWebEngineProcess",
+        "--share=ipc",
         "--share=network",
+        "--socket=fallback-x11",
+        "--socket=wayland",
         "--filesystem=home"
+    ],
+    "cleanup-commands": [
+        "/app/cleanup-BaseApp.sh"
     ],
     "rename-desktop-file": "yacas-gui.desktop",
     "rename-icon": "yacas-gui",
     "copy-icon": true,
     "modules": [
-        {
-            "name": "qt5-qtbase",
-            "cleanup": [ "/bin" ],
-            "config-opts": [ "--confirm-license", "--opensource",
-                             "--release", "--shared",
-                             "-platform", "linux-g++",
-                             "-accessibility",
-                             "-dbus-linked",
-                             "-fontconfig",
-                             "-iconv",
-                             "-icu",
-                             "-no-alsa",
-                             "-no-pch",
-                             "-no-rpath",
-                             "-no-separate-debug-info",
-                             "-no-directfb",
-                             "-no-linuxfb",
-                             "-no-kms",
-                             "-no-cups",
-                             "-no-gtkstyle",
-                             "-nomake", "examples",
-                             "-nomake", "tests",
-                             "-optimized-qmake",
-                             "-system-proxies",
-                             "-qt-harfbuzz",
-                             "-qt-zlib",
-                             "-qt-libjpeg",
-                             "-qt-libpng",
-                             "-qt-pcre",
-                             "-reduce-relocations",
-                             "-prefix", "/app"
-                           ],
-            "sources": [
-                {
-                    "type": "git",
-                    "url": "git://code.qt.io/qt/qtbase.git",
-                    "branch": "v5.10.1"
-                }
-            ]
-        },
-        {
-            "name": "qt5-qtsvg",
-            "cleanup": [ "/bin", "/mkspecs" ],
-            "sources": [
-                {
-                    "type": "git",
-                    "url": "git://code.qt.io/qt/qtsvg.git",
-                    "branch": "v5.10.1"
-                },
-                {
-                    "type": "script",
-                    "commands": [ "qmake" ],
-                    "dest-filename": "configure"
-                }
-            ]
-        },
-        {
-            "name": "qt5-qtwebengine",
-            "cleanup": [ "/bin", "/mkspecs" ],
-            "sources": [
-                {
-                    "type": "git",
-                    "url": "git://code.qt.io/qt/qtwebengine.git",
-                    "branch": "v5.10.1"
-                },
-                {
-                    "type": "script",
-                    "commands": [ "qmake" ],
-                    "dest-filename": "configure"
-                }
-            ]
-        },
         {
             "name": "yacas-gui",
             "sources": [
@@ -105,7 +42,6 @@
                 "-DCMAKE_BUILD_TYPE=Release",
                 "-DCMAKE_INSTALL_PREFIX=/app",
                 "-DENABLE_CYACAS_GUI=On",
-                "-DENABLE_CYACAS_KERNEL=Off",
                 "-DENABLE_JYACAS=Off"
             ],
             "cleanup": [

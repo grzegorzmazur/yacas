@@ -4,9 +4,52 @@
 Verify(FromString((ToString()Write(Plot2D(a,-1:1,output=data,points=4,depth=0))) : ";") Read() - {{{-1,-1},{-0.5,-0.5},{0,0},{0.5,0.5},{1.,1.}}}, {{{0,0},{0,0},{0,0},{0,0},{0,0}}});
 Verify(FromString((ToString()Write(Plot2D(b,b=-1:1,output=data,points=4))) : ";") Read() - {{{-1,-1},{-0.5,-0.5},{0,0},{0.5,0.5},{1.,1.}}}, {{{0,0},{0,0},{0,0},{0,0},{0,0}}});
 
+// a point where the function is not finite is kept, and the grid around it is
+// refined as far as depth allows
+singular'points(points) := Select(Lambda({p}, Not IsNumber(p[Length(p)])), points);
+
+// the pole is, in turn, at each of the five points Plot2D'adaptive() looks at
+Verify(singular'points(Plot2D(1/x,0:4,output=data,points=4,depth=2)[1]), {{0,Infinity}});
+Verify(singular'points(Plot2D(1/x,-1:3,output=data,points=4,depth=2)[1]), {{0,Infinity}});
+Verify(singular'points(Plot2D(1/x,-2:2,output=data,points=4,depth=2)[1]), {{0,Infinity}});
+Verify(singular'points(Plot2D(1/x,-3:1,output=data,points=4,depth=2)[1]), {{0,Infinity}});
+Verify(singular'points(Plot2D(1/x,-4:0,output=data,points=4,depth=2)[1]), {{0,Infinity}});
+Verify(singular'points(Plot2D(-1/x^2,0:4,output=data,points=4,depth=2)[1]), {{0,-Infinity}});
+Verify(singular'points(Plot2D(-1/x^2,-1:3,output=data,points=4,depth=2)[1]), {{0,-Infinity}});
+Verify(singular'points(Plot2D(-1/x^2,-2:2,output=data,points=4,depth=2)[1]), {{0,-Infinity}});
+Verify(singular'points(Plot2D(-1/x^2,-3:1,output=data,points=4,depth=2)[1]), {{0,-Infinity}});
+Verify(singular'points(Plot2D(-1/x^2,-4:0,output=data,points=4,depth=2)[1]), {{0,-Infinity}});
+Verify(singular'points(Plot2D(Sin(x)/x,-1:3,output=data,points=4,depth=2)[1]), {{0,Undefined}});
+
+Verify(Length(Plot2D(1/x,-1:1,output=data)[1]), 93);
+Verify(Length(Plot2D(1/x,-1:1,output=data,points=4,depth=2)[1]), 17);
+Verify(Length(singular'points(Plot2D(1/x^2,-1:1,output=data)[1])), 1);
+Verify(Length(singular'points(Plot2D(1/x,-1:2,output=data)[1])), 1);
+// the coordinates of these poles have rounding errors (#646)
+Verify(singular'points(Plot2D(1/x^2,-1:1,output=data)[1]), {{0,Infinity}});
+Verify(singular'points(Plot2D(1/(x-1),0:2,output=data)[1]), {{1,Infinity}});
+Verify(singular'points(Plot2D(1/(x+2.9),-3.4:-2.2,output=data)[1]), {{-2.9,Infinity}});
+
+Verify(singular'points(Plot3DS(1/(x^2+y^2),-1:1,-1:1,output=data,points=2,depth=2)[1]), {{0,0,Infinity}});
+Verify(singular'points(Plot3DS(1/((x-1)^2+(y-2)^2),0:2,1:3,output=data,points=36,depth=1)[1]), {{1,2,Infinity}});
+Verify(Length(Plot3DS(1/x,-1:1,-1:1,output=data,points=2,depth=2)[1]), 25);
+Verify(Length(Plot3DS(Sin(x)/x,-1:1,-1:1,output=data,points=2,depth=2)[1]), 25);
+
 Verify(FromString((ToString()Write(Plot3DS(a,-1:1,-1:1,output=data,points=2))) : ";") Read() - {{{-1,-1,-1},{-1,0,-1},{-1,1.,-1},{0,-1,0},{0,0,0},{0,1.,0},{1.,-1,1.},{1.,0,1.},{1.,1.,1.}}}, {{{0,0,0},{0,0,0},{0,0,0},{0,0,0},{0,0,0},{0,0,0},{0,0,0},{0,0,0},{0,0,0}}});
 Verify(FromString((ToString()Write(Plot3DS(x1,x1 = -1:1,x2 = -1:1,output=data,points=2))) : ";") Read() - {{{-1,-1,-1},{-1,0,-1},{-1,1.,-1},{0,-1,0},{0,0,0},{0,1.,0},{1.,-1,1.},{1.,0,1.},{1.,1.,1.}}}, {{{0,0,0},{0,0,0},{0,0,0},{0,0,0},{0,0,0},{0,0,0},{0,0,0},{0,0,0},{0,0,0}}});
 
+// the backends using gnuplot return the name of the file they make; gnuplot
+// itself is not needed here, and its replacement must not print anything, as
+// test-yacas.bat takes any output for a failure
+silent'command := If(SystemName() = "Windows", "cd .", "true");
+Retract("Plot2D'gnuplot'command",1);
+Retract("Plot3DS'gnuplot'command",1);
+Plot2D'gnuplot'command(file) := silent'command;
+Plot3DS'gnuplot'command(file) := silent'command;
+Verify(Plot2D(a,-1:1,output=png,filename="plot"), File("plot","image/png"));
+Verify(Plot2D(a,-1:1,output=svg,filename="plot"), File("plot","image/svg+xml"));
+Verify(Plot3DS(a,-1:1,-1:1,output=png,points=2,filename="plot"), File("plot","image/png"));
+Verify(Plot3DS(a,-1:1,-1:1,output=svg,points=2,filename="plot"), File("plot","image/svg+xml"));
 
 // test NFunction
 Builtin'Precision'Set(10);

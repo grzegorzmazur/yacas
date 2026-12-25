@@ -63,3 +63,129 @@ Verify(TrapError(Cos := True, False), False);
 Protect(item);
 Verify(Simplify(x+x), 2*x);
 UnProtect(item);
+
+NextTest("Conditional");
+// (#604)
+
+Verify(Conditional(1 < 2, a, b), a);
+Verify(Conditional(1 > 2, a, b), b);
+Verify(Conditional(x > 0, a, a), a);
+Verify(Conditional(x > 0, 1 + 1, b), Conditional(0 < x, 2, b));
+Verify(D(x) Conditional(x > 0, x^2, y), Conditional(0 < x, 2*x, 0));
+Verify(D(z) Conditional(x > 0, x^2, y), 0);
+
+NextTest("Variables named like the parameters of control structures");
+// (#622)
+
+[
+  Local(predicate, body, ifthen, otherwise);
+  {predicate, body, ifthen, otherwise} := {True, 3, 4, 5};
+  Verify(if (predicate) body, 3);
+  Verify(if (predicate) body else otherwise, 3);
+  Verify(if (Not predicate) body else otherwise, 5);
+  Verify(if (body = 3) ifthen else 0, 4);
+  if (predicate) [body := body + 1;] else [body := 0;];
+  Verify(body, 4);
+];
+
+RegressIfF(body) := [if (body > 1) 1 else body;];
+Verify(RegressIfF(5), 1);
+Verify(RegressIfF(0), 0);
+
+[
+  Local(aVar);
+  aVar := 1;
+  aVar++;
+  Verify(aVar, 2);
+  aVar--;
+  Verify(aVar, 1);
+];
+
+[
+  Local(aLeftAssign, aRightAssign, x, y);
+  aLeftAssign := 3;
+  aRightAssign := aLeftAssign + 1;
+  x := aLeftAssign;
+  y := aRightAssign;
+  Verify({x, y}, {3, 4});
+  {x, y} := {aRightAssign, aLeftAssign};
+  Verify({x, y}, {4, 3});
+];
+
+[
+  Local(l, frst, scnd, lst);
+  l := {1, 2, 3};
+  {frst, scnd, lst} := {1, 2, 3};
+  l[frst] := scnd;
+  l[scnd] := lst;
+  l[lst] := frst;
+  Verify(l, {2, 3, 1});
+  lst := {4, 5};
+  lst[2] := 6;
+  Verify(lst, {4, 6});
+];
+
+[
+  Local(oper, args, arity, var);
+  {oper, args, arity, var} := {1, 2, 3, 4};
+  RegressAssignF(x) := Eval(x + {oper, args, arity, var});
+  Verify(RegressAssignF(10), {11, 12, 13, 14});
+];
+
+// Trying a rule can add rules to the same function, when its predicate loads
+// a file. The last rules were not reached then, and the first one of those
+// added was not tried (#649)
+regressAdded := {};
+RegressAddRules(name) := [
+  If(Not Contains(regressAdded, name), [
+    regressAdded := Concat({name}, regressAdded);
+    If(name = "function", [
+      5 # RegressAdded(x_IsString) <-- string;
+      6 # RegressAdded(7) <-- seven;
+    ], [
+      5 # RegressAddedMacro(x_IsString) <-- string;
+      6 # RegressAddedMacro(7) <-- seven;
+    ]);
+  ]);
+  False;
+];
+10 # RegressAdded(_x)_RegressAddRules("function") <-- never;
+20 # RegressAdded(_x) <-- last;
+Verify(RegressAdded(1), last);
+Verify(RegressAdded(7), seven);
+Retract("RegressAdded", 1);
+regressAdded := {};
+10 # RegressAdded(_x)_RegressAddRules("function") <-- never;
+20 # RegressAdded(_x) <-- last;
+Verify(RegressAdded("a"), string);
+DefMacroRuleBase(RegressAddedMacro, {x});
+10 # RegressAddedMacro(_x)_RegressAddRules("macro") <-- never;
+20 # RegressAddedMacro(_x) <-- last;
+Verify(RegressAddedMacro(1), last);
+Verify(RegressAddedMacro("a"), string);
+
+// A variable was still evaluated lazily after another value was assigned
+[
+  SetGlobalLazyVariable(regressLazy, Hold(2+3));
+  Verify(regressLazy, 5);
+  SetGlobalLazyVariable(regressLazy, Hold(2+3));
+  Set(regressLazy, Hold(1+1));
+  Verify(regressLazy, Hold(1+1));
+  Clear(regressLazy);
+];
+
+// It is evaluated once
+[
+  Local(count);
+  count := 0;
+  SetGlobalLazyVariable(regressLazy, Hold([count++; count;]));
+  Verify(count, 0);
+  Verify(regressLazy, 1);
+  Verify(regressLazy, 1);
+  Clear(regressLazy);
+];
+
+// yacas crashed when the evaluation cleared the variable
+SetGlobalLazyVariable(regressLazy, Hold([Clear(regressLazy); 5;]));
+Verify(regressLazy, 5);
+Verify(IsBound(regressLazy), False);

@@ -18,6 +18,7 @@
 #
 
 find_package (GTest REQUIRED)
+include (GoogleTest)
 
 add_executable (yacas_mp_test src/nn_test.cpp src/zz_test.cpp)
 target_link_libraries (yacas_mp_test libyacas_mp GTest::GTest GTest::Main)

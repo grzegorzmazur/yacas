@@ -21,6 +21,10 @@
 30 # LnGamma(x_IsConstant)_(InNumericMode()) <-- Internal'LnGammaNum(N(Eval(x)));
 
 5 # PolyGamma(0, Infinity) <-- Infinity;
+/// PolyGamma(0,x) is Gamma'(x)/Gamma(x), and PolyGamma(m,x) its m-th derivative
+10 # PolyGamma(0, n_IsPositiveInteger) <-- HarmonicNumber(n-1) - gamma;
+10 # PolyGamma(m_IsPositiveInteger, n_IsPositiveInteger) <--
+  (-1)^(m+1)*m! *(Zeta(m+1) - HarmonicNumber(n-1, m+1));
 
 /////////////////////////////////////////////////
 /// Riemann's Zeta function
@@ -316,7 +320,9 @@ The function has real values for real $x >= -Exp(-1)$. (This point is a logarith
 10 # PolyLog(1,1/2)             <-- Ln(2);
 10 # PolyLog(_n,1)		<-- Zeta(n);
 10 # PolyLog(_n,_m)_(m= -1)	<-- DirichletEta(n);
-10 # PolyLog(_n,_x)_(n< 0)	<-- (1/((1-x)^(-n+1)))*Sum(i,0,-n,Eulerian(-n,i)*x^(-n-i) );
+// only for an order that is a negative integer: anything else, a symbol too,
+// stays unevaluated (#598)
+10 # PolyLog(_n,_x)_(IsNegativeInteger(n))	<-- (1/((1-x)^(-n+1)))*Sum(i,0,-n,Eulerian(-n,i)*x^(-n-i) );
 //10 # PolyLog(_n,_x)_(n= -3)	<-- x*(x^2 + 4*x + 1)/(x-1)^4;
 //10 # PolyLog(_n,_x)_(n= -2)	<-- x*(x+1)/(1-x)^3;
 //10 # PolyLog(_n,_x)_(n= -1)	<-- x/(1-x)^2;

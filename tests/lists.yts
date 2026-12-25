@@ -161,3 +161,59 @@ Verify({1,2}^{3,4},{1,16});
 Verify(IsBound(lst),False);
 Verify(IsBound(revlst),False);
 
+// functions that are applied can use the caller's variables, also when these
+// are named like the internal variables of the function which applies them
+// (#623)
+[
+  Local(applyoper, applyargs, args, body);
+  {applyoper, applyargs, args, body} := {1, 2, 3, 4};
+  Verify(Apply(Lambda({x}, x*{applyoper, applyargs, args, body}), {10}), {10, 20, 30, 40});
+  Verify(Select(Lambda({x}, x > applyargs), {1, 2, 3, 4}), {3, 4});
+  Verify(Map(Lambda({x, y}, x*y + args), {{1, 2}, {3, 4}}), {6, 11});
+];
+
+[
+  Local(func, lst, arg, mapsingleresult, mapsingleitem);
+  {func, lst, arg, mapsingleresult, mapsingleitem} := {1, 2, 3, 4, 5};
+  Verify(MapSingle(Lambda({x}, x + mapsingleresult), {1, 2}), {5, 6});
+  Verify(MapSingle(Lambda({x}, x + mapsingleitem), {1, 2}), {6, 7});
+  Verify(Lambda({x}, x*{func, lst, mapsingleresult, mapsingleitem}) /@ {1, 2}, {{1, 2, 4, 5}, {2, 4, 8, 10}});
+  Verify(Lambda({x}, x + func) @ 10, 11);
+  Verify(Lambda({x}, x + arg) @ 10, 13);
+];
+
+RegressScale(args, k) := MapSingle(Lambda({x}, x*args), k);
+Verify(RegressScale(10, {1, 2, 3}), {10, 20, 30});
+
+RegressScale(k) := Lambda({x}, x*k) /@ {1, 2, 3};
+Verify(RegressScale(10), {10, 20, 30});
+
+RegressScale(k) := Lambda({x}, x*k) @ 7;
+Verify(RegressScale(10), 70);
+
+[
+  Local(foreachtail, sum);
+  foreachtail := 3;
+  sum := 0;
+  ForEach(e, {1, 2}) sum := sum + e*foreachtail;
+  Verify(sum, 9);
+];
+
+// Operations on two lists don't evaluate the elements again
+listsum := {elementA, elementB};
+elementA := 3;
+Verify(listsum + {1, 1}, Hold({elementA+1, elementB+1}));
+Verify(listsum - {1, 1}, Hold({elementA-1, elementB-1}));
+Verify(listsum * {2, 2}, Hold({2*elementA, 2*elementB}));
+Verify(listsum / {2, 2}, Hold({elementA/2, elementB/2}));
+Verify(listsum ^ {2, 2}, Hold({elementA^2, elementB^2}));
+Verify({listsum} + {{1, 1}}, Hold({{elementA+1, elementB+1}}));
+Clear(listsum, elementA);
+Verify({1, 2, x} + {4, y, 1}, {5, y+2, x+1});
+Verify({1, 2, x} - {4, y, x}, {-3, 2-y, 0});
+Verify({1, 2, x} * {4, y, x}, {4, 2*y, x^2});
+Verify({1, 2, x} / {4, y, x}, {1/4, 2/y, 1});
+Verify({1, 2, x} ^ {4, y, 2}, {1, 2^y, x^2});
+Verify({} + {}, {});
+Verify({{1, x}, {y, 2}} + {{1, 1}, {y, 3}}, {{2, x+1}, {2*y, 5}});
+Verify({list1, list2, expr, result} + {1, 1, 1, 1}, {list1+1, list2+1, expr+1, result+1});
