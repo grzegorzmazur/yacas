@@ -8,6 +8,7 @@
 #include "yacas/standard.h"
 
 #include <algorithm>
+#include <numeric>
 
 namespace {
 
@@ -483,6 +484,67 @@ bool RubiMatcher::matchOrderless(const LispString* h, const Args& ps, const Args
     return share(h, ps, 0, es, used, k);
 }
 
+// the sizes of the shares the pattern argument ps[i] may take of the n
+// arguments left, needed of them going to the pattern arguments after it:
+// {smallest, largest}, none when largest < smallest
+std::pair<std::size_t, std::size_t> RubiMatcher::shareSizes(const LispString* h, const Args& ps, std::size_t i,
+                                                            std::size_t n, std::size_t needed) const
+{
+    const bool several = canTakeSeveral(h, ps[i]);
+    if (i + 1 == ps.size())
+        return {n, n == 1 || several || matchesCallOf(h, ps[i]) ? n : 0};
+    if (!several)
+        return {1, std::min<std::size_t>(1, n - needed)};
+    // when the pattern arguments after this one take one argument each at
+    // most, this one must leave no more than there are of them: the other
+    // shares can't match, and there are exponentially many
+    std::size_t smallest = 1;
+    const std::size_t after = ps.size() - i - 1;
+    if (!matchesCallOf(h, ps.back()) && n > after &&
+        std::none_of(ps.begin() + static_cast<std::ptrdiff_t>(i + 1), ps.end(),
+                     [&](const LispPtr& q) { return canTakeSeveral(h, q); }))
+        smallest = n - after;
+    return {smallest, n - needed};
+}
+
+namespace {
+
+// the next combination of pick.size() indices below n in lexicographic
+// order; false after the last
+bool nextCombination(std::vector<std::size_t>& pick, std::size_t n)
+{
+    const std::size_t size = pick.size();
+    std::size_t j = size;
+    while (j > 0 && pick[j - 1] == n - size + j - 1)
+        --j;
+    if (j == 0)
+        return false;
+    ++pick[j - 1];
+    for (std::size_t m = j; m < size; ++m)
+        pick[m] = pick[m - 1] + 1;
+    return true;
+}
+
+} // namespace
+
+// ps[i] against the arguments es[left[j]], j in pick, as one argument or
+// a call of h, those marked used meanwhile
+bool RubiMatcher::matchShare(const LispString* h, const LispPtr& p, const Args& es,
+                             const std::vector<std::size_t>& left, const std::vector<std::size_t>& pick,
+                             std::vector<bool>& used, const Next& k)
+{
+    Args part;
+    for (std::size_t j : pick)
+        part.push_back(es[left[j]]);
+    const LispPtr e = part.size() == 1 ? part[0] : call(h, part);
+    for (std::size_t j : pick)
+        used[left[j]] = true;
+    const bool found = match(p, e, k);
+    for (std::size_t j : pick)
+        used[left[j]] = false;
+    return found;
+}
+
 bool RubiMatcher::share(const LispString* h, const Args& ps, std::size_t i, const Args& es,
                         std::vector<bool>& used, const Next& k)
 {
@@ -500,58 +562,15 @@ bool RubiMatcher::share(const LispString* h, const Args& ps, std::size_t i, cons
         return false;
 
     const auto next = [&] { return share(h, ps, i + 1, es, used, k); };
-    const bool several = canTakeSeveral(h, ps[i]);
-    const bool last = i + 1 == ps.size();
-
-    // the sizes of the shares to try
-    std::size_t smallest = 1;
-    std::size_t largest = 0;
-    if (last) {
-        smallest = left.size();
-        largest = left.size() == 1 || several || matchesCallOf(h, ps[i]) ? left.size() : 0;
-    } else {
-        largest = several ? left.size() - needed : std::min<std::size_t>(1, left.size() - needed);
-        // when the pattern arguments after this one take one argument each
-        // at most, this one must leave no more than there are of them: the
-        // other shares can't match, and there are exponentially many
-        if (several && !matchesCallOf(h, ps.back()) &&
-            std::none_of(ps.begin() + static_cast<std::ptrdiff_t>(i + 1), ps.end(),
-                         [&](const LispPtr& q) { return canTakeSeveral(h, q); })) {
-            const std::size_t after = ps.size() - i - 1;
-            if (left.size() > after)
-                smallest = std::max<std::size_t>(smallest, left.size() - after);
-        }
-    }
-
-    std::vector<std::size_t> pick;
+    const auto [smallest, largest] = shareSizes(h, ps, i, left.size(), needed);
     for (std::size_t size = smallest; size >= 1 && size <= largest; ++size) {
         // combinations of size indices into left, in lexicographic order
-        pick.resize(size);
-        for (std::size_t j = 0; j < size; ++j)
-            pick[j] = j;
-        for (;;) {
-            Args part;
-            for (std::size_t j : pick)
-                part.push_back(es[left[j]]);
-            const LispPtr e = size == 1 ? part[0] : call(h, part);
-            for (std::size_t j : pick)
-                used[left[j]] = true;
-            const bool found = match(ps[i], e, next);
-            for (std::size_t j : pick)
-                used[left[j]] = false;
-            if (found)
+        std::vector<std::size_t> pick(size);
+        std::iota(pick.begin(), pick.end(), std::size_t(0));
+        do {
+            if (matchShare(h, ps[i], es, left, pick, used, next))
                 return true;
-
-            // next combination
-            std::size_t j = size;
-            while (j > 0 && pick[j - 1] == left.size() - size + j - 1)
-                --j;
-            if (j == 0)
-                break;
-            ++pick[j - 1];
-            for (std::size_t m = j; m < size; ++m)
-                pick[m] = pick[m - 1] + 1;
-        }
+        } while (nextCombination(pick, left.size()));
     }
 
     return optional && matchDefault(ps[i], h == Plus_ ? zero_ : one_, next);
