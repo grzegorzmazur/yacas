@@ -35,3 +35,55 @@ NextTest("Association");
     a := Association'CreateFromList({{1,2},{3,4}});
     Verify(Association'ToList(a), {{1,2}, {3,4}});
 ];
+
+NextTest("Equality of arrays and associations");
+
+// Any two of them were equal, whatever they were or contained
+[
+    Local(a, b, c);
+
+    a := Array'Create(2, 0);
+    b := a;
+    c := Association'Create();
+
+    Verify(a = b, True);
+    Verify({a, 1} = {b, 1}, True);
+    Verify(a = Array'Create(3, 7), False);
+    Verify(a = Array'Create(2, 0), False);
+    Verify({a, 1} = {Array'Create(2, 0), 1}, False);
+    Verify(a = c, False);
+    Verify(c = Association'Create(), False);
+    Verify(a = 1, False);
+    Verify(a = {0, 0}, False);
+    Verify(a = x, False);
+
+    // the contents don't matter
+    b[1] := 5;
+    Verify(a = b, True);
+];
+
+// and all of them were the same key
+[
+    Local(a, b, c);
+
+    a := Array'Create(2, 0);
+    b := Array'Create(2, 0);
+    c := Association'Create();
+
+    Association'Set(c, b, 2);
+    Association'Set(c, a, 1);
+    Association'Set(c, {b, 1}, 4);
+    Association'Set(c, {a, 2}, 3);
+    Verify(Association'Size(c), 4);
+    Verify(Association'Get(c, a), 1);
+    Verify(Association'Get(c, b), 2);
+    Verify(Association'Get(c, {a, 2}), 3);
+    Verify(Association'Get(c, {b, 1}), 4);
+
+    // in the order they were created in
+    Verify(StrictTotalOrder(a, b), True);
+    Verify(StrictTotalOrder(b, a), False);
+    Verify(StrictTotalOrder(a, a), False);
+    Verify(StrictTotalOrder({a, 2}, {b, 1}), True);
+    Verify(StrictTotalOrder({b, 1}, {a, 2}), False);
+];
