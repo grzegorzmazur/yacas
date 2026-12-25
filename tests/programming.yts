@@ -163,3 +163,29 @@ DefMacroRuleBase(RegressAddedMacro, {x});
 20 # RegressAddedMacro(_x) <-- last;
 Verify(RegressAddedMacro(1), last);
 Verify(RegressAddedMacro("a"), string);
+
+// A variable was still evaluated lazily after another value was assigned
+[
+  SetGlobalLazyVariable(regressLazy, Hold(2+3));
+  Verify(regressLazy, 5);
+  SetGlobalLazyVariable(regressLazy, Hold(2+3));
+  Set(regressLazy, Hold(1+1));
+  Verify(regressLazy, Hold(1+1));
+  Clear(regressLazy);
+];
+
+// It is evaluated once
+[
+  Local(count);
+  count := 0;
+  SetGlobalLazyVariable(regressLazy, Hold([count++; count;]));
+  Verify(count, 0);
+  Verify(regressLazy, 1);
+  Verify(regressLazy, 1);
+  Clear(regressLazy);
+];
+
+// yacas crashed when the evaluation cleared the variable
+SetGlobalLazyVariable(regressLazy, Hold([Clear(regressLazy); 5;]));
+Verify(regressLazy, 5);
+Verify(IsBound(regressLazy), False);
