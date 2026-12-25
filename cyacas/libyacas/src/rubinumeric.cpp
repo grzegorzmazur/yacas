@@ -571,33 +571,34 @@ RubiZero RubiZeroValue(const RubiNumber& n)
     return RubiZero::Unknown;
 }
 
-RubiZero RubiPossibleZero(LispEnvironment& aEnvironment, const LispPtr& e)
+namespace {
+
+// whether e's value at point k is clearly away from zero, no unknown
+// function in it
+bool clearlyNonzero(LispEnvironment& aEnvironment, const LispPtr& e, int k)
 {
-    // a value clearly away from zero at a point settles it; this costs far
-    // less than the exact evaluation below, whose numbers grow with the
-    // degree
-    if (const auto n = RubiNumeric(aEnvironment, e, 0); n && !n->opaque && RubiZeroValue(*n) == RubiZero::No)
-        return RubiZero::No;
+    const auto n = RubiNumeric(aEnvironment, e, k);
+    return n && !n->opaque && RubiZeroValue(*n) == RubiZero::No;
+}
 
-    // rational functions exactly: a nonzero one vanishes at a random point
-    // with a negligible probability
-    {
-        int exactZeros = 0;
-        bool rational = true;
-        for (int k = 0; k < 3 && rational; ++k) {
-            const auto q = Exact(aEnvironment, k)(e);
-            if (!q) {
-                rational = false;
-                break;
-            }
-            if (!q->n.is_zero())
-                return RubiZero::No;
-            ++exactZeros;
-        }
-        if (rational && exactZeros == 3)
-            return RubiZero::Yes;
+// a rational function exactly: a nonzero one vanishes at a random point
+// with a negligible probability; none for other expressions
+std::optional<RubiZero> exactZero(LispEnvironment& aEnvironment, const LispPtr& e)
+{
+    for (int k = 0; k < 3; ++k) {
+        const auto q = Exact(aEnvironment, k)(e);
+        if (!q)
+            return std::nullopt;
+        if (!q->n.is_zero())
+            return RubiZero::No;
     }
+    return RubiZero::Yes;
+}
 
+// at complex points: zero at two of them (one when e has no symbols), and
+// not clearly nonzero at real ones
+RubiZero numericZero(LispEnvironment& aEnvironment, const LispPtr& e)
+{
     int zeros = 0;
     int needed = 2;
     bool doubt = false;
@@ -628,10 +629,21 @@ RubiZero RubiPossibleZero(LispEnvironment& aEnvironment, const LispPtr& e)
     // zero off the real line may not be zero on it: the logarithms in
     // Log(1 - c^2 x^2) - Log(-c^2 x^2) - Log(1 - 1/(c x)) - Log(1 + 1/(c x))
     // have their cuts there, and it is 2 Pi I for 0 < c x < 1 (#558)
-    for (int k = RealPoints; k < RealPoints + RealProbes; ++k) {
-        const auto n = RubiNumeric(aEnvironment, e, k);
-        if (n && !n->opaque && RubiZeroValue(*n) == RubiZero::No)
+    for (int k = RealPoints; k < RealPoints + RealProbes; ++k)
+        if (clearlyNonzero(aEnvironment, e, k))
             return RubiZero::No;
-    }
     return RubiZero::Yes;
+}
+
+} // namespace
+
+RubiZero RubiPossibleZero(LispEnvironment& aEnvironment, const LispPtr& e)
+{
+    // a value clearly away from zero at a point settles it; this costs far
+    // less than the exact evaluation, whose numbers grow with the degree
+    if (clearlyNonzero(aEnvironment, e, 0))
+        return RubiZero::No;
+    if (const auto z = exactZero(aEnvironment, e))
+        return *z;
+    return numericZero(aEnvironment, e);
 }
