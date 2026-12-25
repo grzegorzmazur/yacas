@@ -32,7 +32,8 @@ Common build options
    Build text console for the native yacas engine. Enabled by default.
 
 `ENABLE_CYACAS_GUI`
-   Build graphical interface for the native yacas engine. Requires Qt 5.5.
+   Build graphical interface for the native yacas engine. Requires Qt 6.4 or
+   newer with Qt WebEngine.
    Enabled by default.
 
 `ENABLE_CYACAS_GUI_PRIVATE_CODEMIRROR`

@@ -1,9 +1,7 @@
 #include "yacasrequest.h"
 
 YacasRequest::YacasRequest(QString expr, QObject* parent) :
-    QObject(parent),
-    _expr(expr),
-    _state(WAITING)
+    QObject(parent), _expr(expr), _state(WAITING)
 {
 }
 
