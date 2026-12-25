@@ -63,11 +63,19 @@ UnFence("muadm",2);
 
 ]; // LocalSymbols
 
+// The first terms can be 0, because terms which cancel each other aren't removed,
+// e.g. x^2 in (x+1)^2-x^2. They are removed here. The leading term of 0 is 0.
 MultiLeadingTerm(MultiNomial(_vars,_terms))
     <--
     [
       Local(coefs,fact);
       Set(coefs,MultiDegreeScanHead(terms,Length(vars)));
+      If(fact=0,
+      [
+        MultiDropLeadingZeroes(MultiNomial(vars,terms));
+        If(terms={}, DestructiveAppend(terms,Head(CreateSparseTree(FillList(0,Length(vars)),0))));
+        Set(coefs,MultiDegreeScanHead(terms,Length(vars)));
+      ]);
       {coefs,fact};
     ];
 10 # MultiDegreeScanHead(_tree,0)
