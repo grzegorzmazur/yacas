@@ -304,12 +304,14 @@ LocalSymbols(result) [
   UnFence("MultiIsRationalScan",2);
 ];
 
-MultiIsNegative(multi_IsMulti) <--
+10 # MultiIsNegative(multi_IsMulti) <--
 [
   Local(lc);
   lc:=MultiLeadingCoef(multi);
   (IsRational(lc) Or IsNumber(lc)) And lc < 0;
 ];
+// MultiDivide gives the quotient 0 as a number
+20 # MultiIsNegative(_x) <-- False;
 
 // The lowest powers of the variables in the terms which aren't 0
 LocalSymbols(least) [
