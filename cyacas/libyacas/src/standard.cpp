@@ -194,6 +194,11 @@ std::size_t InternalListLength(const LispPtr& aOriginal)
     return length;
 }
 
+static bool ExpressionsEqual(const LispEnvironment& aEnvironment,
+                             const LispPtr& aExpression1,
+                             const LispPtr& aExpression2,
+                             bool aExact);
+
 bool InternalStrictTotalOrder(const LispEnvironment& env,
                               const LispPtr& e1,
                               const LispPtr& e2)
@@ -220,7 +225,10 @@ bool InternalStrictTotalOrder(const LispEnvironment& env,
         if (n1->LessThan(*n2))
             return true;
 
-        if (!n1->Equals(*n2))
+        // Equal numbers may differ by rounding errors, so the numbers which are
+        // equal to a given one don't have to be equal to each other. An order
+        // needs the exact values.
+        if (n2->LessThan(*n1))
             return false;
 
         return InternalStrictTotalOrder(env, e1->Nixed(), e2->Nixed());
@@ -263,7 +271,7 @@ bool InternalStrictTotalOrder(const LispEnvironment& env,
             const LispPtr& p1 = *i1;
             const LispPtr& p2 = *i2;
 
-            if (InternalEquals(env, p1, p2)) {
+            if (ExpressionsEqual(env, p1, p2, true)) {
                 ++i1;
                 ++i2;
 
@@ -293,6 +301,15 @@ bool InternalEquals(const LispEnvironment& aEnvironment,
                     const LispPtr& aExpression1,
                     const LispPtr& aExpression2)
 {
+    return ExpressionsEqual(aEnvironment, aExpression1, aExpression2, false);
+}
+
+// Numbers are compared to their precision, or exactly if aExact is true
+static bool ExpressionsEqual(const LispEnvironment& aEnvironment,
+                             const LispPtr& aExpression1,
+                             const LispPtr& aExpression2,
+                             bool aExact)
+{
     // Handle pointers to same, or nullptr
     if (aExpression1.ptr() ==
         aExpression2.ptr()) // compare pointers to LispObject
@@ -300,8 +317,6 @@ bool InternalEquals(const LispEnvironment& aEnvironment,
 
     if (!aExpression1.ptr() || !aExpression2.ptr())
         return false;
-
-    /*TODO This code would be better, if BigNumber::Equals works*/
 
     BigNumber* n1 = aExpression1->Number(aEnvironment.Precision());
     BigNumber* n2 = aExpression2->Number(aEnvironment.Precision());
@@ -313,10 +328,9 @@ bool InternalEquals(const LispEnvironment& aEnvironment,
             return false;
         if (!n2)
             return false;
-        if (n1->Equals(*n2))
-            return true;
-        // this should be enabled
-        return false;
+        if (aExact)
+            return !n1->LessThan(*n2) && !n2->LessThan(*n1);
+        return n1->Equals(*n2);
     }
 
     // Pointers to strings should be the same
@@ -342,7 +356,7 @@ bool InternalEquals(const LispEnvironment& aEnvironment,
 
         while (iter1.getObj() && iter2.getObj()) {
             // compare two list elements
-            if (!InternalEquals(aEnvironment, *iter1, *iter2)) {
+            if (!ExpressionsEqual(aEnvironment, *iter1, *iter2, aExact)) {
                 return false;
             }
 
