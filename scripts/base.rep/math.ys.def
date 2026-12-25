@@ -4,6 +4,7 @@ MathTan
 MathArcSin
 MathExp
 MathPower
+MathIntPower
 MathPi
 MathMul2Exp
 }

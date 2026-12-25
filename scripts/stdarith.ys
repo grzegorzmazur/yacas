@@ -269,7 +269,7 @@ LocalSymbols(x,y,xarg,yarg)
 
 52 # x_IsPositiveNumber / 0 <-- Infinity;
 52 # x_IsNegativeNumber / 0 <-- -Infinity;
-55 # (_x / y_IsNumber)_(IsZero(y)) <-- Undefined;
+55 # _x / 0 <-- Undefined;
 55 # 0 / _x <-- 0;
 55 # x_IsNumber / 1 <-- x;
 55 # (x_IsNumber / y_IsNumber)_(y = -1) <-- -x;
@@ -367,9 +367,9 @@ LocalSymbols(x,y,xarg,yarg)
 58 # 1 ^ n_IsInfinity <-- Undefined;
 59 # _x ^ 1 <-- x;
 59 # 1 ^ _n <-- 1;
-59 # x_IsZero ^ y_IsZero <-- Undefined;
-60 # (x_IsZero ^ n_IsRationalOrNumber)_(n>0) <-- 0;
-60 # (x_IsZero ^ n_IsRationalOrNumber)_(n<0) <-- Infinity;
+59 # 0 ^ 0 <-- Undefined;
+60 # (0 ^ n_IsRationalOrNumber)_(n>0) <-- 0;
+60 # (0 ^ n_IsRationalOrNumber)_(n<0) <-- Infinity;
 // This is to fix:
 // In> 0.0000^2
 // Out> 0.0000^2;

@@ -1041,3 +1041,37 @@ Verify(ToBase(16, 1e3), "3e8.");
 Verify(ToBase(16, 40000.5), "9c40.8");
 Verify(ToBase(2, 25.e-2), "0.01");
 Verify(FromBase(16, "0.8"), 0.5);
+
+// Small numbers were taken for 0 in quotients, powers, signs and limits (#646)
+Verify(1/1e-100, 1e100);
+Verify(-3/1e-100, -3e100);
+Verify(1e-100/1e-100, 1);
+Verify(x/1e-100, Hold(x/1e-100));
+Verify(IsNumber(3e8/6.6e-100), True);
+Verify(D(x) x^2/1e-100, Hold((2*x)/1e-100));
+Verify(1e-100^2*1e200, 1);
+Verify((-1e-100)^3*1e300, -1);
+Verify(1e-100^(-2), 1e200);
+Verify(1e-100^0, 1);
+Verify(IsNumber(N(1e-100^0.5)), True);
+Verify(Infinity/1e-100, Infinity);
+Verify(Sign(1e-100), 1);
+Verify(Sign(-1e-100), -1);
+Verify(Infinity*(-1e-100), -Infinity);
+Verify(Limit(x,0) x/1e-100, 0);
+Verify(Limit(x,1) x/1e-100, 1e100);
+Verify(Limit(x,0) 1e-100/x^2, Infinity);
+// and only 0 is 0, however it is written
+Verify(x/0., Undefined);
+Verify(2/0e5, Infinity);
+Verify(-2/(0.1*3-0.3), -Infinity);
+Verify(0./0, Undefined);
+Verify(0.^0, Undefined);
+Verify(0^0., Undefined);
+Verify(0.^2, 0);
+Verify(0^(1/2), 0);
+Verify(0.^(-1), Infinity);
+Verify(0^1e-100, 0);
+Verify(Sign(0.), 0);
+Verify(Limit(x,0) Sin(x)/x, 1);
+Verify(MakeUni(0,x)^2, 0);
