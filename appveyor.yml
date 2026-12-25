@@ -15,20 +15,17 @@ environment:
   matrix:
     - APPVEYOR_BUILD_WORKER_IMAGE: Visual Studio 2019
       CMAKE_GENERATOR: "Visual Studio 16 2019"
-      ENABLE_CYACAS_GUI: On
-      QTDIR: C:\Qt\5.15.2\msvc2019_64
+      ENABLE_CYACAS_GUI: Off
     - APPVEYOR_BUILD_WORKER_IMAGE: Visual Studio 2022
       CMAKE_GENERATOR: "Visual Studio 17 2022"
-      ENABLE_CYACAS_GUI: Off
-      QTDIR: C:\Qt\5.15.2\msvc2022_64
+      ENABLE_CYACAS_GUI: On
+      QTDIR: C:\Qt\6.8\msvc2022_64
     - APPVEYOR_BUILD_WORKER_IMAGE: Ubuntu2004
       CMAKE_GENERATOR: "Ninja"
       ENABLE_CYACAS_GUI: Off
-      QTDIR: $HOME/Qt/5.15.2/gcc_64/bin
     - APPVEYOR_BUILD_WORKER_IMAGE: macos-bigsur
       CMAKE_GENERATOR: "Xcode"
       ENABLE_CYACAS_GUI: Off
-      QTDIR: $HOME/Qt/5.15.2/clang_64/bin
 
 before_build:
   - cmd: cd %APPVEYOR_BUILD_FOLDER%

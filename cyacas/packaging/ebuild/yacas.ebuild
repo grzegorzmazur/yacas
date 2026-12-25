@@ -19,16 +19,10 @@ IUSE="doc gui java static-libs"
 
 DEPEND="
 	doc? ( dev-python/sphinx )
-	gui? (	>=dev-qt/qtcore-5.6[icu]
-			>=dev-qt/qtgui-5.6
-			>=dev-qt/qtwidgets-5.6
-			>=dev-qt/qtnetwork-5.6
-			>=dev-qt/qtwebkit-5.6
-			>=dev-qt/qtmultimedia-5.6
-			>=dev-qt/qtsql-5.6
-			>=dev-qt/qtprintsupport-5.6
-			>=dev-qt/qtopengl-5.6
-			>=dev-qt/qtprintsupport-5.6 )
+	gui? (	>=dev-qt/qtbase-6.4:6[cups,gui,widgets]
+			>=dev-qt/qtsvg-6.4:6
+			>=dev-qt/qtwebchannel-6.4:6
+			>=dev-qt/qtwebengine-6.4:6[widgets] )
 	java? ( >=virtual/jdk-1.6 )"
 RDEPEND="java? ( >=virtual/jre-1.6 )"
 
