@@ -83,7 +83,11 @@ namespace {
         high = emscripten_stack_get_base();
 
         // use less if the stack of the browser would be the first to overflow
+#ifdef NO_PROBE
+        const int depth = 4169;
+#else
         const int depth = yacas_measure_stack();
+#endif
         if (depth < enough_depth)
             low = high - std::max(least_size, (high - low) / enough_depth * depth);
 #elif defined(__APPLE__)

@@ -1,0 +1,9 @@
+#ifndef YACAS_VERSION
+
+#define YACAS_VERSION_MAJOR 1
+#define YACAS_VERSION_MINOR 9
+#define YACAS_VERSION_MICRO 2
+
+#define YACAS_VERSION "1.9.2"
+
+#endif

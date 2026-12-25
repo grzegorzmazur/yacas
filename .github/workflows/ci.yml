@@ -5,31 +5,41 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: a_base, opt: -O3, lto: lto, eh: -fwasm-exceptions, extra: ""}
+          - {name: b_nolto, opt: -O3, lto: "no", eh: -fwasm-exceptions, extra: ""}
+          - {name: c_O1, opt: -O1, lto: "no", eh: -fwasm-exceptions, extra: ""}
+          - {name: d_Os, opt: -Os, lto: "no", eh: -fwasm-exceptions, extra: ""}
+          - {name: e_neweh, opt: -O3, lto: lto, eh: "-fwasm-exceptions -sWASM_LEGACY_EXCEPTIONS=0", extra: ""}
+          - {name: f_jseh, opt: -O3, lto: lto, eh: "-fexceptions", extra: ""}
+          - {name: g_nobulk, opt: -O3, lto: lto, eh: -fwasm-exceptions, extra: "-mno-bulk-memory -mno-bulk-memory-opt -mno-nontrapping-fptoint"}
+          - {name: h_noprobe, opt: -O3, lto: lto, eh: -fwasm-exceptions, extra: "-DNO_PROBE"}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/emscripten
-      - run: |
-          python3 -m venv "$RUNNER_TEMP/venv"
-          source "$RUNNER_TEMP/venv/bin/activate"
-          pip install -q -r cyacas/xeus-yacas/lite/requirements.txt
-          cyacas/xeus-yacas/lite/build.sh "$RUNNER_TEMP/lite" > /dev/null
+      - run: bash .diag/build.sh "${{ matrix.name }}" "${{ matrix.opt }}" "${{ matrix.lto }}" "${{ matrix.eh }}" "${{ matrix.extra }}"
       - uses: actions/upload-artifact@v7
         with:
-          name: yacas-online
-          path: ${{ runner.temp }}/lite/site/out
+          name: v-${{ matrix.name }}
+          path: out
   safari:
     needs: build
+    if: always()
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: yacas-online
-          path: site
+          pattern: v-*
+          path: variants
+          merge-multiple: true
       - run: |
+          sw_vers; uname -m
           sudo safaridriver --enable
           python3 -m venv venv
           venv/bin/pip install -q selenium
-          venv/bin/python .diag/diag.py || true
-          venv/bin/python cyacas/xeus-yacas/test/test_lite.py site safari
-        timeout-minutes: 12
+          venv/bin/python .diag/variants.py
+        timeout-minutes: 15
