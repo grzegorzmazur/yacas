@@ -132,7 +132,7 @@ server for static files. To build it, install Emscripten and Ninja, and execute
 
    python3 -m venv venv
    source venv/bin/activate
-   pip install -r cyacas/xeus-yacas/lite/requirements.txt
+   pip install --require-hashes -r cyacas/xeus-yacas/lite/requirements.txt
    cyacas/xeus-yacas/lite/build.sh build_lite
    python3 -m http.server --directory build_lite/site/out
 

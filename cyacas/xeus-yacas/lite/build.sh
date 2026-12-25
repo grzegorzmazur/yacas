@@ -53,6 +53,7 @@ library () {
     cmake --build "$directory/build_wasm"
     cmake --install "$directory/build_wasm" > /dev/null
     touch "$directory/done"
+    return 0
 }
 
 library json nlohmann/json v3.12.0 -DJSON_BuildTests=OFF

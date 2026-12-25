@@ -126,7 +126,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           source "$RUNNER_TEMP/venv/bin/activate"
-          pip install --only-binary :all: -r cyacas/xeus-yacas/lite/requirements.txt
+          pip install --only-binary :all: --require-hashes -r cyacas/xeus-yacas/lite/requirements.txt
           cyacas/xeus-yacas/lite/build.sh "$RUNNER_TEMP/lite"
 
       - uses: actions/upload-artifact@v7
