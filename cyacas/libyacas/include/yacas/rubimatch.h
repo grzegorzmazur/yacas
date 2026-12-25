@@ -129,6 +129,7 @@ private:
     bool share(const LispString* h, const std::vector<LispPtr>& ps, std::size_t i, const std::vector<LispPtr>& es,
                std::vector<bool>& used, const Next& k);
     bool canTakeSeveral(const LispString* h, const LispPtr& p) const;
+    bool matchesCallOf(const LispString* h, const LispPtr& p) const;
     bool matchesOnce(const LispPtr& p) const;
     bool isOptional(const LispPtr& p) const;
     std::size_t sequenceMinimum(const LispPtr& p) const;

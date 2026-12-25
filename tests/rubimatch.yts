@@ -215,6 +215,21 @@ Verify(RubiMatch'ListOf(Pattern(x, Blank())^Optional(Pattern(m, Blank())), y^3),
        "{{{x,y},{m,3}},{{x,Power(y,3)},{m,1}}}");
 Verify(RubiMatch'ListOf(Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank())), y),
        "{{{a,y},{b,0}},{{a,0},{b,y}}}");
+// the last pattern argument, a power of a product with an optional
+// exponent, takes the factors left as one product, as with Mathematica's
+// Flat Times (#656)
+Verify(RubiMatch'Of(Optional(Pattern(e, Blank()))*(Optional(Pattern(f, Blank()))*Sin(Pattern(u, Blank()))*Cos(Pattern(v, Blank())))^Optional(Pattern(r, Blank())), Sin(x)*Cos(y)),
+       "{{e,1},{v,y},{f,1},{u,x},{r,1}}");
+Verify(RubiMatch'Of(Optional(Pattern(e, Blank()))*(Optional(Pattern(f, Blank()))*Sin(Pattern(u, Blank()))*Cos(Pattern(v, Blank())))^Optional(Pattern(r, Blank())), 3*Sin(x)*Cos(y)),
+       "{{e,3},{v,y},{f,1},{u,x},{r,1}}");
+Verify(RubiMatch'Of(Pattern(g, Blank())*(Sin(Pattern(u, Blank()))*Cos(Pattern(v, Blank())))^Optional(Pattern(r, Blank())), 3*Sin(x)*Cos(y)),
+       "{{g,3},{v,y},{u,x},{r,1}}");
+Verify(RubiMatch'Of(Ln(Optional(Pattern(e, Blank()))*(Optional(Pattern(f, Blank()))*(Optional(Pattern(a, Blank())) + Optional(Pattern(b, Blank()))*Pattern(x, Blank()))^Optional(Pattern(p, Blank()))*(Optional(Pattern(c, Blank())) + Optional(Pattern(d, Blank()))*Pattern(x, Blank()))^Optional(Pattern(q, Blank())))^Optional(Pattern(r, Blank()))),
+                    Ln(k*y/(m + n*y))),
+       "{{e,k},{f,1},{a,0},{b,1},{x,y},{p,1},{q,-1},{c,m},{d,n},{r,1}}");
+// a power of it can't be split
+Verify(RubiMatch'Of(Optional(Pattern(e, Blank()))*(Optional(Pattern(f, Blank()))*Sin(Pattern(u, Blank()))*Cos(Pattern(v, Blank())))^Optional(Pattern(r, Blank())), (Sin(x)*Cos(y))^2),
+       "False");
 
 // trailing arguments with defaults may be left out: f(x_, y_:False) (#437)
 Testing("RubiMatch optional arguments with defaults");

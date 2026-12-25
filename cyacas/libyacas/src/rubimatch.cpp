@@ -406,6 +406,23 @@ bool RubiMatcher::canTakeSeveral(const LispString* h, const LispPtr& p) const
     return bs.empty() || (bs.size() == 1 && !bs[0]->SubList() && bs[0]->String() == h);
 }
 
+// whether p, not a blank, can match a call of h as a whole: a call of h, or
+// a power of one with an optional exponent. The last pattern argument takes
+// the arguments left as h(...) then, as Mathematica's Flat matching does:
+// e_.*(f_.*(a_.+b_.*x_)^p_.*(c_.+d_.*x_)^q_.)^r_. matches c*x/(a+b*x)
+// with r = 1 (#656)
+bool RubiMatcher::matchesCallOf(const LispString* h, const LispPtr& p) const
+{
+    LispPtr q = p;
+    while (isOptional(q) || (headName(q) == Condition_ && arguments(q).size() == 2) ||
+           (headName(q) == Pattern_ && arguments(q).size() == 2))
+        q = arguments(q)[headName(q) == Pattern_ ? 1 : 0];
+    if (headName(q) == h)
+        return true;
+    const Args as = arguments(q);
+    return headName(q) == Power_ && as.size() == 2 && isOptional(as[1]) && matchesCallOf(h, as[0]);
+}
+
 // The arguments es of a Plus or Times (head h) are shared out among the
 // pattern arguments ps, every one of them used once. Pattern arguments take
 // their share from left to right; a pattern argument that can match a call
@@ -491,14 +508,15 @@ bool RubiMatcher::share(const LispString* h, const Args& ps, std::size_t i, cons
     std::size_t largest = 0;
     if (last) {
         smallest = left.size();
-        largest = left.size() == 1 || several ? left.size() : 0;
+        largest = left.size() == 1 || several || matchesCallOf(h, ps[i]) ? left.size() : 0;
     } else {
         largest = several ? left.size() - needed : std::min<std::size_t>(1, left.size() - needed);
         // when the pattern arguments after this one take one argument each
         // at most, this one must leave no more than there are of them: the
         // other shares can't match, and there are exponentially many
-        if (several && std::none_of(ps.begin() + static_cast<std::ptrdiff_t>(i + 1), ps.end(),
-                                    [&](const LispPtr& q) { return canTakeSeveral(h, q); })) {
+        if (several && !matchesCallOf(h, ps.back()) &&
+            std::none_of(ps.begin() + static_cast<std::ptrdiff_t>(i + 1), ps.end(),
+                         [&](const LispPtr& q) { return canTakeSeveral(h, q); })) {
             const std::size_t after = ps.size() - i - 1;
             if (left.size() > after)
                 smallest = std::max<std::size_t>(smallest, left.size() - after);
