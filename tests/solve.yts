@@ -106,6 +106,35 @@ VerifySolve(Solve({x==0,0==0},{x}), {{x==0}});
 VerifySolve(Solve({x^2+y^2==2,x==y,0==0}, {x, y}), {{x==1,y==1},{x==(-1),y==(-1)}});
 VerifySolve(Solve({(x+1)^2-x^2==3,x==y}, {x, y}), {{x==1,y==1}});
 
+// systems of linear equations
+VerifySolve(Solve({y+z==2,x+z==2,x+y==2}, {x, y, z}), {{x==1,y==1,z==1}});
+VerifySolve(Solve({y+z==3,y-z==1,x+y==5}, {x, y, z}), {{x==3,y==2,z==1}});
+VerifySolve(Solve({z==1,y==2,x==3}, {x, y, z}), {{x==3,y==2,z==1}});
+Verify(Solve({x+y==Sqrt(2)-1,x-y==0}, {x, y}), {{x==Sqrt(2)+(1-Sqrt(2))/2-1,y== -(1-Sqrt(2))/2}});
+VerifySolve(Solve({x+a-1==0,x+y==0}, {x, y}), {{x==1-a,y==a-1}});
+VerifySolve(Solve({a*x+b*y==c,x-y==0}, {x, y}), {{x==c/(a+b),y==c/(a+b)}});
+VerifySolve(Solve({0.5*x+y==2,x-y==1}, {x, y}), {{x==2,y==1}});
+// more equations than variables
+VerifySolve(Solve({x+y==2,x-y==0,2*x==2}, {x, y}), {{x==1,y==1}});
+Verify(Solve({x+y==2,x-y==0,2*x==3}, {x, y}), {});
+Verify(Solve({x==a,x==b}, {x}), {});
+Verify(Solve({x==a,x==a}, {x}), {{x==a}});
+// variables which can have any value
+Verify(Solve({x+y==2,x+y==2}, {x, y}), {{x==2-y,y==y}});
+Verify(Solve({x+y==2}, {x, y}), {{x==2-y,y==y}});
+Verify(Solve({a*x+b*y==1,2*a*x+2*b*y==2}, {x, y}), {{x==(1-b*y)/a,y==y}});
+Verify(Solve({0==0,0==0}, {x, y}), {{x==x,y==y}});
+// no solution
+Verify(Solve({x+y==2,x+y==3}, {x, y}), {});
+Verify(Solve({x+y==1,0==1}, {x, y}), {});
+Verify(Solve({0*x==1}, {x}), {});
+Verify(Solve({x*y==1,x*y==2}, {x, y}), {});
+Verify(Solve({x^2==1,x==2}, {x}), {});
+// every solution is a list
+VerifySolve(Solve({x^2==1}, {x}), {{x==1},{x==(-1)}});
+VerifySolve(Solve({x^2==1,0==0}, {x}), {{x==1},{x==(-1)}});
+VerifySolve(Solve({Sin(x)==1,x-y==0}, {x, y}), {{x==Pi/2,y==Pi/2}});
+
 VerifySolve(Solve({(x*y)/2-3*a == 0, x^2/4-(3*a)/2 == 0, 45-(3*x+(3*y)/2) == 0}, {x, y, a}),
             {{x==0,y==30,a==0},{x==10,y==10,a==50/3}});
 

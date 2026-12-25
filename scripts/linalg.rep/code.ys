@@ -811,62 +811,82 @@ MatrixPower(x_IsSquareMatrix, n_IsNegativeInteger) <--
 	];
 	x;
 ];
-// Gaussian Elimination and Back Substitution
-// pivoting not implemented yet
-20 # MatrixSolve(matrix_IsMatrix,b_IsVector) <--
+// Gaussian elimination in the first n columns of the matrix aug, which is changed.
+// The result is the list of the pivots: in row i, the first element which isn't 0
+// is in the column pivots[i]. In the remaining rows all n elements are 0.
+Internal'GaussElimination(_aug,_n) <--
 [
-	Local(i,j,k,aug,rowsm,rowsb,x,s);
-        rowsm:=Length(matrix);
-        rowsb:=Length(b);
-        Check(rowsm=rowsb,"MatrixSolve: Matrix and vector must have same number of rows");
-        aug:=ZeroMatrix(rowsb,rowsb+1);
-	x:=ZeroVector(rowsb);
-
-	// create augmented matrix
-	For(i:=1,i <= rowsb,i++)
-		For(j:=1, j <= rowsb,j++)
-			aug[i][j] := matrix[i][j];
-	For(i:=1, i <= rowsb, i++)
-		aug[i][rowsb+1] := b[i];
-
-	// gaussian elimination
-	For(i:=1, i < rowsb, i++ )[
-		// If our pivot element is 0 we need to switch
-		// this row with a row that has a nonzero element
-		If(aug[i][i] = 0, [
-			Local(p,tmp);
-			p:=i+1;
-			While( aug[p][p] = 0 )[ p++; ];
-			If(InVerboseMode(), Echo({"switching row ",i,"with ",p}) );
-			tmp:=aug[i];
-			aug[i]:=aug[p];
-			aug[p]:=tmp;
-		]);
-
-
-		For(k:=(i+1), k <= rowsb, k++ )[
-			s:=aug[k][i];
-			For(j:=i, j <= (rowsb+1), j++ )[
-				aug[k][j] := aug[k][j] - (s/aug[i][i])*aug[i][j];
-				//Echo({"aug[",k,"][",j,"] =", aug[k][j]," - ",
-				//	aug[k][i],"/",aug[i][i],"*",aug[i][j]," k i =", k,i  });
+	Local(i,j,k,p,s,t,nrows,ncols,pivots);
+	nrows:=Length(aug);
+	ncols:=If(nrows=0, 0, Length(aug[1]));
+	pivots:={};
+	i:=1;
+	For(j:=1, j <= n And i <= nrows, j++)[
+		// If the element is 0 we need to switch this row with
+		// one that has a nonzero element in this column
+		p:=i;
+		While( p <= nrows And Internal'IsZeroElement(aug[p][j]) )[ aug[p][j]:=0; p++; ];
+		If(p <= nrows, [
+			If(p != i, [
+				t:=aug[i];
+				aug[i]:=aug[p];
+				aug[p]:=t;
+			]);
+			For(k:=i+1, k <= nrows, k++ )[
+				s:=aug[k][j]/aug[i][j];
+				aug[k][j]:=0;
+				For(p:=j+1, p <= ncols, p++ )[
+					t:=s*aug[i][p];
+					// equal floating point numbers can have a small difference
+					aug[k][p]:=If(aug[k][p]=t, 0, aug[k][p]-t);
+				];
 			];
-		];
+			DestructiveAppend(pivots,j);
+			i++;
+		]);
 	];
-	//PrettyForm(aug);
-	x[rowsb]:=aug[rowsb][rowsb+1]/aug[rowsb][rowsb];
-	If(InVerboseMode(),Echo({"set x[",rowsb,"] = ",x[rowsb] }));
+	pivots;
+];
 
-	For(i:=(rowsb-1), 1 <= i,i--)[
-		s:=aug[i][rowsb+1];
-		For(j:=i+1, j <= rowsb, j++)[
+// Zeroes are often hidden in expressions. Simplify can take very long for them,
+// so this is checked with numbers in place of the variables.
+10 # Internal'IsZeroElement(x_IsRationalOrNumber) <-- (x = 0);
+20 # Internal'IsZeroElement(_x) <--
+	(x = 0 Or TrapError(Taylor'LPS'IsZero(x), Simplify(x) = 0)); // a variable can be y[1]
+
+// Back substitution. aug and pivots are from Internal'GaussElimination, and x has
+// the values of the unknowns which don't have a pivot. The others are set.
+Internal'BackSubstitution(_aug,_pivots,_x) <--
+[
+	Local(i,j,s,n);
+	n:=Length(x);
+	For(i:=Length(pivots), 1 <= i, i--)[
+		s:=aug[i][n+1];
+		For(j:=pivots[i]+1, j <= n, j++)[
 			s := s - aug[i][j]*x[j];
 		];
-		x[i]:=s/aug[i][i];
-		If(InVerboseMode(),Echo({"set x[",i,"] = ",x[i] }));
+		x[pivots[i]]:=s/aug[i][pivots[i]];
 	];
 	x;
+];
 
+20 # MatrixSolve(matrix_IsMatrix,b_IsVector) <--
+[
+	Local(i,aug,pivots,rowsm,rowsb);
+	rowsm:=Length(matrix);
+	rowsb:=Length(b);
+	Check(rowsm=rowsb,"MatrixSolve: Matrix and vector must have same number of rows");
+
+	// create augmented matrix
+	aug:={};
+	For(i:=1, i <= rowsb, i++)
+		DestructiveAppend(aug,Append(matrix[i],b[i]));
+
+	pivots:=Internal'GaussElimination(aug,rowsb);
+	// there is no unique solution if the matrix is singular
+	If(Length(pivots) < rowsb,
+		FillList(Undefined,rowsb),
+		Internal'BackSubstitution(aug,pivots,ZeroVector(rowsb)));
 ];
 
 // Cholesky Decomposition, adapted from:
