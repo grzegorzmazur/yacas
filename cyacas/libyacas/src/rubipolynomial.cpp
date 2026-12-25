@@ -322,6 +322,7 @@ private:
     // forms of u by Sin(w)^2 + Cos(w)^2 = 1 and Cosh(w)^2 - Sinh(w)^2 = 1
     // (#570), as Simplify's candidates
     Args pythagorean(const LispPtr& u);
+    Args multipleAngles(const LispPtr& u);
 
     LispEnvironment& env_;
     RubiEvaluator& ev_;
@@ -1242,6 +1243,8 @@ LispPtr Polynomials::simplifyNew(const LispPtr& u)
         consider(w);
     for (const LispPtr& c : pythagorean(v))
         consider(c);
+    for (const LispPtr& c : multipleAngles(v))
+        consider(c);
     return best;
 }
 
@@ -1353,6 +1356,45 @@ Args Polynomials::pythagorean(const LispPtr& u)
         out.push_back(expand(v, nullptr));
         out.push_back(fractionOf(v));
     }
+    return out;
+}
+
+// u with its trig functions of multiple angles expanded, over a common
+// denominator, as it is and with the even powers swapped as pythagorean()
+// does, when u has a trig function of k z and one of z, k an integer other
+// than 0, 1 and -1: Mathematica's Simplify gives 1/2 for Csc(2 x) Sin(x)
+// Cos(x) and Cos(x) for Sin(x) Sin(2 x)/(1 - Cos(2 x)) (#657); none
+// otherwise
+Args Polynomials::multipleAngles(const LispPtr& u)
+{
+    static const char* const trig[] = {"Sin",  "Cos",  "Tan",  "Cot",  "Sec",  "Csc",
+                                       "Sinh", "Cosh", "Tanh", "Coth", "Sech", "Csch"};
+    Args angles;
+    std::function<void(const LispPtr&)> scan = [&](const LispPtr& e) {
+        if (!e->SubList())
+            return;
+        const Args as = args(e);
+        if (as.size() == 1 && std::any_of(std::begin(trig), std::end(trig), [&](const char* f) { return is(e, f); }) &&
+            std::none_of(angles.begin(), angles.end(), [&](const LispPtr& a) { return RubiSame(a, as[0]); }))
+            angles.push_back(as[0]);
+        for (const LispPtr& a : as)
+            scan(a);
+    };
+    scan(u);
+    bool multiple = false;
+    for (std::size_t i = 0; i < angles.size() && !multiple; ++i)
+        for (std::size_t j = 0; j < angles.size() && !multiple; ++j) {
+            if (i == j)
+                continue;
+            const auto k = smallInteger(eval("Times", {angles[i], make("Power", {angles[j], atom("-1")})}));
+            multiple = k && *k != 0 && *k != 1 && *k != -1;
+        }
+    if (!multiple)
+        return {};
+    const LispPtr w = fractionOf(eval("TrigExpand", {u}));
+    Args out{w};
+    for (const LispPtr& c : pythagorean(w))
+        out.push_back(c);
     return out;
 }
 
