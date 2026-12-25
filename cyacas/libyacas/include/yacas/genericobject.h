@@ -7,8 +7,11 @@
 /// Abstract class which can be put inside a LispGenericClass.
 class GenericClass {
 public:
-    GenericClass() : iReferenceCount(0), iNumber(NextNumber()) {};
+    GenericClass() = default;
+    GenericClass(const GenericClass&) = delete;
+    GenericClass& operator=(const GenericClass&) = delete;
     virtual ~GenericClass() = default;
+
     virtual const char* TypeName() const = 0;
 
     /// Objects are numbered in the order they are created in, so that they can
@@ -16,7 +19,7 @@ public:
     std::uint64_t Number() const { return iNumber; }
 
 public:
-    unsigned iReferenceCount; //TODO: perhaps share the method of reference counting with how it is done in other places
+    unsigned iReferenceCount = 0; //TODO: perhaps share the method of reference counting with how it is done in other places
 
 private:
     static std::uint64_t NextNumber()
@@ -25,7 +28,7 @@ private:
         return ++number;
     }
 
-    const std::uint64_t iNumber;
+    const std::uint64_t iNumber = NextNumber();
 };
 
 #endif
