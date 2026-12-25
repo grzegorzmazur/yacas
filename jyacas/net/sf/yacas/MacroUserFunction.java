@@ -93,9 +93,8 @@ class MacroUserFunction extends BranchingUserFunction
 
         // walk the rules database, returning the evaluated result if the
         // predicate is true.
-        int nrRules = iRules.size();
         UserStackInformation st = aEnvironment.iEvaluator.StackInformation();
-        for (i=0;i<nrRules;i++)
+        for (i=0;i<iRules.size();)
         {
             BranchRuleBase thisRule = iRules.get(i);
 //TODO remove            CHECKPTR(thisRule);
@@ -113,8 +112,7 @@ class MacroUserFunction extends BranchingUserFunction
                 break;
             }
 
-            // If rules got inserted, walk back
-            while (thisRule != iRules.get(i) && i>0) i--;
+            i = NextRule(i, thisRule);
         }
       }
       catch (Exception e)

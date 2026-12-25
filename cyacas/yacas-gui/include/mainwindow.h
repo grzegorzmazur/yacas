@@ -26,12 +26,8 @@ public:
     explicit MainWindow(Preferences& prefs, QWidget* parent = 0);
     ~MainWindow();
 
-    Q_INVOKABLE QStringList complete(QString);
-
-    Q_INVOKABLE int getIsWebGLEnabled();
-    Q_PROPERTY(int isWebGLEnabled READ getIsWebGLEnabled)
-    
-public slots:
+    // called by the page through PageBridge
+    QStringList complete(QString);
     void eval(int idx, QString expr);
     void help(QString, int);
     void copyToClipboard( QString newText );
@@ -39,14 +35,16 @@ public slots:
     void on_initComplete();
     void on_contentsChanged();
 
+signals:
+    // the page is loaded, and expressions can be evaluated
+    void ready();
+
 protected:
     void closeEvent(QCloseEvent*);
     
     void loadYacasPage();
 
 private slots:
-    void print(QPrinter*);
-
     void on_action_New_triggered();
     void on_action_Open_triggered();
     void on_action_Save_triggered();

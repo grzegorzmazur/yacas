@@ -104,6 +104,10 @@ public:
   void PushLocalFrame(bool aFenced);
   void PopLocalFrame();
   void NewLocal(const LispString* aVariable, LispObject* aValue);
+
+  /// True if the variable is defined in the current local frame itself, and not
+  /// only in one that is visible from it.
+  bool IsInCurrentFrame(const LispString* aVariable) const;
   void CurrentLocals(LispPtr& aResult);
   void GlobalVariables(LispPtr& aResult);
   //@}
@@ -210,6 +214,9 @@ public:
   //DeletingLispCleanup iCleanup;
   int iEvalDepth;
   int iMaxEvalDepth;
+  /// Number of expanded templates with local variables of their own which are
+  /// being evaluated. See TemplateExpander.
+  int iExpansionDepth;
 #ifdef YACAS_NO_ATOMIC_TYPES
   volatile bool
 #else

@@ -20,10 +20,6 @@ else ()
   set (YACAS_HEADERS ${YACAS_COMMON_HEADERS} ${YACAS_WIN32_HEADERS})
 endif ()
 
-if (${CMAKE_SYSTEM_NAME} STREQUAL "Emscripten")
-    list (APPEND YACAS_SOURCES src/js_interface.cpp)
-endif ()
-
 add_executable (yacas ${YACAS_SOURCES} ${YACAS_HEADERS})
 set_target_properties (yacas PROPERTIES  INTERPROCEDURAL_OPTIMIZATION ${IPO_SUPPORTED})
 
@@ -32,6 +28,11 @@ if (APPLE)
 endif()
 
 target_link_libraries (yacas libyacas)
+
+if (EMSCRIPTEN)
+    # a program for Node.js, which tests the engine: node yacas.js file.yts
+    target_link_options (yacas PRIVATE -sENVIRONMENT=node -sNODERAWFS=1 -sEXIT_RUNTIME=1)
+endif ()
 
 if (WIN32)
   target_link_libraries (yacas wsock32 ws2_32 shlwapi)

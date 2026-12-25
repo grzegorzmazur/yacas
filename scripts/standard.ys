@@ -76,7 +76,7 @@ LocalSymbols(Numeric) [
   Set(Numeric,False);
 
   // evaluate numerically with given precision
-  LocalSymbols(prev'Numeric, prev'digits, numeric'result) Macro("N",{expr,digits})
+  LocalSymbols(prev'Numeric, prev'digits, numeric'result, errorString) Macro("N",{expr,digits})
   [ // we were in non-numeric mode
       Local(prev'Numeric, prev'digits, numeric'result,errorString);
       Set(prev'digits, Builtin'Precision'Get());
@@ -118,7 +118,9 @@ LocalSymbols(Numeric) [
 
 ]; //LocalSymbols(Numeric)
 
-LocalSymbols(Verbose) [
+// aNumberBody, prevVerbose and result are local symbols, so that the argument of
+// V can use variables with these names
+LocalSymbols(Verbose,aNumberBody,prevVerbose,result) [
   Set(Verbose,False);
   Function("V",{aNumberBody})
   [
@@ -129,12 +131,15 @@ LocalSymbols(Verbose) [
     Set(Verbose,prevVerbose);
     result;
   ];
+  HoldArg("V",aNumberBody);
+  UnFence("V",1);
   Function("InVerboseMode",{}) Verbose;
 
-]; // LocalSymbols(Verbose)
-HoldArg("V",aNumberBody);
-UnFence("V",1);
+]; // LocalSymbols(Verbose,...)
 
+// aVar is a local symbol, so that the caller's variable can have that name
+LocalSymbols(aVar)
+[
 Function("++",{aVar})
 [
    MacroSet(aVar,MathAdd(Eval(aVar),1));
@@ -149,6 +154,7 @@ Function("--",{aVar})
 ];
 UnFence("--",1);
 HoldArg("--",aVar);
+];
 
 
 Function("TableForm",{list})
@@ -179,6 +185,11 @@ a_IsNonNegativeInteger % b_IsPositiveInteger <-- Mod(a,b);
 
 Protect(%);
 
+// The arguments are evaluated where the parameters are visible, so the
+// parameters are local symbols: otherwise they would hide variables of the
+// same name in the caller's code.
+LocalSymbols(predicate,body,ifthen,otherwise)
+[
 RuleBase("if",{predicate,body});
 (if(True) _body) <-- Eval(body);
 HoldArg("if",body);
@@ -196,4 +207,5 @@ RuleBase("else",{ifthen,otherwise});
 HoldArg("else",ifthen);
 HoldArg("else",otherwise);
 UnFence("else",2);
+];
 

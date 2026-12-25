@@ -1,6 +1,6 @@
-/* CForm: convert Yacas objects to C/C++ code. */
+/* CForm, CppForm: convert Yacas objects to C/C++ code. */
 
-/* version 0.3 */
+/* version 0.5 */
 
 /* Changelog
 	0.1	CForm() derived from TeXForm() v0.4. Have basic functionality. Do not allow list manipulation, unevaluated derivatives, set operations, limits, integrals, Infinity, explicit matrices. Complex numbers and expressions are handled just like real ones. Indexed symbols are assumed to be arrays and handled literally. No declarations or prototypes are supplied. Function definitions are not handled. Sum() is left as is (can be defined as a C function).
@@ -10,6 +10,7 @@
 	0.4 Support While()[]. Added IsCFormable. Use Concat() instead of Union() on lists.
 	0.4.1 Support False, True
   0.4.2 Changed it so that integers are not coerced to floats any more automatically (one can coerce integers to floats manually nowadays by adding a decimal point to the string representation, eg. 1. instead of 1).
+  0.5 Added CppForm. Ratios of integers and integers too large for C are written as floating-point numbers. Added Conditional, Not, and Max and Min of two arguments. Fixes for small numbers and Mod.
 */
 
 /* To do:
@@ -20,6 +21,8 @@
 
 RuleBase("CForm",{expression});
 RuleBase("CForm",{expression, precedence});
+RuleBase("CppForm",{expression});
+RuleBase("CppForm",{expression, precedence});
 
 Function ("CFormBracketIf", {predicate, string})
 [
@@ -34,18 +37,33 @@ Function ("CFormBracketIf", {predicate, string})
 CFormMaxPrec() := 60000;	 /* This precedence will never be bracketed. It is equal to KMaxPrec */
 
 100 # CForm(_x) <-- CForm(x, CFormMaxPrec());
+100 # CppForm(_x) <-- CppForm(x, CFormMaxPrec());
+
+/* The rules for all expressions are shared by CForm and CppForm: they are
+   those of CForm'Write(form, expression, precedence), where form is "CForm" or
+   "CppForm". They write the subexpressions with CForm'Sub, that is with CForm
+   or CppForm, so that rules added to these two, for the functions of the user,
+   also apply inside other expressions. */
+60000 # CForm(_x, _p) <-- CForm'Write("CForm", x, p);
+60000 # CppForm(_x, _p) <-- CForm'Write("CppForm", x, p);
+
+10 # CForm'Sub("CForm", _x, _p) <-- CForm(x, p);
+10 # CForm'Sub("CppForm", _x, _p) <-- CppForm(x, p);
 
 /* Replace numbers and variables -- never bracketed except explicitly */
-110 # CForm(x_IsInteger, _p) <-- String(x);
-111 # CForm(x_IsZero, _p) <-- "0.";
-112 # CForm(x_IsNumber, _p) <-- String(x);
+/* an integer constant which doesn't fit in 64 bits is an error in C */
+109 # CForm'Write(_f, x_IsInteger, _p)_(MathAbs(x) > 9223372036854775807) <-- ConcatStrings(String(x), ".");
+110 # CForm'Write(_f, x_IsInteger, _p) <-- String(x);
+/* not IsZero(x), which is also True for small numbers, like 1e-20 */
+111 # CForm'Write(_f, x_IsNumber, _p)_(MathSign(x) = 0) <-- "0.";
+112 # CForm'Write(_f, x_IsNumber, _p) <-- String(x);
 /* Variables are left as is, except some special ones */
-190 # CForm(False, _p) <-- "false";
-190 # CForm(True, _p) <-- "true";
-200 # CForm(x_IsAtom, _p) <-- String(x);
+190 # CForm'Write(_f, False, _p) <-- "false";
+190 # CForm'Write(_f, True, _p) <-- "true";
+200 # CForm'Write(_f, x_IsAtom, _p) <-- String(x);
 
 /* Strings must be quoted but not bracketed */
-100 # CForm(x_IsString, _p) <-- ConcatStrings("\"", x, "\"");
+100 # CForm'Write(_f, x_IsString, _p) <-- ConcatStrings("\"", x, "\"");
 
 /* Replace operations */
 
@@ -54,7 +72,7 @@ CFormMaxPrec() := 60000;	 /* This precedence will never be bracketed. It is equa
 /* addition, subtraction, multiplication, all comparison and logical operations are "regular" */
 
 
-LocalSymbols(cformRegularOps) [
+LocalSymbols(cformRegularOps, cformRegularOpNames) [
   cformRegularOps := { {"+"," + "}, {"-"," - "}, {"*"," * "},
                        {"/"," / "}, {":="," = "}, {"=="," == "},
                        {"="," == "}, {"!="," != "}, {"<="," <= "},
@@ -64,27 +82,38 @@ LocalSymbols(cformRegularOps) [
                        { "%", " % " }, { "^", " ^ " },
                      };
 
-  CFormRegularOps() := cformRegularOps;
-]; // LocalSymbols(cformRegularOps)
+  cformRegularOpNames := AssocIndices(cformRegularOps);
 
-	/* This is the template for "regular" binary infix operators:
-100 # CForm(_x + _y, _p) <-- CFormBracketIf(p<OpPrecedence("+"), ConcatStrings(CForm(x, OpLeftPrecedence("+")), " + ", CForm(y, OpRightPrecedence("+")) ) );
-	*/ 
+  CFormRegularOps() := cformRegularOps;
+  CFormRegularOpNames() := cformRegularOpNames;
+]; // LocalSymbols(cformRegularOps, cformRegularOpNames)
 
 	/* unary addition */
-100 # CForm(+ _y, _p) <-- CFormBracketIf(p<OpPrecedence("+"), ConcatStrings(" + ", CForm(y, OpRightPrecedence("+")) ) );
+100 # CForm'Write(_f, + _y, _p) <-- CFormBracketIf(p<OpPrecedence("+"), ConcatStrings(" + ", CForm'Sub(f, y, OpRightPrecedence("+")) ) );
 
 	/* unary subtraction */
-100 # CForm(- _y, _p) <-- CFormBracketIf(p<OpPrecedence("-"), ConcatStrings(" - ", CForm(y, OpRightPrecedence("-")) ) );
+100 # CForm'Write(_f, - _y, _p) <-- CFormBracketIf(p<OpPrecedence("-"), ConcatStrings(" - ", CForm'Sub(f, y, OpRightPrecedence("-")) ) );
 
 	/* power's argument is never bracketed but it must be put in braces. */
-100 # CForm(_x ^ _y, _p) <-- CFormBracketIf(p<=OpPrecedence("^"), ConcatStrings("pow(", CForm(x, CFormMaxPrec()), ", ", CForm(y, CFormMaxPrec()), ")" ) );
+100 # CForm'Write(_f, _x ^ _y, _p) <-- CFormBracketIf(p<=OpPrecedence("^"), ConcatStrings(CForm'FunctionName(f, "pow"), "(", CForm'Sub(f, x, CFormMaxPrec()), ", ", CForm'Sub(f, y, CFormMaxPrec()), ")" ) );
 
-100 # CForm(if(_pred)_body, _p) <-- "if (":CForm(pred,60000):") ":CForm(body);
-100 # CForm(_left else _right, _p) <-- CForm(left):" else ":CForm(right);
+	/* a ratio of integers is exact in Yacas, but it would be an integer division in C */
+100 # CForm'Write(_f, x_IsInteger / y_IsInteger, _p) <-- CFormBracketIf(p<OpPrecedence("/"), ConcatStrings(String(x), ". / ", String(y), "."));
+
+	/* negation; Yacas makes Not y<x of x<=y */
+100 # CForm'Write(_f, Not (_x < _y), _p) <-- CFormBracketIf(p<OpPrecedence(">="), ConcatStrings(CForm'Sub(f, x, OpLeftPrecedence(">=")), " >= ", CForm'Sub(f, y, OpRightPrecedence(">=")) ) );
+100 # CForm'Write(_f, Not (_x == _y), _p) <-- CFormBracketIf(p<OpPrecedence("!="), ConcatStrings(CForm'Sub(f, x, OpLeftPrecedence("!=")), " != ", CForm'Sub(f, y, OpRightPrecedence("!=")) ) );
+110 # CForm'Write(_f, Not _x, _p) <-- ConcatStrings("!", CForm'Sub(f, x, 0));
+
+	/* the conditional operator, always bracketed */
+100 # CForm'Write(_f, Conditional(_c, _x, _y), _p) <-- ConcatStrings("(", CForm'Sub(f, c, CFormMaxPrec()), " ? ", CForm'Sub(f, x, CFormMaxPrec()), " : ", CForm'Sub(f, y, CFormMaxPrec()), ")");
+
+100 # CForm'Write(_f, if(_pred)_body, _p) <-- "if (":CForm'Sub(f, pred, CFormMaxPrec()):") ":CForm'Sub(f, body, CFormMaxPrec());
+100 # CForm'Write(_f, _left else _right, _p) <-- CForm'Sub(f, left, CFormMaxPrec()):" else ":CForm'Sub(f, right, CFormMaxPrec());
 
 
-LocalSymbols(cformMathFunctions) [
+/* the mathematical functions of one argument and of two, with their names in C */
+LocalSymbols(cformMathFunctions, cformMathFunctions2) [
   cformMathFunctions :=
     {
       {"Sqrt","sqrt"},
@@ -102,70 +131,101 @@ LocalSymbols(cformMathFunctions) [
       {"ArcCosh","acosh"},
       {"ArcSinh","asinh"},
       {"ArcTanh","atanh"},
-      {"Max","max"},
-      {"Min","min"},
       {"Abs","fabs"},
       {"Floor","floor"},
       {"Ceil","ceil"},
     {"!","factorial"}
     };
 
-  CFormMathFunctions() := cformMathFunctions;
+  cformMathFunctions2 :=
+    {
+      {"Max","fmax"},
+      {"Min","fmin"}
+    };
 
-]; // LocalSymbols(cformMathFunctions)
+  CFormMathFunctions() := cformMathFunctions;
+  CFormMathFunctions2() := cformMathFunctions2;
+
+]; // LocalSymbols(cformMathFunctions, cformMathFunctions2)
+
+/* the name of a function of the C library, in namespace std in C++ */
+10 # CForm'FunctionName(_f, "factorial") <-- "factorial";	/* not in the library */
+20 # CForm'FunctionName("CppForm", "fabs") <-- "std::abs";
+30 # CForm'FunctionName("CppForm", _name) <-- ConcatStrings("std::", name);
+40 # CForm'FunctionName(_f, _name) <-- name;
 
 /* Precedence of 120 because we'd like to process some special functions like pow() first */
 
+/* The left operands are followed in a loop and not by recursion, because a
+   long sum is as deep as it is long. */
+120 # CForm'Write(_f, expr_IsFunction, _p)_(CForm'IsRegularOp(expr)) <--
+[
+  Local(op, l, right);
+  op := Type(expr);
+  l := Listify(expr);
+  right := {ConcatStrings(CFormRegularOps()[op], CForm'Sub(f, l[3], OpRightPrecedence(op)))};
+  While (CForm'IsRegularOp(l[2]) And Not OpLeftPrecedence(op) < OpPrecedence(Type(l[2])))
+  [
+    l := Listify(l[2]);
+    op := String(l[1]);
+    DestructiveInsert(right, 1, ConcatStrings(CFormRegularOps()[op], CForm'Sub(f, l[3], OpRightPrecedence(op))));
+  ];
+  DestructiveInsert(right, 1, CForm'Sub(f, l[2], OpLeftPrecedence(op)));
+  CFormBracketIf(p<OpPrecedence(Type(expr)), Apply("ConcatStrings", right));
+];
 
-120 # CForm(expr_IsFunction, _p)_(NrArgs(expr)=2 And Contains(AssocIndices(CFormRegularOps()), Type(expr)) ) <--
-      CFormBracketIf(p<OpPrecedence(Type(expr)), ConcatStrings(CForm(Listify(expr)[2], OpLeftPrecedence(Type(expr))), CFormRegularOps()[Type(expr)], CForm(Listify(expr)[3], OpRightPrecedence(Type(expr))) ) );
-
+/* binary operations without a rule of their own */
+CForm'IsRegularOp(_expr) <--
+  IsFunction(expr) And NrArgs(expr)=2 And Contains(CFormRegularOpNames(), Type(expr))
+  And Not (Type(expr) = "^")
+  And Not (Type(expr) = "/" And IsInteger(Listify(expr)[2]) And IsInteger(Listify(expr)[3]));
 
 /* Sin, Cos, etc. and their argument is always bracketed */
 
-120 # CForm(expr_IsFunction, _p) _
+120 # CForm'Write(_f, expr_IsFunction, _p) _
       (NrArgs(expr)=1 And Contains(AssocIndices(CFormMathFunctions()), Type(expr)) ) <--
-      ConcatStrings(CFormMathFunctions()[Type(expr)], "(", CForm( Listify(expr)[2], CFormMaxPrec()),")" );
+      ConcatStrings(CForm'FunctionName(f, CFormMathFunctions()[Type(expr)]), "(", CForm'Sub(f, Listify(expr)[2], CFormMaxPrec()),")" );
+
+120 # CForm'Write(_f, expr_IsFunction, _p) _
+      (NrArgs(expr)=2 And Contains(AssocIndices(CFormMathFunctions2()), Type(expr)) ) <--
+      ConcatStrings(CForm'FunctionName(f, CFormMathFunctions2()[Type(expr)]), "(", CForm'Args(f, Tail(Listify(expr))),")" );
 
 /* functions */
 
 /* Unknown function, precedence 200. Leave as is, never bracket the function itself and bracket the argument(s) automatically since it's a list. Other functions are precedence 100 */
 
-CFormArgs(list_IsList) <--
+CForm'Args(_f, list_IsList) <--
 [
   Local(i,nr,result);
   result:="";
   nr:=Length(list);
   For (i:=1,i<=nr,i++)
   [
-    result:=result:CForm(list[i]);
+    result:=result:CForm'Sub(f, list[i], CFormMaxPrec());
     If (i<nr, result:=result:", ");
   ];
   result;
 ];
 
 
-200 # CForm(_x, _p)_(IsFunction(x)) <--
+200 # CForm'Write(_f, _x, _p)_(IsFunction(x)) <--
 [
-  ConcatStrings(Type(x), "(", CFormArgs(Tail(Listify(x))),")" );
+  ConcatStrings(Type(x), "(", CForm'Args(f, Tail(Listify(x))),")" );
 ];
 
 /* Complex numbers */
-100 # CForm(Complex(0, 1), _p) <-- "I";
-100 # CForm(Complex(_x, 0), _p) <-- CForm(x, p);
-110 # CForm(Complex(_x, 1), _p) <-- CForm(x+Hold(I), p);
-110 # CForm(Complex(0, _y), _p) <-- CForm(Hold(I)*y, p);
-120 # CForm(Complex(_x, _y), _p) <-- CForm(x+Hold(I)*y, p);
+100 # CForm'Write(_f, Complex(0, 1), _p) <-- "I";
+100 # CForm'Write(_f, Complex(_x, 0), _p) <-- CForm'Sub(f, x, p);
+110 # CForm'Write(_f, Complex(_x, 1), _p) <-- CForm'Sub(f, x+Hold(I), p);
+110 # CForm'Write(_f, Complex(0, _y), _p) <-- CForm'Sub(f, Hold(I)*y, p);
+120 # CForm'Write(_f, Complex(_x, _y), _p) <-- CForm'Sub(f, x+Hold(I)*y, p);
 
 /* Some special functions: Mod */
 
-100 # CForm(Mod(_x, _y), _p) <-- CFormBracketIf(p<OpPrecedence("/"), ConcatStrings(CForm(x, OpPrecedence("/")), " % ", CForm(y, OpPrecedence("/")) ) )
-;
+100 # CForm'Write(_f, Mod(_x, _y), _p) <-- CFormBracketIf(p<=OpPrecedence("*"), ConcatStrings(CForm'Sub(f, x, OpLeftPrecedence("*")), " % ", CForm'Sub(f, y, OpRightPrecedence("/")) ) );
 
 /* Indexed expressions are never bracketed */
-// the rule with [ ] seems to have no effect?
-//100 # CForm(_x [ _i ], _p) <-- ConcatStrings(CForm(x, CFormMaxPrec()), "[", CForm(i, CFormMaxPrec()), "]");
-100 # CForm(Nth(_x, _i), _p) <-- ConcatStrings(CForm(x, CFormMaxPrec()), "[", CForm(i, CFormMaxPrec()), "]");
+100 # CForm'Write(_f, Nth(_x, _i), _p) <-- ConcatStrings(CForm'Sub(f, x, CFormMaxPrec()), "[", CForm'Sub(f, i, CFormMaxPrec()), "]");
 
 LocalSymbols(cindent) [
   cindent:=1;
@@ -196,31 +256,31 @@ LocalSymbols(cindent) [
   ];
 ]; // LocalSymbols(cindent)
 
-CFormStatement(_x) <-- CForm(x) : ";" : NlIndented();
+CForm'Statement(_f, _x) <-- CForm'Sub(f, x, CFormMaxPrec()) : ";" : NlIndented();
 
-120 # CForm(_x,_p)_(Type(x) = "Prog") <--
+120 # CForm'Write(_f, _x,_p)_(Type(x) = "Prog") <--
 [
   Local(result);
   result:=CIndent():"{":NlIndented();
   ForEach(item,Tail(Listify(x)))
   [
-    result:=result:CFormStatement(item);
+    result:=result:CForm'Statement(f, item);
   ];
   result:=result:"}":CUndent():NlIndented();
   result;
 ];
 
-120 # CForm(For(_from,_to,_step)_body,_p) <--
-  "for(" : CForm(from,CFormMaxPrec()) : ";"
-	: CForm(to,CFormMaxPrec()) : ";"
-	: CForm(step,CFormMaxPrec()) : ")"
+120 # CForm'Write(_f, For(_from,_to,_step)_body,_p) <--
+  "for(" : CForm'Sub(f, from, CFormMaxPrec()) : ";"
+	: CForm'Sub(f, to, CFormMaxPrec()) : ";"
+	: CForm'Sub(f, step, CFormMaxPrec()) : ")"
 	: CIndent() : NlIndented()
-	: CFormStatement(body) : CUndent();
+	: CForm'Statement(f, body) : CUndent();
 
-120 # CForm(While(_pred)_body, _p) <--
-	"while(" : CForm(pred,CFormMaxPrec()) : ")"
+120 # CForm'Write(_f, While(_pred)_body, _p) <--
+	"while(" : CForm'Sub(f, pred, CFormMaxPrec()) : ")"
 	: CIndent() : NlIndented()
-	: CFormStatement(body) : CUndent();
+	: CForm'Statement(f, body) : CUndent();
 
 
 
@@ -255,7 +315,7 @@ LocalSymbols(CFormAllFunctions) [
   HoldArgNr("IsCFormable", 2, 1);
 
   /// This is a list of all function atoms which CForm can safely handle
-  CFormAllFunctions := MapSingle(Atom, Concat(AssocIndices(CFormMathFunctions()), AssocIndices(CFormRegularOps()),
+  CFormAllFunctions := MapSingle(Atom, Concat(AssocIndices(CFormMathFunctions()), AssocIndices(CFormMathFunctions2()), AssocIndices(CFormRegularOps()),
   // list of "other" (non-math) functions supported by CForm: needs to be updated when CForm is extended to handle new functions
   {
     "For",
@@ -263,6 +323,8 @@ LocalSymbols(CFormAllFunctions) [
     "Prog",
     "Nth",
     "Mod",
+    "Not",
+    "Conditional",
     "Complex",
     "if",
     "else",

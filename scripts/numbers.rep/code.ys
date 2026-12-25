@@ -357,7 +357,7 @@ Function("FermatNumber",{n})[
 [
 	Check(IsPositiveInteger(n),
 		"Moebius: argument must be positive integer");
-        Local(factors,i,repeat);
+        Local(factors,i,len,repeat);
 	repeat:=0;
         factors:=Factors(n);
         len:=Length(factors);

@@ -106,6 +106,48 @@ CForm(Hold([i:=0.;While(i<10.)[i++; a:=a+Floor(i);];]))
 "
 );
 
+NextTest("CForm of numbers");
+// (#605)
+
+Verify(CForm({2, 2., 0, 0., 1e-20, -3}), "List(2, 2., 0, 0., 1e-20, -3)");
+// a ratio of integers would be an integer division
+Verify(CForm(x^(1/3)), "pow(x, 1. / 3.)");
+Verify(CForm(Hold(a*(1/3) + (1/3)/a - (1/3)^b)), "a * 1. / 3. + 1. / 3. / a - pow(1. / 3., b)");
+// an integer constant too large for C
+Verify(CForm(2^63), "9223372036854775808.");
+Verify(CForm(2^63-1), "9223372036854775807");
+
+NextTest("CForm of operators");
+
+Verify(CForm(Hold(a*Mod(b,c))), "a * ( b % c) ");
+Verify(CForm(Hold(Mod(a*b,c/d))), "a * b % ( c / d) ");
+Verify(CForm(Not a), "!a");
+Verify(CForm(Hold(Not (a And b))), "!( a && b) ");
+Verify(CForm(x >= y), "x >= y");
+Verify(CForm(Max(x, Min(y, 2))), "fmax(x, fmin(y, 2))");
+Verify(CForm(2*Conditional(x > 0, x, -x)), "2 * (0 < x ? x :  - x)");
+Verify(CForm(Hold(a-(b-c)-d+(e-f)*(g/h))), "a - ( b - c)  - d + ( e - f)  * g / h");
+
+// a long sum, which is also deep
+[
+    Local(i, s);
+    s := 0;
+    For(i := 1, i <= 400, i++) s := s + x[i];
+    Verify(Length(CForm(s)) > 400, True);
+];
+
+NextTest("CppForm");
+
+Verify(CppForm(Sqrt(x)^y + Abs(Sin(x)) + f(Exp(x), 1/2)), "std::pow(std::sqrt(x), y) + std::abs(std::sin(x)) + f(std::exp(x), 1. / 2.)");
+Verify(CppForm(Max(x, 1) + n!), "std::fmax(x, 1) + factorial(n)");
+
+// rules of the user for one form apply to it only, inside other expressions too
+UnProtect(CppForm);
+50 # CppForm(myfunc(_x), _p) <-- ConcatStrings("mylib::func(", CppForm(x), ")");
+Protect(CppForm);
+Verify(CppForm(2*myfunc(x + 1) + Sin(myfunc(y))), "2 * mylib::func(x + 1) + std::sin(mylib::func(y))");
+Verify(CForm(2*myfunc(x + 1)), "2 * myfunc(x + 1)");
+
 
 Testing("IsCFormable");
 Verify(

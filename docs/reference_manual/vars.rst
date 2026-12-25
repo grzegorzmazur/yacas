@@ -352,7 +352,9 @@ Variables
 
    :func:`SetGlobalLazyVariable` enforces that a global variable will
    re-evaluate when used. This functionality doesn't survive if
-   ``Clear(var)`` is called afterwards.  Places where this is used
+   ``Clear(var)`` is called or another value is assigned afterwards.
+   If there is a local variable ``var``, it is set to ``value``
+   instead, and isn't evaluated when used.  Places where this is used
    include the global variables ``%`` and ``I``.  The use of lazy in
    the name stems from the concept of lazy evaluation.  The object the
    global variable is bound to will only be evaluated when called.

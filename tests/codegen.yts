@@ -1,0 +1,192 @@
+// Generation of C and C++ code (#606)
+
+NextTest("Expression graph");
+
+// a subexpression is a node once, in one expression or several
+g := ExprGraph'Create();
+n := ExprGraph'Add(g, Sin(x + y)*(x + y));
+Verify(ExprGraph'Expr(g, n), Sin(x + y)*(x + y));
+Verify(ExprGraph'Add(g, Sin(x + y)*(x + y)) = n, True);
+m := Association'Get(g, "size");
+ExprGraph'Add(g, {x + y, {Sin(x + y)}});
+Verify(Association'Get(g, "size"), m);
+
+// atoms are not nodes
+Verify(ExprGraph'Add(g, {x, 2}), {x, 2});
+Verify(ExprGraph'D(g, {x, y, 2}, x), {1, 0, 0});
+
+// numbers are kept as they are written, strings are not numbers
+Verify(ExprGraph'Add(g, f(2)) = ExprGraph'Add(g, f(2.)), False);
+Verify(ExprGraph'Add(g, f(2)) = ExprGraph'Add(g, f("2")), False);
+
+// expressions are not evaluated
+Verify(ExprGraph'Expr(g, ExprGraph'Add(g, Hold(Sin(1 + 1)))), Hold(Sin(1 + 1)));
+
+// functions defined piecewise
+Verify(ExprGraph'Expr(g, ExprGraph'Add(g, Max(x, y))), Conditional(x < y, y, x));
+Verify(ExprGraph'Expr(g, ExprGraph'Add(g, Min(x, y))), Conditional(y < x, y, x));
+Verify(ExprGraph'Expr(g, ExprGraph'Add(g, Sign(x))), Conditional(0 < x, 1, Conditional(x < 0, -1, 0)));
+Verify(ExprGraph'Expr(g, ExprGraph'Add(g, if (x > 0) (x^2) else y)), Conditional(0 < x, x^2, y));
+
+// derivatives
+n := ExprGraph'Add(g, x^3*Exp(2*y));
+TestYacas(ExprGraph'Expr(g, ExprGraph'D(g, n, x)), 3*x^2*Exp(2*y));
+TestYacas(ExprGraph'Expr(g, ExprGraph'D(g, ExprGraph'D(g, n, x), y)), 6*x^2*Exp(2*y));
+Verify(ExprGraph'D(g, n, z), 0);
+n := ExprGraph'Add(g, Abs(x));
+Verify(ExprGraph'Expr(g, ExprGraph'D(g, n, x)), Conditional(0 < x, 1, Conditional(x < 0, -1, 0)));
+n := ExprGraph'Add(g, Conditional(x > 0, x*y, y^2));
+Verify(ExprGraph'Expr(g, ExprGraph'D(g, n, x)), Conditional(0 < x, y, 0));
+
+// with respect to the element of an array
+n := ExprGraph'Add(g, Sin(p[1])*p[2]);
+Verify(ExprGraph'Expr(g, ExprGraph'D(g, n, p[1])), p[2]*Cos(p[1]));
+
+// {indices, node}, by order
+n := ExprGraph'Derivatives(g, ExprGraph'Add(g, x^2*y), {x, y}, 2);
+Verify(MapSingle("Length", n), {1, 2, 3});
+Verify(n[3][1][1], {1, 1});
+Verify(n[3][2][1], {1, 2});
+Verify(n[3][3][1], {2, 2});
+TestYacas(ExprGraph'Expr(g, n[3][1][2]), 2*y);
+TestYacas(ExprGraph'Expr(g, n[3][2][2]), 2*x);
+Verify(n[3][3][2], 0);
+
+// an unknown derivative is an error, and doesn't end up in the code
+Verify(TrapError([ExprGraph'D(g, ExprGraph'Add(g, unknown(x)), x); "none";], "error"), "error");
+Verify(TrapError([ExprGraph'D(g, ExprGraph'Add(g, y*Sin(unknown(x)^2)), x); "none";], "error"), "error");
+Verify(TrapError([ExprGraph'Add(g, 1 + D(x) unknown(x)); "none";], "error"), "error");
+Verify(ExprGraph'D(g, ExprGraph'Add(g, unknown(x)), y), 0);
+
+// a long sum, which is also deep
+n := 0;
+For(m := 1, m <= 400, m++) n := n + Sin(x + m);
+n := ExprGraph'D(g, ExprGraph'Add(g, n), x);
+Verify(Association'Contains(Association'Get(g, "defs"), n), True);
+
+NextTest("Writing code");
+
+// in parts, which share their variables
+g := ExprGraph'Create();
+n := ExprGraph'Add(g, {Sin(x + y)*(x + y), Sin(x + y)^2, 0});
+w := CodeWriter'Create(g, n, {{"form", "CppForm"}, {"prefix", "c"}, {"zeros", False}});
+Verify(ToString() CodeWriter'Write(w, {{"r.a", n[1], "x > 0"}}, "  "),
+"  const double c1 = x + y;
+  const double c2 = std::sin(c1);
+  if (x > 0)
+      r.a = c2 * c1;
+");
+Verify(ToString() CodeWriter'Write(w, {{"r.b", n[2], ""}, {"r.c", n[3]}}, "  "),
+"  r.b = std::pow(c2, 2);
+");
+
+// the variables of a block are local to it
+w := CodeWriter'Create(g, n);
+Verify(ToString() CodeWriter'WriteBlock(w, {"a", n[1], "p"}, ""),
+"if (p) {
+    const double t1 = x + y;
+    const double t2 = sin(t1);
+    a = t2 * t1;
+}
+");
+Verify(ToString() CodeWriter'Write(w, {{"b", n[2]}, {"c", n[3]}}, ""),
+"const double t3 = x + y;
+const double t4 = sin(t3);
+b = pow(t4, 2);
+c = 0;
+");
+
+Verify(TrapError([CodeWriter'Create(g, n, {{"unknown", 1}}); "none";], "error"), "error");
+
+NextTest("WriteCFunction");
+
+Verify(ToString() WriteCFunction("f", {x, y}, x^2/2 + 2/3*Sin(x)*y),
+"double f(double x, double y)
+{
+    return pow(x, 2) / 2. + ( y * 2. * sin(x))  / 3.;
+}
+");
+
+Verify(ToString() WriteCppFunction("f", {x, y}, Exp(x*y), {{"order", 2}}),
+"// out[0]: f
+// out[1]: df/dx
+// out[2]: df/dy
+// out[3]: d2f/dxdx
+// out[4]: d2f/dxdy
+// out[5]: d2f/dydy
+void f(double x, double y, double* out)
+{
+    const double t1 = std::exp(x * y);
+    const double t2 = t1 * y;
+    const double t3 = t1 * x;
+    out[0] = t1;
+    out[1] = t2;
+    out[2] = t3;
+    out[3] = y * t2;
+    out[4] = y * t3 + t1;
+    out[5] = x * t3;
+}
+");
+
+// several expressions, other options, and the value
+s := ToString() r := WriteCFunction("g", {{"const float*", p}, x}, {p[0]*x, Exp(p[1])},
+                                    {{"order", 1}, {"variables", {p[0], p[1]}}, {"type", "float"},
+                                     {"output", "res"}, {"prefix", "v"}});
+Verify(s,
+"// res[0]: f1
+// res[1]: df1/dp[0]
+// res[2]: df1/dp[1]
+// res[3]: f2
+// res[4]: df2/dp[0]
+// res[5]: df2/dp[1]
+void g(const float* p, float x, float* res)
+{
+    const float v1 = exp(p[1]);
+    res[0] = p[0] * x;
+    res[1] = x;
+    res[2] = 0;
+    res[3] = v1;
+    res[4] = 0;
+    res[5] = v1;
+}
+");
+Verify(r, {{1, {}}, {1, {p[0]}}, {1, {p[1]}}, {2, {}}, {2, {p[0]}}, {2, {p[1]}}});
+
+// constants are defined, and other variables are errors unless declared
+Verify(ToString() WriteCFunction("f", {x}, GoldenRatio*x),
+"double f(double x)
+{
+    const double GoldenRatio = 1.6180339887498948482;
+    return GoldenRatio * x;
+}
+");
+Verify(TrapError([ToString() WriteCFunction("f", {x}, a*x); "none";], "error"), "error");
+Verify(ToString() WriteCFunction("f", {x}, a*x, {{"reserved", {a}}}),
+"double f(double x)
+{
+    return a * x;
+}
+");
+Verify(TrapError([ToString() WriteCFunction("f", {out}, {out}); "none";], "error"), "error");
+
+// the names of the variables don't clash with others
+Verify(ToString() WriteCFunction("t1", {t2, x}, t2*Sin(x + 1) + Cos(x + 1), {{"reserved", {t3}}}),
+"double t1(double t2, double x)
+{
+    const double t4 = x + 1.;
+    return t2 * sin(t4) + cos(t4);
+}
+");
+
+// products of integers would overflow, and conditions are not variables
+Verify(ToString() WriteCFunction("f", {x}, {Conditional(x > 0, x^50, 1)}, {{"order", 2}}),
+"// out[0]: f
+// out[1]: df/dx
+// out[2]: d2f/dxdx
+void f(double x, double* out)
+{
+    out[0] = (0 < x ? pow(x, 50) : 1.);
+    out[1] = (0 < x ? 50. * pow(x, 49) : 0.);
+    out[2] = (0 < x ? 50. * 49. * pow(x, 48) : 0.);
+}
+");

@@ -175,6 +175,11 @@ public:
   const LispPtr& ArgList() const override;
 
 protected:
+  /// Return the index of the rule to be tried after a rule didn't match.
+  /// \param aIndex index of this rule before it was tried
+  /// \param aRule the rule
+  std::size_t NextRule(std::size_t aIndex, const BranchRuleBase* aRule) const;
+
   /// List of arguments, with corresponding \c iHold property.
   std::vector<BranchParameter> iParameters;
 

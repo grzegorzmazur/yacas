@@ -85,6 +85,10 @@ public:
     /// This is stored in #iResult.
     const std::string& Result() const;
 
+    /// Return the result of the last successful evaluation as an expression.
+    /// Null if the last evaluation failed.
+    const LispPtr& ResultExpression() const;
+
     /// Return the error message produced by the last evaluation.
     /// The error is retrieved from #environment.
     const std::string& Error() const;
@@ -99,7 +103,14 @@ private:
 
     std::string _result;
     std::string _error;
+    LispPtr _result_expression;
 };
+
+inline
+const LispPtr& CYacas::ResultExpression() const
+{
+  return _result_expression;
+}
 
 inline
 const std::string& CYacas::Result() const

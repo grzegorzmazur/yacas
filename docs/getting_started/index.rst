@@ -32,7 +32,8 @@ Common build options
    Build text console for the native yacas engine. Enabled by default.
 
 `ENABLE_CYACAS_GUI`
-   Build graphical interface for the native yacas engine. Requires Qt 5.5.
+   Build graphical interface for the native yacas engine. Requires Qt 6.4 or
+   newer with Qt WebEngine.
    Enabled by default.
 
 `ENABLE_CYACAS_GUI_PRIVATE_CODEMIRROR`
@@ -41,9 +42,10 @@ Common build options
 `ENABLE_CYACAS_GUI_PRIVATE_MATHJAX`
    Use bundled copy of MathJax. Enabled by default.
 
-`ENABLE_CYACAS_KERNEL`
-   Build native yacas kernel for Jupyter Notebook. Requires Boost, ZeroMQ and
-   zmqpp. Disabled by default.
+`ENABLE_CYACAS_XEUS`
+   Build native yacas kernel for Jupyter. Requires Boost, xeus 6,
+   xeus-zmq 4 and xtl. Disabled by default. Once yacas is installed, execute
+   ``xeus-yacas install --user`` to make the kernel available in Jupyter.
 
 `ENABLE_JYACAS`
    Build the Java yacas engine and text console for it. Disabled by default.
@@ -104,31 +106,17 @@ Java
 * Execute ``ant jar``
 
 
-yacas-online
-~~~~~~~~~~~~
+WebAssembly
+~~~~~~~~~~~
 
-* build yacas using emscripten
+yacas can be compiled to WebAssembly with `Emscripten
+<https://emscripten.org>`_ 4.0.9 or newer:
 
-  .. code-block:: bash
+.. code-block:: bash
 
-     mkdir build_js
-     cd build_js
-     cmake -DCMAKE_TOOLCHAIN_FILE=<EMSCRIPTEN_ROOT>/cmake/Modules/Platform/Emscripten.cmake \
-     -DENABLE_CYACAS_GUI=No -DENABLE_CYACAS_KERNEL=No -DENABLE_JYACAS=No \
-     -DENABLE_DOCS=No -DCMAKE_BUILD_TYPE=Release ..
-     make
-     cd ..
+   emcmake cmake -S . -B build_wasm -DCMAKE_BUILD_TYPE=Release -DENABLE_CYACAS_GUI=OFF
+   cmake --build build_wasm
+   ctest --test-dir build_wasm
 
-  where ``<EMSCRIPTEN_ROOT>`` stands for the Emscripten root directory
-
-* copy
-
-  * ``build_js/cyacas/yacas/yacas.js``
-  * ``build_js/cyacas/yacas/yacas.js.mem``
-  * ``cyacas/yacas-gui/resources/yacas-online.html``
-  * ``cyacas/yacas-gui/resources/jquery/``
-  * ``cyacas/yacas-gui/resources/mathbar/``
-  * ``cyacas/yacas-gui/resources/plot3d/``
-  * ``cyacas/yacas-gui/resources/yacas_gui/``
-
-  to the installation directory
+The console program is for Node.js: ``node build_wasm/cyacas/yacas/yacas.js -pc
+--rootdir scripts``.

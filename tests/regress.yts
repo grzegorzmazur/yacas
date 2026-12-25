@@ -448,6 +448,34 @@ TestYacas(Integrate(x) x^(1/2), If(Rubi'Available(), 2/3*x^(3/2), (2/3)*Sqrt(x)^
 
 Verify(a[2]*Sin(x)/:{Sin(_x) <- sin(x)},a[2]*sin(x));
 
+// variables used in the rules of /: and in the arguments of Substitute were
+// hidden by internal variables of the same name, and local variables of the
+// caller were not visible (#624)
+[
+  Local(patterns, expression, old, exp, tr, result, head, r);
+  {patterns, expression, old, exp, tr, result, head} := {1, 2, 3, 4, 5, 6, 7};
+  r := (ff(a) /: {ff(_x) <- x*{patterns, expression, old, exp, tr, result, head}});
+  Verify(r, a*{1, 2, 3, 4, 5, 6, 7});
+  r := (ff(ff(a)) /:: {ff(_x) <- x*(patterns + expression + old + exp + tr + result + head)});
+  Verify(Eval(r), 784*a);
+  r := (ff(a) + b /: {a <- result});
+  Verify(r, ff(6) + b);
+];
+
+[
+  Local(ex, tl, op, body, predicate, change);
+  {ex, tl, op, body, predicate, change} := {1, 2, 3, 4, 5, 6};
+  Verify(gg(ff(a), b) /: {a <- {ex, tl, op, body, predicate, change}}, gg(ff({1, 2, 3, 4, 5, 6}), b));
+  Verify(Substitute(ff(1, 2), {{x}, x = 1}, {{x}, body + predicate + change}), ff(15, 2));
+  Verify(Substitute(ff(1, 4), {{x}, x = body}, {{x}, 0}), ff(1, 0));
+];
+
+RegressRewrite(k) := (a*x /: {x <- k});
+Verify(Eval(RegressRewrite(3)), 3*a);
+
+RegressRewrite(k) := (hh(hh(a)) /:: {hh(_y) <- y + k});
+Verify(Eval(RegressRewrite(3)), a + 6);
+
 // There was a bug, reported by Sebastian Ferraro, which caused the determinant
 // to return "Undefined" when one of the elements of the diagonal of a matrix
 // was zero. This was due to the numeric determinant algorithm applying
@@ -875,6 +903,32 @@ Verify([
     r;
 ], 4);
 
+
+// the printer dropped parentheses that the parser needs: (a^b)^c came out
+// as a^b^c, which reads back as a^(b^c), and a/(b/c) as a/b/c (#495)
+Function("Regress495Print", {e})
+[
+  Local(s);
+  s := ToString() Write(e);
+  While(StringMid'Get(1, 1, s) = " ") s := StringMid'Get(2, Length(s) - 1, s);
+  s;
+];
+HoldArg("Regress495Print", e);
+Verify(Regress495Print((a^b)^c), "(a^b)^c");
+Verify(Regress495Print(a^(b^c)), "a^b^c");
+Verify(Regress495Print((a^2)^(1/2)), "(a^2)^(1/2)");
+Verify(Regress495Print(a/(b/c)), "a/(b/c)");
+Verify(Regress495Print((a/b)/c), "a/b/c");
+Verify(Regress495Print(a/(b*c)), "a/(b*c)");
+Verify(Regress495Print(a-(b-c)), "a-(b-c)");
+
+// PolyLog's formula for a negative integer order took any negative order,
+// and a symbolic order broke its predicate (#598)
+Verify(Type(PolyLog(-3/2, y)), "PolyLog");
+Verify(Type(PolyLog(n, y)), "PolyLog");
+Verify(PolyLog(-1, y), y/(1-y)^2);
+Verify(PolyLog(-2, y), (y^2+y)/(1-y)^3);
+
 // big integer addition and subtraction lost a carry or borrow when a limb of
 // the second operand was 2^32-1 and one came in from below (#601)
 Verify((2^64-1) + (2^64-2^32+1), 36893488143124135936);
@@ -883,3 +937,195 @@ Verify(36893488143124135936 - (2^64-2^32+1), 18446744073709551615);
 // and division dropped A's leading limb from the quotient estimate when it
 // was zero (#601)
 Verify(Div(340282366841710300976780385948788588545, 1), 340282366841710300976780385948788588545);
+
+
+// A product with a zero factor kept the sign and the exponent of the other
+// factor, so it was not equal to 0 and the rules for 0 did not apply to it (#617)
+[
+  Local(z);
+  z := (4./3.)*0;
+  Verify(z = 0, True);
+  Verify(z*b, 0);
+  Verify(z + b, b);
+  Verify(b^z, 1);
+  Verify(z + 1 = 1, True);
+];
+Verify(D(a) b^(4./3.), 0);
+Verify(N(Pi)*0*b, 0);
+Verify(1e-5*0 = 0, True);
+Verify(1e50*0. = 0, True);
+Verify(0e-5 = 0, True);
+Verify(0./1e-5 = 0, True);
+Verify(MathSign((-1.5)*0), 0);
+// the difference of equal numbers was not taken for zero either
+Verify(1e3 = 1000, True);
+Verify(1e-20 = 0, False);
+Verify(1e-600 = 0, False);
+
+// A quotient of an integer and a decimal number was not calculated (#640)
+Verify(5/2., 2.5);
+Verify(2.5/2, 1.25);
+Verify((-3)/(-1.5), 2);
+Verify((-5)/2., -2.5);
+Verify(3/(-1.5), -2);
+Verify(5/2. + 0.5, 3);
+Verify(IsNumber(4/2.5), True);
+Verify(IsNumber((-4)/(-2.5)), True);
+Verify(5/2. = 2.5, True);
+Verify(1/2 + 0.75, 1.25);
+Verify((3/4)*0.5, 0.375);
+Verify({1,3}/2., {0.5,1.5});
+Verify((3/1.5)*x, 2*x);
+Verify(Solve(2*x == 5., x), {x == 2.5});
+// quotients of integers stay exact, and dividing by 1 changes nothing
+Verify(4/6, Hold(2/3));
+Verify(IsInteger(4/2), True);
+Verify(0.1/1, 0.1);
+Verify(0.1/(-1), -0.1);
+Verify(0/2.5, 0);
+Verify(5/0., Infinity);
+Verify(0/0., Undefined);
+
+// Decimal numbers were cut off after a fixed number of binary digits, so
+// equal numbers were often not equal, and small ones got lost (#644)
+Verify(0.1 = 1.e-1, True);
+Verify(0.1*2 = 0.2, True);
+Verify(0.8+0.8 = 1.6, True);
+Verify(1.1*1.1 = 1.21, True);
+Verify(0.3-0.1 = 0.2, True);
+Verify(-0.1*3 = -0.3, True);
+Verify(0.1*3 <= 0.3, True);
+Verify(0.1*3 > 0.3, False);
+Verify(0.1*2 = 0.2000000001, False);
+Verify(N(0.1*3,50) = 0.3, True);
+Verify(0.0001^8*10^32, 1.);
+Verify(0.00001*0.000001*1e11, 1.);
+Verify(0.00001^3 = 1e-15, True);
+[
+  Local(i,n);
+  n := 0;
+  For(i:=0, i<1, i:=i+0.1) n++;
+  Verify(n, 10);
+];
+[
+  Local(a);
+  a := Association'Create();
+  Association'Set(a, 0.2, found);
+  Verify(Association'Get(a, 0.1*2), found);
+];
+// an integer is equal to the same number with an exponent on both sides of =
+Verify(2 = 0.4*5, True);
+Verify(0.4*5 = 2, True);
+Verify(1000 = 1e3, True);
+Verify(1001 = 1e3, False);
+// small numbers are printed without an exponent
+Verify(String(0.04*2), "0.08");
+Verify(String(-0.01*3), "-0.03");
+Verify(String(N(1/16)), "0.0625");
+Verify(String(12.345*10), "123.45");
+Verify(String(0.00001*2), "0.00002");
+Verify(String(0.000001*2), "0.2e-5");
+Verify(String(0.4*5), "2.");
+// a number is an integer if its value is, however it is written
+Verify(TrapError(MathGcd(15.e-1, 2), "err"), "err");
+Verify(MathGcd(1e1, 4), 2);
+Verify(MathGcd(20.e-1, 4), 2);
+Verify(TrapError(MathMod(1.5, 2), "err"), "err");
+Verify(TrapError(MathMod(75.e-1, 2), "err"), "err");
+Verify(MathMod(1e3, 7), 6);
+Verify(MathMod(0.4*5, 3), 2);
+// more digits than are printed
+Verify(MathMod(-123456789012., 7), MathMod(-123456789012, 7));
+Verify(TrapError(MathMod(-123456789012.5, 7), "err"), "err");
+// a power of ten can't be written in another base
+Verify(ToBase(16, 0.5), "0.8");
+Verify(ToBase(16, 1e3), "3e8.");
+Verify(ToBase(16, 40000.5), "9c40.8");
+Verify(ToBase(2, 25.e-2), "0.01");
+Verify(FromBase(16, "0.8"), 0.5);
+
+// Small numbers were taken for 0 in quotients, powers, signs and limits (#646)
+Verify(1/1e-100, 1e100);
+Verify(-3/1e-100, -3e100);
+Verify(1e-100/1e-100, 1);
+Verify(x/1e-100, Hold(x/1e-100));
+Verify(IsNumber(3e8/6.6e-100), True);
+Verify(D(x) x^2/1e-100, Hold((2*x)/1e-100));
+Verify(1e-100^2*1e200, 1);
+Verify((-1e-100)^3*1e300, -1);
+Verify(1e-100^(-2), 1e200);
+Verify(1e-100^0, 1);
+Verify(IsNumber(N(1e-100^0.5)), True);
+Verify(Infinity/1e-100, Infinity);
+Verify(Sign(1e-100), 1);
+Verify(Sign(-1e-100), -1);
+Verify(Infinity*(-1e-100), -Infinity);
+Verify(Limit(x,0) x/1e-100, 0);
+Verify(Limit(x,1) x/1e-100, 1e100);
+Verify(Limit(x,0) 1e-100/x^2, Infinity);
+// and only 0 is 0, however it is written
+Verify(x/0., Undefined);
+Verify(2/0e5, Infinity);
+Verify(-2/(0.1*3-0.3), -Infinity);
+Verify(0./0, Undefined);
+Verify(0.^0, Undefined);
+Verify(0^0., Undefined);
+Verify(0.^2, 0);
+Verify(0^(1/2), 0);
+Verify(0.^(-1), Infinity);
+Verify(0^1e-100, 0);
+Verify(Sign(0.), 0);
+Verify(Limit(x,0) Sin(x)/x, 1);
+Verify(MakeUni(0,x)^2, 0);
+
+// Rounding errors made equal numbers unequal, and very small numbers were all
+// equal (#658)
+Verify((1/3.)*3 = 1, True);
+Verify(1 = (1/3.)*3, True);
+Verify((1/3.)*3 < 1, False);
+Verify((1/3.)*3 >= 1, True);
+Verify(1 > (1/3.)*3, False);
+Verify(LessThan((1/3.)*3, 1), False);
+Verify(GreaterThan(1, (1/3.)*3), False);
+Verify((-1/3.)*3e100 = -1e100, True);
+Verify((1/3.)*3e-100 = 1e-100, True);
+Verify(N(Sqrt(2))^2 = 2, True);
+Verify({1,x} = {(1/3.)*3,x}, True);
+Verify(x^((1/3.)*3), x);
+Verify(Contains({1,2,3}, (1/3.)*6), True);
+Verify(1+1e-100 = 1, True);
+[
+  Local(i,n);
+  n := 0;
+  For(i:=0, i<1, i:=i+1/3.) n++;
+  Verify(n, 3);
+];
+// numbers which differ in the digits they have
+Verify(1+1e-5 = 1, False);
+Verify(1+1e-5 > 1, True);
+Verify(1e-100 = 2e-100, False);
+Verify(1e-100 < 2e-100, True);
+Verify(-1e-100 < -2e-100, False);
+Verify(1e-100 = -1e-100, False);
+Verify(1e-100 = 0, False);
+Verify(0 < 1e-100, True);
+Verify(N(1/3,10) = N(1/3,50), False);
+Verify(N(1/3,10) < N(1/3,50), True);
+Verify(LessThan(1e5, 2), False);
+Verify(LessThan(2, 1e5), True);
+Verify(1000. = 1e3, True);
+// an order needs the exact values
+Verify(StrictTotalOrder((1/3.)*3, 1), True);
+Verify(StrictTotalOrder(1, (1/3.)*3), False);
+Verify(StrictTotalOrder({(1/3.)*3,1}, {1,0}), True);
+Verify(StrictTotalOrder({1,0}, {(1/3.)*3,1}), False);
+Verify(StrictTotalOrder(1000, 1e3), False);
+Verify(StrictTotalOrder(1e3, 1000), False);
+[
+  Local(a);
+  a := Association'Create();
+  Association'Set(a, 1000, first);
+  Association'Set(a, 1e3, second);
+  Verify(Association'Get(a, 1000.), second);
+  Verify(Length(Association'Keys(a)), 1);
+];

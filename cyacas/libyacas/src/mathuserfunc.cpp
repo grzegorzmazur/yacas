@@ -117,9 +117,8 @@ void BranchingUserFunction::Evaluate(LispPtr& aResult,
 
     // walk the rules database, returning the evaluated result if the
     // predicate is true.
-    const std::size_t nrRules = iRules.size();
     UserStackInformation& st = aEnvironment.iEvaluator->StackInformation();
-    for (std::size_t i = 0; i < nrRules; i++) {
+    for (std::size_t i = 0; i < iRules.size();) {
         BranchRuleBase* thisRule = iRules[i];
         assert(thisRule);
 
@@ -131,9 +130,7 @@ void BranchingUserFunction::Evaluate(LispPtr& aResult,
             goto FINISH;
         }
 
-        // If rules got inserted, walk back
-        while (thisRule != iRules[i] && i > 0)
-            i--;
+        i = NextRule(i, thisRule);
     }
 
     // No predicate was true: return a new expression with the evaluated
@@ -157,6 +154,18 @@ FINISH:
         TraceShowLeave(aEnvironment, aResult, tr);
         tr = nullptr;
     }
+}
+
+std::size_t BranchingUserFunction::NextRule(std::size_t aIndex,
+                                            const BranchRuleBase* aRule) const
+{
+    // Trying a rule can load a file which adds rules to this function. If the
+    // rule isn't in its place any more, some were added before it, and they
+    // have to be tried first.
+    if (aIndex < iRules.size() && iRules[aIndex] == aRule)
+        return aIndex + 1;
+
+    return 0;
 }
 
 void BranchingUserFunction::HoldArgument(const LispString* aVariable)
@@ -354,6 +363,7 @@ void MacroUserFunction::Evaluate(LispPtr& aResult,
         }
     }
 
+    TemplateExpander expander(aEnvironment, TemplateExpander::Macro);
     LispPtr substedBody;
     {
         // declare a new local stack.
@@ -368,9 +378,8 @@ void MacroUserFunction::Evaluate(LispPtr& aResult,
 
         // walk the rules database, returning the evaluated result if the
         // predicate is true.
-        const std::size_t nrRules = iRules.size();
         UserStackInformation& st = aEnvironment.iEvaluator->StackInformation();
-        for (std::size_t i = 0; i < nrRules; i++) {
+        for (std::size_t i = 0; i < iRules.size();) {
             BranchRuleBase* thisRule = iRules[i];
             assert(thisRule);
 
@@ -380,14 +389,11 @@ void MacroUserFunction::Evaluate(LispPtr& aResult,
             if (matches) {
                 st.iSide = 1;
 
-                BackQuoteBehaviour behaviour(aEnvironment);
-                InternalSubstitute(substedBody, thisRule->Body(), behaviour);
+                expander.Expand(substedBody, thisRule->Body());
                 break;
             }
 
-            // If rules got inserted, walk back
-            while (thisRule != iRules[i] && i > 0)
-                i--;
+            i = NextRule(i, thisRule);
         }
     }
 

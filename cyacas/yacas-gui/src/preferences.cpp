@@ -21,6 +21,12 @@ Preferences::Preferences(const QApplication& app)
     _default_resources_path = dir.canonicalPath();
 }
 
+Preferences::Preferences(const QString& scripts_path,
+                         const QString& resources_path) :
+    _default_scripts_path(scripts_path), _default_resources_path(resources_path)
+{
+}
+
 bool Preferences::get_enable_toolbar() const
 {
     return _settings.value("View/enable_toolbar", true).toBool();

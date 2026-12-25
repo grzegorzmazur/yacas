@@ -276,15 +276,51 @@ integration, calculating limits etc.
    than or equal to  "from".    Warning: {Sum} does not evaluate its
    arguments {var} and {body} until the actual loop is run.
 
+   If "body" is a variable, its value is used as the body. If a variable
+   is only a part of "body", "var" in its value isn't the variable of the
+   sum.
+
    :Example:
 
    ::
 
       In> Sum(i, 1, 3, i^2);
       Out> 14;
+      In> term := i^2;
+      Out> i^2;
+      In> Sum(i, 1, 3, term);
+      Out> 14;
 
 
-   .. seealso:: :func:`Factorize`
+   .. seealso:: :func:`Product`, :func:`Factorize`
+
+.. function:: Product(var, from, to, body)
+
+   find product of a sequence
+
+   :param var: variable to iterate over
+   :param from: integer value to iterate from
+   :param to: integer value to iterate up to
+   :param body: expression to evaluate for each iteration
+
+   The command finds the product of the values of "body" while the
+   variable "var" ranges over all integers from "from" up to "to". The
+   result is 1 if "to" is less than "from". Like :func:`Sum`, it doesn't
+   evaluate its arguments "var" and "body" until the actual loop is run.
+
+   If "to" isn't a number, the product is calculated if there is a known
+   rule for it, and otherwise returned unevaluated.
+
+   :Example:
+
+   ::
+
+      In> Product(i, 1, 3, i^2);
+      Out> 36;
+      In> Product(k, 1, n, 2*k);
+      Out> 2^n*n!;
+
+   .. seealso:: :func:`Sum`, :func:`Factorize`
 
 .. function:: Factorize(list)
 
@@ -329,8 +365,14 @@ integration, calculating limits etc.
    "order". This is a polynomial which agrees with "expr" at the
    point "var = at", and furthermore the first "order" derivatives of
    the polynomial at this point agree with "expr". Taylor expansions
-   around removable singularities are correctly handled by taking the
-   limit as "var" approaches "at".
+   around removable singularities are correctly handled. The result is
+   :data:`Undefined` if there is a pole.
+
+   The expansion is calculated with power series. If the power series of
+   a function in "expr" isn't known, the derivatives are calculated
+   instead, which takes much longer for higher orders. If a derivative
+   isn't known either, "Taylor" returns unevaluated, except for functions
+   without any known value.
 
    :Example:
 
@@ -342,6 +384,12 @@ integration, calculating limits etc.
       x - -- + --- - ---- + ------
       6    120   5040   362880
       Out> True;
+      In> Taylor(x,0,1) Gamma(x+1)
+      Out> 1-gamma*x;
+      In> Taylor(x,0,1) Zeta(x+2)
+      Out> Taylor(x,0,1)Zeta(x+2);
+      In> Taylor(x,0,1) f(x)
+      Out> f(0)+(Deriv(0)f(0))*x;
 
 
    .. seealso:: :func:`D`, :func:`InverseTaylor`, :func:`ReversePoly`, :func:`BigOh`

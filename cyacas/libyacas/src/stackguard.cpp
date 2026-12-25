@@ -13,6 +13,9 @@
 #    define NOMINMAX
 #  endif
 #  include <windows.h>
+#elif defined(__EMSCRIPTEN__)
+#  include <emscripten.h>
+#  include <emscripten/stack.h>
 #elif defined(__APPLE__) || defined(__linux__) || defined(__FreeBSD__)
 #  include <pthread.h>
 #  if defined(__FreeBSD__)
@@ -20,7 +23,36 @@
 #  endif
 #endif
 
+#if defined(__EMSCRIPTEN__)
+// Calls itself until the browser runs out of its own stack and throws an
+// exception. The depth is the number of calls before that.
+extern "C" EMSCRIPTEN_KEEPALIVE void yacas_probe_stack(int* depth)
+{
+    static void (*volatile again)(int*) = yacas_probe_stack;
+    ++*depth;
+    again(depth);
+    // keeps the call above from becoming a jump
+    --*depth;
+}
+
+EM_JS(void, yacas_measure_stack, (int* depth), {
+    try {
+        _yacas_probe_stack(depth);
+    } catch (e) {
+        // out of stack, as expected
+    }
+});
+#endif
+
 namespace {
+#if defined(__EMSCRIPTEN__)
+    // The depth which yacas_probe_stack() has to reach for the whole stack seen
+    // by the program (STACK_SIZE in cyacas/CMakeLists.txt) to be usable. The
+    // deepest recursion of the tests needs 520 kB of the stack of V8, where this
+    // is about 660 kB. Workers in Chrome have 500 kB.
+    constexpr int enough_depth = 12000;
+#endif
+
     // The part of the stack that is left unused: room for code that runs
     // between two checks, for unwinding and for handling the error. A
     // quarter of a megabyte, or an eighth of a smaller stack.
@@ -41,6 +73,15 @@ namespace {
             high = reinterpret_cast<std::uintptr_t>(
                 reinterpret_cast<NT_TIB*>(NtCurrentTeb())->StackBase);
         }
+#elif defined(__EMSCRIPTEN__)
+        low = emscripten_stack_get_end();
+        high = emscripten_stack_get_base();
+
+        // use less if the stack of the browser would be the first to overflow
+        int depth = 0;
+        yacas_measure_stack(&depth);
+        if (depth < enough_depth)
+            low = high - (high - low) / enough_depth * depth;
 #elif defined(__APPLE__)
         const pthread_t self = pthread_self();
         high = reinterpret_cast<std::uintptr_t>(pthread_get_stackaddr_np(self));

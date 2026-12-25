@@ -11,25 +11,51 @@ Function() Multiply(val, ...);
 
 30 # Multiply(_value) <-- value;
 
-RuleBase("Product",{pvar'arg,pfrom'arg,pto'arg,pbody'arg});
+/* The factor is held, since it is evaluated for each value of the variable. It
+ * can be impossible to evaluate it before, e.g. If(k>1,k,1).
+ */
+LocalSymbols(pvar,pfrom,pto,pbody,pi,pp,factor) [
+
+RuleBase("Product",{pvar,pfrom,pto,pbody});
+HoldArg("Product",pvar);
+HoldArg("Product",pbody);
+UnFence("Product",4);
 
 5  # Product(_pvar,pfrom_IsNumber,pto_IsNumber,_pbody)_(pfrom>pto) <-- 1;
 
-10 # Product(_pvar,pfrom_IsNumber,pto_IsNumber,_pbody)_(pto<pfrom) <--
-     ApplyPure("Product",{pvar,pto,pfrom,pbody});
-
 20 # Product(_pvar,pfrom_IsNumber,pto_IsNumber,_pbody) <--
-LocalSymbols(pi,pp)[
-    Local(pi,pp);
+[
+    Local(pi,pp,factor);
     pp:=1;
     For(pi:=pfrom,pi<=pto,pi++) [
         MacroLocal(pvar);
         MacroSet(pvar,pi);
-        pp:=pp*Eval(pbody);
+        factor:=Eval(pbody);
+        // pbody can be a variable or a function whose value has pvar in it
+        If(Not IsFreeOf(pvar,factor), factor:=Eval(factor));
+        pp:=pp*factor;
     ];
     pp;
 ];
 
+30 # Product(_pvar,_pfrom,_pto,_pbody) <--
+[
+    Local(factor);
+    [
+        MacroLocal(pvar);
+        factor:=TrapError(Eval(pbody),pbody);
+    ];
+    Product'Symbolic(pvar,pfrom,pto,factor);
+];
+
+]; // LocalSymbols
+
+/* Products whose limits aren't both numbers. ProductFunc adds the rules. */
+
+RuleBase("Product'Symbolic",{productvar'arg,productfrom'arg,productto'arg,productbody'arg});
+
+1000 # Product'Symbolic(_productvar,_productfrom,_productto,_productbody)
+    <-- UnList({Product,productvar,productfrom,productto,productbody});
 
 LocalSymbols(c,d,expr,from,to,factor,product,predicate,k,n,r,var,x) [
 
@@ -45,8 +71,8 @@ LocalSymbols(c,d,expr,from,to,factor,product,predicate,k,n,r,var,x) [
         // for productfrom, and one which will catch sums starting at a different
         // index and subtract off the difference
 
-        `(40 # Product(@productvar,@productfrom,@productto,@productbody )   <-- Eval(@product) );
-        `(41 # Product(@productvar,p_IsInteger,@productto,@productbody)_(p > @productfrom) <-- [
+        `(40 # Product'Symbolic(@productvar,@productfrom,@productto,@productbody )   <-- Eval(@product) );
+        `(41 # Product'Symbolic(@productvar,p_IsInteger,@productto,@productbody)_(p > @productfrom) <-- [
             Local(denom);
             (denom := Eval(UnList({Product,productvar'arg,@productfrom,p-1,productbody'arg})));
             Simplify(Eval(@product) / denom);
@@ -56,11 +82,11 @@ LocalSymbols(c,d,expr,from,to,factor,product,predicate,k,n,r,var,x) [
     ProductFunc(_productvar,productfrom_IsInteger,_productto,_productbody,_product,_condition) <--
     [
 
-        `(40 # Product(@productvar,@productfrom,@productto,@productbody)_(@condition)    <-- Eval(@product) );
-        `(41 # Product(@productvar,p_IsInteger,@productto,@productbody )_(@condition And p > @productfrom)
+        `(40 # Product'Symbolic(@productvar,@productfrom,@productto,@productbody)_(@condition)    <-- Eval(@product) );
+        `(41 # Product'Symbolic(@productvar,p_IsInteger,@productto,@productbody )_(@condition And p > @productfrom)
             <-- [
                 Local(denom);
-                `(denom := Eval(UnList({Product,productvar'arg,@productfrom,p-1,productbody'arg})));
+                (denom := Eval(UnList({Product,productvar'arg,@productfrom,p-1,productbody'arg})));
                 Simplify(Eval(@product) / denom);
             ]);
     ];
@@ -79,6 +105,8 @@ LocalSymbols(c,d,expr,from,to,factor,product,predicate,k,n,r,var,x) [
     ProductFunc(_k,1,Infinity,1/_k,0);
     ProductFunc(_k,1,Infinity,_k,Infinity);
 
-    ProductFunc(_k,1,_n,_c,(c)^n,IsFreeOf(k,c));
+    // 1^Infinity is Undefined, and rules of the same precedence can be tried in
+    // any order
+    ProductFunc(_k,1,_n,_c,(c)^n,IsFreeOf(k,c) And Not (c = 1 And IsInfinity(n)));
     ProductFunc(_k,1,_n,_k, n!);
 ];

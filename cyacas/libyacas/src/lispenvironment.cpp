@@ -10,6 +10,8 @@
 // we need this only for digits_to_bits
 #include "yacas/numbers.h"
 
+#include <algorithm>
+
 LispEnvironment::LispEnvironment(YacasCoreCommands& aCoreCommands,
                                  LispUserFunctions& aUserFunctions,
                                  LispGlobal& aGlobals,
@@ -28,6 +30,7 @@ LispEnvironment::LispEnvironment(YacasCoreCommands& aCoreCommands,
     // iCleanup(),
     iEvalDepth(0),
     iMaxEvalDepth(1000),
+    iExpansionDepth(0),
     stop_evaluation(false),
     iEvaluator(new BasicEvaluator),
     iInputStatus(),
@@ -173,18 +176,19 @@ void LispEnvironment::GetVariable(const LispString* aVariable, LispPtr& aResult)
     auto i = iGlobals.find(aVariable);
 
     if (i != iGlobals.end()) {
-        LispGlobalVariable* l = &i->second;
-        if (l->iEvalBeforeReturn) {
-            iEvaluator->Eval(*this, aResult, l->iValue);
-            // re-lookup the global variable, as this pointer might now be
-            // invalid due to the evaluation actually changing the global
-            // itself.
-            l = &iGlobals.find(aVariable)->second;
+        if (i->second.iEvalBeforeReturn) {
+            // The evaluation can change or clear the variable itself, so the
+            // expression has to be kept and the variable looked up again.
+            LispPtr expression(i->second.iValue);
+            iEvaluator->Eval(*this, aResult, expression);
 
-            l->iValue = aResult;
-            l->iEvalBeforeReturn = false;
+            i = iGlobals.find(aVariable);
+            if (i != iGlobals.end()) {
+                i->second.iValue = aResult;
+                i->second.iEvalBeforeReturn = false;
+            }
         } else {
-            aResult = l->iValue;
+            aResult = i->second.iValue;
         }
     }
 }
@@ -220,6 +224,17 @@ void LispEnvironment::NewLocal(const LispString* var, LispObject* val)
     assert(!_local_frames.empty());
 
     _local_vars.emplace_back(var, val);
+}
+
+bool LispEnvironment::IsInCurrentFrame(const LispString* aVariable) const
+{
+    assert(!_local_frames.empty());
+
+    return std::any_of(_local_vars.begin() + _local_frames.back().first,
+                       _local_vars.end(),
+                       [aVariable](const LispLocalVariable& v) {
+                           return v.var == aVariable;
+                       });
 }
 
 void LispEnvironment::CurrentLocals(LispPtr& aResult)
