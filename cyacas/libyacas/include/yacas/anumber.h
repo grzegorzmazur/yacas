@@ -51,7 +51,6 @@ public:
       CopyFrom(aOther);
     }
     void CopyFrom(const ANumber& aOther);
-    bool ExactlyEqual(const ANumber& aOther);
     void SetTo(const std::string& aString,int aBase=10);
     int Precision() const;
     void SetPrecision(int aPrecision) {iPrecision = aPrecision;}
@@ -87,8 +86,6 @@ bool BaseGreaterThan(const ANumber& a1, const ANumber& a2);
 void BaseDivide(ANumber& aQuotient, ANumber& aRemainder, ANumber& a1, ANumber& a2);
 
 void IntegerDivide(ANumber& aQuotient, ANumber& aRemainder, ANumber& a1, ANumber& a2);
-
-bool Significant(ANumber& a);
 
 int WordDigits(int aPrecision, int aBase);
 
