@@ -21,7 +21,29 @@ Special functions
       In> N(Gamma(1.5),30);
       Out> 0.88622692545275801364908374167;
 
-   .. seealso:: :func:`!`, :const:`gamma`
+   .. seealso:: :func:`!`, :func:`PolyGamma`, :const:`gamma`
+
+.. function:: PolyGamma(m, x)
+
+   polygamma function
+
+   ``PolyGamma(0,x)`` is the derivative of ``LnGamma(x)``, i.e. the
+   derivative of ``Gamma(x)`` divided by ``Gamma(x)``, and
+   ``PolyGamma(m,x)`` is the m-th derivative of ``PolyGamma(0,x)``. The
+   values are known if ``x`` is a positive integer.
+
+   :Example:
+
+   ::
+
+      In> D(x) Gamma(x)
+      Out> Gamma(x)*PolyGamma(0,x);
+      In> PolyGamma(0,3)
+      Out> 3/2-gamma;
+      In> PolyGamma(1,1)
+      Out> Pi^2/6;
+
+   .. seealso:: :func:`Gamma`, :func:`Zeta`
 
 .. function:: Zeta(x)
 

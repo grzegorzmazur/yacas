@@ -2,10 +2,24 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>yacas online</title>
-<meta http-equiv="refresh" content="0; url=notebooks/index.html?path=yacas.ipynb">
+<style>
+body { max-width: 34em; margin: 3em auto; padding: 0 1em; font: 17px/1.5 system-ui, sans-serif; }
+</style>
 </head>
 <body>
-<p><a href="notebooks/index.html?path=yacas.ipynb">yacas online</a></p>
+<h1>yacas online</h1>
+<p id="safari" hidden>yacas online doesn't work in Safari yet, and in no browser on an iPhone or iPad: calculations fail or give wrong results. Please use Chrome, Edge or Firefox on a computer or an Android device.</p>
+<p><a href="notebooks/index.html?path=yacas.ipynb">Open yacas online</a></p>
+<script>
+// Workers in Safari have too little stack. Other browsers on iPhones and iPads
+// are Safari inside.
+const isSafari = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium/.test(navigator.userAgent);
+if (isSafari)
+    document.getElementById("safari").hidden = false;
+else
+    location.replace(document.querySelector("a").href);
+</script>
 </body>
 </html>

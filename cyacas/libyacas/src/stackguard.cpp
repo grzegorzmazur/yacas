@@ -25,9 +25,7 @@
 
 #if defined(__EMSCRIPTEN__)
 // How deeply a function of JavaScript can call itself before the browser runs
-// out of its own stack. A function in WebAssembly must not be used for this:
-// after such an overflow in Safari, the program which was waiting for the result
-// doesn't work correctly any more.
+// out of its own stack.
 EM_JS(int, yacas_measure_stack, (), {
     let depth = 0;
     const recurse = () => {
@@ -52,9 +50,7 @@ namespace {
     constexpr int enough_depth = 9500;
 
     // The size which is used in any case. yacas needs 80 kB for its tests, and
-    // this much is still safe in workers in Safari, which have 512 kB. The depth
-    // says too little there, because functions take much more of the stack before
-    // they are optimized.
+    // can't do ordinary calculations with 64 kB.
     constexpr std::uintptr_t least_size = 96 * 1024;
 #endif
 
@@ -83,11 +79,7 @@ namespace {
         high = emscripten_stack_get_base();
 
         // use less if the stack of the browser would be the first to overflow
-#ifdef NO_PROBE
-        const int depth = 4169;
-#else
         const int depth = yacas_measure_stack();
-#endif
         if (depth < enough_depth)
             low = high - std::max(least_size, (high - low) / enough_depth * depth);
 #elif defined(__APPLE__)

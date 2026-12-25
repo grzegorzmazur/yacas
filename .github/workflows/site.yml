@@ -26,13 +26,13 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           source "$RUNNER_TEMP/venv/bin/activate"
-          pip install -r cyacas/xeus-yacas/lite/requirements.txt
+          pip install --only-binary :all: --require-hashes -r cyacas/xeus-yacas/lite/requirements.txt
           cyacas/xeus-yacas/lite/build.sh "$RUNNER_TEMP/lite"
 
       - name: Test
         run: |
           python3 -m venv "$RUNNER_TEMP/test"
-          "$RUNNER_TEMP/test/bin/pip" install selenium
+          "$RUNNER_TEMP/test/bin/pip" install --only-binary :all: selenium
           "$RUNNER_TEMP/test/bin/python" cyacas/xeus-yacas/test/test_lite.py "$RUNNER_TEMP/lite/site/out" chrome
         timeout-minutes: 15
 

@@ -132,7 +132,7 @@ server for static files. To build it, install Emscripten and Ninja, and execute
 
    python3 -m venv venv
    source venv/bin/activate
-   pip install -r cyacas/xeus-yacas/lite/requirements.txt
+   pip install --require-hashes -r cyacas/xeus-yacas/lite/requirements.txt
    cyacas/xeus-yacas/lite/build.sh build_lite
    python3 -m http.server --directory build_lite/site/out
 
@@ -147,3 +147,6 @@ Another page can show a console in a frame, with code to run at the start:
 
 A calculation can be stopped only by restarting the kernel, which forgets the
 definitions. JupyterLite doesn't pass interrupts to the kernel.
+
+It doesn't work in Safari and on iPhones and iPads yet, because workers there have
+too little stack (#709).

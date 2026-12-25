@@ -127,7 +127,13 @@ class LiteTest(unittest.TestCase):
 
     def test_first_notebook(self):
         """The notebook which visitors see works, also at the old address."""
-        self.open_notebook(page="yacas_online.html")
+        if BROWSER in ("chrome", "firefox"):
+            self.open_notebook(page="yacas_online.html")
+        else:
+            # this page tells users of Safari that it doesn't work (#709)
+            self.browser.get(self.url + "yacas_online.html")
+            self.wait("!document.getElementById('safari').hidden")
+            self.open_notebook()
         cells = self.wait_for_all()
         for _, outputs in cells:
             self.assertEqual([o["output_type"] for o in outputs], ["execute_result"])
