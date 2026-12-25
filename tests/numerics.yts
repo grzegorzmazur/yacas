@@ -344,3 +344,24 @@ N([
   // this expression gives a wrong answer on any hardware floating-point platform
   NumericEqual( 333.75*b^6 + a^2*(11*a^2*b^2-b^6-121*b^4-2)+5.5*b^8 +a/(2*b), -0.827396,6);
 ],40);
+
+NextTest("Trigonometric functions of small negative numbers");
+
+// 2*Pi was added to negative numbers, and small ones lost their digits (#648)
+[
+  Local(p);
+  p := Builtin'Precision'Get();
+  Builtin'Precision'Set(20);
+  // the correction to Sin(x)=x is below the precision
+  NumericEqual(N(Sin(-1e-30)/1e-30), -1, 19);
+  NumericEqual(N(Tan(-1e-30)/1e-30), -1, 19);
+  NumericEqual(N(Csc(-1e-30)*1e-30), -1, 19);
+  NumericEqual(N(Sin(-1e-5)*1e5), -0.99999999998333333333, 18);
+  NumericEqual(N(Sin(-2.5)), -N(Sin(2.5)), 19);
+  NumericEqual(N(Sin(-100)), 0.50636564110975879366, 19);
+  NumericEqual(N(Cos(-100)), 0.86231887228768393410, 19);
+  NumericEqual(N(Tan(-100)), 0.58721391515692907668, 19);
+  NumericEqual(N(Cos(-1e-30)), 1, 19);
+  Verify(N(Sin(-0.)), 0);
+  Builtin'Precision'Set(p);
+];
