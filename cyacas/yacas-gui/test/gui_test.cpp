@@ -238,9 +238,10 @@ int main(int argc, char* argv[])
     // page is loaded here.
     qputenv("QTWEBENGINE_DISABLE_SANDBOX", "1");
 
-    // there is no graphics card on build machines
+    // Build machines can be without any graphics driver, which makes newer
+    // versions of Qt WebEngine abort when they look for one.
     if (qEnvironmentVariableIsEmpty("QTWEBENGINE_CHROMIUM_FLAGS"))
-        qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--enable-unsafe-swiftshader");
+        qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu");
 
     QStandardPaths::setTestModeEnabled(true);
     QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
