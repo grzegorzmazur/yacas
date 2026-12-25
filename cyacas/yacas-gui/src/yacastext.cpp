@@ -55,6 +55,53 @@ namespace {
     {
         return t.type == TokenType::SPACE || t.type == TokenType::COMMENT;
     }
+
+    // what the token does to the depth of the brackets
+    int bracket(QStringView s, qsizetype i, const Token& t)
+    {
+        if (t.type != TokenType::OTHER)
+            return 0;
+        if (QStringView(u"([{").contains(s[i]))
+            return 1;
+        if (QStringView(u")]}").contains(s[i]))
+            return -1;
+        return 0;
+    }
+
+    // the parts of a text in brackets, separated by commas
+    std::optional<QStringList> bracketed_items(QStringView s)
+    {
+        QStringList items;
+        int depth = 0;
+        qsizetype start = 1;
+
+        for (qsizetype i = 0; i < s.size();) {
+            const Token t = next_token(s, i);
+
+            depth += bracket(s, i, t);
+
+            if (depth == 0) {
+                // the first bracket is closed too early
+                if (t.end != s.size())
+                    return {};
+
+                const QStringView last = s.sliced(start, i - start).trimmed();
+                if (!items.isEmpty() || !last.isEmpty())
+                    items.append(last.toString());
+
+                return items;
+            }
+
+            if (depth == 1 && t.type == TokenType::OTHER && s[i] == u',') {
+                items.append(s.sliced(start, i - start).trimmed().toString());
+                start = t.end;
+            }
+
+            i = t.end;
+        }
+
+        return {};
+    }
 }
 
 QString yacastext::terminated(const QString& code)
@@ -76,4 +123,41 @@ QString yacastext::terminated(const QString& code)
         return code;
 
     return code.left(last) + ";" + code.mid(last);
+}
+
+std::optional<QStringList> yacastext::list_items(const QString& expr)
+{
+    if (!expr.startsWith("{"))
+        return {};
+
+    return bracketed_items(expr);
+}
+
+std::optional<QStringList> yacastext::arguments(const QString& expr,
+                                                const QString& function)
+{
+    if (!expr.startsWith(function + "("))
+        return {};
+
+    return bracketed_items(QStringView(expr).sliced(function.size()));
+}
+
+std::optional<std::pair<QString, QString>>
+yacastext::operands(const QString& expr, const QString& op)
+{
+    int depth = 0;
+
+    for (qsizetype i = 0; i < expr.size();) {
+        const Token t = next_token(expr, i);
+
+        depth += bracket(expr, i, t);
+
+        if (depth == 0 && t.type == TokenType::OPERATOR &&
+            QStringView(expr).sliced(i, t.end - i) == op)
+            return std::pair(expr.left(i).trimmed(), expr.mid(t.end).trimmed());
+
+        i = t.end;
+    }
+
+    return {};
 }

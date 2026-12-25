@@ -453,6 +453,9 @@ function printResults(result) {
             let z = [];
             const d = result["plot3d_data"][i]["data"];
             for (let j = 0; j < d.length; ++j) {
+                // where the function has no finite value
+                if (d[j][2] === null)
+                    continue;
                 x.push(d[j][0]);
                 y.push(d[j][1]);
                 z.push(d[j][2]);
