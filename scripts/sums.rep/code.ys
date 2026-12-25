@@ -194,15 +194,62 @@ Function("Taylor",{taylorvariable,taylorat,taylororder,taylorfunction})
     Taylor'LPS'ClearErrors();
   ]);
   If(result = False,
-    Taylor1(taylorvariable,taylorat,taylororder)(taylorfunction),
+    result := Taylor1(taylorvariable,taylorat,taylororder)(taylorfunction));
+  If(result = False,
+    UnList({Atom("Taylor"),taylorvariable,taylorat,taylororder,taylorfunction}),
     result);
 ];
 
 /* This calculates the derivatives. Their expressions often grow very large,
- * so it can be slow.
+ * so it can be slow. The result is False if a derivative isn't known.
  */
-LocalSymbols(taylorvariable,taylorat,taylororder,taylorfunction,n,result,dif,polf,term)
+LocalSymbols(taylorvariable,taylorat,taylororder,taylorfunction,n,result,dif,polf,term,
+             var,at,func,value,arg,ok,Taylor1'Insert,Taylor1'InsertInto,Taylor1'HasNoValue)
 [
+/* A derivative which isn't known stays in the expression, e.g. Deriv(x)Zeta(x+2).
+ * Setting x to 0 in it is wrong if this changes more than the name of the
+ * variable: Zeta(2) has a value, and its derivative is 0. It is possible if
+ * - at is another variable: Deriv(a)Zeta(a+2), or
+ * - nothing in the function can be calculated: Deriv(0)f(0). In f(2*x), 2*0 is 0.
+ */
+Taylor1'Insert(_var,_at,_expr) <--
+[
+  // The expressions can be large and deeply nested, so this isn't recursive
+  Local(ok,rest,arg);
+  ok:=True;
+  rest:=If(IsFunction(expr),{expr},{});
+  While(ok And rest!={})
+  [
+    Set(expr,Head(rest));
+    Set(rest,Tail(rest));
+    If(Type(expr)="Deriv" And expr[1]=var,
+      [
+        While(Type(expr)="Deriv") Set(expr,expr[2]);
+        ok:=Taylor1'InsertInto(var,at,expr);
+      ],
+      ForEach(arg,Tail(Listify(expr))) If(IsFunction(arg), Set(rest,arg:rest)));
+  ];
+  ok;
+];
+
+10 # Taylor1'InsertInto(_var,_at,_func)_(Not IsFreeOf(at,func)) <-- False;
+20 # Taylor1'InsertInto(_var,_at,_func)_(IsVariable(at)) <-- True;
+30 # Taylor1'InsertInto(_var,_at,_func) <-- Taylor1'HasNoValue(var,at,func);
+
+10 # Taylor1'HasNoValue(_var,_at,_func)_(func=var Or IsFreeOf(var,func)) <-- True;
+20 # Taylor1'HasNoValue(_var,_at,_func) <--
+[
+  Local(value,ok,arg);
+  [
+    MacroLocal(var);
+    MacroSet(var,at);
+    value:=Eval(func);
+  ];
+  ok:=IsFunction(value) And Type(value)=Type(func);
+  ForEach(arg,Tail(Listify(func))) If(ok, ok:=Taylor1'HasNoValue(var,at,arg));
+  ok;
+];
+
 Function("Taylor1",{taylorvariable,taylorat,taylororder,taylorfunction})
 [
   Local(n,result,dif,polf);
@@ -217,6 +264,7 @@ Function("Taylor1",{taylorvariable,taylorat,taylororder,taylorfunction})
     [
       result:=Apply("Limit",{taylorvariable,taylorat,taylorfunction});
     ]);
+    If(Not IsFreeOf(Infinity,result), result:=Undefined);
 /*
     MacroSet(taylorvariable,taylorat);
     result:=Eval(taylorfunction);
@@ -224,22 +272,26 @@ Function("Taylor1",{taylorvariable,taylorat,taylororder,taylorfunction})
   ];
   dif:=taylorfunction;
   polf:=(taylorvariable-taylorat);
-  For(n:=1,result != Undefined And n<=taylororder,n++)
+  For(n:=1,result != Undefined And result != False And n<=taylororder,n++)
   [
     dif:= Deriv(taylorvariable) dif;
     Local(term);
     MacroLocal(taylorvariable);
+    If(Taylor1'Insert(taylorvariable,taylorat,dif),
     [
       MacroLocal(taylorvariable);
       MacroSet(taylorvariable, taylorat);
       term:=Eval(dif);
-    ];
+    ],
+      term:=False);
     If(term=Undefined,
     [
       term:=Apply("Limit",{taylorvariable,taylorat,dif});
     ]);
 
-    result:=result+(term/(n!))*(polf^n);
+    result:=If(term=False, False,
+      // no power series at a pole
+      If(IsFreeOf(Infinity,term), result+(term/(n!))*(polf^n), Undefined));
 /*    result:=result+Apply("Limit",{taylorvariable,taylorat,(dif/(n!))})*(polf^n); */
 /*
     MacroSet(taylorvariable,taylorat);

@@ -193,6 +193,26 @@ Verify(Taylor(x,1,2) (x^2-1)/(x-1), x+1);
 Verify(Taylor(x,4,2) Sqrt(x), (x-4)/4 - (x-4)^2/64 + 2);
 Verify(Taylor(x,0,2) (a+b*x)^3, a^3 + 3*a^2*b*x + 3*a*b^2*x^2);
 
+// Gamma and its derivatives
+TestYacas(Taylor(x,0,2) Gamma(1+x), 1 - gamma*x + (gamma^2+Pi^2/6)*x^2/2);
+TestYacas(Taylor(x,0,3) LnGamma(1+x), -gamma*x + Pi^2*x^2/12 - Zeta(3)*x^3/3);
+TestYacas(Taylor(x,0,1) (x!), 1 - gamma*x);
+TestYacas(Taylor(x,3,1) Gamma(x), 2 + (3-2*gamma)*(x-3));
+Verify(Taylor(x,0,2) Gamma(x), Undefined);
+Verify(Taylor(x,0,2) x*Gamma(x), Undefined);
+
+// The derivative of the function isn't known. x can't be set to 0 in it if the
+// function has a value there.
+Verify(Taylor(x,0,0) Zeta(x+2), Pi^2/6);
+Verify(Taylor(x,0,2) Zeta(x+2), Hold(Taylor(x,0,2) Zeta(x+2)));
+Verify(Taylor(x,0,2) Sin(x)*Zeta(x+2), Hold(Taylor(x,0,2) Sin(x)*Zeta(x+2)));
+Verify(Taylor(x,0,2) BesselJ(0,x), Hold(Taylor(x,0,2) BesselJ(0,x)));
+Verify(Taylor(x,0,1) unknown(2*x), Hold(Taylor(x,0,1) unknown(2*x)));
+Verify(Taylor(x,0,1) unknown(x,0), Hold(Taylor(x,0,1) unknown(x,0)));
+// It can if it doesn't
+Verify(Taylor(x,0,1) unknown(x), Hold(unknown(0)+(Deriv(0)unknown(0))*x));
+Verify(Taylor(x,a,1) Zeta(2*x), Hold(Zeta(2*a)+(Deriv(a)Zeta(2*a))*(x-a)));
+
 // Functions of a+b*x
 TestYacas(Taylor(x,0,1) ArcTan(x+1/a), ArcTan(1/a) + x/(1+1/a^2));
 TestYacas(Taylor(x,a,3) Sin(x),
