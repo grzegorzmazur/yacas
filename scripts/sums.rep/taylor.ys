@@ -60,7 +60,8 @@
  *
  */
 
-/* For the moment, the function is called Taylor2. */
+/* Taylor uses this when it can, see Taylor'LPS'Expand. Taylor2 is the same, but
+ * doesn't use derivatives when the power series of a function isn't known. */
 
 /* HELP: Is this the correct mechanism to signal incorrect input? */
 /*COMMENT FROM AYAL: Formally, I would do it the other way around, although this is more efficient. This 
@@ -73,19 +74,103 @@
    <-- Check(False, 
              "Third argument to Taylor should be a nonnegative integer"); 
 
-20 # (Taylor2(_x, 0, _n) _y) <-- 
+20 # (Taylor2(_x, _a, _n) _y) <-- 
 [
    Local(res);
-   res := Taylor'LPS'PowerSeries(Taylor'LPS'Construct(x, y), n, x);
+   res := Taylor'LPS'Expand(x, a, n, y);
    If (ClearError("singularity"),
-       Echo(y, "has a singularity at", x, "= 0."));
+       Echo(y, "has a singularity at", x, "=", a, "."));
    If (ClearError("dunno"),
        Echo("Cannot determine power series of", y));
    res;
 ];
 
-30 # (Taylor2(_x, _a, _n) _y) 
-   <-- Subst(x,x-a) Taylor2(x,0,n) Subst(x,x+a) y;
+/**********************************************************************
+ *
+ * Taylor'LPS'Expand(var, at, n, expr)
+ * ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ * Taylor polynomial of expr around var=at up to order n
+ * PRE:  var is a name, n is a natural number
+ * POST: returns an expression, or raises "singularity" or "dunno"
+ */
+
+10 # Taylor'LPS'Expand(_var, 0, _n, _expr)
+   <-- Taylor'LPS'PowerSeries(Taylor'LPS'Construct(var, expr), n, var);
+
+20 # Taylor'LPS'Expand(_var, _at, _n, _expr)
+   <-- Taylor'LPS'PowerSeries(
+          Taylor'LPS'Construct(var, Taylor'LPS'Replace(var, var+at, expr)),
+          n, var-at);
+
+/* Clear the errors raised here. Returns whether there were any. */
+
+Taylor'LPS'ClearErrors() <--
+[
+   Local(class, found);
+   found := False;
+   ForEach (class, {"dunno", "singularity", "div-by-zero",
+                    "maybe-div-by-zero"})
+      While (ClearError(class)) found := True;
+   found;
+];
+
+/* Whether a coefficient is zero. Coefficients aren't simplified, and one which
+ * is taken as nonzero by mistake makes a pole, or a wrong quotient. 
+ * This is checked with numbers in place of the variables. Simplify is slower
+ * and doesn't find all zeros, e.g. Sin(a)^2+Cos(a)^2-1. */
+
+10 # Taylor'LPS'IsZero(c_IsNumber) <-- IsZero(c);
+20 # Taylor'LPS'IsZero(c_IsAtom)   <-- False;
+20 # Taylor'LPS'IsZero(Exp(_c))    <-- False;
+20 # Taylor'LPS'IsZero(- _c)       <-- Taylor'LPS'IsZero(c);
+20 # Taylor'LPS'IsZero(_c / _d)    <-- Taylor'LPS'IsZero(c);
+20 # Taylor'LPS'IsZero(_c ^ _d)    <-- Taylor'LPS'IsZero(c);
+20 # Taylor'LPS'IsZero(_c * _d)    
+   <-- (Taylor'LPS'IsZero(c) Or Taylor'LPS'IsZero(d));
+30 # Taylor'LPS'IsZero(_c) <--
+[
+   Local(number, variable, value, scale);
+   number := c;
+   value := 7391/10000;
+   ForEach (variable, VarList(c))
+   [
+      number := Taylor'LPS'Replace(variable, value, number);
+      value := value + 3173/10000;
+   ];
+   value := N(Eval(number));
+   If (Not IsNumber(value),
+      Simplify(c) = 0,
+   If (Abs(value) > 0.00001,
+      False,
+   [
+      /* The value of a sum has to be small compared with that of a term */
+      scale := 1;
+      If (Contains({"+","-"}, Type(number)),
+          scale := Abs(N(Eval(number[1]), 30)));
+      Abs(N(Eval(number), 30)) <= 10^(-20)*scale;
+   ]));
+];
+
+/* Whether expr is a+b*var, and a and b. The coefficients of a polynomial aren't
+ * used for this, since they can't have constants like Exp(1) or 1/a. x^2/x has
+ * no value for x=0, so it isn't accepted here. */
+
+Taylor'LPS'IsLinear(_var, _expr) <--
+[
+   Local(slope);
+   slope := Taylor'LPS'Slope(var, expr);
+   slope != 0 And IsFreeOf(var, slope)
+     And IsFreeOf({Undefined, Infinity}, Taylor'LPS'Constant(var, expr));
+];
+Taylor'LPS'Constant(_var, _expr) <-- Taylor'LPS'Replace(var, 0, expr);
+Taylor'LPS'Slope(_var, _expr)    <-- (Deriv(var) expr);
+
+// expr is evaluated again, so a user's variable can't have the name of one
+// used here
+LocalSymbols(var, value, expr)
+[
+  Taylor'LPS'Replace(_var, _value, _expr) <-- Eval(Subst(var, value) expr);
+];
 
 /**********************************************************************
  *
@@ -135,8 +220,10 @@ Taylor'LPS'Param1() := 15;
 
 Taylor'LPS'Coeffs(_lps, _n1, _n2) <--
 [
-   Local(res, finished, order, j, k, n, tmp, c1, c2, order1, order2);
+   Local(res, finished, normalized, order, j, k, n, tmp, c1, c2,
+         order1, order2);
    finished := False;
+   normalized := lps[2] != {}; // the first coefficient isn't zero
 
    /* Case 1: Zero power series */
 
@@ -181,6 +268,7 @@ Taylor'LPS'Coeffs(_lps, _n1, _n2) <--
                          n, lps[1]+Length(lps[2]), n2, 1);
 	    lps[2] := Concat(lps[2], tmp);
          ]);
+         normalized := True;
          finished := True;
       ]);
 
@@ -200,7 +288,7 @@ Taylor'LPS'Coeffs(_lps, _n1, _n2) <--
             [
                c1 := Taylor'LPS'Coeffs(lps[4][1], lps[1] + Length(lps[2]), n2);
                c2 := Taylor'LPS'Coeffs(lps[4][2], lps[1] + Length(lps[2]), n2);
-   	       lps[2] := Concat(lps[2], c1 + c2);
+   	       lps[2] := Concat(lps[2], Taylor'AddLists(c1, c2));
             ]);
    	    finished := True;
          ]);
@@ -264,12 +352,12 @@ Taylor'LPS'Coeffs(_lps, _n1, _n2) <--
 	    order := Taylor'LPS'GetOrder(lps[4][1])[1];
 	    n := order;
 	    c1 := Taylor'LPS'Coeffs(lps[4][1], n, n)[1];
-	    While (c1 = 0 And n < order + Taylor'LPS'Param1())
+	    While (Taylor'LPS'IsZero(c1) And n < order + Taylor'LPS'Param1())
             [
 	       n := n + 1;
  	       c1 := Taylor'LPS'Coeffs(lps[4][1], n, n)[1];
 	    ];
-	    If (c1 = 0,
+	    If (Taylor'LPS'IsZero(c1),
 	    [
 	       Assert("maybe-div-by-zero") False;
 	       finished := True;
@@ -306,10 +394,11 @@ Taylor'LPS'Coeffs(_lps, _n1, _n2) <--
 	 Check(j >= 0, "Expansion of f(g(x)) where f has a"
                        : "singularity is not implemented");
 	 /* Neither series has negative powers. Their orders can be greater
-	    than n2, so begin with the constant terms. */
+	    than n2, so begin with the constant terms. That of the second one
+	    is zero, but maybe not simplified. */
 	 n := Max(n2, 0);
          c1 := {0, Taylor'LPS'Coeffs(lps[4][1], 0, n)};
-         c2 := {0, Taylor'LPS'Coeffs(lps[4][2], 0, n)};
+         c2 := {0, 0 : Tail(Taylor'LPS'Coeffs(lps[4][2], 0, n))};
 	 c1 := Taylor'TPS'Compose(c1, c2);
 	 lps[1] := c1[1];
 	 lps[2] := c1[2];
@@ -322,7 +411,8 @@ Taylor'LPS'Coeffs(_lps, _n1, _n2) <--
       [
          /* normalization: remove initial zeros from lps[2] */
 
-	 While (lps[2] != {} And lps[2][1] = 0)
+	 While (Not normalized And lps[2] != {}
+	        And Taylor'LPS'IsZero(lps[2][1]))
 	 [
 	    lps[1] := lps[1] + 1;
 	    lps[2] := Tail(lps[2]);
@@ -366,6 +456,18 @@ Taylor'LPS'Coeffs(_lps, _n1, _n2) <--
  * Similar for the other functions.
  */
 
+/* c1+c2 for lists of the same length. The operator uses Map, which evaluates
+ * the elements again, and this is slow if they are large expressions. */
+
+Taylor'AddLists(_c1, _c2) <--
+[
+   Local(k, res);
+   res := {};
+   For (k:=Length(c1), k>=1, k--)
+      res := (c1[k]+c2[k]) : res;
+   res;
+];
+
 10 # Taylor'TPS'GetCoeff({_n,_c}, _k) _ (k < n) <-- 0;
 10 # Taylor'TPS'GetCoeff({_n,_c}, _k) _ (k >= n+Length(c)) <-- Undefined;
 20 # Taylor'TPS'GetCoeff({_n,_c}, _k) <-- c[k-n+1];
@@ -378,7 +480,7 @@ Taylor'LPS'Coeffs(_lps, _n1, _n2) <--
    len := Min(n1+Length(c1), n2+Length(c2)) - n;
    c1b := Take(Concat(FillList(0, n1-n), c1), len);
    c2b := Take(Concat(FillList(0, n2-n), c2), len);
-   {n, c1b+c2b};
+   {n, Taylor'AddLists(c1b, c2b)};
 ];
 
 10 # Taylor'TPS'ScalarMult(_a, {_n2,_c2}) <-- {n2, a*c2};
@@ -456,13 +558,24 @@ Taylor'LPS'Coeffs(_lps, _n1, _n2) <--
                            Taylor'LPS'New(var, Taylor'LPS'Inverse(
                                           Taylor'LPS'Construct(var, e2))));
 
-/* Implement powers as repeated multiplication, 
- * which is seriously inefficient.
- */
+/* Powers: repeated squaring. The two factors of a square are the same object,
+ * so its coefficients are computed only once. */
+
 10 # Taylor'LPS'NormalizeExpr(_var, _e1 ^ (n_IsPositiveInteger))
+   _ (e1 != var And n > 1 And IsEven(n)) <--
+[
+   Local(root);
+   root := Taylor'LPS'Construct(var, e1^(n/2));
+   Taylor'LPS'Multiply(root, root);
+];
+
+11 # Taylor'LPS'NormalizeExpr(_var, _e1 ^ (n_IsPositiveInteger))
    _ (e1 != var)
    <-- Taylor'LPS'Multiply(Taylor'LPS'Construct(var, e1),
                            Taylor'LPS'Construct(var, e1^(n-1)));
+
+10 # Taylor'LPS'NormalizeExpr(_var, _e1 ^ (n_IsNegativeInteger))
+   <-- Taylor'LPS'Inverse(Taylor'LPS'Construct(var, e1^(-n)));
 
 10 # Taylor'LPS'NormalizeExpr(_var, Tan(_e1)) 
    <-- Taylor'LPS'Multiply(Taylor'LPS'Construct(var, Sin(e1)),
@@ -481,8 +594,8 @@ _[
     If (success And Length(e1) != 1, success := False);
     If (success And IsAtom(e1[1]), success := False);
     /* f(var+c) isn't the composition of anything simpler */
-    If (success And CanBeUni(var, e1[1]) And Degree(e1[1], var) = 1
-        And Coef(e1[1], var, 1) = 1, 
+    If (success And Taylor'LPS'IsLinear(var, e1[1])
+        And Taylor'LPS'Slope(var, e1[1]) = 1, 
     [
        success := False;
     ]);
@@ -490,16 +603,12 @@ _[
     [
        lps2 := Taylor'LPS'Construct(var, e1[1]);
        c := Taylor'LPS'Coeffs(lps2, 0, 0)[1];
-       If (IsError(),
-       [
-          ClearErrors();
-	  success := False;
-       ]);
+       If (Taylor'LPS'ClearErrors(), success := False);
        If (success And Taylor'LPS'GetOrder(lps2)[1] < 0,
+          success := False);
+       If (success,
        [
-          success := False;
-       ],[
-          If (c = 0,
+          If (Taylor'LPS'IsZero(c),
           [
              lps1 := Taylor'LPS'Construct(var, Apply(e1[0], {var}));
              res := Taylor'LPS'Compose(lps1, lps2);
@@ -562,19 +671,37 @@ _[
 
 /* Sqrt */
 
+/* For a number a, the quotients are simplified, and otherwise the powers */
+
 50 # Taylor'LPS'CompOrder(_x, Sqrt(_y))
-   _ (CanBeUni(x,y) And Degree(y,x) = 1 And Coef(y,x,0) != 0)
+   _ (Taylor'LPS'IsLinear(x,y) And Not Taylor'LPS'IsZero(Taylor'LPS'Constant(x,y)))
    <-- 0;
 
-50 # Taylor'LPS'CompCoeff(_x, Sqrt(_y), 0)
-   _ (CanBeUni(x,y) And Degree(y,x) = 1 And Coef(y,x,0) != 0) 
-   <-- Sqrt(Coef(y,x,0));
+50 # Taylor'LPS'CompCoeff(_x, Sqrt(_y), 0) <-- Sqrt(Taylor'LPS'Constant(x,y));
 
-51 # Taylor'LPS'CompCoeff(_x, Sqrt(_y), _n)
-   _ (CanBeUni(x,y) And Degree(y,x) = 1 And Coef(y,x,0) != 0) <-- 
+51 # Taylor'LPS'CompCoeff(_x, Sqrt(_y), _n) <--
 [ 
-   Local(j); 
-   Coef(y,x,0)^(1/2-n) * Product(j,0,n-1,1/2-j) * Coef(y,x,1)^n/n!;
+   Local(a, j); 
+   a := Taylor'LPS'Constant(x,y);
+   If (IsNumber(a), Sqrt(a)/a^n, 1/(a^(n-1)*Sqrt(a)))
+      * (Product(j,0,n-1,1/2-j)/n!) * Taylor'LPS'Slope(x,y)^n;
+];
+
+/* Other powers */
+
+55 # Taylor'LPS'CompOrder(_x, (_y)^(r_IsFreeOf(x)))
+   _ (Taylor'LPS'IsLinear(x,y) And Not Taylor'LPS'IsZero(Taylor'LPS'Constant(x,y)))
+   <-- 0;
+
+55 # Taylor'LPS'CompCoeff(_x, (_y)^(r_IsFreeOf(x)), _n)
+   _ (IsPositiveInteger(r) And n > r) <-- 0;
+
+56 # Taylor'LPS'CompCoeff(_x, (_y)^(r_IsFreeOf(x)), _n) <--
+[
+   Local(a, j);
+   a := Taylor'LPS'Constant(x,y);
+   If (IsNumber(a) And Not IsInteger(r), a^r/a^n, a^(r-n))
+      * (Product(j,0,n-1,r-j)/n!) * Taylor'LPS'Slope(x,y)^n;
 ];
 
 /* Exp */
@@ -582,16 +709,23 @@ _[
 60 # Taylor'LPS'CompOrder(_x, Exp(_x))     <-- 0;
 60 # Taylor'LPS'CompCoeff(_x, Exp(_x), _n) <-- 1/n!;
 
-70 # Taylor'LPS'CompOrder(_x, Exp(_y))_(CanBeUni(x,y) And Degree(y,x) = 1)
+70 # Taylor'LPS'CompOrder(_x, Exp(_y))_Taylor'LPS'IsLinear(x,y)
    <-- 0;
 
-70 # Taylor'LPS'CompCoeff(_x, Exp(_y), _n)_(CanBeUni(x,y) And Degree(y,x) = 1)
-   <-- Exp(Coef(y,x,0)) * Coef(y,x,1)^n / n!;
+70 # Taylor'LPS'CompCoeff(_x, Exp(_y), _n)_Taylor'LPS'IsLinear(x,y)
+   <-- Exp(Taylor'LPS'Constant(x,y)) * Taylor'LPS'Slope(x,y)^n / n!;
 
 /* Ln */
 
 80 # Taylor'LPS'CompOrder(_x, Ln(_x+1))     <-- 1;
 80 # Taylor'LPS'CompCoeff(_x, Ln(_x+1), _n) <-- (-1)^(n+1)/n;
+
+85 # Taylor'LPS'CompOrder(_x, Ln(_y))
+   _ (Taylor'LPS'IsLinear(x,y) And Not Taylor'LPS'IsZero(Taylor'LPS'Constant(x,y)))
+   <-- If(Taylor'LPS'IsZero(Ln(Taylor'LPS'Constant(x,y))), 1, 0);
+85 # Taylor'LPS'CompCoeff(_x, Ln(_y), 0)  <-- Ln(Taylor'LPS'Constant(x,y));
+86 # Taylor'LPS'CompCoeff(_x, Ln(_y), _n)
+   <-- (-1)^(n+1)/n * Taylor'LPS'Slope(x,y)^n/Taylor'LPS'Constant(x,y)^n;
 
 /* Sin */
 
@@ -599,11 +733,31 @@ _[
 90 # Taylor'LPS'CompCoeff(_x, Sin(_x), n_IsOdd)  <-- (-1)^((n-1)/2) / n!;
 90 # Taylor'LPS'CompCoeff(_x, Sin(_x), n_IsEven) <-- 0;
 
+95 # Taylor'LPS'CompOrder(_x, Sin(_y))_Taylor'LPS'IsLinear(x,y)
+   <-- If(Taylor'LPS'IsZero(Sin(Taylor'LPS'Constant(x,y))), 1, 0);
+95 # Taylor'LPS'CompCoeff(_x, Sin(_y), _n)
+   <-- Taylor'LPS'SinCoeff(Taylor'LPS'Constant(x,y), Taylor'LPS'Slope(x,y), n, n);
+
+/* k-th derivative of Sin at a, times b^n/n! */
+
+Taylor'LPS'SinCoeff(_a, _b, _k, _n) <--
+[
+   Local(derivative);
+   k := Mod(k, 4);
+   derivative := If(IsEven(k), Sin(a), Cos(a));
+   If (k >= 2, -derivative, derivative) * (b^n/n!);
+];
+
 /* Cos */
 
 100 # Taylor'LPS'CompOrder(_x, Cos(_x))           <-- 0;
 100 # Taylor'LPS'CompCoeff(_x, Cos(_x), n_IsOdd)  <-- 0;
 100 # Taylor'LPS'CompCoeff(_x, Cos(_x), n_IsEven) <-- (-1)^(n/2) / n!;
+
+105 # Taylor'LPS'CompOrder(_x, Cos(_y))_Taylor'LPS'IsLinear(x,y)
+   <-- If(Taylor'LPS'IsZero(Cos(Taylor'LPS'Constant(x,y))), 1, 0);
+105 # Taylor'LPS'CompCoeff(_x, Cos(_y), _n)
+   <-- Taylor'LPS'SinCoeff(Taylor'LPS'Constant(x,y), Taylor'LPS'Slope(x,y), n+1, n);
 
 /* Inverse (not needed but speeds things up) */
 
@@ -616,20 +770,18 @@ _[
 120 # Taylor'LPS'CompCoeff(_x, ArcTan(_x), n_IsOdd)  <-- (-1)^((n-1)/2) / n;
 120 # Taylor'LPS'CompCoeff(_x, ArcTan(_x), n_IsEven) <-- 0;
 
-130 # Taylor'LPS'CompOrder(_x, ArcTan(_y))
-   _ (CanBeUni(x,y) And Degree(y,x) = 1)
-   <-- If(Coef(y,x,0) = 0, 1, 0);
+130 # Taylor'LPS'CompOrder(_x, ArcTan(_y))_Taylor'LPS'IsLinear(x,y)
+   <-- If(Taylor'LPS'IsZero(Taylor'LPS'Constant(x,y)), 1, 0);
 
 /* The derivative of ArcTan(a+b*x) is b/(1+a^2 + 2*a*b*x + b^2*x^2). The
  * coefficients c[k] of the quotient obey
  *    (1+a^2)*c[k] + 2*a*b*c[k-1] + b^2*c[k-2] = 0
  */
-130 # Taylor'LPS'CompCoeff(_x, ArcTan(_y), _n)
-   _ (CanBeUni(x,y) And Degree(y,x) = 1) <--
+130 # Taylor'LPS'CompCoeff(_x, ArcTan(_y), _n) <--
 [
    Local(a, b, k, c, last, next);
-   a := Coef(y,x,0);
-   b := Coef(y,x,1);
+   a := Taylor'LPS'Constant(x,y);
+   b := Taylor'LPS'Slope(x,y);
    If (n = 0,
       ArcTan(a),
    [
@@ -733,12 +885,12 @@ _[
 	    Local(c, n);
 	    n := res[1];
 	    c := Taylor'LPS'Coeffs(lps[4][1], res[1], res[1])[1];
-	    While (c = 0 And res[1] < n + Taylor'LPS'Param1())
+	    While (Taylor'LPS'IsZero(c) And res[1] < n + Taylor'LPS'Param1())
             [
 	       res[1] := res[1] + 1;
  	       c := Taylor'LPS'Coeffs(lps[4][1], res[1], res[1])[1];
 	    ];
-	    If (c = 0,
+	    If (Taylor'LPS'IsZero(c),
 	    [
 	       res[1] := Undefined;
 	       Assert("maybe-div-by-zero") False;
@@ -777,7 +929,8 @@ _[
  * Taylor'LPS'PowerSeries(lps, n, var)
  * ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
  * Convert the LPS in a power series in var up to order n
- * PRE:  lps is a well-formed LPS, n is a natural number
+ * PRE:  lps is a well-formed LPS, n is a natural number, var is an
+ *       expression, e.g. x or x-1
  * POST: returns an expression, or raises "singularity" or "dunno"
  */
 
