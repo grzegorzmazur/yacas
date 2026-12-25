@@ -144,3 +144,10 @@ Verify(JacobiSymbol(0,1), 1);
 Verify(JacobiSymbol(1323132412,31312317), -1);
 Verify(JacobiSymbol(57173571,1976575123), 1);
 Verify(JacobiSymbol(-3,5), -1);
+
+// the summand can use variables named like the parameters (#625)
+[
+  Local(sumvar, n, sumbody);
+  {sumvar, n, sumbody} := {1, 2, 3};
+  Verify(SumForDivisors(d, 6, d*{sumvar, n, sumbody}), {12, 24, 36});
+];
