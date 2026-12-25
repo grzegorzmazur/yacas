@@ -71,6 +71,7 @@
 
 #include "rubimatch.h"
 
+#include <cstddef>
 #include <functional>
 #include <map>
 #include <optional>
@@ -86,6 +87,15 @@ struct RubiThrow {
 struct RubiReturn {
     LispPtr value;
 };
+/// A TimeConstrained limit passed; level counts the limits under way from
+/// the outermost (#689).
+struct RubiTimeout {
+    std::size_t level;
+};
+
+/// The work the engine does in an environment, counted in evaluations of
+/// calls, and the limits TimeConstrained sets on it (#689).
+struct RubiWork;
 
 class RubiEvaluator {
 public:
@@ -139,6 +149,7 @@ private:
     bool iterate(const LispPtr& spec, const std::function<void(const RubiMatcher::Bindings&)>& body);
     std::optional<LispPtr> rightHandSide(const LispPtr& r);
     LispPtr scope(const LispString* h, const LispPtr& locals, const LispPtr& body);
+    LispPtr timeConstrained(const std::vector<LispPtr>& as);
 
     // Block's locals and their values
     using Values = std::vector<std::pair<const LispString*, LispPtr>>;
@@ -165,6 +176,7 @@ private:
     bool isFalse(const LispPtr& e) const;
 
     LispEnvironment& env_;
+    RubiWork& work_;
     std::map<const LispString*, LispPtr> values_; // of Module's locals, Block's and Set's
     unsigned long fresh_ = 0;
     std::vector<std::vector<LispPtr>> sown_; // by the Reaps under way

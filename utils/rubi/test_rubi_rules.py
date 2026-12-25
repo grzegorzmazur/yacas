@@ -150,8 +150,10 @@ class TestConversion(unittest.TestCase):
             self.assertNotIn(f, defined)
         self.assertEqual(len(defined), 276)
         self.assertEqual(sum(len(v) for v in defined.values()), 674)
-        self.assertEqual(values, 9)
+        self.assertEqual(values, 10)
         self.assertIn('RubiValue[$TrigFunctions, List[Sin, Cos, Tan, Cot, Sec, Csc]]', text)
+        # a default value, If[Not[NumberQ[$TimeLimit]], $TimeLimit=5.0] (#689)
+        self.assertIn('RubiValue[$TimeLimit, 5.0]', text)
         # numbered per function, in source order
         for f, orders in defined.items():
             self.assertEqual(orders, list(range(1, len(orders) + 1)), f)

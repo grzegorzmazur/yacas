@@ -15,7 +15,11 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
+#include <limits>
+#include <map>
 #include <string>
+#include <vector>
 
 #define RESULT aEnvironment.iStack[aStackTop]
 #define ARGUMENT(i) aEnvironment.iStack[aStackTop + i]
@@ -63,7 +67,76 @@ LispPtr list(const Args& xs)
 
 } // namespace
 
-RubiEvaluator::RubiEvaluator(LispEnvironment& env) : env_(env)
+// The work counted is the number of calls evaluated. TimeConstrained turns
+// its seconds into a number of them, at a rate of this machine's order, so
+// that what passes the limit is the same everywhere (#689)
+struct RubiWork {
+    static constexpr std::uint64_t Never = std::numeric_limits<std::uint64_t>::max();
+    std::uint64_t count = 0;
+    // the counts at which the TimeConstrained under way give up, outermost
+    // first, and the least of them
+    std::vector<std::uint64_t> limits;
+    std::uint64_t nearest = Never;
+
+    void push(std::uint64_t limit)
+    {
+        limits.push_back(limit);
+        nearest = std::min(nearest, limit);
+    }
+    void pop()
+    {
+        limits.pop_back();
+        nearest = limits.empty() ? Never : *std::min_element(limits.begin(), limits.end());
+    }
+    void step()
+    {
+        if (++count > nearest)
+            expire();
+    }
+    // the outermost limit passed gives up
+    [[noreturn]] void expire() const
+    {
+        std::size_t level = 0;
+        while (count <= limits[level])
+            ++level;
+        throw RubiTimeout{level};
+    }
+};
+
+namespace {
+
+RubiWork& workOf(LispEnvironment& env)
+{
+    static std::map<const LispEnvironment*, RubiWork> works;
+    return works[&env];
+}
+
+// no limit while yacas evaluates: the engine's calls into yacas functions
+// would otherwise be left in the middle
+class Unlimited {
+public:
+    explicit Unlimited(RubiWork& w) : w_(w), limits_(std::move(w.limits)), nearest_(w.nearest)
+    {
+        w_.limits.clear();
+        w_.nearest = RubiWork::Never;
+    }
+    ~Unlimited()
+    {
+        w_.limits = std::move(limits_);
+        w_.nearest = nearest_;
+    }
+    Unlimited(const Unlimited&) = delete;
+    Unlimited& operator=(const Unlimited&) = delete;
+
+private:
+    RubiWork& w_;
+    std::vector<std::uint64_t> limits_;
+    std::uint64_t nearest_;
+};
+
+} // namespace
+
+RubiEvaluator::RubiEvaluator(LispEnvironment& env) : env_(env), work_(workOf(env))
 {
     auto name = [&env](const char* s) { return env.HashTable().LookUp(s); };
     Plus_ = name("Plus");
@@ -482,7 +555,10 @@ LispPtr RubiEvaluator::delegate(const LispString* h, const Args& as)
         held.push_back(call(Hold_, {a}));
     LispPtr r;
     LispPtr c = call(f, held);
-    env_.iEvaluator->Eval(env_, r, c);
+    {
+        const Unlimited unlimited(work_);
+        env_.iEvaluator->Eval(env_, r, c);
+    }
     if (headName(r) == f)
         return call(h, as);
     return Evaluate(r);
@@ -516,6 +592,7 @@ LispPtr RubiEvaluator::Evaluate(const LispPtr& e)
     }
     if (!*sub)
         return e;
+    work_.step();
 
     const LispString* h = (*sub)->String();
     // a value put in by substitution, evaluated already
@@ -800,6 +877,46 @@ bool RubiEvaluator::iterate(const LispPtr& spec, const std::function<void(const 
     return true;
 }
 
+// TimeConstrained(expr, t, failexpr): expr, or failexpr (Mathematica's
+// $Aborted without it) once evaluating expr has done the work of t seconds.
+// Rubi limits Simp, SmartSimplify, FixSimplify, TogetherSimplify and
+// ContentFactor so ($TimeLimit is 5 s): a FixSimplify rule tries every split
+// of a long sum, and Mathematica gives up after $TimeLimit/3 s (#689)
+LispPtr RubiEvaluator::timeConstrained(const Args& as)
+{
+    // calls evaluated per second, roughly, by the engine on a 2025 machine
+    constexpr double PerSecond = 2.5e5;
+    // the seconds, a number or Rational(p, q)
+    auto number = [&](const LispPtr& v) -> double {
+        BigNumber* n = !v->SubList() ? v->Number(env_.Precision()) : nullptr;
+        return n ? n->Double() : 0;
+    };
+    double seconds = 0;
+    if (as.size() >= 2) {
+        const LispPtr t = Evaluate(as[1]);
+        const Args pq = arguments(t);
+        seconds = headName(t) == Rational_ && pq.size() == 2 ? number(pq[0]) / number(pq[1]) : number(t);
+    }
+    if (!(seconds > 0))
+        return Evaluate(as[0]);
+    const auto budget = static_cast<std::uint64_t>(std::min(seconds * PerSecond, 1e15));
+    const std::size_t level = work_.limits.size();
+    work_.push(work_.count + budget);
+    try {
+        LispPtr r = Evaluate(as[0]);
+        work_.pop();
+        return r;
+    } catch (const RubiTimeout& x) {
+        work_.pop();
+        if (x.level != level)
+            throw;
+    } catch (...) {
+        work_.pop();
+        throw;
+    }
+    return as.size() >= 3 ? Evaluate(as[2]) : LispPtr(LispAtom::New(env_, "$Aborted"));
+}
+
 // the constructs that hold some of their arguments
 std::optional<LispPtr> RubiEvaluator::construct(const LispString* h, const Args& as, const LispPtr& e)
 {
@@ -818,7 +935,7 @@ std::optional<LispPtr> RubiEvaluator::construct(const LispString* h, const Args&
     if (h == Return_ && as.size() <= 1)
         throw RubiReturn{as.empty() ? null : Evaluate(as[0])};
     if (h == TimeConstrained_ && !as.empty())
-        return Evaluate(as[0]);
+        return timeConstrained(as);
     if (h == Print_)
         return null;
     if (h == Do_ && as.size() >= 2) {
@@ -962,6 +1079,13 @@ void LispRubiEvaluate(LispEnvironment& aEnvironment, int aStackTop)
     } catch (const RubiReturn& r) {
         RESULT = r.value->Copy();
     }
+}
+
+// RubiWork(): the calls the engine has evaluated in this environment, the
+// work TimeConstrained limits (#689)
+void LispRubiWork(LispEnvironment& aEnvironment, int aStackTop)
+{
+    RESULT = LispAtom::New(aEnvironment, std::to_string(workOf(aEnvironment).count));
 }
 
 // RubiApply(lhs, rhs, expression): {result} when the rule lhs :> rhs

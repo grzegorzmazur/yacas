@@ -2,6 +2,8 @@
    IntegrationUtilityFunctions.m, the utility functions the rules use and those they use.
    Do not edit. *)
 
+RubiValue[$TimeLimit, 5.0]
+
 RubiRule[1, "utilities:16",
   IntHide[Pattern[u, Blank[]], Pattern[x, Blank[Symbol]]],
   Block[List[Set[$ShowSteps, False], Set[$StepCounter, Null]], Int[u, x]]]
