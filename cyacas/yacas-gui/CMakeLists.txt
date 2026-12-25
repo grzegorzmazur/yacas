@@ -13,10 +13,7 @@ endif()
 
 find_package (Qt6 6.4 REQUIRED COMPONENTS Core Widgets PrintSupport Svg WebChannel WebEngineWidgets)
 
-include_directories (include)
-
 set (SOURCES
-    src/main.cpp
     src/mainwindow.cpp
     src/pagebridge.cpp
     src/cellproxy.cpp
@@ -38,8 +35,20 @@ set (HEADERS
     include/yacasrequest.h
 )
 
+# all but main(), shared with the tests
+add_library (yacas-gui_objects OBJECT ${SOURCES} ${HEADERS} img.qrc)
+set_target_properties (yacas-gui_objects PROPERTIES INTERPROCEDURAL_OPTIMIZATION ${IPO_SUPPORTED})
+target_include_directories (yacas-gui_objects PUBLIC include)
+target_link_libraries (yacas-gui_objects PUBLIC Qt6::Core Qt6::Widgets Qt6::PrintSupport Qt6::Svg Qt6::WebChannel Qt6::WebEngineWidgets libyacas)
+
 if (WIN32)
-    set (SOURCES ${SOURCES} winres/yacas_gui.rc)
+    target_link_libraries (yacas-gui_objects PUBLIC shlwapi)
+endif ()
+
+set (MAIN_SOURCES src/main.cpp)
+
+if (WIN32)
+    set (MAIN_SOURCES ${MAIN_SOURCES} winres/yacas_gui.rc)
 endif ()
 
 if (APPLE)
@@ -47,53 +56,30 @@ if (APPLE)
 
     set(OSX_ICON_FILES ${ICON_NAME}.icns)
     set_source_files_properties(${OSX_ICON_FILES} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
-    set(SOURCES ${SOURCES} ${OSX_ICON_FILES})
+    set(MAIN_SOURCES ${MAIN_SOURCES} ${OSX_ICON_FILES})
 
     set(MACOSX_BUNDLE_ICON_FILE ${ICON_NAME})
 endif ()
 
-qt_add_executable (yacas-gui ${OS_BUNDLE} ${SOURCES} ${HEADERS} img.qrc)
+qt_add_executable (yacas-gui ${OS_BUNDLE} ${MAIN_SOURCES})
 set_target_properties (yacas-gui PROPERTIES INTERPROCEDURAL_OPTIMIZATION ${IPO_SUPPORTED})
 
-target_link_libraries (yacas-gui PRIVATE Qt6::Core Qt6::Widgets Qt6::PrintSupport Qt6::Svg Qt6::WebChannel Qt6::WebEngineWidgets libyacas)
+target_link_libraries (yacas-gui PRIVATE yacas-gui_objects)
+
+# everything the notebook page loads, collected in one directory
+set (YACAS_GUI_RESOURCES_DIR ${CMAKE_CURRENT_BINARY_DIR}/share/resources)
+
+add_subdirectory (resources)
+
+add_dependencies (yacas-gui yacas-gui_resources)
 
 if (APPLE)
     include (DeployQt)
 
-    add_dependencies (yacas-gui yacas-gui_codemirror yacas-gui_vis yacas-gui_mathjax)
-    # add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E remove_directory $<TARGET_FILE_DIR:yacas-gui>/../Frameworks/yacas.framework)
-    # add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory $<TARGET_FILE_DIR:libyacas_framework>/../../.. $<TARGET_FILE_DIR:yacas-gui>/../Frameworks)
-    # add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E remove_directory $<TARGET_FILE_DIR:yacas-gui>/../Frameworks/yacas_mp.framework)
-    # add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory $<TARGET_FILE_DIR:libyacas_mp_framework>/../../.. $<TARGET_FILE_DIR:yacas-gui>/../Frameworks)
     add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/scripts $<TARGET_FILE_DIR:yacas-gui>/../Resources/scripts)
+    add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${YACAS_GUI_RESOURCES_DIR} $<TARGET_FILE_DIR:yacas-gui>/../Resources)
     add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${MACDEPLOYQT_EXECUTABLE} $<TARGET_FILE_DIR:yacas-gui>/../.. -always-overwrite -codesign=-)
-
-    add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/resources/jquery $<TARGET_FILE_DIR:yacas-gui>/../Resources/jquery)
-    add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/resources/mathbar $<TARGET_FILE_DIR:yacas-gui>/../Resources/mathbar)
-    add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/resources/yacas_gui $<TARGET_FILE_DIR:yacas-gui>/../Resources/yacas_gui)
-    add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/resources/yacas_gui.html $<TARGET_FILE_DIR:yacas-gui>/../Resources)
-
-    add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_BINARY_DIR}/resources/external_packages/src/yacas-gui_codemirror/lib $<TARGET_FILE_DIR:yacas-gui>/../Resources/codemirror/lib)
-    add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_BINARY_DIR}/resources/external_packages/src/yacas-gui_codemirror/mode/yacas $<TARGET_FILE_DIR:yacas-gui>/../Resources/codemirror/mode/yacas)
-    add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_BINARY_DIR}/resources/external_packages/src/yacas-gui_codemirror/addon/edit $<TARGET_FILE_DIR:yacas-gui>/../Resources/codemirror/addon/edit)
-    add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_BINARY_DIR}/resources/external_packages/src/yacas-gui_codemirror/addon/hint $<TARGET_FILE_DIR:yacas-gui>/../Resources/codemirror/addon/hint)
-
-    add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/third_party/plotly-1.49.0.min.js $<TARGET_FILE_DIR:yacas-gui>/../Resources)
-
-    add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/resources/external_packages/src/yacas-gui_vis/dist/vis.min.css $<TARGET_FILE_DIR:yacas-gui>/../Resources/vis/vis.min.css)
-    add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/resources/external_packages/src/yacas-gui_vis/dist/vis.min.js $<TARGET_FILE_DIR:yacas-gui>/../Resources/vis/vis.min.js)
-
-    add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_BINARY_DIR}/resources/external_packages/src/yacas-gui_mathjax/fonts/HTML-CSS/STIX-Web/otf $<TARGET_FILE_DIR:yacas-gui>/../Resources/mathjax/fonts/HTML-CSS/STIX-Web/otf)
-    add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_BINARY_DIR}/resources/external_packages/src/yacas-gui_mathjax/fonts/HTML-CSS/STIX-Web/woff $<TARGET_FILE_DIR:yacas-gui>/../Resources/mathjax/fonts/HTML-CSS/STIX-Web/woff)
-    add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_BINARY_DIR}/resources/external_packages/src/yacas-gui_mathjax/fonts/HTML-CSS/TeX/otf $<TARGET_FILE_DIR:yacas-gui>/../Resources/mathjax/fonts/HTML-CSS/TeX/otf)
-    add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_BINARY_DIR}/resources/external_packages/src/yacas-gui_mathjax/unpacked $<TARGET_FILE_DIR:yacas-gui>/../Resources/mathjax/unpacked)
 endif ()
-
-if (WIN32)
-    target_link_libraries (yacas-gui PRIVATE shlwapi)
-endif ()
-
-add_subdirectory (resources)
 
 if (APPLE)
     install (TARGETS yacas-gui BUNDLE DESTINATION ${CMAKE_INSTALL_BUNDLE_PREFIX})
@@ -108,4 +94,8 @@ endif ()
 if (WIN32)
     include(DeployQt)
     windeployqt(yacas-gui)
+endif ()
+
+if (BUILD_TESTING)
+    add_subdirectory (test)
 endif ()
