@@ -56,7 +56,8 @@ set (YACAS_TESTS
   tr.yts
   trace.yts
   transforms.yts
-  uservars.yts)
+  uservars.yts
+  varnames.yts)
 
 
 # the test runner: tests/test-yacas <yacas command> <test directory> <test>...
