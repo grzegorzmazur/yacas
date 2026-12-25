@@ -644,7 +644,7 @@ int main(int argc, char** argv)
     for (char& c : root_dir)
         if (c == '\\')
             c = '/';
-#elif defined(EMSCRIPTEN)
+#elif defined(__EMSCRIPTEN__)
     root_dir = "";
     use_plain = true;
 #else
