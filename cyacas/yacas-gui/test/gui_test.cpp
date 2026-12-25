@@ -111,6 +111,9 @@ private slots:
 
     void evaluate_data();
     void evaluate();
+    void comments();
+    void markup();
+    void unusual_results();
     void side_effects();
     void plot2d();
     void plot3d();
@@ -247,6 +250,60 @@ void GuiTest::evaluate()
     } else {
         QVERIFY(js(output + ".text()").toString().contains("closing bracket"));
     }
+}
+
+void GuiTest::comments()
+{
+    calculate("a:=5; // the last statement ends before the comment");
+    QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("5"));
+
+    calculate("a^2 /* ; */ // \";");
+    QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("25"));
+
+    calculate("/* nothing else */");
+    QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("True"));
+}
+
+// input and output are text, not HTML
+void GuiTest::markup()
+{
+    const QStringList inputs = {
+        "If(a<b,1,2)", "\"<b>bold</b> &amp;\"", "aé:=\"zażółć\""};
+
+    for (const QString& input : inputs) {
+        calculate(input);
+        QCOMPARE(js(cell + ".find('.InputTextarea')[0].editor.getValue()")
+                     .toString(),
+                 input);
+    }
+
+    // the same after evaluating the cell again
+    js(cell + ".find('.InputTextarea')[0].editor.focus(); evaluateCurrent()");
+    QVERIFY(wait_for("$('img[src*=progressbar]').length === 0"));
+    QCOMPARE(
+        js(cell + ".find('.InputTextarea')[0].editor.getValue()").toString(),
+        inputs.last());
+
+    calculate("Echo(\"1<2 & <i>x</i>\"); WriteString(\"a  b\");");
+    QCOMPARE(js(cell + ".find('.SideEffects').text()").toString(),
+             QString("1<2 & <i>x</i>\na  b"));
+}
+
+void GuiTest::unusual_results()
+{
+    // spaces and special characters are lost in TeX
+    calculate("\"a  b_c #1 $$\"");
+    QCOMPARE(js(output + ".text()").toString(), QString("\"a  b_c #1 $$\""));
+
+    // no TeX for operators defined by the user
+    calculate("Infix(\"##\",5)");
+    calculate("a##b");
+    QCOMPARE(js(output + ".text()").toString(), QString("a##b"));
+
+    // nor problems with the next one
+    calculate("x/2");
+    QCOMPARE(js(output + "[0].texCode").toString().simplified(),
+             QString("\\frac{x}{2}"));
 }
 
 void GuiTest::side_effects()

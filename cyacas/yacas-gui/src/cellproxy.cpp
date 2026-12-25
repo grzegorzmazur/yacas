@@ -4,6 +4,60 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QVariant>
 
+#include "yacastext.h"
+
+namespace {
+    // The input as one expression
+    QString as_block(const QString& input)
+    {
+        const QString code = yacastext::terminated(input);
+
+        if (code.isEmpty())
+            return "True";
+
+        // the line break ends a comment
+        return "[" + code + (code.contains("//") ? "\n]" : "]");
+    }
+
+    // the TeX code for an expression, empty if there is none
+    QString tex_code(CYacas& yacas, const QString& expr)
+    {
+        // TeX would drop the spaces in a string, and treat characters like
+        // _ and # as commands
+        if (expr.startsWith("\"") && expr.indexOf("\"", 1) == expr.size() - 1)
+            return "";
+
+        // operators defined by the user are unknown here
+        yacas.Evaluate(("TeXForm(Hold(" + expr + "));").toStdString());
+        if (yacas.IsError())
+            return "";
+
+        // "$...$";
+        const QString result = QString::fromStdString(yacas.Result()).trimmed();
+        if (!result.startsWith("\"$") || !result.endsWith("$\";"))
+            return "";
+
+        return result.mid(2, result.size() - 5);
+    }
+
+    bool holds(CYacas& yacas, const QString& predicate, const QString& expr)
+    {
+        yacas.Evaluate((predicate + "(Hold(" + expr + "));").toStdString());
+        return !yacas.IsError() && yacas.Result() == "True;";
+    }
+
+    QStringList variables(CYacas& yacas, const QString& expr)
+    {
+        yacas.Evaluate(("VarList(Hold(" + expr + "));").toStdString());
+        if (yacas.IsError())
+            return {};
+
+        // {...};
+        const QString result = QString::fromStdString(yacas.Result()).trimmed();
+        return result.mid(1, result.size() - 3).split(",", Qt::SkipEmptyParts);
+    }
+}
+
 CellProxy::CellProxy(QWebEnginePage* page,
                      int idx,
                      QString expr,
@@ -16,10 +70,7 @@ CellProxy::CellProxy(QWebEnginePage* page,
     _expr(expr),
     _yacas_server(yacas_server),
     _yacas2tex(yacas2tex),
-    _request(new YacasRequest(
-        expr.trimmed().isEmpty()
-            ? "True;"
-            : (expr.endsWith(";") ? "[" + expr + "];" : "[" + expr + ";];")))
+    _request(new YacasRequest(as_block(expr)))
 {
     connect(_request,
             SIGNAL(state_changed(YacasRequest::State)),
@@ -46,67 +97,32 @@ void CellProxy::on_request_state_changed(YacasRequest::State state)
         switch (_request->result_type()) {
         case YacasRequest::EXPRESSION: {
             const QString result = _request->result().trimmed();
-            const QString texform_expr =
-                QString("TeXForm(Hold(") + result + "));";
-            _yacas2tex.Evaluate(texform_expr.toStdString());
-            const QString texform_result =
-                QString::fromStdString(_yacas2tex.Result());
-            const QString tex_code =
-                texform_result.trimmed().mid(2, texform_result.length() - 5);
             evaluation_result["type"] = "Expression";
             evaluation_result["expression"] = result;
-            evaluation_result["tex_code"] = tex_code;
 
-            bool is_number = false;
-            bool is_constant = false;
-            bool is_vector = false;
-            bool is_matrix = false;
-            bool is_square_matrix = false;
+            const QString tex = tex_code(_yacas2tex, result);
+            if (!tex.isEmpty())
+                evaluation_result["tex_code"] = tex;
 
-            _yacas2tex.Evaluate(
-                (QString("IsNumber(Hold(") + result + "));").toStdString());
-            if (_yacas2tex.Result() == "True;")
-                is_number = true;
-            _yacas2tex.Evaluate(
-                (QString("IsConstant(Hold(") + result + "));").toStdString());
-            if (_yacas2tex.Result() == "True;")
-                is_constant = true;
-            _yacas2tex.Evaluate(
-                (QString("IsVector(Hold(") + result + "));").toStdString());
-            if (_yacas2tex.Result() == "True;")
-                is_vector = true;
-            _yacas2tex.Evaluate(
-                (QString("IsMatrix(Hold(") + result + "));").toStdString());
-            if (_yacas2tex.Result() == "True;")
-                is_matrix = true;
-            _yacas2tex.Evaluate(
-                (QString("IsSquareMatrix(Hold(") + result + "));")
-                    .toStdString());
-            if (_yacas2tex.Result() == "True;")
-                is_square_matrix = true;
+            const bool is_vector = holds(_yacas2tex, "IsVector", result);
+            const bool is_matrix = holds(_yacas2tex, "IsMatrix", result);
 
-            evaluation_result["expression_type"] = "function";
+            QString expression_type = "function";
 
-            if (is_number)
-                evaluation_result["expression_type"] = "number";
-            else if (is_constant && !(is_vector || is_matrix))
-                evaluation_result["expression_type"] = "constant";
+            if (holds(_yacas2tex, "IsNumber", result))
+                expression_type = "number";
+            else if (!is_vector && !is_matrix &&
+                     holds(_yacas2tex, "IsConstant", result))
+                expression_type = "constant";
             else if (is_vector)
-                evaluation_result["expression_type"] = "vector";
-            else if (is_square_matrix)
-                evaluation_result["expression_type"] = "square_matrix";
+                expression_type = "vector";
+            else if (holds(_yacas2tex, "IsSquareMatrix", result))
+                expression_type = "square_matrix";
             else if (is_matrix)
-                evaluation_result["expression_type"] = "matrix";
+                expression_type = "matrix";
 
-            evaluation_result["variables"] = QStringList();
-
-            _yacas2tex.Evaluate(
-                (QString("VarList(Hold(") + result + "));").toStdString());
-            QString vars = QString::fromStdString(_yacas2tex.Result());
-            vars = vars.remove("{");
-            vars.truncate(vars.length() - 2);
-            if (vars.length() != 0)
-                evaluation_result["variables"] = vars.split(",");
+            evaluation_result["expression_type"] = expression_type;
+            evaluation_result["variables"] = variables(_yacas2tex, result);
 
             break;
         }

@@ -76,6 +76,17 @@ textarea {
     color: red;
 }
 
+div.Error,
+.SideEffects,
+.Text {
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+}
+
+.Text {
+    font-size: small;
+}
+
 .Plot2D {
     height: 300px;
 }
