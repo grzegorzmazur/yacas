@@ -12,7 +12,7 @@ W=r'''onmessage=async e=>{const r=[]; try{
  let mem; const m=await createXeusModule({instantiateWasm:(im,cb)=>{fetch(e.data+'xeus/yacas/bin/xyacas.wasm').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b,im)).then(({instance,module})=>{mem=instance.exports.memory||Object.values(instance.exports).find(q=>q instanceof WebAssembly.Memory);cb(instance,module)}).catch(q=>postMessage(['inst '+q])); return {}}});
  r.push('exports '+Object.keys(m).filter(k=>/probe|malloc|HEAP|stack/i.test(k)).join(','));
  
- {const d=2048, H=()=>new Int32Array(mem.buffer); for(let i=0;i<5;i++){H()[d>>2]=0; let x=''; try{m._yacas_probe_stack(d)}catch(q){x=String(q).slice(0,60)} r.push('probe '+H()[d>>2]+' '+x)}}
+ {const d=2048, H=()=>new Int32Array(mem.buffer); for(let i=0;i<0;i++){H()[d>>2]=0; let x=''; try{m._yacas_probe_stack(d)}catch(q){x=String(q).slice(0,60)} r.push('probe '+H()[d>>2]+' '+x)}}
  r.push('js '+js());
 }catch(q){r.push('ERR '+q)} postMessage(r)}'''
 try:

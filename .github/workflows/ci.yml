@@ -2,9 +2,23 @@ name: Safari check (temporary)
 on: push
 permissions:
   contents: read
-  actions: read
 jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/emscripten
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          pip install -q -r cyacas/xeus-yacas/lite/requirements.txt
+          cyacas/xeus-yacas/lite/build.sh "$RUNNER_TEMP/lite" > /dev/null
+      - uses: actions/upload-artifact@v7
+        with:
+          name: yacas-online
+          path: ${{ runner.temp }}/lite/site/out
   safari:
+    needs: build
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -12,11 +26,10 @@ jobs:
         with:
           name: yacas-online
           path: site
-          run-id: 51841610739
-          github-token: ${{ github.token }}
       - run: |
           sudo safaridriver --enable
           python3 -m venv venv
           venv/bin/pip install -q selenium
-          venv/bin/python .diag/diag.py
-        timeout-minutes: 8
+          venv/bin/python .diag/diag.py || true
+          venv/bin/python cyacas/xeus-yacas/test/test_lite.py site safari
+        timeout-minutes: 12

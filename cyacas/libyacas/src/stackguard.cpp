@@ -24,33 +24,32 @@
 #endif
 
 #if defined(__EMSCRIPTEN__)
-// Calls itself until the browser runs out of its own stack and throws an
-// exception. The depth is the number of calls before that.
-extern "C" EMSCRIPTEN_KEEPALIVE void yacas_probe_stack(int* depth)
-{
-    static void (*volatile again)(int*) = yacas_probe_stack;
-    ++*depth;
-    again(depth);
-    // keeps the call above from becoming a jump
-    --*depth;
-}
-
-EM_JS(void, yacas_measure_stack, (int* depth), {
+// How deeply a function of JavaScript can call itself before the browser runs
+// out of its own stack. A function in WebAssembly must not be used for this:
+// after such an overflow in Safari, the program which was waiting for the result
+// doesn't work correctly any more.
+EM_JS(int, yacas_measure_stack, (), {
+    let depth = 0;
+    const recurse = () => {
+        ++depth;
+        recurse();
+    };
     try {
-        _yacas_probe_stack(depth);
+        recurse();
     } catch (e) {
         // out of stack, as expected
     }
+    return depth;
 });
 #endif
 
 namespace {
 #if defined(__EMSCRIPTEN__)
-    // The depth which yacas_probe_stack() has to reach for the whole stack seen
+    // The depth which yacas_measure_stack() has to reach for the whole stack seen
     // by the program (STACK_SIZE in cyacas/CMakeLists.txt) to be usable. The
-    // deepest recursion of the tests needs 520 kB of the stack of V8, where this
-    // is about 660 kB. Workers in Chrome have 500 kB.
-    constexpr int enough_depth = 12000;
+    // deepest recursion of the tests needs 520 kB of the stack of V8. Workers in
+    // Chrome have 500 kB, where the depth is about 6400.
+    constexpr int enough_depth = 9500;
 
     // The size which is used in any case. yacas needs 80 kB for its tests, and
     // this much is still safe in workers in Safari, which have 512 kB. The depth
@@ -84,8 +83,7 @@ namespace {
         high = emscripten_stack_get_base();
 
         // use less if the stack of the browser would be the first to overflow
-        int depth = 0;
-        yacas_measure_stack(&depth);
+        const int depth = yacas_measure_stack();
         if (depth < enough_depth)
             low = high - std::max(least_size, (high - low) / enough_depth * depth);
 #elif defined(__APPLE__)
