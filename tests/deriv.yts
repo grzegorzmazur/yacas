@@ -58,3 +58,16 @@ Verify(PolyGamma(0,3), 3/2-gamma);
 Verify(PolyGamma(1,1), Pi^2/6);
 Verify(PolyGamma(1,3), Pi^2/6-5/4);
 Verify(PolyGamma(2,1), (-2)*Zeta(3));
+
+// The variable of an unknown derivative is set to a constant. The derivative
+// isn't 0, although Zeta(2) is a number.
+Verify((D(x) Zeta(x+2)) Where x==0, Hold(Deriv(0)(Pi^2/6)));
+Verify((D(x) Zeta(x+2)) Where x==a, Hold(Deriv(a)Zeta(a+2)));
+Verify((D(x) Erf(x)) Where x==0, Hold(Deriv(0)0));
+Verify((D(x) unknown(x)) Where x==Pi, Hold(Deriv(Pi)unknown(Pi)));
+Verify(Deriv(1/2)3, Hold(Deriv(1/2)3));
+Verify(Deriv(Pi)Pi, Hold(Deriv(Pi)Pi));
+Verify(IsNumber(N((D(x) Erf(x)) Where x==1)), False);
+// Known derivatives are calculated first
+Verify((D(x) x^2) Where x==3, 6);
+Verify((D(x) 5) Where x==3, 0);

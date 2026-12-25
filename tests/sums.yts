@@ -213,6 +213,9 @@ Verify(Taylor(x,0,1) unknown(x,0), Hold(Taylor(x,0,1) unknown(x,0)));
 Verify(Taylor(x,0,1) unknown(x), Hold(unknown(0)+(Deriv(0)unknown(0))*x));
 Verify(Taylor(x,a,1) Zeta(2*x), Hold(Zeta(2*a)+(Deriv(a)Zeta(2*a))*(x-a)));
 
+// The coefficient isn't 0
+TestYacas(Taylor(x,0,1) (1/(x+D(a)Zeta(a))), 1/(D(a)Zeta(a))-x/(D(a)Zeta(a))^2);
+
 // Functions of a+b*x
 TestYacas(Taylor(x,0,1) ArcTan(x+1/a), ArcTan(1/a) + x/(1+1/a^2));
 TestYacas(Taylor(x,a,3) Sin(x),
