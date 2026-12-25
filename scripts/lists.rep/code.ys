@@ -322,22 +322,34 @@ Function("VarList",{expr,filter})
 
 VarListAll(_expr) <-- VarListAll(expr,"IsVariable");
 
-10 # VarListAll(_expr,_filter)_(Apply(filter,{expr}) = True) <--
-     {expr};
-
-/* Otherwise check all leafs of a function. */
-20 # VarListAll(expr_IsFunction,_filter) <--
+/* The subexpressions for which filter is True, from left to right, without
+ * looking into them. It isn't recursive, so deep expressions such as long sums
+ * don't use up the stack, and it takes time proportional to their size. */
+LocalSymbols(todo,result,item,args)
 [
-  Local(item,result, flatlist);
-  Set(flatlist,Tail(Listify(expr)));
+VarListAll(_expr,_filter) <--
+[
+  Local(todo,result,item,args);
+  Set(todo,{expr});
   Set(result,{});
-  ForEach(item,flatlist)
-    Set(result,Concat(result,VarListAll(item,filter)));
-  result;
+  While(todo != {})
+  [
+    Set(item,Head(todo));
+    Set(todo,Tail(todo));
+    // a function given by its name gets the subexpression without evaluating it again
+    If(If(IsString(filter), ApplyPure(filter,{Hold(item)}),
+          If(IsAtom(filter), ApplyPure(String(filter),{Hold(item)}),
+          Apply(filter,{item}))) = True,
+      DestructiveInsert(result,1,item),
+      If(IsFunction(item),
+      [
+        Set(args,Reverse(Tail(Listify(item))));
+        ForEach(item,args) DestructiveInsert(todo,1,item);
+      ]));
+  ];
+  DestructiveReverse(result);
 ];
-
-/* Else it doesn't depend on any variable. */
-30 # VarListAll(_expr,_filter) <-- {};
+];
 
 
 
