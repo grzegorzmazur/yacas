@@ -657,10 +657,10 @@ int BigNumber::Sign() const
         return 1;
     }
 
-    if (iNumber->iNegative)
-        return -1;
     if (iNumber->IsZero())
         return 0;
+    if (iNumber->iNegative)
+        return -1;
     return 1;
 }
 

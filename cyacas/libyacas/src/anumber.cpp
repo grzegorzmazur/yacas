@@ -1054,7 +1054,10 @@ void Divide(ANumber& aQuotient, ANumber& aRemainder, ANumber& a1, ANumber& a2)
 
     IntegerDivide(aQuotient, aRemainder, a1, a2);
 
-    NormalizeFloat(aQuotient, digitsNeeded);
+    if (aQuotient.IsZero())
+        aQuotient.DropTrailZeroes();
+    else
+        NormalizeFloat(aQuotient, digitsNeeded);
 }
 
 // void BaseSqrt(ANumber& aResult, const ANumber& N)
@@ -1148,6 +1151,9 @@ void Divide(ANumber& aQuotient, ANumber& aRemainder, ANumber& a1, ANumber& a2)
  */
 bool Significant(ANumber& a)
 {
+    if (a.IsZero())
+        return false;
+
     int significantDigits = WordDigits(a.iPrecision, 10);
     NormalizeFloat(a, significantDigits);
     // hier
@@ -1223,5 +1229,12 @@ void ANumber::DropTrailZeroes()
             erase(begin(), begin() + low);
             iExp -= low;
         }
+    }
+
+    // Zero has no sign and no exponent. A product with a zero factor would
+    // otherwise keep those of the other factor, and not be equal to 0.
+    if (IsZero()) {
+        iNegative = false;
+        iTensExp = 0;
     }
 }
