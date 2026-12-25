@@ -107,6 +107,12 @@ Verify(RubiPolynomial'Show("Apart[Times[Power[Plus[a, Times[b, x]], 2], Power[Pl
 Verify(RubiPolynomial'Show("Apart[Times[Plus[a, Times[b, x]], Power[Plus[Power[a, 2], Times[-1, Power[b, 2], Power[x, 2]]], -1]], x]"),
        "Power(Plus(a,Times(-1,b,x)),-1)");
 
+// without a variable, the last of the denominator's variables: x for
+// g^2 (f + g x), not g, the one symbol both factors have (#642)
+Testing("Apart, its variable");
+Verify(RubiPolynomial'Show("Apart[Plus[Times[Power[c, 2], Power[g, -1], x], Times[Power[g, -2], Plus[Times[Power[c, 2], Power[f, 2]], Power[g, 2]], Power[Plus[f, Times[g, x]], -1]]]]"),
+       RubiPolynomial'Show("Apart[Plus[Times[Power[c, 2], Power[g, -1], x], Times[Power[g, -2], Plus[Times[Power[c, 2], Power[f, 2]], Power[g, 2]], Power[Plus[f, Times[g, x]], -1]]], x]"));
+
 Testing("Apart, linear factors");
 Verify(RubiPolynomial'Show("Apart[Times[Power[x, -4], Power[Plus[a, Times[b, x]], -2]], x]"),
        "Plus(Times(Power(a,-2),Power(x,-4)),Times(-2,Power(a,-3),b,Power(x,-3)),Times(3,Power(a,-4),Power(b,2),Power(x,-2)),Times(-4,Power(a,-5),Power(b,3),Power(x,-1)),Times(Power(a,-4),Power(b,4),Power(Plus(a,Times(b,x)),-2)),Times(4,Power(a,-5),Power(b,4),Power(Plus(a,Times(b,x)),-1)))");
