@@ -229,6 +229,7 @@ private:
     std::optional<Args> coefficientsIn(const LispPtr& p, const LispPtr& x, long n);
     Result apart(const LispPtr& u, const LispPtr& x);
     Result apartGeneral(const LispPtr& num, const LispPtr& den, const LispPtr& x);
+    Result apartInPowers(const LispPtr& u, const LispPtr& x);
     LispPtr normal(const LispPtr& e);
     std::optional<Args> coefficientsOf(const LispPtr& p, const LispPtr& x);
     void trim(Args& a);
@@ -933,11 +934,64 @@ Result Polynomials::apartCall(const Args& xs)
     const auto x = xs.size() == 2 ? std::optional<LispPtr>(xs[1]) : variable(xs[0]);
     if (!x)
         return xs[0];
+    if (auto r = apartInPowers(xs[0], *x))
+        return r;
     const auto [num, den] = together(xs[0]);
     if (!commonFactor(num, den, *x))
         return apart(xs[0], *x);
     const LispPtr r = cancelled(num, den);
     return apart(r ? r : xs[0], *x);
+}
+
+// Apart in a kernel b^t, t not a number, when u has other powers b^(c t) of
+// it, c rational: each as a power of a new symbol y standing for b^(t/L),
+// L the least common multiple of the denominators of the c, so that
+// x^(2 n) counts as (x^n)^2, as in Mathematica (#654; Factor does the same,
+// #539). None when x is no such kernel or u has no other power of it.
+Result Polynomials::apartInPowers(const LispPtr& u, const LispPtr& x)
+{
+    if (!is(x, "Power") || args(x).size() != 2)
+        return std::nullopt;
+    const LispPtr b = args(x)[0];
+    const LispPtr t = args(x)[1];
+    if ((!t->SubList() && t->Number(env_.Precision())) || is(t, "Rational") || is(t, "Complex"))
+        return std::nullopt;
+    // c for b^(c t)
+    auto content = [&](const LispPtr& e) -> std::optional<std::pair<long, long>> {
+        if (!is(e, "Power") || args(e).size() != 2 || !RubiSame(args(e)[0], b))
+            return std::nullopt;
+        return smallRational(eval("Times", {args(e)[1], make("Power", {t, atom("-1")})}));
+    };
+    long lcm = 1;
+    bool other = false;
+    std::function<void(const LispPtr&)> scan = [&](const LispPtr& e) {
+        if (const auto c = content(e)) {
+            lcm = std::lcm(lcm, c->second);
+            other = other || c->first != c->second;
+        } else if (e->SubList()) {
+            for (const LispPtr& a : args(e))
+                scan(a);
+        }
+    };
+    scan(u);
+    if (!other)
+        return std::nullopt;
+    const LispPtr y = ev_.Fresh("y");
+    std::function<LispPtr(const LispPtr&)> substitute = [&](const LispPtr& e) {
+        if (const auto c = content(e))
+            return make("Power", {y, atom(std::to_string(c->first * (lcm / c->second)))});
+        if (!e->SubList())
+            return e;
+        Args es;
+        for (const LispPtr& a : elements(e))
+            es.push_back(substitute(a));
+        return list(es);
+    };
+    const Result r = apartCall({ev_.Evaluate(substitute(u)), y});
+    if (!r)
+        return std::nullopt;
+    const LispPtr root = eval("Power", {b, eval("Times", {t, make("Rational", {atom("1"), atom(std::to_string(lcm))})})});
+    return ev_.Evaluate(replace(*r, y, root));
 }
 
 // whether num and den have a polynomial gcd in which x occurs
