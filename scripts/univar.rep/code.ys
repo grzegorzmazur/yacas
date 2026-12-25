@@ -208,6 +208,8 @@ Rule("Degree",1,0, IsUniVar(expr))
   b;
 ];
 
+199 # (aLeft_IsUniVar ^ aRight_IsRationalOrNumber)_(IsZero(aLeft)) <-- 0^aRight;
+
 200 # aLeft_IsUniVar ^ aRight_IsPositiveInteger <--
       RepeatedSquaresMultiply(aLeft,aRight);
 
