@@ -273,3 +273,9 @@ Verify(RubiPolynomial'Show("Simplify[Times[x, Power[Sinh[x], 2], Power[Plus[1, T
 Verify(RubiPolynomial'Show("Simplify[Plus[Power[Cosh[y], 2], Times[-1, Power[Sinh[y], 2]]]]"), "1");
 Verify(RubiPolynomial'Show("Simplify[Plus[1, Power[Sin[x], 2]]]"), "Plus(1,Power(Sin(x),2))");
 Verify(RubiPolynomial'Show("Simplify[Plus[1, Times[-1, Power[sin[x], 2]]]]"), "Plus(1,Times(-1,Power(sin(x),2)))");
+// multiple angles: TrigExpand where an angle and a multiple of it occur (#657)
+Verify(RubiPolynomial'Show("Simplify[Times[Csc[Times[2, x]], Sin[x], Cos[x]]]"), "Rational(1,2)");
+Verify(RubiPolynomial'Show("Simplify[Times[Sin[x], Sin[Times[2, x]], Power[Plus[1, Times[-1, Cos[Times[2, x]]]], -1]]]"), "Cos(x)");
+Verify(RubiPolynomial'Show("Simplify[Times[Sinh[Times[2, x]], Power[Sinh[x], -1], Power[Cosh[x], -1]]]"), "2");
+Verify(RubiPolynomial'Show("Simplify[Times[Sin[Plus[a, Times[b, x]]], Cos[Times[2, Plus[a, Times[b, x]]]]]]"), "Times(Cos(Times(2,Plus(a,Times(b,x)))),Sin(Plus(a,Times(b,x))))");
+Verify(RubiPolynomial'Show("Simplify[Times[Sin[Times[2, x]], Cos[Times[3, y]]]]"), "Times(Cos(Times(3,y)),Sin(Times(2,x)))");
