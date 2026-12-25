@@ -244,7 +244,9 @@ MultiVars(MultiNomial(_vars,_terms)) <-- vars;
 
 LocalSymbols(f,g,vars,zero,one,new,r)
 [
-  MultiEuclidGcd(f_IsMulti,g_IsMulti) <--
+  5 # MultiEuclidGcd(f_IsMulti,g_IsMulti)_(Length(MultiVars(f)) > 1 And MultiIsRational(f) And MultiIsRational(g)) <--
+    MultiPrimitiveGcd(f,g);
+  10 # MultiEuclidGcd(f_IsMulti,g_IsMulti) <--
   [
     Local(vars,zero,one,new,r);
     vars:=MultiVars(f);
@@ -276,6 +278,189 @@ LocalSymbols(f,g,vars,zero,one,new,r)
       MultiNormalize(f);
     ]);
   ];
+];
+
+/* The gcd of polynomials with rational coefficients in several variables: by
+   the primitive polynomial remainder sequence in the first variable that
+   occurs, with polynomials in the other variables as coefficients. Their gcds,
+   for the contents, are found in the same way. */
+LocalSymbols(f,g,vars,i,d,v2,res) [
+  MultiPrimitiveGcd(f_IsMulti,g_IsMulti) <--
+  [
+    Local(vars,i,d,v2,res);
+    vars:=MultiVars(f);
+    d:=MultiMaxDegrees(f)+MultiMaxDegrees(g);
+    i:=1;
+    While(i <= Length(d) And d[i] = 0) i++;
+    If(i > Length(d),
+      CreateTerm(vars,{FillList(0,Length(vars)),1}),
+      If(i = 1,
+        MultiGcdInFirst(f,g),
+      [
+        // that variable first
+        v2:=Concat({vars[i]},Delete(vars,i));
+        res:=MultiGcdInFirst(MakeMultiNomial(NormalForm(f),v2),MakeMultiNomial(NormalForm(g),v2));
+        MakeMultiNomial(NormalForm(res),vars);
+      ]));
+  ];
+];
+
+// the gcd, with polynomials in the other variables as coefficients of the first
+LocalSymbols(f,g,cf,cg,pf,pg,c) [
+  MultiGcdInFirst(f_IsMulti,g_IsMulti) <--
+  [
+    Local(cf,cg,pf,pg,c);
+    cf:=MultiContentInFirst(f);
+    cg:=MultiContentInFirst(g);
+    pf:=MultiExactDivide(f,cf);
+    pg:=MultiExactDivide(g,cg);
+    c:=MultiGcd(cf,cg);
+    If(MultiDegree(pf)[1] = 0 Or MultiDegree(pg)[1] = 0 Or MultiCoprimeInFirst(pf,pg),
+      c,
+      MultiNormalize(MultiNomialMultiply(c,MultiPrimitivePRS(pf,pg))));
+  ];
+];
+
+/* True if p and q are coprime by the gcd of their values for numbers in place
+   of the other variables, as polynomials in the first. When that gcd is a
+   number and the leading coefficients aren't 0 there, the gcd of p and q has
+   the degree 0 in the first variable; as both are primitive, it is 1. Most
+   pairs are coprime, and then the remainder sequence, whose coefficients grow,
+   isn't needed. False means: don't know. */
+LocalSymbols(p,q,n,k,values,pv,qv,result) [
+  MultiCoprimeInFirst(p_IsMulti,q_IsMulti) <--
+  [
+    Local(n,k,values,pv,qv,result);
+    n:=Length(MultiVars(p))-1;
+    result:=False;
+    k:=0;
+    While(k < 2 And Not result)
+    [
+      values:=Table(31+2*(k*n+i),i,1,n,1);
+      pv:=MultiValueInFirst(p,values);
+      qv:=MultiValueInFirst(q,values);
+      If(MultiDegree(pv)[1] = MultiDegree(p)[1] And MultiDegree(qv)[1] = MultiDegree(q)[1],
+        result:=(MultiDegree(MultiEuclidGcd(pv,qv))[1] = 0));
+      k++;
+    ];
+    result;
+  ];
+];
+
+// p with values in place of all variables but the first
+LocalSymbols(p,values,terms,item,c) [
+  MultiValueInFirst(p_IsMulti,values_IsList) <--
+  [
+    Local(terms,item,c);
+    // MultiDegree removes the terms with the coefficient 0 at the front
+    MultiDegree(p);
+    terms:={};
+    ForEach(item,p[2])
+    [
+      c:=MultiTreeValue(item[2],values);
+      If(c != 0, DestructiveAppend(terms,{item[1],c}));
+    ];
+    If(terms = {}, DestructiveAppend(terms,{0,0}));
+    MultiNomial({Head(MultiVars(p))},terms);
+  ];
+];
+LocalSymbols(tree,values,sum,item) [
+  10 # MultiTreeValue(_tree,{}) <-- tree;
+  20 # MultiTreeValue(_tree,values_IsList) <--
+  [
+    Local(sum,item);
+    sum:=0;
+    ForEach(item,tree) sum:=sum+Head(values)^item[1]*MultiTreeValue(item[2],Tail(values));
+    sum;
+  ];
+];
+
+// the gcd of the coefficients of the powers of the first variable
+LocalSymbols(p,vars,result,item,coef) [
+  MultiContentInFirst(p_IsMulti) <--
+  [
+    Local(vars,result,item,coef);
+    vars:=MultiVars(p);
+    result:=0;
+    ForEach(item,p[2])
+    [
+      coef:=MultiNomial(vars,{{0,item[2]}});
+      If(Not MultiZero(coef) And
+         (result = 0 Or MultiDegree(result) != FillList(0,Length(vars))),
+        result:=If(result = 0, MultiNormalize(coef), MultiGcd(result,coef)));
+    ];
+    result;
+  ];
+];
+
+// the coefficient of the highest power of the first variable
+MultiLeadingCoefInFirst(p_IsMulti) <--
+[
+  // MultiDegree removes the terms with the coefficient 0 at the front
+  MultiDegree(p);
+  MultiNomial(MultiVars(p),{{0,p[2][1][2]}});
+];
+
+// p/d when d divides p; p isn't changed
+MultiExactDivide(p_IsMulti,d_IsMulti) <--
+  MultiDivide(MultiNomialMultiply(p,CreateTerm(MultiVars(p),{FillList(0,Length(MultiVars(p))),1})),{d})[1][1];
+
+// The primitive part of the gcd of a and b, which are primitive and have a
+// positive degree in the first variable
+LocalSymbols(a,b,r,t,result) [
+  MultiPrimitivePRS(a_IsMulti,b_IsMulti) <--
+  [
+    Local(r,t,result);
+    If(MultiDegree(a)[1] < MultiDegree(b)[1], [t:=a; a:=b; b:=t;]);
+    result:=0;
+    While(result = 0)
+    [
+      r:=MultiPseudoRemainder(a,b);
+      If(MultiZero(r),
+        result:=b,
+        If(MultiDegree(r)[1] = 0,
+          result:=CreateTerm(MultiVars(a),{FillList(0,Length(MultiVars(a))),1}),
+        [
+          a:=b;
+          // MultiContentInFirst is 1 for numbers: MultiNormalize divides by
+          // the common factor of the coefficients, which keeps them small
+          b:=MultiNormalize(MultiExactDivide(r,MultiContentInFirst(r)));
+        ]));
+    ];
+    MultiNormalize(result);
+  ];
+];
+
+// The remainder of a after taking multiples of b times polynomials in the
+// first variable: its degree in that variable is lower than b's
+LocalSymbols(a,b,vars,db,lb,r,mono) [
+  MultiPseudoRemainder(a_IsMulti,b_IsMulti) <--
+  [
+    Local(vars,db,lb,r,mono);
+    vars:=MultiVars(b);
+    db:=MultiDegree(b)[1];
+    lb:=MultiLeadingCoefInFirst(b);
+    r:=a;
+    While(Not MultiZero(r) And MultiDegree(r)[1] >= db)
+    [
+      mono:=CreateTerm(vars,{Concat({MultiDegree(r)[1]-db},FillList(0,Length(vars)-1)),1});
+      r:=MultiNomialMultiply(lb,r)-MultiNomialMultiply(MultiNomialMultiply(MultiLeadingCoefInFirst(r),mono),b);
+    ];
+    r;
+  ];
+];
+
+// the highest power of each variable
+LocalSymbols(most) [
+  MultiMaxDegrees(multi_IsMulti) <--
+  [
+    Local(most);
+    Set(most,FillList(0,Length(MultiVars(multi))));
+    ScanMultiNomial("MultiMaxDegreesScan",multi);
+    most;
+  ];
+  MultiMaxDegreesScan(_coefs,_fact) <-- If(fact != 0, Set(most,Max({most,coefs})));
+  UnFence("MultiMaxDegreesScan",2);
 ];
 
 // the number of terms
