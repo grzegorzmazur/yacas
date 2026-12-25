@@ -304,6 +304,20 @@ bool InternalEquals(const LispEnvironment& aEnvironment,
     return ExpressionsEqual(aEnvironment, aExpression1, aExpression2, false);
 }
 
+static bool NumbersEqual(const BigNumber* n1, const BigNumber* n2, bool aExact)
+{
+    if (n1 == n2)
+        return true;
+
+    if (!n1 || !n2)
+        return false;
+
+    if (aExact)
+        return !n1->LessThan(*n2) && !n2->LessThan(*n1);
+
+    return n1->Equals(*n2);
+}
+
 // Numbers are compared to their precision, or exactly if aExact is true
 static bool ExpressionsEqual(const LispEnvironment& aEnvironment,
                              const LispPtr& aExpression1,
@@ -318,20 +332,10 @@ static bool ExpressionsEqual(const LispEnvironment& aEnvironment,
     if (!aExpression1.ptr() || !aExpression2.ptr())
         return false;
 
-    BigNumber* n1 = aExpression1->Number(aEnvironment.Precision());
-    BigNumber* n2 = aExpression2->Number(aEnvironment.Precision());
-    if (!(!n1 && !n2)) {
-        if (n1 == n2) {
-            return true;
-        }
-        if (!n1)
-            return false;
-        if (!n2)
-            return false;
-        if (aExact)
-            return !n1->LessThan(*n2) && !n2->LessThan(*n1);
-        return n1->Equals(*n2);
-    }
+    const BigNumber* n1 = aExpression1->Number(aEnvironment.Precision());
+    const BigNumber* n2 = aExpression2->Number(aEnvironment.Precision());
+    if (n1 || n2)
+        return NumbersEqual(n1, n2, aExact);
 
     // Pointers to strings should be the same
     if (aExpression1->String() != aExpression2->String()) {

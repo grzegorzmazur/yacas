@@ -811,7 +811,8 @@ bool BigNumber::Equals(const BigNumber& aOther) const
     if (difference.IsZero())
         return true;
 
-    // 2 * ||x| - |y|| * 10^digits < max(|x|, |y|)
+    // Compare twice the difference, scaled up by the number of digits, with the
+    // larger of the two numbers
     ANumber& larger = difference.iNegative ? b : a;
     larger.iNegative = false;
 
