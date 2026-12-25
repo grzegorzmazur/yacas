@@ -51,6 +51,12 @@ namespace {
     // deepest recursion of the tests needs 520 kB of the stack of V8, where this
     // is about 660 kB. Workers in Chrome have 500 kB.
     constexpr int enough_depth = 12000;
+
+    // The size which is used in any case. yacas needs 80 kB for its tests, and
+    // this much is still safe in workers in Safari, which have 512 kB. The depth
+    // says too little there, because functions take much more of the stack before
+    // they are optimized.
+    constexpr std::uintptr_t least_size = 96 * 1024;
 #endif
 
     // The part of the stack that is left unused: room for code that runs
@@ -81,7 +87,7 @@ namespace {
         int depth = 0;
         yacas_measure_stack(&depth);
         if (depth < enough_depth)
-            low = high - (high - low) / enough_depth * depth;
+            low = high - std::max(least_size, (high - low) / enough_depth * depth);
 #elif defined(__APPLE__)
         const pthread_t self = pthread_self();
         high = reinterpret_cast<std::uintptr_t>(pthread_get_stackaddr_np(self));
