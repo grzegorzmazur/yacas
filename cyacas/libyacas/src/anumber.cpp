@@ -307,31 +307,6 @@ void ANumber::CopyFrom(const ANumber& aOther)
     }
 }
 
-bool ANumber::ExactlyEqual(const ANumber& aOther)
-{
-    if (iExp != aOther.iExp)
-        return false;
-    if (iTensExp != aOther.iTensExp)
-        return false;
-    if (iNegative != aOther.iNegative)
-        return false;
-    //  if (iPrecision != aOther.iPrecision) return false;
-    if (size() != aOther.size())
-        return false;
-
-    // TODO there HAS to be a faster way to copy...
-    int nr = size();
-    if (nr) {
-        const ANumber::value_type* sptr = &(aOther[0]);
-        ANumber::value_type* tptr = &((*this)[0]);
-        while (nr--) {
-            if (*tptr++ != *sptr++)
-                return false;
-        }
-    }
-    return true;
-}
-
 void Multiply(ANumber& aResult, ANumber& a1, ANumber& a2)
 {
     // Truncate zeroes (the multiplication is heavy enough as it is...)
@@ -1228,24 +1203,6 @@ void Divide(ANumber& aQuotient, ANumber& aRemainder, ANumber& a1, ANumber& a2)
 //     aResult.iExp = resultDigits;
 //     aResult.iTensExp = resultTensExp;
 // }
-
-/*** Significant : return whether this number is not zero, up to
- * the number of digits specified behind the dot (as per aPrecision).
- */
-bool Significant(ANumber& a)
-{
-    if (a.IsZero())
-        return false;
-
-    int significantDigits = WordDigits(a.iPrecision, 10);
-    NormalizeFloat(a, significantDigits);
-    // hier
-    int nrExt = (a.size() - a.iExp) * ((WordBits) / 3);
-    if ((-a.iTensExp) > a.iPrecision + 2 + nrExt) {
-        return false;
-    }
-    return true;
-}
 
 void ANumber::RoundBits()
 {

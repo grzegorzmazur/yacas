@@ -146,35 +146,10 @@ final class BigNumber
   //basic object manipulation
   public boolean Equals( BigNumber aOther)
   {
-    if (integer != null) {
-        if (aOther.integer != null)
-            return (integer.compareTo(aOther.integer) == 0);
+    if (integer != null && aOther.integer != null)
+      return integer.compareTo(aOther.integer) == 0;
 
-        BigDecimal x = GetDecimal(this);
-        BigDecimal y = aOther.decimal;
-
-        if (iTensExp > aOther.iTensExp)
-            x = x.movePointRight(iTensExp - aOther.iTensExp);
-        else if (iTensExp < aOther.iTensExp)
-            y = y.movePointRight(iTensExp - aOther.iTensExp);
-        
-        return x.compareTo(y) == 0;
-    }
-    
-    if (decimal != null) {
-        BigDecimal thisd = decimal;
-        BigDecimal otherd = aOther.decimal;
-        if (otherd == null)
-            otherd = GetDecimal(aOther);
-
-        if (iTensExp > aOther.iTensExp)
-            thisd = thisd.movePointRight(iTensExp - aOther.iTensExp);
-        else if (iTensExp < aOther.iTensExp)
-            otherd = otherd.movePointRight(iTensExp - aOther.iTensExp);
-        
-        return thisd.compareTo(otherd) == 0;
-    }
-    return true;
+    return Value().compareTo(aOther.Value()) == 0;
   }
   public boolean IsInt()
   {
@@ -223,17 +198,10 @@ final class BigNumber
   }
   public boolean LessThan( BigNumber aOther)
   {
-    boolean floatResult = (decimal != null || aOther.decimal != null);
-    if (floatResult)
-    {
-      BigDecimal dX = GetDecimal(this);
-      BigDecimal dY = GetDecimal(aOther);
-      return dX.compareTo(dY)<0;
-    }
-    else
-    {
-      return integer.compareTo(aOther.integer)<0;
-    }
+    if (integer != null && aOther.integer != null)
+      return integer.compareTo(aOther.integer) < 0;
+
+    return Value().compareTo(aOther.Value()) < 0;
   }
   //arithmetic
   /// Multiply two numbers at given precision and put result in *this
@@ -492,6 +460,11 @@ final class BigNumber
   int iPrecision;
   int iTensExp;
 
+  /// The value including the exponent. GetDecimal leaves the exponent out
+  private BigDecimal Value()
+  {
+    return GetDecimal(this).scaleByPowerOfTen(integer != null ? 0 : iTensExp);
+  }
   BigDecimal GetDecimal(BigNumber aNumber)
   {
     if (aNumber.decimal != null)

@@ -313,8 +313,9 @@ class LispStandard
                 return true;
             }
             if (!n1.Equals(n2)) {
-                return InternalStrictTotalOrder(env, e1.Get().Next(), e2.Get().Next());
+                return false;
             }
+            return InternalStrictTotalOrder(env, e1.Get().Next(), e2.Get().Next());
         }
 
         String s1 = e1.Get().String();
