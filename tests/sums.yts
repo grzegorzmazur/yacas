@@ -101,6 +101,59 @@ TestYacas((Taylor2(t,a+1,2) Exp(c*t)),
           Exp(c*(a+1)) + c*Exp(c*(a+1))*(t-a-1) 
                        + c^2*Exp(c*(a+1))*(t-a-1)^2/2);
 
+// The order of a sum or a product was wrong if leading terms cancel, so terms
+// were missing or it was an error
+TestYacas(Taylor2(x,0,4) (Exp(x)-1)/x, 1 + x/2 + x^2/6 + x^3/24 + x^4/120);
+TestYacas(Taylor2(x,0,2) x^2/(x*(Exp(x)-1)), 1 - x/2 + x^2/12);
+TestYacas(Taylor2(x,0,2) (1-Cos(x))/(x*Sin(x)), 1/2 + x^2/24);
+TestYacas(Taylor2(x,0,3) (x^2+2*x)/(x-1), -2*x - 3*x^2 - 3*x^3);
+
+// It was an error if the order of a composition or an inverse is greater than
+// that of the result
+Verify(Taylor2(x,0,1) 1/(1/x)^2, 0);
+Verify(Taylor2(x,0,2) Sin(x^5), 0);
+Verify(Taylor2(x,0,2) Cos(x^3), 1);
+TestYacas(Taylor2(x,0,4) Exp(Tan(x^2)), 1 + x^2 + x^4/2);
+
+// Poles: 1/x was 0
+[
+  Local(result);
+  ToString() [result := Taylor2(x,0,3) 1/x;];
+  Verify(result, Undefined);
+  ToString() [result := Taylor2(x,0,3) x+1/x;];
+  Verify(result, Undefined);
+  ToString() [result := Taylor2(x,0,3) 1/(x*(Exp(x)-1));];
+  Verify(result, Undefined);
+  // it can't be told whether this is a pole
+  ToString() [result := Taylor2(x,0,2) 1/(Sin(x)^2+Cos(x)^2-1);];
+  Verify(result, False);
+  Verify(IsError(), False);
+];
+
+// ArcTan took very long, and printed the coefficients
+[
+  Local(output, result);
+  output := ToString() [result := Taylor2(x,0,7) ArcTan(x);];
+  Verify(result, x - x^3/3 + x^5/5 - x^7/7);
+  Verify(output, "");
+];
+TestYacas(Taylor2(x,0,5) ArcTan(2*x), 2*x - 8*x^3/3 + 32*x^5/5);
+TestYacas(Taylor2(x,1,3) ArcTan(x),
+          Pi/4 + (x-1)/2 - (x-1)^2/4 + (x-1)^3/12);
+TestYacas(Taylor2(x,0,3) ArcTan(3-2*x),
+          ArcTan(3) - x/5 - 3*x^2/25 - 26*x^3/375);
+TestYacas(Taylor2(x,0,4) Sqrt(1+ArcTan(x)),
+          1 + x/2 - x^2/8 - 5*x^3/48 + 17*x^4/384);
+
+// f(a*x) was not expanded, and the x in Tan(x/3) was replaced twice
+TestYacas(Taylor2(x,0,5) Sin(2*x), 2*x - 4*x^3/3 + 4*x^5/15);
+TestYacas(Taylor2(x,0,3) Tan(x/3), x/3 + x^3/81);
+
+// The variable can have the name of one used in the implementation
+TestYacas(Taylor2(e1,0,3) 1/(1-2*e1), 1 + 2*e1 + 4*e1^2 + 8*e1^3);
+TestYacas(Taylor2(e1,0,3) Ln(1+Sin(e1)), e1 - e1^2/2 + e1^3/6);
+TestYacas(Taylor2(c,0,3) Ln(1+Sin(c)), c - c^2/2 + c^3/6);
+
 // Consistency checks
 
 TestYacas(Taylor2(x,0,7) (Sin(x)+Cos(x)),
