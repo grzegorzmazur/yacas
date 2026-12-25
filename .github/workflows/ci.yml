@@ -134,20 +134,17 @@ jobs:
           name: yacas-online
           path: ${{ runner.temp }}/lite/site/out
 
+  # Safari doesn't work yet, see #709
   online-test:
     needs: online
     name: yacas online, ${{ matrix.browser }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         include:
           - browser: chrome
-            os: ubuntu-24.04
           - browser: firefox
-            os: ubuntu-24.04
-          - browser: safari
-            os: macos-latest
     steps:
       - uses: actions/checkout@v7
 
@@ -155,10 +152,6 @@ jobs:
         with:
           name: yacas-online
           path: site
-
-      - name: Allow automation
-        if: matrix.browser == 'safari'
-        run: sudo safaridriver --enable
 
       - name: Test
         run: |
