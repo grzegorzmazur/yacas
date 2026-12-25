@@ -1,6 +1,9 @@
 set (CMAKE_INCLUDE_CURRENT_DIR ON)
 set (CMAKE_AUTOMOC ON)
-
+set (CMAKE_AUTORCC ON)
+set (CMAKE_AUTORCC_OPTIONS --compress 9)
+set (CMAKE_AUTOUIC ON)
+set (CMAKE_AUTOUIC_SEARCH_PATHS ui)
 
 if (APPLE)
     set(OS_BUNDLE MACOSX_BUNDLE)
@@ -8,29 +11,14 @@ elseif(WIN32)
     set(OS_BUNDLE WIN32)
 endif()
 
-find_package (Qt5Core REQUIRED)
-find_package (Qt5Widgets REQUIRED)
-find_package (Qt5WebEngine REQUIRED)
-find_package (Qt5WebEngineWidgets REQUIRED)
-find_package (Qt5Svg REQUIRED)
-find_package (Qt5PrintSupport REQUIRED)
-
-if (Qt5_POSITION_INDEPENDENT_CODE)
-  set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-endif()
+find_package (Qt6 6.4 REQUIRED COMPONENTS Core Widgets PrintSupport Svg WebChannel WebEngineWidgets)
 
 include_directories (include)
-
-qt5_wrap_ui (ui_mainwindow.h ui/mainwindow.ui)
-qt5_wrap_ui (ui_preferences_dialog.h ui/preferences_dialog.ui)
-
-qt5_add_resources (qrc_img.cpp img.qrc OPTIONS --compress 9)
-
-set (QRESOURCES qrc_img.cpp)
 
 set (SOURCES
     src/main.cpp
     src/mainwindow.cpp
+    src/pagebridge.cpp
     src/cellproxy.cpp
     src/yacasrequest.cpp
     src/yacasengine.cpp
@@ -45,10 +33,9 @@ set (HEADERS
     include/yacasengine.h
     include/yacasserver.h
     include/mainwindow.h
+    include/pagebridge.h
     include/preferences.h
     include/yacasrequest.h
-    ui_mainwindow.h
-    ui_preferences_dialog.h
 )
 
 if (WIN32)
@@ -65,21 +52,21 @@ if (APPLE)
     set(MACOSX_BUNDLE_ICON_FILE ${ICON_NAME})
 endif ()
 
-add_executable (yacas-gui ${OS_BUNDLE} ${SOURCES} ${HEADERS} ${QRESOURCES})
+qt_add_executable (yacas-gui ${OS_BUNDLE} ${SOURCES} ${HEADERS} img.qrc)
 set_target_properties (yacas-gui PROPERTIES INTERPROCEDURAL_OPTIMIZATION ${IPO_SUPPORTED})
 
-target_link_libraries(yacas-gui Qt5::Core Qt5::Widgets Qt5::WebEngine Qt5::WebEngineWidgets Qt5::Svg Qt5::PrintSupport libyacas)
+target_link_libraries (yacas-gui PRIVATE Qt6::Core Qt6::Widgets Qt6::PrintSupport Qt6::Svg Qt6::WebChannel Qt6::WebEngineWidgets libyacas)
 
 if (APPLE)
+    include (DeployQt)
+
     add_dependencies (yacas-gui yacas-gui_codemirror yacas-gui_vis yacas-gui_mathjax)
     # add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E remove_directory $<TARGET_FILE_DIR:yacas-gui>/../Frameworks/yacas.framework)
     # add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory $<TARGET_FILE_DIR:libyacas_framework>/../../.. $<TARGET_FILE_DIR:yacas-gui>/../Frameworks)
     # add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E remove_directory $<TARGET_FILE_DIR:yacas-gui>/../Frameworks/yacas_mp.framework)
     # add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory $<TARGET_FILE_DIR:libyacas_mp_framework>/../../.. $<TARGET_FILE_DIR:yacas-gui>/../Frameworks)
     add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/scripts $<TARGET_FILE_DIR:yacas-gui>/../Resources/scripts)
-    add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${_qt5Core_install_prefix}/bin/macdeployqt $<TARGET_FILE_DIR:yacas-gui>/../.. -always-overwrite -codesign=-)
-
-    add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/resources/webchannel $<TARGET_FILE_DIR:yacas-gui>/../Resources/webchannel)
+    add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${MACDEPLOYQT_EXECUTABLE} $<TARGET_FILE_DIR:yacas-gui>/../.. -always-overwrite -codesign=-)
 
     add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/resources/jquery $<TARGET_FILE_DIR:yacas-gui>/../Resources/jquery)
     add_custom_command (TARGET yacas-gui POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/resources/mathbar $<TARGET_FILE_DIR:yacas-gui>/../Resources/mathbar)
@@ -103,7 +90,7 @@ if (APPLE)
 endif ()
 
 if (WIN32)
-    target_link_libraries (yacas-gui shlwapi)
+    target_link_libraries (yacas-gui PRIVATE shlwapi)
 endif ()
 
 add_subdirectory (resources)

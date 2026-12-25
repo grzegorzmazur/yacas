@@ -2,7 +2,7 @@
 #define	CELLPROXY_H
 
 #include <QtCore/QObject>
-#include <QtWebEngineWidgets/QWebEnginePage>
+#include <QtWebEngineCore/QWebEnginePage>
 
 #include "yacasrequest.h"
 #include "yacasserver.h"

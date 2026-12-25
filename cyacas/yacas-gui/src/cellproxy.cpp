@@ -1,6 +1,7 @@
 #include "cellproxy.h"
 
 #include <QtCore/QJsonDocument>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QVariant>
 
 CellProxy::CellProxy(QWebEnginePage* page,
@@ -119,23 +120,20 @@ void CellProxy::on_request_state_changed(YacasRequest::State state)
             QString options_string = parts.takeLast().trimmed();
             options_string.truncate(options_string.length() - 2);
 
-            QRegExp dict_entry_rx("(\"[^\"]+\"),(.+)");
-            QRegExp number_list_rx("\\{([^,\\}]+)(?:,([^,\\}]+))*\\}");
-            QRegExp split_string_list_rx("\",(?=(?:[^\\\"\"]*\\\"\"[^\\\"\"]*"
-                                         "\\\"\")*(?![^\\\"\"]*\\\"\"))\"");
+            const QRegularExpression dict_entry_rx("^(\"[^\"]+\"),(.+)$");
+            const QRegularExpression split_string_list_rx(
+                "\",(?=(?:[^\\\"\"]*\\\"\"[^\\\"\"]*"
+                "\\\"\")*(?![^\\\"\"]*\\\"\"))\"");
 
             QStringList labels;
 
             foreach (QString os, options_string.split("},{")) {
 
-                dict_entry_rx.exactMatch(os);
+                const QRegularExpressionMatch dict_entry =
+                    dict_entry_rx.match(os);
 
-                if (dict_entry_rx.cap(1) == "\"xrange\"") {
-                    number_list_rx.exactMatch(dict_entry_rx.cap(2));
-                }
-
-                if (dict_entry_rx.cap(1) == "\"yname\"") {
-                    QString s = dict_entry_rx.cap(2);
+                if (dict_entry.captured(1) == "\"yname\"") {
+                    QString s = dict_entry.captured(2);
                     s.remove(0, 2);
                     s.chop(2);
                     labels = s.split(split_string_list_rx);
@@ -179,18 +177,19 @@ void CellProxy::on_request_state_changed(YacasRequest::State state)
             QString options_string = parts.takeLast().trimmed();
             options_string.truncate(options_string.length() - 2);
 
-            QRegExp dict_entry_rx("(\"[^\"]+\"),(.+)");
-            QRegExp number_list_rx("\\{([^,\\}]+)(?:,([^,\\}]+))*\\}");
-            QRegExp split_string_list_rx("\",(?=(?:[^\\\"\"]*\\\"\"[^\\\"\"]*"
-                                         "\\\"\")*(?![^\\\"\"]*\\\"\"))\"");
+            const QRegularExpression dict_entry_rx("^(\"[^\"]+\"),(.+)$");
+            const QRegularExpression split_string_list_rx(
+                "\",(?=(?:[^\\\"\"]*\\\"\"[^\\\"\"]*"
+                "\\\"\")*(?![^\\\"\"]*\\\"\"))\"");
 
             QStringList labels;
 
             foreach (QString os, options_string.split("},{")) {
-                dict_entry_rx.exactMatch(os);
+                const QRegularExpressionMatch dict_entry =
+                    dict_entry_rx.match(os);
 
-                if (dict_entry_rx.cap(1) == "\"zname\"") {
-                    QString s = dict_entry_rx.cap(2);
+                if (dict_entry.captured(1) == "\"zname\"") {
+                    QString s = dict_entry.captured(2);
                     s.remove(0, 2);
                     s.chop(2);
                     labels = s.split(split_string_list_rx);
