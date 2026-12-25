@@ -298,7 +298,7 @@ public:
         env_(env),
         Plus_(name("Plus")), Times_(name("Times")), Power_(name("Power")),
         Rational_(name("Rational")), Complex_(name("Complex")), Derivative_(name("Derivative")),
-        E_(name("E")), Ln_(name("Ln")), Pi_(name("Pi")),
+        E_(name("E")), Ln_(name("Ln")), Pi_(name("Pi")), Indeterminate_(name("Indeterminate")),
         zero_(integer(ZZ(0))), one_(integer(ZZ(1))), minusOne_(integer(ZZ(-1)))
     {
         static const char* const names[2][6] = {{"Sin", "Cos", "Tan", "Cot", "Sec", "Csc"},
@@ -720,7 +720,7 @@ private:
     int fromTheEnd(const Args& a, const Args& b);
 
     LispEnvironment& env_;
-    const LispString *Plus_, *Times_, *Power_, *Rational_, *Complex_, *Derivative_, *E_, *Ln_, *Pi_;
+    const LispString *Plus_, *Times_, *Power_, *Rational_, *Complex_, *Derivative_, *E_, *Ln_, *Pi_, *Indeterminate_;
     // Sin, Cos, Tan, Cot, Sec, Csc and Sinh ... Csch
     const LispString* trig_[2][6];
     LispPtr zero_, one_, minusOne_;
@@ -1373,11 +1373,18 @@ LispPtr Canonicalizer::top(const LispString* h, const Args& as)
         return r;
     }
 
+    if (h != Plus_ && h != Times_ && h != Power_)
+        return make(h, as);
+    // Indeterminate takes over a sum, a product or a power, as in
+    // Mathematica: KernelSubst relies on it (#610)
+    const auto indeterminate = [this](const LispPtr& a) { return !a->SubList() && a->String() == Indeterminate_; };
+    if (std::any_of(as.begin(), as.end(), indeterminate))
+        return LispPtr(LispAtom::New(env_, *Indeterminate_));
     if (h == Plus_)
         return plus(as);
     if (h == Times_)
         return times(as);
-    if (h == Power_ && as.size() == 2)
+    if (as.size() == 2)
         return power(as[0], as[1]);
     return make(h, as);
 }
