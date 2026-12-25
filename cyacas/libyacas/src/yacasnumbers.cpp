@@ -124,6 +124,32 @@ namespace {
  * internal version needs to be stored.
  */
 
+// Write a number with an integer value as an integer: without a fraction and
+// without an exponent. Return false if it has another value
+static bool MakeInteger(ANumber& aNumber)
+{
+    aNumber.DropTrailZeroes();
+
+    for (; aNumber.iTensExp > 0; --aNumber.iTensExp)
+        BaseTimesInt(aNumber, 10, WordBase);
+
+    aNumber.DropTrailZeroes();
+
+    if (aNumber.iExp != 0)
+        return false;
+
+    for (; aNumber.iTensExp < 0; ++aNumber.iTensExp) {
+        PlatDoubleWord carry = 0;
+        BaseDivideInt(aNumber, 10, WordBase, carry);
+        if (carry != 0)
+            return false;
+    }
+
+    aNumber.DropTrailZeroes();
+
+    return true;
+}
+
 LispObject*
 GcdInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment)
 {
@@ -133,10 +159,10 @@ GcdInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment)
     BigNumber a(*i1);
     BigNumber b(*i2);
 
-    if (!a.IsInt() && a.iNumber->iExp != 0)
+    if (!a.IsInt() && !MakeInteger(*a.iNumber))
         throw LispErrNotInteger();
 
-    if (!b.IsInt() && b.iNumber->iExp != 0)
+    if (!b.IsInt() && !MakeInteger(*b.iNumber))
         throw LispErrNotInteger();
 
     a.BecomeInt();
@@ -220,36 +246,28 @@ LispObject* ShiftRight(LispObject* int1,
     return new LispNumber(number);
 }
 
-static void DivideInteger(ANumber& aQuotient,
-                          ANumber& aRemainder,
-                          const char* int1,
-                          const char* int2,
-                          int aPrecision)
-{
-    ANumber a1(int1, aPrecision);
-    ANumber a2(int2, aPrecision);
-
-    if (a1.iExp != 0 || a2.iExp != 0)
-        throw LispErrNotInteger();
-
-    if (a2.IsZero())
-        throw LispErrInvalidArg();
-
-    IntegerDivide(aQuotient, aRemainder, a1, a2);
-}
-
 LispObject* ModFloat(LispObject* int1,
                      LispObject* int2,
                      LispEnvironment& aEnvironment,
                      int aPrecision)
 {
+    // the numbers, and not their text, which is rounded
+    BigNumber a(*int1->Number(aPrecision));
+    BigNumber b(*int2->Number(aPrecision));
+
+    a.BecomeFloat();
+    b.BecomeFloat();
+
+    if (!MakeInteger(*a.iNumber) || !MakeInteger(*b.iNumber))
+        throw LispErrNotInteger();
+
+    if (b.iNumber->IsZero())
+        throw LispErrInvalidArg();
+
     ANumber quotient(static_cast<int>(0));
     ANumber remainder(static_cast<int>(0));
-    DivideInteger(quotient,
-                  remainder,
-                  int1->String()->c_str(),
-                  int2->String()->c_str(),
-                  aPrecision);
+    IntegerDivide(quotient, remainder, *a.iNumber, *b.iNumber);
+
     return FloatToString(remainder, aEnvironment, 10);
 }
 
@@ -347,7 +365,16 @@ void BigNumber::ToString(std::string& aResult,
     }
     num.ChangePrecision(aBasePrecision);
 
-    if (!IsInt()) {
+    if (aBase != 10) {
+        // the exponent is a power of ten and can't be written in another base
+        for (; num.iTensExp > 0; --num.iTensExp)
+            BaseTimesInt(num, 10, WordBase);
+
+        for (; num.iTensExp < 0; ++num.iTensExp) {
+            PlatDoubleWord carry = 0;
+            BaseDivideInt(num, 10, WordBase, carry);
+        }
+    } else {
         for (;;) {
 
             const int ns = num.size();
@@ -776,7 +803,8 @@ bool BigNumber::Equals(const BigNumber& aOther) const
             y.iNumber->iNegative = false;
         if (x.iNumber->ExactlyEqual(*y.iNumber))
             return true;
-        if (IsInt())
+        // the same integer can also be written with an exponent
+        if (IsInt() && y.iNumber->iTensExp == 0)
             return false;
         if (aOther.Sign() != Sign())
             return false;
