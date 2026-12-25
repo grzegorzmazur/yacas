@@ -379,8 +379,10 @@ class LispStandard
             return false;
         }
 
-        // FIXME: deal with generics
-        return false;
+        GenericClass g1 = e1.Get().Generic();
+        GenericClass g2 = e2.Get().Generic();
+
+        return g1 != null && g2 != null && g1.Number() < g2.Number();
     }
 
   public static boolean InternalEquals(LispEnvironment aEnvironment, LispPtr aExpression1, LispPtr aExpression2) throws Exception
@@ -410,10 +412,11 @@ class LispStandard
         return false;
     }
 
-    // Handle same sublists, or null
+    // Handle same sublists, or null. Generic objects can be changed, so each
+    // of them is equal only to itself.
     if (aExpression1.Get().SubList() == aExpression2.Get().SubList())
     {
-        return true;
+        return aExpression1.Get().Generic() == aExpression2.Get().Generic();
     }
 
     // Now check the sublists

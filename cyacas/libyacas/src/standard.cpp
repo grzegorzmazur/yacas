@@ -290,11 +290,10 @@ bool InternalStrictTotalOrder(const LispEnvironment& env,
         return false;
     }
 
-    // FIXME: deal with generics
-    //    GenericClass* g1 = e1->Generic();
-    //    GenericClass* g2 = e2->Generic();
-    //
-    return false;
+    const GenericClass* g1 = e1->Generic();
+    const GenericClass* g2 = e2->Generic();
+
+    return g1 && g2 && g1->Number() < g2->Number();
 }
 
 bool InternalEquals(const LispEnvironment& aEnvironment,
@@ -342,9 +341,10 @@ static bool ExpressionsEqual(const LispEnvironment& aEnvironment,
         return false;
     }
 
-    // Handle same sublists, or nullptr
+    // Handle same sublists, or nullptr. Generic objects can be changed, so each
+    // of them is equal only to itself.
     if (aExpression1->SubList() == aExpression2->SubList()) {
-        return true;
+        return aExpression1->Generic() == aExpression2->Generic();
     }
 
     // Now check the sublists

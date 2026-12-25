@@ -2290,6 +2290,20 @@ can be accessed through the Yacas interpreter.
 
    Returns :data:`True` if an object is of a generic object type.
 
+   Generic objects can be changed, so each of them is equal only to
+   itself, even if another one has the same contents.
+
+   :Example:
+
+   ::
+
+      In> a := Array'Create(2,0); b := a;
+      Out> Array({0,0});
+      In> a = b
+      Out> True;
+      In> a = Array'Create(2,0)
+      Out> False;
+
 .. function:: GenericTypeName(object)
 
    get type name
