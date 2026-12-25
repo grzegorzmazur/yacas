@@ -249,9 +249,8 @@ class BranchingUserFunction extends LispArityUserFunction
 
       // walk the rules database, returning the evaluated result if the
       // predicate is true.
-      int nrRules = iRules.size();
       UserStackInformation st = aEnvironment.iEvaluator.StackInformation();
-      for (i=0;i<nrRules;i++)
+      for (i=0;i<iRules.size();)
       {
           BranchRuleBase thisRule = iRules.get(i);
           LispError.LISPASSERT(thisRule != null);
@@ -274,8 +273,7 @@ class BranchingUserFunction extends LispArityUserFunction
               return;
           }
 
-          // If rules got inserted, walk back
-          while (thisRule != iRules.get(i) && i>0) i--;
+          i = NextRule(i, thisRule);
       }
 
       // No predicate was true: return a new expression with the evaluated
@@ -438,6 +436,20 @@ class BranchingUserFunction extends LispArityUserFunction
         iRules.add(mid,newRule);return;
       }
     }
+  }
+
+  /// Return the index of the rule to be tried after a rule didn't match.
+  /// \param aIndex index of this rule before it was tried
+  /// \param aRule the rule
+  protected int NextRule(int aIndex, BranchRuleBase aRule)
+  {
+    // Trying a rule can load a file which adds rules to this function. If the
+    // rule isn't in its place any more, some were added before it, and they
+    // have to be tried first.
+    if (aIndex < iRules.size() && iRules.get(aIndex) == aRule)
+      return aIndex + 1;
+
+    return 0;
   }
 
   /// Return the argument list, stored in #iParamList
