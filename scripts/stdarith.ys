@@ -271,8 +271,10 @@ LocalSymbols(x,y,xarg,yarg)
 52 # x_IsNegativeNumber / 0 <-- -Infinity;
 55 # (_x / y_IsNumber)_(IsZero(y)) <-- Undefined;
 55 # 0 / _x <-- 0;
+55 # x_IsNumber / 1 <-- x;
+55 # (x_IsNumber / y_IsNumber)_(y = -1) <-- -x;
 60 # (x_IsNumber / y_IsNumber)_(InNumericMode() Or
-                                Not(IsInteger(x) Or IsInteger(y))) <--
+                                Not(IsInteger(x) And IsInteger(y))) <--
     MathDivide(x,y);
 
 // unnecessary rule (see #100 below). TODO: REMOVE

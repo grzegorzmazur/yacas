@@ -959,3 +959,27 @@ Verify(MathSign((-1.5)*0), 0);
 Verify(1e3 = 1000, True);
 Verify(1e-20 = 0, False);
 Verify(1e-600 = 0, False);
+
+// A quotient of an integer and a decimal number was not calculated (#640)
+Verify(5/2., 2.5);
+Verify(2.5/2, 1.25);
+Verify((-3)/(-1.5), 2);
+Verify((-5)/2., -2.5);
+Verify(3/(-1.5), -2);
+Verify(5/2. + 0.5, 3);
+Verify(IsNumber(4/2.5), True);
+Verify(IsNumber((-4)/(-2.5)), True);
+Verify(5/2. = 2.5, True);
+Verify(1/2 + 0.75, 1.25);
+Verify((3/4)*0.5, 0.375);
+Verify({1,3}/2., {0.5,1.5});
+Verify((3/1.5)*x, 2*x);
+Verify(Solve(2*x == 5., x), {x == 2.5});
+// quotients of integers stay exact, and dividing by 1 changes nothing
+Verify(4/6, Hold(2/3));
+Verify(IsInteger(4/2), True);
+Verify(0.1/1, 0.1);
+Verify(0.1/(-1), -0.1);
+Verify(0/2.5, 0);
+Verify(5/0., Infinity);
+Verify(0/0., Undefined);
