@@ -686,13 +686,7 @@ function contextHelp() {
 }
 
 function exportScript() {
-    var elems = document.getElementsByClassName("InputTextarea");
-    var r = [];
-    for (var i = 0; i < elems.length; ++i) {
-        var s = elems[i].value;
-        if (!s.endsWith(";"))
-            s += ";";
-        r.push(s);
-    }
-    return r;
+    return getAllInputs().map(function (s) {
+        return s.endsWith(";") ? s : s + ";";
+    });
 }

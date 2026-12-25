@@ -8,11 +8,19 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 #include <QtCore/QStandardPaths>
+#include <QtCore/QTemporaryDir>
+#include <QtCore/QTimer>
+#include <QtGui/QAction>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 #include <QtWebEngineWidgets/QWebEngineView>
+#include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QFileDialog>
+#include <QtWidgets/QLineEdit>
+#include <QtWidgets/QMessageBox>
 
 #include <memory>
 
@@ -42,6 +50,55 @@ namespace {
 
         return QString::fromUtf8(a.mid(1, a.size() - 2));
     }
+
+    // the timers of when_open(), deleted at the end of a test
+    std::unique_ptr<QObject> watchers;
+
+    // Call f with the next dialog of the given type once it is open. Needed
+    // because dialogs block until they are closed.
+    template <class Dialog, class F> void when_open(F f)
+    {
+        QTimer* timer = new QTimer(watchers.get());
+        QObject::connect(timer, &QTimer::timeout, timer, [timer, f] {
+            Dialog* d =
+                qobject_cast<Dialog*>(QApplication::activeModalWidget());
+            if (d) {
+                timer->deleteLater();
+                timer->stop();
+                f(d);
+            }
+        });
+        timer->start(20);
+    }
+
+    void choose_file(const QString& fname)
+    {
+        when_open<QFileDialog>([fname](QFileDialog* d) {
+            d->findChild<QLineEdit*>("fileNameEdit")->setText(fname);
+            QMetaObject::invokeMethod(d, "accept");
+        });
+    }
+
+    void press(QMessageBox::StandardButton button)
+    {
+        when_open<QMessageBox>(
+            [button](QMessageBox* m) { m->button(button)->click(); });
+    }
+
+    QByteArray contents(const QString& fname)
+    {
+        QFile f(fname);
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    }
+
+    QStringList saved_inputs(const QString& fname)
+    {
+        QStringList l;
+        for (const QJsonValue& v :
+             QJsonDocument::fromJson(contents(fname)).array())
+            l.append(v.toObject()["input"].toString());
+        return l;
+    }
 }
 
 class GuiTest : public QObject {
@@ -59,8 +116,14 @@ private slots:
     void plot3d();
     void graph();
     void complete();
+    void save();
+    void save_failure();
+    void close_and_save();
+    void export_script();
 
 private:
+    void trigger(const char* action);
+
     // the value of a JavaScript expression in the page
     QVariant js(const QString& code);
     // wait until a JavaScript expression is true
@@ -117,6 +180,13 @@ void GuiTest::calculate(const QString& expression)
     QVERIFY(wait_for("$('img[src*=progressbar]').length === 0"));
 }
 
+void GuiTest::trigger(const char* action)
+{
+    QAction* a = _window->findChild<QAction*>(action);
+    QVERIFY(a);
+    a->trigger();
+}
+
 void GuiTest::initTestCase()
 {
     // Qt Test has installed its own one before
@@ -126,6 +196,7 @@ void GuiTest::initTestCase()
 void GuiTest::init()
 {
     page_errors.clear();
+    watchers = std::make_unique<QObject>();
 
     _prefs = std::make_unique<Preferences>(SCRIPTS_PATH, RESOURCES_PATH);
     _window = std::make_unique<MainWindow>(*_prefs);
@@ -136,6 +207,7 @@ void GuiTest::init()
 
 void GuiTest::cleanup()
 {
+    watchers.reset();
     _window.reset();
     _prefs.reset();
 
@@ -223,6 +295,98 @@ void GuiTest::complete()
     QVERIFY(hints.contains("ArcSin"));
     for (const QString& s : hints)
         QVERIFY(s.startsWith("ArcS"));
+}
+
+// #356: the program crashed and left an empty file
+void GuiTest::save()
+{
+    QTemporaryDir dir;
+    const QString fname = dir.filePath("notebook");
+
+    calculate("1+1");
+    calculate("a:=\"zażółć\"");
+
+    choose_file(fname);
+    trigger("action_Save_As");
+
+    // the suffix is added
+    const QStringList inputs = {"1+1", "a:=\"zażółć\""};
+    QTRY_COMPARE(saved_inputs(fname + ".ygy"), inputs);
+    QTRY_COMPARE(_window->windowTitle(), QString("notebook"));
+
+    // no dialog the second time
+    calculate("2+2");
+    QCOMPARE(_window->windowTitle(), QString("*notebook"));
+    trigger("action_Save");
+    QTRY_COMPARE(saved_inputs(fname + ".ygy"), inputs + QStringList("2+2"));
+}
+
+void GuiTest::save_failure()
+{
+    QTemporaryDir dir;
+
+    calculate("1+1");
+
+    QString message;
+    when_open<QMessageBox>([&message](QMessageBox* m) {
+        message = m->text();
+        m->accept();
+    });
+
+    const QString fname = dir.filePath("a.ygy");
+    choose_file(fname);
+    trigger("action_Save_As");
+    QTRY_VERIFY(QFile::exists(fname));
+
+    calculate("2+2");
+
+    // a directory can't be replaced by a file
+    QVERIFY(QFile::remove(fname));
+    QVERIFY(QDir().mkdir(fname));
+    trigger("action_Save");
+    QTRY_VERIFY(message.contains("a.ygy"));
+    QVERIFY(_window->windowTitle().startsWith("*"));
+}
+
+void GuiTest::close_and_save()
+{
+    QTemporaryDir dir;
+    const QString fname = dir.filePath("closed.ygy");
+
+    calculate("1+1");
+
+    press(QMessageBox::Cancel);
+    QVERIFY(!_window->close());
+    QVERIFY(_window->isVisible());
+
+    // cancelling the file dialog keeps the window open too
+    press(QMessageBox::Save);
+    when_open<QFileDialog>([](QFileDialog* d) { d->reject(); });
+    QVERIFY(!_window->close());
+    QTest::qWait(500);
+    QVERIFY(_window->isVisible());
+
+    press(QMessageBox::Save);
+    choose_file(fname);
+    _window->close();
+    QTRY_VERIFY(!_window->isVisible());
+    QCOMPARE(saved_inputs(fname), QStringList("1+1"));
+}
+
+void GuiTest::export_script()
+{
+    QTemporaryDir dir;
+    const QString fname = dir.filePath("script.ys");
+
+    calculate("a:=1");
+    calculate("Echo(\"ż\");");
+
+    // changed, but not evaluated again
+    js(cell + ".prev().find('.InputTextarea')[0].editor.setValue('a:=2')");
+
+    choose_file(fname);
+    trigger("action_Export");
+    QTRY_COMPARE(contents(fname), QByteArray("a:=2;\nEcho(\"ż\");\n"));
 }
 
 int main(int argc, char* argv[])
