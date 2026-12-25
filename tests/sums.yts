@@ -48,6 +48,30 @@ Verify( Sum(i, 1, n, i*z^i), z*(1-(n+1)*z^n + n*z^(n+1))/(1-z)^2 );
 Verify( Sum(i, 1, n, i^2 * z^i), (z*(1+z-((n+1)^2)*(z^n) + (2*(n^2)+2*n-1)*z^(n+1) - (n^2)*z^(n+2))/(1-z)^3) );
 // <- New tests for Sum()
 
+// The summand is the value of a variable
+[
+  Local(term, other, s1, s2, k);
+  term := k+1;
+  other := term;
+  Verify(Sum(k, 1, 3, term), 9);
+  Verify(Sum(k, 3, 1, term), 0);
+  Verify(Simplify(Sum(k, 1, n, term)-(n^2+3*n)/2), 0);
+  term := x^k/k!;
+  Verify(Sum(k, 0, Infinity, term), Exp(x));
+  term := k;
+  Verify(Sum(k, 1, n, term), (n^2+n)/2);
+  term := {k, k^2};
+  Verify(Sum(k, 1, 3, term), {6, 14});
+  term := 7;
+  Verify(Sum(k, 1, 3, term), 21);
+  s1(u) := Sum(k, 1, 3, u);
+  Verify(s1(k^2), 14);
+  Verify(s1(a), 3*a);
+  // here k isn't the variable of the sum
+  s2(u) := Sum(k, 1, 3, u^k);
+  Verify(s2(k), k+k^2+k^3);
+];
+
 
 
 Verify(Add({1,2,3,4}), 10);
