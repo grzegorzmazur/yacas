@@ -261,11 +261,19 @@ integration, calculating limits etc.
    than or equal to  "from".    Warning: {Sum} does not evaluate its
    arguments {var} and {body} until the actual loop is run.
 
+   If "body" is a variable, its value is used as the body. If a variable
+   is only a part of "body", "var" in its value isn't the variable of the
+   sum.
+
    :Example:
 
    ::
 
       In> Sum(i, 1, 3, i^2);
+      Out> 14;
+      In> term := i^2;
+      Out> i^2;
+      In> Sum(i, 1, 3, term);
       Out> 14;
 
 

@@ -134,6 +134,13 @@ LocalSymbols(sumvar,sumfrom,sumto,sumbody)
 [
 RuleBase("Sum",{sumvar'arg,sumfrom'arg,sumto'arg,sumbody'arg});
 
+// If the summand is a variable, its value is the summand: term:=k^2;
+// Sum(k,1,3,term). In other summands, sumvar in the value of a variable isn't the
+// variable of the sum: with f(u):=Sum(k,1,3,u^k), f(k) is k+k^2+k^3.
+1  # Sum(_sumvar,_sumfrom,_sumto,sumbody_IsAtom)_
+     (sumbody!=sumvar And Not IsFreeOf(sumvar,Eval(sumbody))) <--
+     ApplyPure("Sum",{sumvar,sumfrom,sumto,Eval(sumbody)});
+
 5  # Sum(_sumvar,sumfrom_IsNumber,sumto_IsNumber,_sumbody)_(sumfrom>sumto) <-- 0;
 
 10 # Sum(_sumvar,sumfrom_IsNumber,sumto_IsNumber,_sumbody)_(sumto<sumfrom) <--
