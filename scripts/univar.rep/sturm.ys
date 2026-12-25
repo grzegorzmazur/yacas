@@ -13,21 +13,30 @@ SquareFree(_p) <--
   gcd:=MultiGcd(p,dp);
 //Echo(NormalForm(gcd));
 //Echo(NormalForm(MultiDivide(p,{gcd})[1][1]));
-  NormalForm(MultiDivide(p,{gcd})[1][1]);
+  p:=NormalForm(MultiDivide(p,{gcd})[1][1]);
+  // MultiGcd doesn't find powers of x
+  While(Degree(p)>1 And Coef(p,0 .. 1)={0,0})
+    p:=NormalForm(MultiDivide(MM(p,{x}),{MM(x,{x})})[1][1]);
+  p;
 //  Div(p,Gcd(p,Monic(`(D(x)(@p)))));
 ];
 
 /** SturmSequence(p) : generate a Sturm sequence for a polynomial in x.
+  The degrees can decrease by more than one, so the sequence can have less than
+  Degree(p)+1 terms. It ends before the first zero remainder.
  */
 SturmSequence(_p) <--
 [
-  Local(result,i,deg,nt);
-  result:={p,`D(@x)(@p)};
-  deg:=Degree(p);
-  For(i:=3,i<=deg+1,i++)
+  Local(result,previous,last,next);
+  previous:=p;
+  last:=`D(@x)(@p);
+  result:={previous,last};
+  While(Not IsZero(last))
   [
-    nt := -NormalForm(MultiDivide(MM(result[i-2],{x}),{MM(result[i-1],{x})})[2]);
-    DestructiveAppend(result,nt);
+    next := -NormalForm(MultiDivide(MM(previous,{x}),{MM(last,{x})})[2]);
+    If(Not IsZero(next), DestructiveAppend(result,next));
+    previous:=last;
+    last:=next;
   ];
   result;
 ];
@@ -77,6 +86,14 @@ SturmVariations(_S) <--
 ];
 
 
+// Rationalize rounds numbers near 0 to 0, but 0 isn't a bound.
+RealRoots'RationalBound(_x) <--
+[
+  Local(result);
+  result:=Rationalize(x);
+  If(result=0, 1/Rationalize(1/x), result);
+];
+
 /** Maximum bound on the absolute value of the roots of a
   polynomial p in variable x, according to Knuth:
 
@@ -87,10 +104,12 @@ SturmVariations(_S) <--
  5 # MaximumBound(_p)_(IsZero(p Where x==0)) <-- MaximumBound(Simplify(p/x));
 10 # MaximumBound(_p)_(Degree(p)>0) <--
 [
-  Local(an);
+  Local(an,powers);
   an:=Coef(p,(Degree(p)-1) .. 0)/Coef(p,Degree(p));
-  an := N(Eval(Abs(an)^(1/(1 .. Degree(p)))));
-  Rationalize(2*Max(an));
+  // not inside of N, where small coefficients are 0 for Degree
+  powers:=1/(1 .. Degree(p));
+  an := N(Eval(Abs(an)^powers));
+  RealRoots'RationalBound(2*Max(an));
 ];
 
 20 # MaximumBound(_p) <-- Infinity;
@@ -99,14 +118,11 @@ SturmVariations(_S) <--
 
 20 # MinimumBound(_p)_(Degree(p)>0) <--
 [
-  Local(an,result);
+  Local(an,powers);
   an:=Coef(p,1 .. (Degree(p)))/Coef(p,0);
-  an := N(Eval(Abs(an)^(1/(1 .. Degree(p)))));
-
-  result:=0;
-  an:=2*Max(an);
-  if(Not IsZero(an)) [result := 1/an;];
-  Simplify(Rationalize(result));
+  powers:=1/(1 .. Degree(p));
+  an := N(Eval(Abs(an)^powers));
+  RealRoots'RationalBound(1/(2*Max(an)));
 ];
 30 # MinimumBound(_p) <-- -Infinity;
 
@@ -117,14 +133,13 @@ BoundRealRoots(_p) <-- BoundRealRoots(p,Undefined,Undefined);
 
 BoundRealRoots(_p,_Mmin,_Mmax) <--
 [
-  Local(S,N,work,result,Vmin,Vmax,a,b,Va,Vb,c,Vc,x,given);
+  Local(S,N,work,result,Vmin,Vmax,a,b,Va,Vb,c,Vc,x);
 
-  given:=p;
   result:={};
   if (IsZero(p Where x==0))
   [
-    p:=Simplify(p/x);
     result:={{0,0}};
+    While(Not IsZero(p) And IsZero(p Where x==0)) p:=Simplify(p/x);
   ];
   S:=SturmSequence(p);
   Vmin := SturmVariations(S,-Infinity);
@@ -136,13 +151,16 @@ BoundRealRoots(_p,_Mmin,_Mmax) <--
 
 //Echo("N = ",N);
   
-  if (N>=1 And Mmax=Undefined) [Mmax:=MaximumBound(given);];
-  if (N>1  And Mmin=Undefined) [Mmin:=MinimumBound(given);];
+  if (N>=1 And Mmax=Undefined) [Mmax:=MaximumBound(p);];
+  if ((N>1 Or (N=1 And result!={})) And Mmin=Undefined) [Mmin:=MinimumBound(p);];
 //Echo("Mmin,Mmax = ",Mmin,Mmax);
   work:={};
   if (N=1)
   [
-    result:={{-Mmax,Mmax}};
+    // the bounds of a root don't contain the root 0
+    result:=If(result={},
+      {{-Mmax,Mmax}},
+      Concat(result,{If(SturmVariations(S,0)<Vmin, {-Mmax,-Mmin}, {Mmin,Mmax})}));
   ];
   if (N>1)
   [
@@ -212,67 +230,61 @@ BoundRealRoots(_p,_Mmin,_Mmax) <--
 ];
 
 
-FindRealRoots(_p) <--
+// The root of p that is between a and b. There has to be exactly one, and it has
+// to be a simple one, so p(b) tells on which side of a point the root is.
+// Newton's method alone can go round in circles or leave the interval. So the
+// interval is halved instead if a step would leave it, or if the steps don't get
+// shorter quickly.
+10 # RealRoots'Between(_p,_a,_b,_accuracy)_(a=b Or IsZero(p Where x==b)) <-- b;
+20 # RealRoots'Between(_p,_a,_b,_accuracy) <--
 [
-//Echo("0...");
-//Echo("0...");
-  p:=SquareFree(Rationalize(p));
-//Echo("1...");
-  FindRealRoots(p,Undefined,Undefined);
+  Local(x,slope,sign,value,step,previous,older,next);
+  slope:=`(D(x)(@p));
+  sign:=Sign(N(Eval(p Where x==b)));
+  a:=N(Eval(a));
+  b:=N(Eval(b));
+  step:=b-a;
+  previous:=step;
+  x:=(a+b)/2;
+  While(Abs(step)>accuracy*Abs(x))
+  [
+    older:=previous;
+    previous:=step;
+    value:=N(Eval(p));
+    if (value=0) [step:=0;]
+    else
+    [
+      If(value*sign>0, b:=x, a:=x);
+      step:=N(Eval(slope));
+      If(step!=0, step:=-value/step);
+      next:=x+step;
+      if (step=0 Or (next!=x And (next<=a Or next>=b)) Or 2*Abs(step)>Abs(older))
+      [
+        step:=(b-a)/2;
+        next:=a+step;
+      ];
+      x:=next;
+    ];
+  ];
+  x;
 ];
+
+FindRealRoots(_p) <-- FindRealRoots(p,Undefined,Undefined);
 
 FindRealRoots(_p,_Mmin,_Mmax) <--
 [
   Local(bounds,result,i,prec,requiredPrec);
-//Echo("bounds1");
+  p:=SquareFree(Rationalize(p));
   bounds := BoundRealRoots(p,Mmin,Mmax);
-//Echo("bounds2");
   result:=FillList(0,Length(bounds));
   requiredPrec := Builtin'Precision'Get();
   Builtin'Precision'Set(Builtin'Precision'Get()+2);
-  prec:=10^-(requiredPrec+1);
+  prec:=N(10^-(requiredPrec+1));
 
   For(i:=1,i<=Length(bounds),i++)
   [
-    Local(a,b,c,r);
-    {a,b} := bounds[i];
-    c:=N(Eval((a+b)/2));
-//Echo(a,b,c);
-    r := Fail;
-//Echo("newton1",`Hold(Newton(@p,x,@c,@prec,@a,@b)));
-    if (a != b) [r := `Newton(@p,x,@c,prec,a,b);];
-//Echo("newton2",r," ",CurrentFile(),CurrentLine());
-    if (r = Fail)
-    [
-      Local(c,cold,pa,pb,pc);
-      pa:=(p Where x==a);
-      pb:=(p Where x==b);
-      c:=((a+b)/2);
-      cold := a;
-      While (Abs(cold-c)>prec)
-      [
-        pc:=(p Where x==c);
-//Echo(a,b,c);
-        if (Abs(pc) < prec)
-        [
-          a:=c;
-          b:=c;
-        ]
-        else if (pa*pc < 0)
-        [
-          b:=c;
-          pb:=pc;
-        ]
-        else 
-        [
-          a:=c;
-          pa:=pc;
-        ];
-        cold:=c;
-        c:=((a+b)/2);
-      ];
-      r:=c;
-    ];
+    Local(r);
+    r := RealRoots'Between(p,bounds[i][1],bounds[i][2],prec);
     result[i] := N(Eval((r/10)*(10)),requiredPrec);
   ];
   Builtin'Precision'Set(requiredPrec);
