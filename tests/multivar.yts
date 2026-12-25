@@ -3,3 +3,38 @@ NextTest("Test arithmetic");
 
 TestYacas(NormalForm(MM((x+y)^5)),y^5+5*x*y^4+10*x^2*y^3+10*x^3*y^2+5*x^4*y+x^5);
 
+NextTest("Test division");
+
+// MultiDivide(f,{g1,...}) is {{q1,...},r} with f = q1*g1+...+r
+Verify(MultiDivide(x^2,{x+1}),{{x-1},1});
+Verify(MultiDivide(x*y+1,{x}),{{y},1});
+Verify(MultiDivide(5,{2}),{{5/2},0});
+// nothing can be divided by 0
+Verify(MultiDivide(x+1,{0}),{{0},x+1});
+Verify(MultiDivide(x*y+1,{0,x}),{{0,y},1});
+Verify(MultiDivide(x*y+1,{x,0}),{{y,0},1});
+Verify(MultiDivide(0,{0}),{{0},0});
+Verify(MultiDivide(5,{0}),{{0},5});
+// x^2 is cancelled
+Verify(MultiDivide(x^2,{(x+1)^2-x^2}),{{x/2-1/4},1/4});
+Verify(MultiDegree(MM((x+1)^3-x^3,{x})),{2});
+Verify(MultiLeadingCoef(MM((x+1)^3-x^3,{x})),3);
+Verify(MultiDegree(MM((x+y)^2-x^2,{x,y})),{1,1});
+Verify(MultiLeadingCoef(MM((x+1)^2-x^2-2*x-1,{x})),0);
+
+NextTest("Test Groebner");
+
+Verify(Groebner({x,0}),{x});
+Verify(Groebner({0,x}),{x});
+Verify(Groebner({0,0}),{0});
+Verify(Groebner({}),{});
+Verify(Groebner({(x+1)^2-x^2-2*x-1,x-y}),{x-y});
+Verify(Groebner({(x+1)^2-x^2,x-y}),{2*x+1,x-y,y+1/2});
+[
+  // the list of the caller isn't changed
+  Local(polynomials);
+  polynomials:={x*(y-1),y*(x-1)};
+  Groebner(polynomials);
+  MultiDivide(x,polynomials);
+  Verify(polynomials,{x*(y-1),y*(x-1)});
+];
