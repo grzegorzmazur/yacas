@@ -318,8 +318,9 @@ LocalSymbols(x,y,xarg,yarg)
 
 
 90 # x_IsInfinity / y_IsInfinity <-- Undefined;
-95  # x_IsInfinity / y_IsNumber <-- Sign(y)*x;
-95  # x_IsInfinity / y_IsComplex <-- Infinity;
+95  # x_IsInfinity / y_IsRationalOrNumber <-- Sign(y)*x;
+// rational numbers are complex numbers too, so this has to come after them
+96  # x_IsInfinity / y_IsComplex <-- Infinity;
 
 90 # Undefined / _y <-- Undefined;
 90 # _y / Undefined <-- Undefined;
@@ -381,8 +382,8 @@ LocalSymbols(x,y,xarg,yarg)
 59 # Undefined ^ _x <-- Undefined;
 
 /* Regular raising to the power. */
-61 # Infinity ^ (y_IsNegativeNumber) <-- 0;
-61 # (-Infinity) ^ (y_IsNegativeNumber) <-- 0;
+61 # (Infinity ^ y_IsRationalOrNumber)_(y<0) <-- 0;
+61 # ((-Infinity) ^ y_IsRationalOrNumber)_(y<0) <-- 0;
 //61 # x_IsPositiveNumber ^ y_IsPositiveNumber <-- MathPower(x,y);
 //61 # x_IsPositiveNumber ^ y_IsNegativeNumber <-- (1/MathPower(x,-y));
 // integer powers are very fast
