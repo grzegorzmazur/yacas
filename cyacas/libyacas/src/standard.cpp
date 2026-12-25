@@ -262,7 +262,9 @@ bool InternalStrictTotalOrder(const LispEnvironment& env,
         return false;
 
     if (l1 && l2) {
-        CheckStack();
+        if (StackIsLow())
+            return OnNewStack(
+                [&] { return InternalStrictTotalOrder(env, e1, e2); });
 
         LispIterator i1(*l1);
         LispIterator i2(*l2);
@@ -353,7 +355,11 @@ static bool ExpressionsEqual(const LispEnvironment& aEnvironment,
             return false;
         }
 
-        CheckStack();
+        if (StackIsLow())
+            return OnNewStack([&] {
+                return ExpressionsEqual(
+                    aEnvironment, aExpression1, aExpression2, aExact);
+            });
 
         LispIterator iter1(*aExpression1->SubList());
         LispIterator iter2(*aExpression2->SubList());

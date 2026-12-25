@@ -16,6 +16,10 @@ jobs:
   safari:
     needs: build
     runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [safari, iphone]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -27,5 +31,11 @@ jobs:
           sudo safaridriver --enable
           python3 -m venv venv
           venv/bin/pip install -q selenium
-          venv/bin/python .diag/segments.py
-        timeout-minutes: 20
+      - if: matrix.browser == 'iphone'
+        run: |
+          xcrun simctl list runtimes
+          xcrun simctl list devices available | grep -B30 -A3 iPhone | tail -60
+          id=$(xcrun simctl list devices available | grep iPhone | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot $id; xcrun simctl bootstatus $id -b | tail -3
+      - run: BR=${{ matrix.browser }} N=30 venv/bin/python .diag/segments.py
+        timeout-minutes: 25

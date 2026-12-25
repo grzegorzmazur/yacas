@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Test yacas online, the kernel in JupyterLite, in a real browser.
 
-usage: test_lite.py path/to/site chrome|firefox|safari|webkitgtk [unittest options]
+usage: test_lite.py path/to/site chrome|firefox|safari [unittest options]
 
 Needs selenium, the browser and its driver. The path of the browser can be
 given in the environment variable BROWSER_BINARY.
@@ -37,18 +37,11 @@ def start_browser():
     elif BROWSER == "firefox":
         options = webdriver.FirefoxOptions()
         options.add_argument("-headless")
-    elif BROWSER == "webkitgtk":
-        options = webdriver.WebKitGTKOptions()
-        options.add_argument("--automation")
     else:
         sys.exit(__doc__)
     if binary:
         options.binary_location = binary
-    return {
-        "chrome": webdriver.Chrome,
-        "firefox": webdriver.Firefox,
-        "webkitgtk": webdriver.WebKitGTK,
-    }[BROWSER](options=options)
+    return {"chrome": webdriver.Chrome, "firefox": webdriver.Firefox}[BROWSER](options=options)
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -127,13 +120,7 @@ class LiteTest(unittest.TestCase):
 
     def test_first_notebook(self):
         """The notebook which visitors see works, also at the old address."""
-        if BROWSER in ("chrome", "firefox"):
-            self.open_notebook(page="yacas_online.html")
-        else:
-            # this page tells users of Safari that it doesn't work (#709)
-            self.browser.get(self.url + "yacas_online.html")
-            self.wait("!document.getElementById('safari').hidden")
-            self.open_notebook()
+        self.open_notebook(page="yacas_online.html")
         cells = self.wait_for_all()
         for _, outputs in cells:
             self.assertEqual([o["output_type"] for o in outputs], ["execute_result"])
@@ -159,7 +146,7 @@ class LiteTest(unittest.TestCase):
         self.assertEqual(self.cells()[0][1][0]["output_type"], "error")
 
     def test_deep_recursion(self):
-        """Neither the engine nor the browser runs out of stack."""
+        """Neither the engine nor the browser runs out of stack (#709)."""
         prepare = (
             "x := a; y := a; For(i := 0, i < 100000, i++) [x := {x}; y := {y};];"
             's := "("; t := ")"; For(i := 0, i < 17, i++) [s := s : s; t := t : t;];'
@@ -175,9 +162,10 @@ class LiteTest(unittest.TestCase):
             'FromString(s : "a" : t : ";") Read()',
         ]
         self.open_notebook(
-            [prepare] + [f'TrapError([{code}; "done";], "error")' for code in deep] + ["2+2"]
+            [prepare] + [f'TrapError([{code}; "done";], "error")' for code in deep]
+            + ["2+2", "deep(2000)"]
         )
-        self.assertEqual(self.text(self.wait_for_all()[-1]), "4")
+        self.assertEqual([self.text(c) for c in self.wait_for_all()[-2:]], ["4", "2000"])
 
     def test_restart_during_calculation(self):
         """The only way to stop a calculation in JupyterLite."""

@@ -1,20 +1,25 @@
 import sys,functools,http.server,threading,os,json,collections
 sys.path.insert(0,'cyacas/xeus-yacas/test'); import test_lite as T
+def start():
+    if T.BROWSER!='iphone': return T.start_browser()
+    from selenium import webdriver
+    o=webdriver.SafariOptions(); o.set_capability('platformName','iOS'); o.set_capability('safari:useSimulator',True); o.set_capability('safari:deviceType','iPhone')
+    return webdriver.Safari(options=o)
 D=os.environ.get('DIR','variants'); T.BROWSER=os.environ.get('BR','safari'); N=int(os.environ.get('N','12'))
-SEG=[int(x) for x in os.environ.get('SEG','0,4,8,16,24,32,48,64').split(',')]
+SEG=[int(x) for x in os.environ.get('SEG','0').split(',')]
 open(D+'/d.html','w').write('<!DOCTYPE html><meta charset=utf-8>')
 s=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(T.Handler,directory=D)); threading.Thread(target=s.serve_forever,daemon=True).start()
-u=f'http://127.0.0.1:{s.server_port}/'; b=T.start_browser(); b.set_script_timeout(120)
+u=f'http://127.0.0.1:{s.server_port}/'; b=start(); b.set_script_timeout(120)
 C=['Echo("a")','1<0','Factor(x^6-1)','Integrate(x) x*Exp(-x)','Solve(x^2-x-1==0,x)','Simplify((x^2-1)/(x-1))','D(x) Sin(x)^2/x','Integrate(x) x^2','Taylor(x,0,5) Exp(x)']
-DEEP=['MaxEvalDepth(100000)','10 # f(0) <-- 0','20 # f(n_IsPositiveInteger) <-- 1+f(n-1)','f(100)','f(300)','f(1000)','f(3000)','TrapError(f(100000),GetCoreError())','1+1','Integrate(x) x*Exp(-x)']
+DEEP=['MaxEvalDepth(100000)','10 # f(0) <-- 0','20 # f(n_IsPositiveInteger) <-- 1+f(n-1)','f(100)','f(300)','f(1000)','f(3000)','TrapError(f(100000),GetCoreError())','1+1','Integrate(x) x*Exp(-x)','x:=a','y:=a','For(i:=0,i<20000,i++) [x:={x};y:={y};]','TrapError([x=y;1;],2)','TrapError([ToString() Write(x);1;],2)','TrapError([Subst(a,b) x;1;],2)','x:=a','y:=a','For(i:=0,i<1500,i++) [x:={x};y:={y};]','x=y','Length(ToString() Write(x))','Length(ToString() Write(Subst(a,b) x))','1+1']
 W=r'''onmessage=async e=>{const [u,n,c,d,seg]=e.data; try{
  if(!('Suspending' in WebAssembly)) {postMessage({r:'NO JSPI'}); return}
- importScripts(u+n+'.js'); const m=await createE({locateFile:f=>u+f}); m._set_segment(seg*1024,32*1024);
- const go=async q=>{try{return m.UTF8ToString(await m._evaluate(m.stringToNewUTF8(q)))}catch(x){return 'EXC '+x}};
- let t=performance.now(); await m._start(); const t0=performance.now()-t;
- t=performance.now(); const r=[]; for(const q of c) r.push(await go(q)); const t1=performance.now()-t; const sw=m._get_switches();
+ importScripts(u+n+'.js'); let res; const m=await createE({locateFile:f=>u+f,done:x=>res(x)}); const call=f=>new Promise(r=>{res=r;f()});
+ const go=async q=>{try{return await call(()=>m._evaluate(m.stringToNewUTF8(q)))}catch(x){return 'EXC '+x}};
+ let t=performance.now(); await call(()=>m._start()); const t0=performance.now()-t;
+ t=performance.now(); const r=[]; for(const q of c) r.push(await go(q)); const t1=performance.now()-t; const sw=0;
  t=performance.now(); const r2=[]; for(let k=0;k<5;k++) for(const q of c) r2.push(await go(q)); const t2=performance.now()-t;
- const x=[]; for(const q of d) x.push((await go(q)).slice(0,60)+' @'+m._get_switches());
+ const x=[]; for(const q of d) x.push((await go(q)).slice(0,60)+' @'+0);
  postMessage({r,r2,x,t:[t0,t1,t2].map(Math.round),sw})
 }catch(q){postMessage({r:'EXC '+q})}}'''
 good=json.load(open('.diag/expected.json'))

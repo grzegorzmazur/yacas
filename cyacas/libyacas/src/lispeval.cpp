@@ -73,12 +73,12 @@ void BasicEvaluator::Eval(LispEnvironment& aEnvironment,
 {
     assert(aExpression);
 
-#if defined(__EMSCRIPTEN__)
-    if (StackIsLow()) {
-        stackguard_detail::OnNewStack([&] { Eval(aEnvironment, aResult, aExpression); });
-        return;
-    }
-#endif
+    // The functions called from here get the reserve: a loop which compares or
+    // prints small expressions would be slow if each of them needed a new stack.
+    if (StackIsLow(8 * 1024) && aExpression->SubList())
+        return OnNewStack([&] {
+            BasicEvaluator::Eval(aEnvironment, aResult, aExpression);
+        });
 
     if (aEnvironment.stop_evaluation) {
         aEnvironment.stop_evaluation = false;
@@ -91,8 +91,6 @@ void BasicEvaluator::Eval(LispEnvironment& aEnvironment,
         ShowStack(aEnvironment, aEnvironment.CurrentOutput());
         throw LispErrMaxRecurseDepthReached();
     }
-
-    CheckStack();
 
     const LispString* str = aExpression->String();
 

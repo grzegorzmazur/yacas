@@ -9,7 +9,8 @@ int LispObject::Equal(LispObject& aOther)
         return 0; // return false
 
     // So, no strings.
-    CheckStack();
+    if (StackIsLow())
+        return OnNewStack([&] { return Equal(aOther); });
 
     LispPtr* iter1 = SubList();
     LispPtr* iter2 = aOther.SubList();

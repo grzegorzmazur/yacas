@@ -32,7 +32,8 @@ void LispParser::Parse(LispPtr& aResult)
 
 void LispParser::ParseAtom(LispPtr& aResult, const LispString* aToken)
 {
-    CheckStack();
+    if (StackIsLow())
+        return OnNewStack([&] { ParseAtom(aResult, aToken); });
 
     // if token is empty string, return null pointer (no expression)
     if (aToken->empty())
@@ -101,7 +102,10 @@ void LispPrinter::PrintExpression(const LispPtr& aExpression,
                                   LispEnvironment& aEnvironment,
                                   int aDepth)
 {
-    CheckStack();
+    if (StackIsLow())
+        return OnNewStack([&] {
+            PrintExpression(aExpression, aOutput, aEnvironment, aDepth);
+        });
 
     const LispPtr* iter = &aExpression;
     int item = 0;
