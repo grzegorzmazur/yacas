@@ -448,6 +448,34 @@ TestYacas(Integrate(x) x^(1/2), (2/3)*Sqrt(x)^(3));
 
 Verify(a[2]*Sin(x)/:{Sin(_x) <- sin(x)},a[2]*sin(x));
 
+// variables used in the rules of /: and in the arguments of Substitute were
+// hidden by internal variables of the same name, and local variables of the
+// caller were not visible (#624)
+[
+  Local(patterns, expression, old, exp, tr, result, head, r);
+  {patterns, expression, old, exp, tr, result, head} := {1, 2, 3, 4, 5, 6, 7};
+  r := (ff(a) /: {ff(_x) <- x*{patterns, expression, old, exp, tr, result, head}});
+  Verify(r, a*{1, 2, 3, 4, 5, 6, 7});
+  r := (ff(ff(a)) /:: {ff(_x) <- x*(patterns + expression + old + exp + tr + result + head)});
+  Verify(Eval(r), 784*a);
+  r := (ff(a) + b /: {a <- result});
+  Verify(r, ff(6) + b);
+];
+
+[
+  Local(ex, tl, op, body, predicate, change);
+  {ex, tl, op, body, predicate, change} := {1, 2, 3, 4, 5, 6};
+  Verify(gg(ff(a), b) /: {a <- {ex, tl, op, body, predicate, change}}, gg(ff({1, 2, 3, 4, 5, 6}), b));
+  Verify(Substitute(ff(1, 2), {{x}, x = 1}, {{x}, body + predicate + change}), ff(15, 2));
+  Verify(Substitute(ff(1, 4), {{x}, x = body}, {{x}, 0}), ff(1, 0));
+];
+
+RegressRewrite(k) := (a*x /: {x <- k});
+Verify(Eval(RegressRewrite(3)), 3*a);
+
+RegressRewrite(k) := (hh(hh(a)) /:: {hh(_y) <- y + k});
+Verify(Eval(RegressRewrite(3)), a + 6);
+
 // There was a bug, reported by Sebastian Ferraro, which caused the determinant
 // to return "Undefined" when one of the elements of the diagonal of a matrix
 // was zero. This was due to the numeric determinant algorithm applying
@@ -908,3 +936,26 @@ Verify(36893488143124135936 - (2^64-2^32+1), 18446744073709551615);
 // and division dropped A's leading limb from the quotient estimate when it
 // was zero (#601)
 Verify(Div(340282366841710300976780385948788588545, 1), 340282366841710300976780385948788588545);
+
+// A product with a zero factor kept the sign and the exponent of the other
+// factor, so it was not equal to 0 and the rules for 0 did not apply to it (#617)
+[
+  Local(z);
+  z := (4./3.)*0;
+  Verify(z = 0, True);
+  Verify(z*b, 0);
+  Verify(z + b, b);
+  Verify(b^z, 1);
+  Verify(z + 1 = 1, True);
+];
+Verify(D(a) b^(4./3.), 0);
+Verify(N(Pi)*0*b, 0);
+Verify(1e-5*0 = 0, True);
+Verify(1e50*0. = 0, True);
+Verify(0e-5 = 0, True);
+Verify(0./1e-5 = 0, True);
+Verify(MathSign((-1.5)*0), 0);
+// the difference of equal numbers was not taken for zero either
+Verify(1e3 = 1000, True);
+Verify(1e-20 = 0, False);
+Verify(1e-600 = 0, False);

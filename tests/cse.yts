@@ -1,0 +1,58 @@
+// Common subexpression elimination (#618)
+
+NextTest("CSE");
+
+// expr' and the values, with the names put back: must be the original
+CSETest'Expand(r) :=
+[
+  Local(e, vars, i);
+  e := r[1];
+  vars := r[2];
+  ForEach(i, Reverse(FlatCopy(vars))) e := Subst(i[1], i[2]) e;
+  e;
+];
+
+Verify(CSE((x+y)^2 + Sin(x+y), "t"), {t1^2 + Sin(t1), {{t1, x+y}}});
+// a value which is only a part of another one gets no name
+Verify(CSE(Exp(Sin(x+y)) + Exp(Sin(x+y))^2, "t"), {t1 + t1^2, {{t1, Exp(Sin(x+y))}}});
+// the values use the names before them
+Verify(CSE(Sin(x+y)*Cos(Sin(x+y)) + (x+y), "t"), {t2*Cos(t2) + t1, {{t1, x+y}, {t2, Sin(t1)}}});
+
+// nothing to do
+Verify(CSE(x), {x, {}});
+Verify(CSE(x + Sin(y)), {x + Sin(y), {}});
+Verify(CSE({}), {{}, {}});
+
+// the elements of a list share the names
+Verify(CSE({Sin(x+y), {Cos(x+y)}, x}, "t"), {{Sin(t1), {Cos(t1)}, x}, {{t1, x+y}}});
+Verify(CSE({x+y, x+y}, "t"), {{t1, t1}, {{t1, x+y}}});
+
+// rational numbers and lists get no names
+Verify(CSE(Sin(1/3) + Cos(1/3)), {Sin(1/3) + Cos(1/3), {}});
+Verify(CSE(f({x, y}) + g({x, y})), {f({x, y}) + g({x, y}), {}});
+
+// the expression isn't changed in other ways
+Verify(CSE(Max(x+1, 0) + Sign(x+1), "t"), {Max(t1, 0) + Sign(t1), {{t1, x+1}}});
+Verify(CSE(Hold(Sin(1+1)*(1+1)), "t"), {Hold(Sin(t1)*t1), {{t1, Hold(1+1)}}});
+
+// functions which bind a variable, or differentiate, are taken as a whole
+Verify(CSE((D(x) f(x)) + Sin(D(x) f(x)) + f(x), "t"), {t1 + Sin(t1) + f(x), {{t1, D(x) f(x)}}});
+Verify(CSE(Sin(k*x) + Cos(k*x) + Hold(Sum(k, 1, n, k*x)), "t"), {Sin(t1) + Cos(t1) + Hold(Sum(k, 1, n, k*x)), {{t1, k*x}}});
+
+// the names are new: no variable of the expression has them
+Verify(CSE(Sin(x+t1)*(x+t1) + t2, "t"), {Sin(t3)*t3 + t2, {{t3, x+t1}}});
+r := CSE(Sin(x+y)*(x+y));
+Verify(Length(r[2]), 1);
+Verify(IsAtom(r[2][1][1]), True);
+Verify(CSETest'Expand(r), Sin(x+y)*(x+y));
+Verify(CSE(Sin(x+y)*(x+y))[2][1][1] = r[2][1][1], False);
+
+// variables named like those in the implementation
+Verify(CSE(Sin(l+e)*(l+e) + ss, "t"), {Sin(t1)*t1 + ss, {{t1, l+e}}});
+Verify(CSE(Sin(re+csl)*(re+csl) + graph + node + w + vars, "t"), {Sin(t1)*t1 + graph + node + w + vars, {{t1, re+csl}}});
+
+// a long sum, which took quadratic time and was too deep
+s := 0;
+For(i := 1, i <= 400, i++) s := s + Sin(x+i)*Cos(x+i);
+r := CSE(s);
+Verify(Length(r[2]), 400);

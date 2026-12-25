@@ -73,3 +73,61 @@ Verify(Conditional(x > 0, a, a), a);
 Verify(Conditional(x > 0, 1 + 1, b), Conditional(0 < x, 2, b));
 Verify(D(x) Conditional(x > 0, x^2, y), Conditional(0 < x, 2*x, 0));
 Verify(D(z) Conditional(x > 0, x^2, y), 0);
+
+NextTest("Variables named like the parameters of control structures");
+// (#622)
+
+[
+  Local(predicate, body, ifthen, otherwise);
+  {predicate, body, ifthen, otherwise} := {True, 3, 4, 5};
+  Verify(if (predicate) body, 3);
+  Verify(if (predicate) body else otherwise, 3);
+  Verify(if (Not predicate) body else otherwise, 5);
+  Verify(if (body = 3) ifthen else 0, 4);
+  if (predicate) [body := body + 1;] else [body := 0;];
+  Verify(body, 4);
+];
+
+RegressIfF(body) := [if (body > 1) 1 else body;];
+Verify(RegressIfF(5), 1);
+Verify(RegressIfF(0), 0);
+
+[
+  Local(aVar);
+  aVar := 1;
+  aVar++;
+  Verify(aVar, 2);
+  aVar--;
+  Verify(aVar, 1);
+];
+
+[
+  Local(aLeftAssign, aRightAssign, x, y);
+  aLeftAssign := 3;
+  aRightAssign := aLeftAssign + 1;
+  x := aLeftAssign;
+  y := aRightAssign;
+  Verify({x, y}, {3, 4});
+  {x, y} := {aRightAssign, aLeftAssign};
+  Verify({x, y}, {4, 3});
+];
+
+[
+  Local(l, frst, scnd, lst);
+  l := {1, 2, 3};
+  {frst, scnd, lst} := {1, 2, 3};
+  l[frst] := scnd;
+  l[scnd] := lst;
+  l[lst] := frst;
+  Verify(l, {2, 3, 1});
+  lst := {4, 5};
+  lst[2] := 6;
+  Verify(lst, {4, 6});
+];
+
+[
+  Local(oper, args, arity, var);
+  {oper, args, arity, var} := {1, 2, 3, 4};
+  RegressAssignF(x) := Eval(x + {oper, args, arity, var});
+  Verify(RegressAssignF(10), {11, 12, 13, 14});
+];

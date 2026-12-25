@@ -12,6 +12,7 @@ set (YACAS_TESTS
   codegen.yts
   comments.yts
   complex.yts
+  cse.yts
   cyclotomic.yts
   deriv.yts
   dimensions.yts

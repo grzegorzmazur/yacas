@@ -191,7 +191,7 @@ LagrangeInt(_var,_list) <--
 
 LagrangeInterpolant(list_IsList,_values,_var) <--
 [
-  Local(i,nr,sublist);
+  Local(i,nr,sublist,result);
   nr:=Length(list);
   result:=0;
   For(i:=1,i<=nr,i++)
@@ -561,7 +561,7 @@ StringReplace(from_IsString, to_IsString, s_IsString) <-- [
 // Manuel Bronstein, Symbolic Integration I: Transcendental Functions
 // Polynomial Pseudo-Division
 PolyPseudoDivide(A_CanBeUni, B_CanBeUni, x_IsAtom) <-- [
-    Local(b, N, Q, R, delta);
+    Local(b, N, Q, R, T, delta);
     b := LeadingCoef(B, x);
     N := Degree(A, x) - Degree(B, x) + 1;
     Q := 0;
@@ -580,7 +580,7 @@ PolyPseudoDivide(A_CanBeUni, B_CanBeUni, x_IsAtom) <-- [
 // Manuel Bronstein, Symbolic Integration I: Transcendental Functions
 // Subresultant
 SubResultant(A_CanBeUni, B_CanBeUni, x_IsAtom) <-- [
-    Local(R, i, j, k, gamma, delta, beta);
+    Local(Q, R, RR, r, i, j, k, gamma, delta, beta);
 
     R := {A, B};
     i := 1;

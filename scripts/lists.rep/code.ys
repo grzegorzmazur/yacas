@@ -369,7 +369,8 @@ UnFence("Table",5);
 
 
 
-TemplateFunction("MapSingle",{func,list})
+// local symbols, so that func can use variables with these names
+LocalSymbols(mapsingleresult,mapsingleitem) TemplateFunction("MapSingle",{func,list})
 [
   Local(mapsingleresult);
   mapsingleresult:={};
@@ -385,7 +386,8 @@ UnFence("MapSingle",2);
 HoldArg("MapSingle",func);
 
 /* Another Macro... hack for /: to work. */
-TemplateFunction("MacroMapSingle",{func,list})
+// local symbols, so that list can contain variables with these names
+LocalSymbols(mapsingleresult,mapsingleitem) TemplateFunction("MacroMapSingle",{func,list})
 [
   Local(mapsingleresult);
   mapsingleresult:={};
@@ -429,7 +431,7 @@ UnFence("MapArgs",2);
 HoldArg("MapArgs",oper);
 
 /* Another Macro... hack for /: to work. */
-Macro("MacroMapArgs",{expr,oper})
+LocalSymbols(ex,tl,op) Macro("MacroMapArgs",{expr,oper})
 [
   Local(ex,tl,op);
   Set(op,@oper);

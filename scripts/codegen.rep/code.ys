@@ -29,6 +29,8 @@
 //   "defs":   node -> definition, the list {operator, argument, ...}
 //   "derivs": {node, variable} -> derivative
 //   "size":   the number of nodes
+//   "exact":  True to keep the expressions as they are, as CSE does, and not to
+//             prepare them for being differentiated and written as code
 ExprGraph'Create() :=
 [
     Local(graph);
@@ -37,6 +39,7 @@ ExprGraph'Create() :=
     Association'Set(graph, "defs", Association'Create());
     Association'Set(graph, "derivs", Association'Create());
     Association'Set(graph, "size", 0);
+    Association'Set(graph, "exact", False);
     graph;
 ];
 
@@ -53,24 +56,26 @@ ExprGraph'Create() :=
 
 ExprGraph'AddExpr(graph, expr) :=
 [
-    Local(x, l, def, spine, i);
+    Local(x, l, def, spine, exact, i);
+    exact := Association'Get(graph, "exact");
 
     // down the first arguments, ...
     spine := {};
-    x := ExprGraph'Normalize(expr);
-    While (Not IsAtom(x) And NrArgs(x) > 0) [
+    x := If (exact, expr, ExprGraph'Normalize(expr));
+    While (Not IsAtom(x) And NrArgs(x) > 0 And Not (exact And ExprGraph'IsBinder(x))) [
         l := Listify(x);
         DestructiveInsert(spine, 1, l);
-        x := ExprGraph'Normalize(l[2]);
+        x := If (exact, l[2], ExprGraph'Normalize(l[2]));
     ];
+    // a function without arguments, or one which is taken as a whole
     If (Not IsAtom(x), x := ExprGraph'AddNode(graph, Listify(x)));
 
     // ... and back up
     ForEach(l, spine) [
         def := {l[1], x};
         ForEach(i, Tail(Tail(l)))
-            // the index of an array is an integer, and is left as it is
-            DestructiveAppend(def, If(l[1] = Atom("Nth"), i, ExprGraph'AddExpr(graph, i)));
+            // in code the index of an array is an integer, and is left as it is
+            DestructiveAppend(def, If(Not exact And l[1] = Atom("Nth"), i, ExprGraph'AddExpr(graph, i)));
         x := ExprGraph'AddNode(graph, def);
     ];
     x;
@@ -84,7 +89,7 @@ ExprGraph'AddNode(graph, def) :=
     If (node = Undefined, [
         // A derivative which isn't known. Here it costs nothing to notice it,
         // unlike in the derivatives themselves, where it can be at any depth.
-        If (def[1] = Atom("Deriv"),
+        If (def[1] = Atom("Deriv") And Not Association'Get(graph, "exact"),
             Check(False, "ExprGraph: cannot differentiate " : ToString() Write(ExprGraph'Expr(graph, def[3]))));
         size := Association'Get(graph, "size") + 1;
         Association'Set(graph, "size", size);
@@ -107,6 +112,12 @@ ExprGraph'Key(def) :=
     ForEach(i, def) DestructiveAppend(key, If(IsNumber(i), {String(i)}, i));
     key;
 ];
+
+// Functions with a variable which means nothing outside of them, or which need
+// to see how their argument depends on a variable. Their arguments can't be
+// replaced by names.
+ExprGraph'IsBinder(x) :=
+    Contains({"Deriv", "D", "Integrate", "Sum", "Factorize", "Limit", "Taylor", "Lambda"}, Type(x));
 
 // Functions defined piecewise are written with Conditional(), which has a
 // derivative.
@@ -280,6 +291,7 @@ CodeWriter'Create(graph, nodes, options) :=
     w := CodeWriter'Options({{"form", "CForm"}, {"prefix", "t"}, {"declaration", "const double"},
                              {"reserved", {}}, {"zeros", True}}, options);
     Association'Set(w, "defs", Association'Get(graph, "defs"));
+    Association'Set(w, "exact", Association'Get(graph, "exact"));
     Association'Set(w, "uses", Association'Create());     // node -> the number of its uses
     Association'Set(w, "symbols", Association'Create());  // the variables in the expressions, by name
     Association'Set(w, "taken", Association'Create());    // the names in use
@@ -310,9 +322,13 @@ CodeWriter'Options(defaults, options) :=
     result;
 ];
 
-// Conditions are written where they are used, and never as a variable.
-CodeWriter'IsCondition(def) :=
-    Contains({"<", ">", "<=", ">=", "==", "!=", "=", "Not", "And", "Or"}, String(def[1]));
+// What is written where it is used, and never as a variable: conditions in
+// code, and rational numbers and lists in expressions kept as they are.
+CodeWriter'IsInline(w, def) :=
+    If (Association'Get(w, "exact"),
+        def[1] = Atom("List") Or
+            def[1] = Atom("/") And Length(def) = 3 And IsInteger(def[2]) And IsInteger(def[3]),
+        Contains({"<", ">", "<=", ">=", "==", "!=", "=", "Not", "And", "Or"}, String(def[1])));
 
 // Count the uses of the nodes, which decide which of them become variables, and
 // collect the names in the expressions.
@@ -327,11 +343,12 @@ CodeWriter'CountUses(w, nodes) :=
     While (Length(stack) > 0) [
         x := Head(stack);
         stack := Tail(stack);
+        If (IsList(x), ForEach(i, x) DestructiveInsert(stack, 1, i),
         If (Association'Contains(uses, x), Association'Set(uses, x, Association'Get(uses, x) + 1),
         If (Association'Contains(defs, x), [
             def := Association'Get(defs, x);
-            // the arguments of a condition are used each time it is
-            If (Not CodeWriter'IsCondition(def), Association'Set(uses, x, 1));
+            // the arguments of what is written inline are used each time it is
+            If (Not CodeWriter'IsInline(w, def), Association'Set(uses, x, 1));
             Association'Set(taken, String(def[1]), True);
             ForEach(i, Tail(def)) DestructiveInsert(stack, 1, i);
         ],
@@ -339,18 +356,20 @@ CodeWriter'CountUses(w, nodes) :=
             ForEach(i, If (IsNumber(x) Or IsString(x), {}, If (IsAtom(x), {x}, VarList(x)))) [
                 Association'Set(symbols, String(i), i);
                 Association'Set(taken, String(i), True);
-            ]));
+            ])));
     ];
 ];
 
-// a new name for a variable
+// a new name for a variable: the prefix and a number, or a unique constant if
+// there is no prefix
 CodeWriter'NewName(w) :=
 [
-    Local(n, name);
+    Local(n, name, prefix);
     n := Association'Get(w, "size");
+    prefix := Association'Get(w, "prefix");
     Until (Not Association'Contains(Association'Get(w, "taken"), name)) [
         n := n + 1;
-        name := Association'Get(w, "prefix") : String(n);
+        name := If (prefix = Undefined, String(UniqueConstant()), prefix : String(n));
     ];
     Association'Set(w, "size", n);
     Atom(name);
@@ -361,17 +380,18 @@ CodeWriter'NewName(w) :=
 10 # CodeWriter'Form("CppForm", _x) <-- CppForm(x);
 20 # CodeWriter'Form(_form, _x) <-- Apply(form, {UnList({Hold, x})});
 
-// Write the variables which node x needs and which aren't written yet, each
-// after those it needs.
-CodeWriter'WriteVariables(w, x, indent) :=
+// The variables which node x, or a list of nodes, needs and which there aren't
+// yet, as pairs {name, expression}, each after those it needs.
+CodeWriter'NewVariables(w, x) :=
 [
-    Local(defs, uses, written, names, stack, item, y, i, name);
+    Local(result, defs, uses, written, names, stack, item, y, i, name);
+    result := {};
     defs := Association'Get(w, "defs");
     uses := Association'Get(w, "uses");
     written := Association'Get(w, "written");
     names := Association'Get(w, "names");
 
-    // {y}: write what y needs, then y; {y, True}: write y
+    // {y}: find what y needs, then name y; {y, True}: name y
     stack := {{x}};
     While (Length(stack) > 0) [
         item := Head(stack);
@@ -379,21 +399,30 @@ CodeWriter'WriteVariables(w, x, indent) :=
         y := item[1];
         If (Length(item) = 2, [
             name := CodeWriter'NewName(w);
-            WriteString(indent : Association'Get(w, "declaration") : " " : String(name) : " = "
-                        : CodeWriter'Form(Association'Get(w, "form"), ExprGraph'BuildDef(defs, names, y, True))
-                        : ";" : Nl());
+            DestructiveInsert(result, 1, {name, ExprGraph'BuildDef(defs, names, y, Not Association'Get(w, "exact"))});
             Association'Set(names, y, name);
         ],
+        If (IsList(y), ForEach(i, Reverse(y)) DestructiveInsert(stack, 1, {i}),
         If (Association'Contains(defs, y) And Not Association'Contains(written, y), [
             Association'Set(written, y, True);
             If (Association'Get(w, "block") != Undefined, DestructiveInsert(Association'Get(w, "block"), 1, y));
-            If (Not CodeWriter'IsCondition(Association'Get(defs, y)), [
+            If (Not CodeWriter'IsInline(w, Association'Get(defs, y)), [
                 Check(Association'Contains(uses, y), "CodeWriter: a node which the writer was not created for");
                 If (Association'Get(uses, y) > 1, DestructiveInsert(stack, 1, {y, True}));
             ]);
             ForEach(i, Reverse(Tail(Association'Get(defs, y)))) DestructiveInsert(stack, 1, {i});
-        ]));
+        ])));
     ];
+    DestructiveReverse(result);
+];
+
+// Write the variables which node x needs and which aren't written yet.
+CodeWriter'WriteVariables(w, x, indent) :=
+[
+    Local(i);
+    ForEach(i, CodeWriter'NewVariables(w, x))
+        WriteString(indent : Association'Get(w, "declaration") : " " : String(i[1]) : " = "
+                    : CodeWriter'Form(Association'Get(w, "form"), i[2]) : ";" : Nl());
 ];
 
 CodeWriter'WriteAssignment(w, output, indent) :=
