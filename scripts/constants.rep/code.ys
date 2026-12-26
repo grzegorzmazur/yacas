@@ -108,3 +108,9 @@ Builtin'NumericConstant(GoldenRatio, Internal'GoldenRatio());
 Builtin'NumericConstant(Catalan, Internal'Catalan());
 
 ]; // LocalSymbols(CacheOfConstantsN)
+
+// Functions of the library use these constants: a variable with one of the
+// names would change their results. Local variables can have them.
+Protect(Pi);
+Protect(GoldenRatio);
+Protect(Catalan);

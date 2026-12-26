@@ -218,6 +218,63 @@ Variables
 
    .. seealso:: :func:`Set`, :func:`:=`
 
+.. function:: Protect(symbol)
+
+   protect a symbol against changes
+
+   :param symbol: atom, name of a variable or function. It isn't evaluated.
+
+   It is an error to assign a value to a protected symbol, to clear it, or to
+   define rules for a function with this name. :func:`UnProtect` removes the
+   protection.
+
+   The functions of the library are protected, and so are :data:`True`,
+   :data:`False`, :data:`Infinity`, :data:`Undefined`, :data:`Pi`,
+   :data:`GoldenRatio` and :data:`Catalan`.
+
+   Local variables and parameters of functions can have the name of a protected
+   symbol.
+
+   :Example:
+
+   ::
+
+      In> a := 5
+      Out> 5
+      In> Protect(a)
+      Out> True
+      In> TrapError(a := 6, "a is protected")
+      Out> "a is protected"
+      In> a
+      Out> 5
+      In> [ Local(a); a := 6; a; ]
+      Out> 6
+      In> UnProtect(a)
+      Out> True
+      In> a := 6
+      Out> 6
+
+   .. seealso:: :func:`UnProtect`, :func:`IsProtected`, :func:`Local`
+
+.. function:: UnProtect(symbol)
+
+   remove the protection of a symbol
+
+   :param symbol: atom, name of a variable or function. It isn't evaluated.
+
+   This is needed to add a rule to a function of the library, for instance.
+   Most of them rely on each other, so protect the function again afterwards.
+
+   .. seealso:: :func:`Protect`, :func:`IsProtected`
+
+.. function:: IsProtected(symbol)
+
+   test for a protected symbol
+
+   :param symbol: atom, name of a variable or function. It isn't evaluated.
+
+   .. seealso:: :func:`Protect`, :func:`UnProtect`
+
 .. function:: Local(var, ...)
 
    declare new local variables

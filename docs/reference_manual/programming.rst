@@ -978,7 +978,9 @@ calculations with arbitrary precision.
    :data:`Pi` and :data:`gamma` (and the golden ratio through
    :data:`GoldenRatio`, and :data:`Catalan`).  These atoms have a value
    only in numeric mode, that is, inside of :func:`N`, and unless a
-   variable with the same name exists. The value is that of a call to
+   variable with the same name exists. (:data:`Pi`, :data:`GoldenRatio` and
+   :data:`Catalan` are protected, so this can only be a local variable.)
+   The value is that of a call to
    {Internal'Pi()}, {Internal'gamma()} etc., at the current precision,
    and it is computed only when the constant is used: evaluating
    ``N(1/2+gamma)`` will call the function {Internal'gamma()} but not
