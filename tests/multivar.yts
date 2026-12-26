@@ -3,6 +3,20 @@ NextTest("Test arithmetic");
 
 TestYacas(NormalForm(MM((x+y)^5)),y^5+5*x*y^4+10*x^2*y^3+10*x^3*y^2+5*x^4*y+x^5);
 
+NextTest("Test constants and variables");
+
+// MM above has loaded the code
+Verify(IsMultiConstant(2*Sqrt(3)+Sin(1/2)),True);
+Verify(IsMultiConstant(2*Sqrt(3)+Sin(x)),False);
+// Pi is taken as a variable
+Verify(IsMultiConstant(Pi),False);
+Verify(IsMultiConstant({1,{2,y}}),False);
+Verify(MultiExpressionList(x^2+Sin(y)*Sqrt(2)+Pi),{x,Sin(y),Pi});
+Verify(NormalForm(MM((2+Sqrt(3))*x+Sqrt(3)*x)),x*(Sqrt(12)+2));
+Verify(NormalForm(MM(x/(1+Sqrt(2)))),x/(Sqrt(2)+1));
+// sums with many terms take time proportional to the number of terms
+Verify(Simplify(Add(Table(x^k,k,0,60,1))-Add(Table(x^k,k,1,60,1))),1);
+
 NextTest("Test division");
 
 // MultiDivide(f,{g1,...}) is {{q1,...},r} with f = q1*g1+...+r

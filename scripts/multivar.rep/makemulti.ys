@@ -20,13 +20,37 @@ MultiExpressionList(_expr) <-- VarList(expr,"IsMultiExpression");
 10 # IsMultiExpression(_x * _y) <-- False;
 10 # IsMultiExpression(_x / _y) <-- False;
 10 # IsMultiExpression(_x ^ y_IsPositiveInteger) <-- False;
-11 # IsMultiExpression(_x ^ _y)_(IsPositiveInteger(Simplify(y))) <-- False;
-//10 # IsMultiExpression(x_IsConstant) <-- False;
-10 # IsMultiExpression(x_IsMultiConstant) <-- False;
+11 # IsMultiExpression(_x ^ _y)_(Not IsRational(y) And Not IsNumber(y) And IsPositiveInteger(Simplify(y))) <-- False;
+// Only after the rules above: the order of rules with the same precedence isn't
+// defined, and a sum or product is never a variable, so it needn't be searched.
+12 # IsMultiExpression(x_IsMultiConstant) <-- False;
 
 //TODO: shouldn't this be more global? The problem right now is
 // that IsConstant/IsVariable take Pi to be a constant...
-IsMultiConstant(_n) <-- (VarList(n,"IsVr")={});
+
+// True if no atom in n is a variable (IsVr). It looks at the last argument
+// first and stops at the first variable, so MakeMultiNomial, which tries it for
+// every subexpression, stops in the last term of a sum. It isn't recursive, so
+// long sums don't use up the stack.
+10 # IsMultiConstant(n_IsAtom) <-- Not IsVr(n);
+LocalSymbols(todo,e,result,arg) [
+20 # IsMultiConstant(_n) <--
+[
+  Local(todo,e,result,arg);
+  Set(todo,{n});
+  Set(result,True);
+  While(result And todo != {})
+  [
+    Set(e,Head(todo));
+    Set(todo,Tail(todo));
+    If(IsAtom(e),
+      If(IsVr(e), Set(result,False)),
+      ForEach(arg,Tail(Listify(e))) DestructiveInsert(todo,1,arg)
+    );
+  ];
+  result;
+];
+];
 10 # IsVr(n_IsNumber) <-- False;
 10 # IsVr(n_IsFunction) <-- False;
 10 # IsVr(n_IsString) <-- False;
