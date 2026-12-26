@@ -24,6 +24,12 @@ TestYacas( Simplify(x^2*(1/x)^2+1), 2 );
 
 TestYacas( Simplify((x^2-y^2)/(x+y)), x-y );
 
+// common factors in several variables
+Verify(Simplify(((x+y)*(x+1))/((x+y)*(y+1))), (x+1)/(y+1));
+TestYacas(Simplify(Expand((x+y)^2*(x-y))/Expand((x+y)*(x+2*y+1))), (x^2-y^2)/(x+2*y+1));
+Verify(Degree(Denom(Simplify(Expand((x+y)^2*(x-y))/Expand((x+y)*(x+2*y+1)))),x), 1);
+Verify(Simplify((a*x+b*x+a+b)/(a*x-b*x+a-b)), (a+b)/(a-b));
+
 TestYacas(Simplify((6*Pi)/(4*Pi)), 3/2);
 
 // common factors when the numerator has the lower degree, or both the same
