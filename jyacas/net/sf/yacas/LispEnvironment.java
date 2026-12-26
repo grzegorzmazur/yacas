@@ -25,7 +25,7 @@ final class LispEnvironment
     iFalse = LispAtom.New(this,"False");
 
     Protect(iTrue.String());
-    Protect(iTrue.String());
+    Protect(iFalse.String());
 
     iEndOfFile    = LispAtom.New(this,"EndOfFile");
     iEndStatement = LispAtom.New(this,";");
