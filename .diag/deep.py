@@ -25,10 +25,10 @@ W=r'''onmessage=async e=>{const [u,c,ev,rec,mode]=e.data; let res;
  postMessage({first,last:await calc(),out,depth,t:Math.round(performance.now()-t)})
 }catch(q){postMessage({err:'EXC '+q})}}'''
 try:
-    b.get(u+'d.html'); print(b.execute_script('return navigator.userAgent'))
+    b.get(u+'d.html'); print(b.execute_script('return navigator.userAgent'),flush=True)
     b.set_script_timeout(200)
-    def run(*a): return b.execute_async_script("const [src,a,done]=arguments; const w=new Worker(URL.createObjectURL(new Blob([src]))); const t=setTimeout(()=>{w.terminate();done({err:'TIMEOUT'})},150000); const fin=x=>{clearTimeout(t);w.terminate();done(x)}; w.onmessage=e=>fin(e.data); w.onerror=e=>fin({err:'onerror '+e.message}); w.postMessage(a)",W,[u,C,*a])
-    for s in os.environ.get('SIZES','16:32,16:64,16:96,16:128,16:160,16:224').split(','):
+    def run(*a): return b.execute_async_script("const [src,a,done]=arguments; const w=new Worker(URL.createObjectURL(new Blob([src]))); const t=setTimeout(()=>{w.terminate();done({err:'TIMEOUT'})},40000); const fin=x=>{clearTimeout(t);w.terminate();done(x)}; w.onmessage=e=>fin(e.data); w.onerror=e=>fin({err:'onerror '+e.message}); w.postMessage(a)",W,[u,C,*a])
+    for s in os.environ.get('SIZES','16:24,16:32,16:40,16:48,16:64,16:80,16:96,16:128').split(','):
         ev,rec=map(int,s.split(':'))
         if os.environ.get('MODE')=='depth': r=run(ev,rec,'depth'); print(s,r.get('err'),r.get('depth'),flush=True); continue
         n1=n2=0; tot=collections.Counter(); ts=[]
