@@ -148,5 +148,5 @@ Another page can show a console in a frame, with code to run at the start:
 A calculation can be stopped only by restarting the kernel, which forgets the
 definitions. JupyterLite doesn't pass interrupts to the kernel.
 
-It doesn't work in Safari and on iPhones and iPads yet, because workers there have
-too little stack (#709).
+It needs Chrome or Edge 137, Firefox 153, Safari 27, or iOS or iPadOS 27, or
+newer, because the kernel uses JavaScript Promise Integration.

@@ -64,15 +64,14 @@ namespace {
 }
 
 YacasInterpreter::YacasInterpreter(const std::string& scripts_path) :
-    m_scripts_path(scripts_path)
+    m_scripts_path(scripts_path),
+    m_side_effects(std::make_unique<std::ostringstream>()),
+    m_yacas(std::make_unique<CYacas>(*m_side_effects))
 {
 }
 
 void YacasInterpreter::configure_impl()
 {
-    m_side_effects = std::make_unique<std::ostringstream>();
-    m_yacas = std::make_unique<CYacas>(*m_side_effects.get());
-
     m_yacas->Evaluate(std::string("DefaultDirectory(\"") + m_scripts_path +
                       std::string("\");"));
     m_yacas->Evaluate("Load(\"yacasinit.ys\");");
