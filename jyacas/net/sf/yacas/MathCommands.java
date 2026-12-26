@@ -555,6 +555,18 @@ class MathCommands
          "SetGlobalLazyVariable",
          new YacasEvaluator(new LispSetGlobalLazyVariable(),2, YacasEvaluator.Fixed|YacasEvaluator.Macro));
     aEnvironment.CoreCommands().put(
+         "Builtin'NumericConstant",
+         new YacasEvaluator(new YacasBuiltinNumericConstant(),2, YacasEvaluator.Fixed|YacasEvaluator.Macro));
+    aEnvironment.CoreCommands().put(
+         "Builtin'EvalNumeric",
+         new YacasEvaluator(new YacasBuiltinEvalNumeric(),2, YacasEvaluator.Fixed|YacasEvaluator.Macro));
+    aEnvironment.CoreCommands().put(
+         "NonN",
+         new YacasEvaluator(new YacasNonN(),1, YacasEvaluator.Fixed|YacasEvaluator.Macro));
+    aEnvironment.CoreCommands().put(
+         "InNumericMode",
+         new YacasEvaluator(new YacasInNumericMode(),0, YacasEvaluator.Fixed|YacasEvaluator.Function));
+    aEnvironment.CoreCommands().put(
          "PatchLoad",
          new YacasEvaluator(new LispPatchLoad(),1, YacasEvaluator.Fixed|YacasEvaluator.Function));
     aEnvironment.CoreCommands().put(
@@ -2465,20 +2477,91 @@ class MathCommands
     }
   }
 
+  /// The precision, in decimal digits, given by the argument aArgNr with the
+  /// value aValue
+  private static int GetPrecision(LispEnvironment aEnvironment, int aStackTop, LispPtr aValue, int aArgNr) throws Exception
+  {
+    LispError.CHK_ARG_CORE(aEnvironment,aStackTop,aValue.Get() != null, aArgNr);
+    LispError.CHK_ARG_CORE(aEnvironment,aStackTop,aValue.Get().String() != null, aArgNr);
+
+    int digits = Integer.parseInt(aValue.Get().String(),10);
+    LispError.CHK_ARG_CORE(aEnvironment,aStackTop,digits>0,aArgNr);
+    return digits;
+  }
+
+  /// Evaluate aExpression with numeric mode switched on or off
+  private static void EvalInMode(LispEnvironment aEnvironment, LispPtr aResult, LispPtr aExpression, boolean aNumericMode) throws Exception
+  {
+    boolean previous = aEnvironment.NumericMode();
+    aEnvironment.SetNumericMode(aNumericMode);
+    try
+    {
+      aEnvironment.iEvaluator.Eval(aEnvironment, aResult, aExpression);
+    }
+    finally
+    {
+      aEnvironment.SetNumericMode(previous);
+    }
+  }
+
   class YacasBuiltinPrecisionSet extends YacasEvalCaller
   {
     @Override
     public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
     {
-      LispPtr index = new LispPtr();
-      index.Set(ARGUMENT(aEnvironment, aStackTop, 1).Get());
-      LispError.CHK_ARG_CORE(aEnvironment,aStackTop,index.Get() != null, 1);
-      LispError.CHK_ARG_CORE(aEnvironment,aStackTop,index.Get().String() != null, 1);
-
-      int ind = Integer.parseInt(index.Get().String(),10);
-      LispError.CHK_ARG_CORE(aEnvironment,aStackTop,ind>0,1);
-      aEnvironment.SetPrecision(ind);
+      aEnvironment.SetPrecision(GetPrecision(aEnvironment, aStackTop, ARGUMENT(aEnvironment, aStackTop, 1), 1));
       LispStandard.InternalTrue(aEnvironment,RESULT(aEnvironment, aStackTop));
+    }
+  }
+
+  class YacasBuiltinNumericConstant extends YacasEvalCaller
+  {
+    @Override
+    public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
+    {
+      String name = ARGUMENT(aEnvironment, aStackTop, 1).Get().String();
+      LispError.CHK_ARG_CORE(aEnvironment,aStackTop,name != null, 1);
+      aEnvironment.SetNumericConstant(name, ARGUMENT(aEnvironment, aStackTop, 2));
+      LispStandard.InternalTrue(aEnvironment,RESULT(aEnvironment, aStackTop));
+    }
+  }
+
+  class YacasBuiltinEvalNumeric extends YacasEvalCaller
+  {
+    @Override
+    public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
+    {
+      LispPtr digits = new LispPtr();
+      aEnvironment.iEvaluator.Eval(aEnvironment, digits, ARGUMENT(aEnvironment, aStackTop, 2));
+
+      int previous = aEnvironment.Precision();
+      aEnvironment.SetPrecision(GetPrecision(aEnvironment, aStackTop, digits, 2));
+      try
+      {
+        EvalInMode(aEnvironment, RESULT(aEnvironment, aStackTop), ARGUMENT(aEnvironment, aStackTop, 1), true);
+      }
+      finally
+      {
+        aEnvironment.SetPrecision(previous);
+      }
+    }
+  }
+
+  class YacasNonN extends YacasEvalCaller
+  {
+    @Override
+    public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
+    {
+      EvalInMode(aEnvironment, RESULT(aEnvironment, aStackTop), ARGUMENT(aEnvironment, aStackTop, 1), false);
+    }
+  }
+
+  class YacasInNumericMode extends YacasEvalCaller
+  {
+    @Override
+    public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
+    {
+      LispStandard.InternalBoolean(aEnvironment,RESULT(aEnvironment, aStackTop),aEnvironment.NumericMode());
     }
   }
 

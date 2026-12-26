@@ -243,8 +243,9 @@ Arithmetic and other operations on numbers
    behaviour, in which expressions are kept in symbolic form (eg.
    ``Sqrt(2)`` instead of ``1.41421``). Application of the :func:`N` operator
    will make yacas  calculate floating point representations of
-   functions whenever  possible. In addition, the variable :data:`Pi` is
-   bound to  the value of :math:`\pi` calculated at the current precision.
+   functions whenever  possible. In addition, :data:`Pi` and the other
+   constants have the value calculated at the current precision, unless
+   there is a variable with the same name.
 
    .. note::
      :func:`N` is a macro. Its argument ``expr`` will only be evaluated after

@@ -4,6 +4,7 @@ import java.io.Writer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import static net.sf.yacas.LispError.Check;
 
@@ -64,6 +65,53 @@ final class LispEnvironment
     iPrecision = aPrecision;    // precision in decimal digits
   }
   private int iPrecision = 10;
+
+  /// true while an expression is evaluated by N, but not by NonN inside of it
+  boolean NumericMode()
+  {
+    return iNumericMode;
+  }
+  void SetNumericMode(boolean aNumericMode)
+  {
+    iNumericMode = aNumericMode;
+  }
+  private boolean iNumericMode = false;
+
+  /// A constant which has a value only in numeric mode.
+  private static class NumericConstant
+  {
+    LispPtr iExpression = new LispPtr();
+    LispPtr iValue = new LispPtr();  // empty until the constant is used
+    int iPrecision = 0;              // of iValue, in decimal digits
+  }
+  private final Map<String, NumericConstant> iNumericConstants = new HashMap<>();
+
+  /// In numeric mode, unless there is a variable with this name, the value of
+  /// aName is that of aExpression at the current precision.
+  void SetNumericConstant(String aName, LispPtr aExpression)
+  {
+    NumericConstant constant = new NumericConstant();
+    constant.iExpression.Set(aExpression.Get());
+    iNumericConstants.put(aName, constant);
+  }
+
+  private void GetNumericConstant(String aName, LispPtr aResult) throws Exception
+  {
+    NumericConstant constant = iNumericConstants.get(aName);
+    if (constant == null)
+    {
+      return;
+    }
+    if (constant.iValue.Get() == null || constant.iPrecision < iPrecision)
+    {
+      int precision = iPrecision;
+      LispPtr value = new LispPtr();
+      iEvaluator.Eval(this, value, constant.iExpression);
+      constant.iValue.Set(value.Get());
+      constant.iPrecision = precision;
+    }
+    aResult.Set(constant.iValue.Get());
+  }
 
   LispHashTable iHashTable = new LispHashTable();
   LispObject iTrue;
@@ -167,6 +215,10 @@ final class LispEnvironment
       {
         aResult.Set(l.iValue.Get());
       }
+    }
+    else if (iNumericMode)
+    {
+      GetNumericConstant(aVariable, aResult);
     }
   }
 
