@@ -2,6 +2,12 @@
  * both arguments are numbers. The value Infinity is also understood.
 */
 
+// The pattern variables are local symbols: the rules evaluate the values of
+// some of them again, and a value that is a symbol of the same name, as in
+// 0 < n, would give the value of the pattern variable instead.
+LocalSymbols(x,n,m,n1,n2,a,b,nNum,mNum)
+[
+
 // Undefined is a very special case as we return False for everything
 1 # Undefined <  _x  <--  False;
 1 # Undefined <= _x  <--  False;
@@ -18,10 +24,7 @@
 
 
 // If n and m are symbolic after a single evaluation, see if they can be coerced in to a real-valued number.
-LocalSymbols(nNum,mNum)
-[
-  10 # (_n < _m)_[nNum:=N(Eval(n)); mNum:=N(Eval(m));IsNumber(nNum) And IsNumber(mNum);] <-- LessThan(nNum,mNum);
-];
+10 # (_n < _m)_[nNum:=N(Eval(n)); mNum:=N(Eval(m));IsNumber(nNum) And IsNumber(mNum);] <-- LessThan(nNum,mNum);
 
 // Deal with Infinity
 20 #  (Infinity < _n)_(Not(IsInfinity(n)))  <-- False;
@@ -77,6 +80,8 @@ LocalSymbols(nNum,mNum)
 50 # _n >  _m <-- m < n;
 50 # _n <= _m <-- m >= n;
 50 # _n >= _m <-- Not(n<m);
+
+];
 
 
 Function("!=",{aLeft,aRight}) Not(aLeft=aRight);
