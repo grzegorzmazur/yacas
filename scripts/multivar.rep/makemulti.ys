@@ -55,6 +55,9 @@ LocalSymbols(todo,e,result,arg) [
 10 # IsVr(n_IsFunction) <-- False;
 10 # IsVr(n_IsString) <-- False;
 20 # IsVr(_n) <-- True;
+// a negative integer power is a quotient, not a new variable
+10 # IsMultiExpression(_x ^ y_IsNegativeInteger) <-- False;
+13 # IsMultiExpression(_x ^ _y)_(Not IsNumber(y) And IsNegativeInteger(Simplify(y))) <-- False;
 100 # IsMultiExpression(_x) <-- True;
 
 10 # IsMulti(MultiNomial(vars_IsList,_terms)) <-- True;
@@ -141,6 +144,11 @@ LocalSymbols(x,n,vars)  [
 
   15 #  MakeMultiNomial(_x ^ _n,vars_IsList)_(Not(IsInteger(n)) And IsInteger(Simplify(n))) <--
         MakeMultiNomial( x ^  Simplify(n),vars);
+
+  // a negative power is a quotient, also for a variable; only after the
+  // constants, which are one coefficient
+  27 #  MakeMultiNomial(_x ^ n_IsNegativeInteger,vars_IsList) <--
+        MakeMultiNomial(1/x^(-n),vars);
 
   50 #  MakeMultiNomial(_x ^ (_n),vars_IsList)_(Contains(vars,x)) <--
         [
