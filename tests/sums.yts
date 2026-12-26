@@ -23,8 +23,8 @@ TestYacas( Sum(k,0,n,2*k), Sum(k,1,n,2*k) );
 // Geometric sums
 Verify( Sum(i, 0, n, r^i), (1-r^(n+1))/(1-r) );
 Verify( Sum(i, 0, n-1, r^i), (1-r^(n-1+1))/(1-r) );
-Verify( Sum(i, 1, n, r^i), (r-r^(n+1))/(1-r) );
-Verify( Sum(i, 1, n-1, r^i), (r-r^n)/(1-r) );
+Verify( Sum(i, 1, n, r^i), (r^(n+1)-r)/(r-1) );
+Verify( Sum(i, 1, n-1, r^i), (r^n-r)/(r-1) );
 Verify( Sum(i, 0, n, i^0), n+1 );
 
 // Sums of powers

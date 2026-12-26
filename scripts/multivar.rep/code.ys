@@ -82,12 +82,19 @@ MultiPrimitivePart(MultiNomial(vars_IsList,_terms))
   MultiNomialMultiply(MultiNomial(vars,terms), cont);
 ];
 
+// a constant denominator which isn't rational goes into the coefficients;
+// MultiSimp2 takes a rational one out of the numerator
+5 # MultiRemoveGcd(x_IsMulti/y_IsMulti)_(MultiDegree(y) = FillList(0,Length(MultiVars(y)))
+      And MultiLeadingCoef(y) != 0 And Not IsRational(MultiLeadingCoef(y))) <--
+  MultiNomialMultiply(x,CreateTerm(MultiVars(y),{MultiDegree(y),1/MultiLeadingCoef(y)}));
 10 # MultiRemoveGcd(x_IsMulti/y_IsMulti) <--
 [
   Local(gcd);
   Set(gcd,MultiGcd(x,y));
   Set(x,MultiDivide(x,{gcd})[1][1]);
   Set(y,MultiDivide(y,{gcd})[1][1]);
+  // no minus in both numerator and denominator
+  If(MultiIsNegative(x) And MultiIsNegative(y), [x:=-x; y:=-y;]);
   x/y;
 ];
 20 # MultiRemoveGcd(_x) <-- x;
@@ -213,48 +220,130 @@ MultiVars(MultiNomial(_vars,_terms)) <-- vars;
 ];
 
 
-5 # MultiGcd(f_IsMulti,g_IsMulti)_(MultiTermLess({MultiDegree(f),1},{MultiDegree(g),1})) <--
-[
-//Echo("lesser");
-  MultiGcd(g,f);
-];
-
-5  # MultiGcd(MultiNomial(_vars,_terms),g_IsMulti)_(MultiDegree(MultiNomial(vars,terms)) = MultiDegree(g))
-     <-- CreateTerm(vars,{FillList(0,Length(vars)),1});
-
-5  # MultiGcd(MultiNomial(_vars,_terms),g_IsMulti)_(Select({{n},n<0},MultiDegree(MultiNomial(vars,terms))-MultiDegree(g)) != {})
-     <-- CreateTerm(vars,{FillList(0,Length(vars)),1});
-
-5  # MultiGcd(MultiNomial(_vars,_terms),g_IsMulti)_(NormalForm(g) = 0)
-     <-- CreateTerm(vars,{FillList(0,Length(vars)),1});
+/* MultiGcd of two MultiNomials. The common powers of the variables are found
+   first; the rest by the Euclidean algorithm, which only works for one
+   variable. In several variables it gives 1 when the leading term of one
+   polynomial doesn't divide the other's. The result has a positive leading
+   coefficient and, if the coefficients are rational, integer coefficients
+   without a common factor. A constant has no divisor but 1.
+   The rules don't overlap: MultiZero is True for 0 only. */
+5 # MultiGcd(f_IsMulti,g_IsMulti)_(MultiZero(f)) <-- MultiNormalize(g);
+6 # MultiGcd(f_IsMulti,g_IsMulti)_(MultiZero(g)) <-- MultiNormalize(f);
 10 # MultiGcd(f_IsMulti,g_IsMulti) <--
 [
-  LocalSymbols(a)
-  [
-    Set(f,Subst(a,a)f);
-    Set(g,Subst(a,a)g);
-  ];
-  Local(new);
-  While(g != 0)
-  [
-//Echo("before f",f,NormalForm(f));
-//Echo("before g",g,NormalForm(g));
-    Set(new, MultiDivide(f,{g}));
-//Echo("new g",NormalForm(new[1][1]),NormalForm(new[2]));
-If(new[1][1]=0,
-[
-  g:=MakeMultiNomial(1,MultiVars(f));
-//Echo("PRIM ",MultiPrimitivePart(g));
-  new[2]:=0;
-]);
-    Set(new, new[2]);
-    Set(f,g);
-    Set(g,new);
+  Local(vars,cf,cg);
+  vars:=MultiVars(f);
+  cf:=MultiMonomialContent(f);
+  cg:=MultiMonomialContent(g);
+  // without the powers of the variables; MultiNomialMultiply makes new ones,
+  // so f and g of the caller aren't changed
+  f:=MultiNomialMultiply(f,CreateTerm(vars,{-cf,1}));
+  g:=MultiNomialMultiply(g,CreateTerm(vars,{-cg,1}));
+  MultiNomialMultiply(CreateTerm(vars,{Min(cf,cg),1}),MultiEuclidGcd(f,g));
+];
 
-//Echo("after f",f,NormalForm(f));
-//Echo("after g",g,NormalForm(g));
+LocalSymbols(f,g,vars,zero,one,new,r)
+[
+  MultiEuclidGcd(f_IsMulti,g_IsMulti) <--
+  [
+    Local(vars,zero,one,new,r);
+    vars:=MultiVars(f);
+    zero:=FillList(0,Length(vars));
+    one:=CreateTerm(vars,{zero,1});
+    If(MultiTermLess({MultiDegree(f),1},{MultiDegree(g),1}), [r:=f; f:=g; g:=r;]);
+    // In several variables with coefficients that aren't rational, such as
+    // square roots, the remainders may not become 0 and grow without end: only
+    // small polynomials, like (x^2-2*y^2)/(x-Sqrt(2)*y).
+    If(MultiDegree(g) = zero Or Select({{n},n<0},MultiDegree(f)-MultiDegree(g)) != {}
+       Or (Length(vars) > 1 And Not (MultiIsRational(f) And MultiIsRational(g))
+           And MultiTermCount(f) + MultiTermCount(g) > 8),
+      one,
+    [
+      While(g != 0)
+      [
+        new:=MultiDivide(f,{g});
+        // nothing could be divided: there is no algorithm for several variables
+        If(new[1][1] = 0, [g:=one; new[2]:=0;]);
+        r:=new[2];
+        // the gcd is the same for any constant multiple of r; this keeps the
+        // coefficients small
+        If(r != 0, r:=MultiNormalize(r));
+        f:=g;
+        g:=r;
+        // a constant remainder: the gcd is 1
+        If(g != 0, If(MultiDegree(g) = zero, [f:=one; g:=0;]));
+      ];
+      MultiNormalize(f);
+    ]);
   ];
-  MultiPrimitivePart(f);
+];
+
+// the number of terms
+LocalSymbols(count) [
+  MultiTermCount(multi_IsMulti) <--
+  [
+    Local(count);
+    Set(count,0);
+    ScanMultiNomial("MultiTermCountScan",multi);
+    count;
+  ];
+  MultiTermCountScan(_coefs,_fact) <-- If(fact != 0, Set(count,count+1));
+  UnFence("MultiTermCountScan",2);
+];
+
+// all coefficients are rational numbers
+LocalSymbols(result) [
+  MultiIsRational(multi_IsMulti) <--
+  [
+    Local(result);
+    Set(result,True);
+    ScanMultiNomial("MultiIsRationalScan",multi);
+    result;
+  ];
+  MultiIsRationalScan(_coefs,_fact) <-- If(Not IsRational(fact), Set(result,False));
+  UnFence("MultiIsRationalScan",2);
+];
+
+10 # MultiIsNegative(multi_IsMulti) <--
+[
+  Local(lc);
+  lc:=MultiLeadingCoef(multi);
+  (IsRational(lc) Or IsNumber(lc)) And lc < 0;
+];
+// MultiDivide gives the quotient 0 as a number
+20 # MultiIsNegative(_x) <-- False;
+
+// The lowest powers of the variables in the terms which aren't 0
+LocalSymbols(least) [
+  MultiMonomialContent(multi_IsMulti) <--
+  [
+    Local(least);
+    Set(least,MultiDegree(multi));
+    ScanMultiNomial("MultiMonomialContentScan",multi);
+    least;
+  ];
+  MultiMonomialContentScan(_coefs,_fact) <--
+    If(fact != 0, Set(least,Min({least,coefs})));
+  UnFence("MultiMonomialContentScan",2);
+];
+
+// multi divided by a constant: the leading coefficient is positive and, if the
+// coefficients are rational, they are integers without a common factor
+LocalSymbols(gcd) [
+  MultiNormalize(multi_IsMulti) <--
+  [
+    Local(gcd,lc);
+    lc:=MultiLeadingCoef(multi);
+    Set(gcd,lc);
+    ScanMultiNomial("MultiNormalizeScan",multi);
+    If(IsRational(lc) And lc < 0, gcd:=-gcd);
+    If(gcd = 1 Or gcd = 0,
+      multi,
+      MultiNomialMultiply(multi,CreateTerm(MultiVars(multi),{FillList(0,Length(MultiVars(multi))),1/gcd})));
+  ];
+  MultiNormalizeScan(_coefs,_fact) <--
+    Set(gcd,If(IsRational(gcd) And IsRational(fact), If(fact = 0, gcd, Gcd(gcd,fact)), 1));
+  UnFence("MultiNormalizeScan",2);
 ];
 
 
