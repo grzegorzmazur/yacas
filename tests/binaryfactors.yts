@@ -60,5 +60,16 @@ TestPoly((x+4/7)*(x-5/9),{{x+4/7,1},{x-5/9,1}});
 // More than two factors ;-)
 TestPoly((x+1)*(x-2)*(x+3)*(x-4)*(x+5)*(x-6),{{x+1,1},{x-2,1},{x+3,1},{x-4,1},{x+5,1},{x-6,1}});
 
+// Terms of highest degree which cancel each other
+TestPoly((x+1)^2-x^2,{{2,1},{x+1/2,1}});
+TestPoly((x+1)^4-x^4,{{4*x^2+4*x+2,1},{x+1/2,1}});
+TestPoly((x+1)^2*x-x^3,{{2,1},{x+1/2,1},{x,1}});
+Verify(Factors((x+1)^2-x^2-2*x+5), {{2,1},{3,1}});
+Verify(Factors((x+1/2)^2-x^2-x), {{1/4,1}});
+Verify(Factors((x+1)^2-x^2-2*x-1), {{0,1}});
+Verify(Factors((x^2+1)*(x-5)-(x-5)*(x^2+1)), {{0,1}});
+Verify(Roots((x+1)^3-x^3-1), {0,-1});
 
-
+// Factors returns unevaluated
+Verify(Factor(1/2), 1/2);
+Verify(Factor(x^2-y^2), Hold(Factor(x^2-y^2)));
