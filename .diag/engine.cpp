@@ -34,7 +34,7 @@ namespace {
 
     // How much can be used by functions which recurse without evaluating, for
     // example to print a nested expression, before CheckStack() stops them.
-    std::uintptr_t recursion_size = 96 * 1024;
+    std::uintptr_t recursion_size = 40 * 1024;
 
     // What is left unused of the memory for all the stacks (STACK_SIZE).
     constexpr std::uintptr_t margin = 32 * 1024;

@@ -37,20 +37,22 @@ EM_JS(void, enqueue, (void* call), {
 });
 
 namespace {
-    // The sizes are for the stack seen by the program. The one of the browser
-    // grows with it, up to 16 times as fast in Safari.
+    // These sizes are for the stack seen by the program. The one of the browser
+    // grows with it, but up to 16 times as fast in Safari.
 
-    // How much evaluations use before the next one gets an empty stack.
+    // How much evaluations use before the next one gets an empty stack. Safari
+    // sometimes runs out of stack with 32 kB.
     constexpr std::uintptr_t evaluation_size = 16 * 1024;
 
-    // How much can be used by functions which recurse without evaluating, for
-    // example to print a nested expression, before CheckStack() stops them.
-    constexpr std::uintptr_t recursion_size = 96 * 1024;
+    // How much can be used before CheckStack() gives up. This limits functions
+    // which recurse without evaluating, like the printers. Safari runs out of
+    // stack with 64 kB when it prints deeply nested expressions.
+    constexpr std::uintptr_t recursion_size = 40 * 1024;
 
     // What is left unused of the memory for all the stacks (STACK_SIZE).
     constexpr std::uintptr_t margin = 32 * 1024;
 
-    // Where the stack was empty
+    // where the stack was empty
     std::uintptr_t stack_start = 0;
 
     struct Call {

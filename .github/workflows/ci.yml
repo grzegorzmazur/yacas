@@ -26,8 +26,8 @@ jobs:
           sudo safaridriver --enable
           python3 -m venv venv
           venv/bin/pip install -q selenium
-      - run: N=8 venv/bin/python .diag/deep.py
+      - run: SIZES=16:40 N=30 venv/bin/python .diag/deep.py
         timeout-minutes: 12
       - if: always()
-        run: SEG=32,48,64,96 N=12 venv/bin/python .diag/segments.py
+        run: N=60 venv/bin/python .diag/segments.py
         timeout-minutes: 12
