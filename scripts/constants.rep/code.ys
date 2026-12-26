@@ -19,6 +19,8 @@ LocalSymbols(CacheOfConstantsN) [
 
 /// declare a new cached constant C'atom and its associated function C'atom().
 /// C'atom() will call C'func() at current precision to evaluate C'atom if it has not yet been cached at that precision. (note: any arguments to C'func() must be included)
+/// The cache has one value for each precision: a value with more digits would make
+/// later calculations slow and change their results.
 RuleBase("CachedConstant", {C'cache, C'atom, C'func});
 UnFence("CachedConstant", 3);	// not sure if this is useful
 HoldArg("CachedConstant", C'func);
@@ -43,7 +45,7 @@ Rule("CachedConstant", 3, 10, And(IsAtom(C'atom), IsFunction(C'func)))
 //		Write({"debug step 1: ", Cache'name, C'cache, Eval(C'cache)});
 		// add the new constant to the cache
 //		MacroSet(Cache'name, Insert(Eval(C'cache), 1, {C'name, 0, 0}));
-		DestructiveInsert(Eval(C'cache), 1, {C'name, 0, 0});
+		DestructiveInsert(Eval(C'cache), 1, {C'name, {}});	// no values yet
 //		Write({"debug step 2: ", Cache'name, C'cache, Eval(C'cache)});
 		// define the new function "C'atom"()
 		// note: this should not use N() because it may be called from inside N() itself
@@ -53,21 +55,19 @@ Rule("CachedConstant", 3, 10, And(IsAtom(C'atom), IsFunction(C'func)))
 		[
 			Local(new'prec, new'C, cached'C);
 			Set(new'prec, Builtin'Precision'Get());
-			// fetch the cache entry for this constant
+			// fetch the values of this constant, a list of {precision, value}
 			// note that this procedure will store the name of the cache here in this statement as Eval(C'cache)
-			Set(cached'C, Builtin'Assoc(@C'name, @C'cache));
+			Set(cached'C, MathNth(Builtin'Assoc(@C'name, @C'cache), 2));
+			Set(new'C, Builtin'Assoc(new'prec, cached'C));
 			If(
-			  LessThan(MathNth(cached'C, 2), new'prec),
-			  [	// need to recalculate at current precision
+			  Equals(new'C, Empty),
+			  [	// need to calculate at current precision
 				If(Equals(InVerboseMode(),True), Echo("CachedConstant: Info: constant ", @C'name, " is being recalculated at precision ", new'prec));
-				Set(new'C, Eval(@C'func));
-				DestructiveReplace(cached'C, 2, new'prec);
-				DestructiveReplace(cached'C, 3, new'C);
-				new'C;
-			  ],
-			  // return cached value of C'atom
-			  MathNth(cached'C, 3)
+				Set(new'C, {new'prec, Eval(@C'func)});
+				DestructiveInsert(cached'C, 1, new'C);
+			  ]
 			);
+			MathNth(new'C, 2);
 		]);
 
 		// calculate C'atom at current precision for the first time

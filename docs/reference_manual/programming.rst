@@ -961,9 +961,11 @@ calculations with arbitrary precision.
    are frequently used.
 
    The call to {CachedConstant} defines a new function named {Cname()}
-   that returns the value of the constant at given precision. If the
-   precision is increased, the value will be recalculated as
-   necessary, otherwise calling {Cname()} will take very little time.
+   that returns the value of the constant at the current precision. The
+   value is calculated once for each precision, afterwards calling
+   {Cname()} takes very little time. A value which was calculated with
+   more digits isn't used, so that the results of later calculations with
+   fewer digits, and the time they take, don't depend on it.
 
    The parameter {Cfunc} must be an expression that can be evaluated
    and returns the value of the desired constant at the current
@@ -971,8 +973,9 @@ calculations with arbitrary precision.
    by default.)
 
    The associative list {cache} contains elements of the form {{Cname,
-   prec, value}}, as illustrated in the example. If this list does not
-   exist, it will be created.
+   values}}, where {values} is a list of pairs {{prec, value}}, as
+   illustrated in the example. If this list does not exist, it will be
+   created.
 
    This mechanism is currently used to precompute the values of
    :data:`Pi` and :data:`EulerGamma` (and the golden ratio through

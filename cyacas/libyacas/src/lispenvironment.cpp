@@ -208,33 +208,20 @@ void LispEnvironment::GetVariable(const LispString* aVariable, LispPtr& aResult)
 void LispEnvironment::SetNumericConstant(const LispString* aName,
                                          const LispPtr& aExpression)
 {
-    NumericConstant constant;
-    constant.expression = aExpression;
-    iNumericConstants[aName] = constant;
+    iNumericConstants[aName] = aExpression;
 }
 
 void LispEnvironment::GetNumericConstant(const LispString* aName,
                                          LispPtr& aResult)
 {
-    auto i = iNumericConstants.find(aName);
+    const auto i = iNumericConstants.find(aName);
 
     if (i == iNumericConstants.end())
         return;
 
-    if (i->second.value && i->second.precision >= iPrecision) {
-        aResult = i->second.value;
-        return;
-    }
-
-    // The evaluation can declare constants, so the expression has to be kept
-    // and the constant looked up again.
-    const int precision = iPrecision;
-    LispPtr expression(i->second.expression);
+    // The evaluation can declare constants, so the expression has to be kept.
+    LispPtr expression(i->second);
     iEvaluator->Eval(*this, aResult, expression);
-
-    i = iNumericConstants.find(aName);
-    i->second.value = aResult;
-    i->second.precision = precision;
 }
 
 void LispEnvironment::UnsetVariable(const LispString* var)
