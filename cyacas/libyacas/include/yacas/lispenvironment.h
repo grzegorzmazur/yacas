@@ -189,7 +189,8 @@ public:
 
   /// Declare a constant which has a value only in numeric mode.
   /// In numeric mode, unless there is a variable with this name, the value of
-  /// \a aName is that of \a aExpression at the current precision.
+  /// \a aName is that of \a aExpression at the current precision. The
+  /// expression is evaluated each time, so it should keep its value itself.
   void SetNumericConstant(const LispString* aName, const LispPtr& aExpression);
   //@}
 
@@ -275,15 +276,10 @@ private:
 
     void GetNumericConstant(const LispString* aName, LispPtr& aResult);
 
-    struct NumericConstant {
-        LispPtr expression;
-        LispPtr value;     // null until the constant is used
-        int precision = 0; // of value, in decimal digits
-    };
-
     bool iNumericMode = false;
+    // the expressions which give the values of the constants
     std::unordered_map<LispStringSmartPtr,
-                       NumericConstant,
+                       LispPtr,
                        std::hash<const LispString*>>
         iNumericConstants;
 

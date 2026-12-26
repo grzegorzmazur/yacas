@@ -82,8 +82,8 @@ Mathematical constants
    The :term:`constant` represents the `number π <https://en.wikipedia.org/wiki/Pi>`_.
    It is available symbolically as ``Pi`` or numerically through ``N(Pi)``.
 
-   This is a :term:`cached constant` which is recalculated only when
-   precision is increased.
+   This is a :term:`cached constant` which is calculated once for each
+   precision.
 
    ``Pi`` is protected, see :func:`Protect`: it can't be used as the name of a
    global variable.
@@ -138,8 +138,8 @@ Mathematical constants
    It is available symbolically as ``GoldenRatio`` or
    numerically through ``N(GoldenRatio)``.
 
-   This is a :term:`cached constant` which is recalculated only when precision
-   is increased.
+   This is a :term:`cached constant` which is calculated once for each
+   precision.
 
    ``GoldenRatio`` is protected, see :func:`Protect`: it can't be used as the name
    of a global variable.
@@ -176,8 +176,8 @@ Mathematical constants
    It is available symbolically as ``Catalan`` or numerically
    through ``N(Catalan)``.
 
-   This is a :term:`cached constant` which is recalculated only
-   when precision is increased.
+   This is a :term:`cached constant` which is calculated once for each
+   precision.
 
    ``Catalan`` is protected, see :func:`Protect`: it can't be used as the name
    of a global variable.
@@ -210,8 +210,8 @@ Mathematical constants
    It is available symbolically as ``EulerGamma`` or numerically
    through ``N(EulerGamma)``.
 
-   This is a :term:`cached constant` which is recalculated only
-   when precision is increased.
+   This is a :term:`cached constant` which is calculated once for each
+   precision.
 
    ``EulerGamma`` is protected, see :func:`Protect`: it can't be used as the
    name of a global variable.

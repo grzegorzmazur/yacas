@@ -77,40 +77,24 @@ final class LispEnvironment
   }
   private boolean iNumericMode = false;
 
-  /// A constant which has a value only in numeric mode.
-  private static class NumericConstant
-  {
-    LispPtr iExpression = new LispPtr();
-    LispPtr iValue = new LispPtr();  // empty until the constant is used
-    int iPrecision = 0;              // of iValue, in decimal digits
-  }
-  private final Map<String, NumericConstant> iNumericConstants = new HashMap<>();
+  // the expressions which give the values of the constants of numeric mode
+  private final Map<String, LispPtr> iNumericConstants = new HashMap<>();
 
   /// In numeric mode, unless there is a variable with this name, the value of
-  /// aName is that of aExpression at the current precision.
+  /// aName is that of aExpression at the current precision. The expression is
+  /// evaluated each time, so it should keep its value itself.
   void SetNumericConstant(String aName, LispPtr aExpression)
   {
-    NumericConstant constant = new NumericConstant();
-    constant.iExpression.Set(aExpression.Get());
-    iNumericConstants.put(aName, constant);
+    iNumericConstants.put(aName, new LispPtr(aExpression));
   }
 
   private void GetNumericConstant(String aName, LispPtr aResult) throws Exception
   {
-    NumericConstant constant = iNumericConstants.get(aName);
-    if (constant == null)
+    LispPtr expression = iNumericConstants.get(aName);
+    if (expression != null)
     {
-      return;
+      iEvaluator.Eval(this, aResult, expression);
     }
-    if (constant.iValue.Get() == null || constant.iPrecision < iPrecision)
-    {
-      int precision = iPrecision;
-      LispPtr value = new LispPtr();
-      iEvaluator.Eval(this, value, constant.iExpression);
-      constant.iValue.Set(value.Get());
-      constant.iPrecision = precision;
-    }
-    aResult.Set(constant.iValue.Get());
   }
 
   LispHashTable iHashTable = new LispHashTable();
