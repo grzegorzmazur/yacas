@@ -5,6 +5,16 @@ Verify(Difference({aa,b,c},{b,c,d}),{aa});
 
 NextTest("VarList");
 Verify(VarList(x^2+y^3) , {x , y});
+Verify(VarList({a,{b,a},c*d}),{a,b,c,d});
+Verify(VarListAll(x+y+x),{x,y,x});
+Verify(VarListAll(x+y*z+x,Lambda({pt},Contains({y,x},pt))),{x,y,x});
+Verify(VarList(Sin(x)+Cos(y)*Sin(z),"IsFunction"),{Sin(x)+Cos(y)*Sin(z)});
+Verify(VarList(f(item)+todo+result+args+filter+expr),{item,todo,result,args,filter,expr});
+// the filter gets the subexpression without evaluating it again
+Verify(VarList(Hold(1+2),"IsNumber"),{1,2});
+// long sums don't use up the stack
+Verify(VarList(Add(Table(x^k,k,0,300,1))),{x});
+Verify(Degree(Add(Table(x^k,k,0,300,1))),300);
 Verify(List(1,2,3),{1 , 2 , 3});
 
 Testing("BubbleSort");
