@@ -153,20 +153,41 @@ LocalSymbols(x,n,vars)  [
 ];
 
 
+/* Quotients of MultiNomials. The quotients made by MakeMultiNomial have no
+   common factor, so x+y/z = (x*z+y)/z hasn't either. Otherwise, with rational
+   coefficients, the common factors are cancelled, and sums get the least
+   common multiple of the denominators. With other coefficients, such as
+   square roots, finding the gcd can take very long. */
 x_IsMulti + (y_IsMulti/z_IsMulti) <-- ((x*z+y)/z);
 (y_IsMulti/z_IsMulti) + x_IsMulti <-- ((x*z+y)/z);
-(y_IsMulti/z_IsMulti) + (x_IsMulti/w_IsMulti) <-- ((y*w+x*z)/(z*w));
-(y_IsMulti/z_IsMulti) - (x_IsMulti/w_IsMulti) <-- ((y*w-x*z)/(z*w));
-(y_IsMulti/z_IsMulti) * (x_IsMulti/w_IsMulti) <-- ((y*x)/(z*w));
-(y_IsMulti/z_IsMulti) / (x_IsMulti/w_IsMulti) <-- ((y*w)/(z*x));
+(y_IsMulti/z_IsMulti) + (x_IsMulti/w_IsMulti) <-- MultiAddQuotients(y,z,x,w);
+(y_IsMulti/z_IsMulti) - (x_IsMulti/w_IsMulti) <-- MultiAddQuotients(y,z,-x,w);
+(y_IsMulti/z_IsMulti) * (x_IsMulti/w_IsMulti) <-- MultiCancel((y*x)/(z*w));
+(y_IsMulti/z_IsMulti) / (x_IsMulti/w_IsMulti) <-- MultiCancel((y*w)/(z*x));
 x_IsMulti - (y_IsMulti/z_IsMulti) <-- ((x*z-y)/z);
 (y_IsMulti/z_IsMulti) - x_IsMulti <-- ((y-x*z)/z);
-(a_IsMulti/(c_IsMulti/b_IsMulti))    <-- ((a*b)/c);
-((a_IsMulti/c_IsMulti)/b_IsMulti)    <-- (a/(b*c));
-((a_IsMulti/b_IsMulti) * c_IsMulti)  <-- ((a*c)/b);
-(a_IsMulti * (c_IsMulti/b_IsMulti))  <-- ((a*c)/b);
+(a_IsMulti/(c_IsMulti/b_IsMulti))    <-- MultiCancel((a*b)/c);
+((a_IsMulti/c_IsMulti)/b_IsMulti)    <-- MultiCancel(a/(b*c));
+((a_IsMulti/b_IsMulti) * c_IsMulti)  <-- MultiCancel((a*c)/b);
+(a_IsMulti * (c_IsMulti/b_IsMulti))  <-- MultiCancel((a*c)/b);
 - ((a_IsMulti)/(b_IsMulti))         <-- (-a)/b;
 
+10 # MultiCancel(x_IsMulti/y_IsMulti)_(MultiIsRational(x) And MultiIsRational(y)) <-- MultiRemoveGcd(x/y);
+20 # MultiCancel(_q) <-- q;
+
+// y/z+x/w over the least common multiple of z and w
+LocalSymbols(y,z,x,w,g,zz,ww) [
+  10 # MultiAddQuotients(_y,_z,_x,_w)_(MultiIsRational(y) And MultiIsRational(z) And MultiIsRational(x) And MultiIsRational(w)) <--
+  [
+    Local(g,zz,ww);
+    g:=MultiGcd(z,w);
+    // MultiDivide changes its first argument, but z and w aren't used again
+    zz:=MultiDivide(z,{g})[1][1];
+    ww:=MultiDivide(w,{g})[1][1];
+    MultiRemoveGcd((y*ww+x*zz)/(zz*ww*g));
+  ];
+  20 # MultiAddQuotients(_y,_z,_x,_w) <-- (y*w+x*z)/(z*w);
+];
 
 MultiNomialMultiply(
      MultiNomial(_vars,_terms1)/MultiNomial(_vars,_terms2),
