@@ -17,10 +17,7 @@ void InternalSubstitute(LispPtr& aTarget,
     if (!aBehaviour.Matches(aTarget, aSource)) {
         LispPtr* oldList = object->SubList();
         if (oldList) {
-            if (StackIsLow())
-                return OnNewStack([&] {
-                    InternalSubstitute(aTarget, aSource, aBehaviour);
-                });
+            CheckStack();
 
             LispPtr newList;
             LispPtr* next = &newList;
@@ -108,8 +105,7 @@ void TemplateExpander::FindLocals(LispPtr& aTerm)
     if (!subList || !*subList)
         return;
 
-    if (StackIsLow())
-        return OnNewStack([&] { FindLocals(aTerm); });
+    CheckStack();
 
     LispPtr& head = *subList;
     const LispString* op = head->String();
@@ -168,8 +164,7 @@ void TemplateExpander::ExpandTerm(LispPtr& aResult, LispPtr& aTerm, bool aNested
         return;
     }
 
-    if (StackIsLow())
-        return OnNewStack([&] { ExpandTerm(aResult, aTerm, aNested); });
+    CheckStack();
 
     LispPtr& head = *subList;
     LispPtr newHead;

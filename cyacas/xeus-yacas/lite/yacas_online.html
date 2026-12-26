@@ -13,7 +13,7 @@ body { max-width: 34em; margin: 3em auto; padding: 0 1em; font: 17px/1.5 system-
 <p id="old" hidden>yacas online needs a newer browser: Chrome or Edge 137, Firefox 153, Safari 27, or on an iPhone or iPad, iOS or iPadOS 27.</p>
 <p><a href="notebooks/index.html?path=yacas.ipynb">Open yacas online</a></p>
 <script>
-// JavaScript Promise Integration, which the kernel needs
+// the kernel needs JavaScript Promise Integration
 if (globalThis.WebAssembly && "Suspending" in WebAssembly)
     location.replace(document.querySelector("a").href);
 else

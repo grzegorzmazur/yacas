@@ -17,9 +17,13 @@ if (EMSCRIPTEN)
     add_executable (xyacas src/main_lite.cpp ${KERNEL_SOURCES})
     target_include_directories (xyacas PRIVATE include)
     target_link_libraries (xyacas PRIVATE xeus-lite xtl libyacas)
-    # JupyterLite needs the name of the module and the exported methods
+    # JupyterLite needs the name of the module and the exported methods. The stack
+    # can be bigger than elsewhere because of JSPI, see main_lite.cpp.
     target_link_options (xyacas PRIVATE
         -lembind
+        -sJSPI
+        -sJSPI_EXPORTS=run_suspended,run_queued
+        -sSTACK_SIZE=1MB
         -sMODULARIZE
         -sEXPORT_NAME=createXeusModule
         -sENVIRONMENT=web,worker

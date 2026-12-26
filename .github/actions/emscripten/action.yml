@@ -1,15 +1,11 @@
 name: Install Emscripten
-description: Install Emscripten, Ninja and Node.js in Ubuntu, and add them to the path
+description: Install Emscripten and Ninja in Ubuntu, and add them to the path
 inputs:
   version:
     default: 4.0.9
 runs:
   using: composite
   steps:
-    # the one of Emscripten is too old for JavaScript Promise Integration
-    - uses: actions/setup-node@v7
-      with:
-        node-version: 26
     - shell: bash
       env:
         VERSION: ${{ inputs.version }}
@@ -20,4 +16,3 @@ runs:
         "$RUNNER_TEMP/emsdk/emsdk" install "$VERSION"
         "$RUNNER_TEMP/emsdk/emsdk" activate "$VERSION"
         echo "$RUNNER_TEMP/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
-        echo "EM_NODE_JS=$(command -v node)" >> "$GITHUB_ENV"
