@@ -3,6 +3,7 @@
 #include "yacas/arggetter.h"
 #include "yacas/arrayclass.h"
 #include "yacas/associationclass.h"
+#include "yacas/delayedclass.h"
 #include "yacas/errors.h"
 #include "yacas/infixparser.h"
 #include "yacas/lispatom.h"
@@ -1101,45 +1102,6 @@ namespace {
                  aStackTop);
         return digits;
     }
-
-    // Switches numeric mode on or off for as long as it lives, so that the mode
-    // is restored also when an error propagates.
-    class LocalNumericMode {
-    public:
-        LocalNumericMode(LispEnvironment& aEnvironment, bool aNumericMode) :
-            iEnvironment(aEnvironment),
-            iPrevious(aEnvironment.NumericMode())
-        {
-            iEnvironment.SetNumericMode(aNumericMode);
-        }
-        ~LocalNumericMode() { iEnvironment.SetNumericMode(iPrevious); }
-
-        LocalNumericMode(const LocalNumericMode&) = delete;
-        LocalNumericMode& operator=(const LocalNumericMode&) = delete;
-
-    private:
-        LispEnvironment& iEnvironment;
-        const bool iPrevious;
-    };
-
-    // The same for the precision
-    class LocalPrecision {
-    public:
-        LocalPrecision(LispEnvironment& aEnvironment, int aPrecision) :
-            iEnvironment(aEnvironment),
-            iPrevious(aEnvironment.Precision())
-        {
-            iEnvironment.SetPrecision(aPrecision);
-        }
-        ~LocalPrecision() { iEnvironment.SetPrecision(iPrevious); }
-
-        LocalPrecision(const LocalPrecision&) = delete;
-        LocalPrecision& operator=(const LocalPrecision&) = delete;
-
-    private:
-        LispEnvironment& iEnvironment;
-        const int iPrevious;
-    };
 }
 
 void YacasBuiltinPrecisionSet(LispEnvironment& aEnvironment, int aStackTop)
@@ -1162,21 +1124,34 @@ void YacasBuiltinEvalNumeric(LispEnvironment& aEnvironment, int aStackTop)
     LispPtr digits;
     InternalEval(aEnvironment, digits, ARGUMENT(2));
 
-    const LocalPrecision precision(
+    const LispLocalPrecision precision(
         aEnvironment, GetPrecision(digits, 2, aEnvironment, aStackTop));
-    const LocalNumericMode mode(aEnvironment, true);
+    const LispLocalNumericMode mode(aEnvironment, true);
     InternalEval(aEnvironment, RESULT, ARGUMENT(1));
 }
 
 void YacasNonN(LispEnvironment& aEnvironment, int aStackTop)
 {
-    const LocalNumericMode mode(aEnvironment, false);
+    const LispLocalNumericMode mode(aEnvironment, false);
     InternalEval(aEnvironment, RESULT, ARGUMENT(1));
 }
 
 void YacasInNumericMode(LispEnvironment& aEnvironment, int aStackTop)
 {
     InternalBoolean(aEnvironment, RESULT, aEnvironment.NumericMode());
+}
+
+void YacasBuiltinDelay(LispEnvironment& aEnvironment, int aStackTop)
+{
+    RESULT =
+        LispGenericClass::New(new DelayedClass(aEnvironment, ARGUMENT(1)));
+}
+
+void YacasBuiltinForce(LispEnvironment& aEnvironment, int aStackTop)
+{
+    LispPtr value;
+    DelayedClass::Force(aEnvironment, value, ARGUMENT(1));
+    RESULT = value;
 }
 
 void LispDefaultDirectory(LispEnvironment& aEnvironment, int aStackTop)

@@ -14,6 +14,7 @@ set (YACAS_TESTS
   complex.yts
   cse.yts
   cyclotomic.yts
+  delayed.yts
   deriv.yts
   dimensions.yts
   dot.yts

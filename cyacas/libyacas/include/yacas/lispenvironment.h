@@ -105,6 +105,11 @@ public:
   void PopLocalFrame();
   void NewLocal(const LispString* aVariable, LispObject* aValue);
 
+  /// True if there is a local variable with this name which is visible in the
+  /// current scope. Its value, which is null if it has none, is returned via
+  /// \a aValue.
+  bool GetLocal(const LispString* aVariable, LispPtr& aValue);
+
   /// True if the variable is defined in the current local frame itself, and not
   /// only in one that is visible from it.
   bool IsInCurrentFrame(const LispString* aVariable) const;
@@ -399,6 +404,40 @@ private:
     LispEnvironment& iEnvironment;
 };
 
+
+
+/// Switches numeric mode on or off for as long as it lives, so that the mode is
+/// restored also when an error propagates.
+class LispLocalNumericMode: NonCopyable
+{
+public:
+  LispLocalNumericMode(LispEnvironment& aEnvironment, bool aNumericMode)
+      : iEnvironment(aEnvironment), iPrevious(aEnvironment.NumericMode())
+  {
+    iEnvironment.SetNumericMode(aNumericMode);
+  }
+  ~LispLocalNumericMode() { iEnvironment.SetNumericMode(iPrevious); }
+
+private:
+  LispEnvironment& iEnvironment;
+  const bool iPrevious;
+};
+
+/// Sets the precision for as long as it lives.
+class LispLocalPrecision: NonCopyable
+{
+public:
+  LispLocalPrecision(LispEnvironment& aEnvironment, int aPrecision)
+      : iEnvironment(aEnvironment), iPrevious(aEnvironment.Precision())
+  {
+    iEnvironment.SetPrecision(aPrecision);
+  }
+  ~LispLocalPrecision() { iEnvironment.SetPrecision(iPrevious); }
+
+private:
+  LispEnvironment& iEnvironment;
+  const int iPrevious;
+};
 
 
 class LispSecureFrame

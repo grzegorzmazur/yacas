@@ -78,6 +78,22 @@ Macro("N",{expr,digits}) Builtin'EvalNumeric(@expr,@digits);
 
 Macro("N",{expr}) Builtin'EvalNumeric(@expr,Builtin'Precision'Get());
 
+/* Delayed evaluation */
+
+// an object which stands for the value of expr, evaluated when Force needs it
+Macro("Delay",{expr}) Builtin'Delay(@expr);
+
+Function("Force",{object}) Builtin'Force(object);
+
+Function("IsDelayed",{object}) If(IsGeneric(object),GenericTypeName(object) = "Delayed",False);
+
+// jyacas doesn't have these objects yet
+If(IsGeneric(Builtin'Delay(0)),True,
+[
+  Macro("Delay",{expr}) Check(False,"Delay is not available in this version of yacas");
+  Function("Force",{object}) object;
+]);
+
 // aNumberBody, prevVerbose and result are local symbols, so that the argument of
 // V can use variables with these names
 LocalSymbols(Verbose,aNumberBody,prevVerbose,result) [

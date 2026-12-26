@@ -139,6 +139,16 @@ LispPtr* LispEnvironment::FindLocal(const LispString* aVariable)
     return nullptr;
 }
 
+bool LispEnvironment::GetLocal(const LispString* aVariable, LispPtr& aValue)
+{
+    const LispPtr* local = FindLocal(aVariable);
+    if (!local)
+        return false;
+
+    aValue = *local;
+    return true;
+}
+
 void LispEnvironment::SetVariable(const LispString* aVariable,
                                   LispPtr& aValue,
                                   bool aGlobalLazyVariable)
