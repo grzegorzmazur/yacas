@@ -325,11 +325,11 @@ If(Interpreter() = "yacas",
 // testing GammaConstNum against Maple
 Testing("Gamma constant");
 Builtin'Precision'Set(40);
-NumericEqual(Internal'gamma()+0, 0.5772156649015328606065120900824024310422,Builtin'Precision'Get());
+NumericEqual(Internal'EulerGamma()+0, 0.5772156649015328606065120900824024310422,Builtin'Precision'Get());
 Builtin'Precision'Set(20);
-Verify(gamma,Atom("gamma"));
-NumericEqual(RoundTo(Internal'gamma()+0,19), 0.5772156649015328606,19);
-NumericEqual(RoundTo(N(1/2+gamma+Pi), 19), 4.2188083184913260991,19);
+Verify(EulerGamma,Atom("EulerGamma"));
+NumericEqual(RoundTo(Internal'EulerGamma()+0,19), 0.5772156649015328606,19);
+NumericEqual(RoundTo(N(1/2+EulerGamma+Pi), 19), 4.2188083184913260991,19);
 
 // From GSL 1.0
 //NumericEqual( N(PolyLog(2,-0.001),20), -0.00099975011104865108, 20 );

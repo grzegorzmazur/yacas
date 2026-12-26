@@ -975,15 +975,15 @@ calculations with arbitrary precision.
    exist, it will be created.
 
    This mechanism is currently used to precompute the values of
-   :data:`Pi` and :data:`gamma` (and the golden ratio through
+   :data:`Pi` and :data:`EulerGamma` (and the golden ratio through
    :data:`GoldenRatio`, and :data:`Catalan`).  These atoms have a value
    only in numeric mode, that is, inside of :func:`N`, and unless a
-   variable with the same name exists. (:data:`Pi`, :data:`GoldenRatio` and
-   :data:`Catalan` are protected, so this can only be a local variable.)
+   variable with the same name exists. (They are protected, so this can only
+   be a local variable.)
    The value is that of a call to
-   {Internal'Pi()}, {Internal'gamma()} etc., at the current precision,
+   {Internal'Pi()}, {Internal'EulerGamma()} etc., at the current precision,
    and it is computed only when the constant is used: evaluating
-   ``N(1/2+gamma)`` will call the function {Internal'gamma()} but not
+   ``N(1/2+EulerGamma)`` will call the function {Internal'EulerGamma()} but not
    the function {Internal'Pi()}.
 
    :Example:
@@ -1001,7 +1001,7 @@ calculations with arbitrary precision.
       Out> {{"Ln2",20,0.69314718055994530942}};
 
    .. seealso:: :func:`N`, :func:`Builtin'Precision'Set`, :func:`Pi`,
-                :func:`GoldenRatio`, :func:`Catalan`, :func:`gamma`
+                :func:`GoldenRatio`, :func:`Catalan`, :func:`EulerGamma`
 
 .. function:: NewtonNum(func, x0[, prec0[, order]])
 

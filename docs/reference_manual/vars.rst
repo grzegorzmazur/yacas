@@ -230,7 +230,7 @@ Variables
 
    The functions of the library are protected, and so are :data:`True`,
    :data:`False`, :data:`Infinity`, :data:`Undefined`, :data:`Pi`,
-   :data:`GoldenRatio` and :data:`Catalan`.
+   :data:`EulerGamma`, :data:`GoldenRatio` and :data:`Catalan`.
 
    Local variables and parameters of functions can have the name of a protected
    symbol.

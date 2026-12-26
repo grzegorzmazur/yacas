@@ -34,7 +34,7 @@ CASES = [
     ('E', 'Exp(1)'),
     ('Log[x]', 'Ln(x)'),
     ('Log[2,x]', 'Ln(x)/Ln(2)'),
-    ('EulerGamma*Log[x]', 'gamma*Ln(x)'),
+    ('EulerGamma*Log[x]', 'EulerGamma*Ln(x)'),
     ('ProductLog[x]', 'LambertW(x)'),
     ('Expand[(d+e*x)^4]', 'ExpandBrackets((d + e*x)^4)'),
     ('Factorial[a+b*x]^n', 'Factorial(a + b*x)^n'),

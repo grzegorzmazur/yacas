@@ -22,7 +22,7 @@
 
 5 # PolyGamma(0, Infinity) <-- Infinity;
 /// PolyGamma(0,x) is Gamma'(x)/Gamma(x), and PolyGamma(m,x) its m-th derivative
-10 # PolyGamma(0, n_IsPositiveInteger) <-- HarmonicNumber(n-1) - gamma;
+10 # PolyGamma(0, n_IsPositiveInteger) <-- HarmonicNumber(n-1) - EulerGamma;
 10 # PolyGamma(m_IsPositiveInteger, n_IsPositiveInteger) <--
   (-1)^(m+1)*m! *(Zeta(m+1) - HarmonicNumber(n-1, m+1));
 
@@ -526,7 +526,7 @@ CatalanConstNum2() :=
 
 
 
-10 # Digamma(_n)_(IsPositiveInteger(n)) <-- Sum(m,1,n-1,1/m) - gamma;
+10 # Digamma(_n)_(IsPositiveInteger(n)) <-- Sum(m,1,n-1,1/m) - EulerGamma;
 // needs Erf() that takes complex argument
 /*
 10 # DawsonIntegral(_x) <-- [

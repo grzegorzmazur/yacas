@@ -74,7 +74,7 @@ Glossary
 
     .. seealso:: :func:`N`, :func:`CachedConstant`, :data:`Pi`,
                  :data:`GoldenRatio`, :data:`CatalanConstant`,
-                 :data:`gamma`
+                 :data:`EulerGamma`
 
   equation 
     To denote symbolic equations, the operator {==} is used.  This
