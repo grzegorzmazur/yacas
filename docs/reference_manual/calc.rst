@@ -42,6 +42,9 @@ integration, calculating limits etc.
    on.    The {D} operator returns the original function if :math:`n=0`, a
    common  mathematical idiom that simplifies many formulae.
 
+   If the derivative of a function isn't known, it stays as {Deriv}. Its
+   value at a point isn't known either.
+
    :Example:
 
    ::
@@ -54,6 +57,10 @@ integration, calculating limits etc.
       Out> -Sin(x*y)*y^2;
       In> D(x){Sin(x),Cos(x)}
       Out> {Cos(x),-Sin(x)};
+      In> D(x)Zeta(x+2)
+      Out> Deriv(x)Zeta(x+2);
+      In> % Where x==0
+      Out> Deriv(0)Pi^2/6;
 
 
    .. seealso:: :func:`Integrate`, :func:`Taylor`, :func:`Diverge`, :func:`Curl`
