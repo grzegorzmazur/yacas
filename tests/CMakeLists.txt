@@ -52,6 +52,7 @@ set (YACAS_TESTS
   scopestack.yts
   simplify.yts
   solve.yts
+  streams.yts
   sturm.yts
   sums.yts
   tensors.yts

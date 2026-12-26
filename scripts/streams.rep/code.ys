@@ -1,0 +1,245 @@
+/* Streams: sequences which are computed as far as they are needed.
+ *
+ * A stream is Stream(head,rest), where rest is a delayed expression (see Delay)
+ * whose value is a stream again, or a list. So a list is a stream which has
+ * been computed completely, and {} is the end of a stream.
+ *
+ */
+
+// Functions given by the user, like Lambda({n},n*k), are evaluated here. They can
+// use variables with the names below, so these have to be local symbols.
+LocalSymbols(head,rest,stream,stream1,stream2,func,x,n,step,result,found,
+             a,b,b0,coefs,padding,sum,ended,var,at,expr,lps,c,name)
+[
+
+Macro("Stream",{head,rest}) UnList({Atom("Stream"),@head,Builtin'Delay(@rest)});
+
+// jyacas doesn't have delayed expressions yet
+If(IsGeneric(Builtin'Delay(0)),True,
+  Macro("Stream",{head,rest}) Check(False,"Streams are not available in this version of yacas"));
+
+10 # IsStream(x_IsList) <-- True;
+20 # IsStream(_x)       <-- (Type(x) = "Stream");
+
+Internal'CheckStream(_name,_stream) <--
+  Check(IsStream(stream),ConcatStrings(name,": the argument is not a stream"));
+
+10 # StreamHead(Stream(_head,_rest)) <-- head;
+20 # StreamHead(stream_IsList) <--
+[
+  Check(Not Equals(stream,{}),"StreamHead: the stream has no elements");
+  Head(stream);
+];
+
+10 # StreamTail(Stream(_head,_rest)) <--
+[
+  Local(result);
+  Set(result,Builtin'Force(rest));
+  Internal'CheckStream("StreamTail",result);
+  result;
+];
+20 # StreamTail(stream_IsList) <--
+[
+  Check(Not Equals(stream,{}),"StreamTail: the stream has no elements");
+  Tail(stream);
+];
+
+/* The next element is computed only if it is needed, here and below */
+StreamTake(_stream,_n) <--
+[
+  Local(result);
+  Internal'CheckStream("StreamTake",stream);
+  Set(result,{});
+  While(n > 0 And Not Equals(stream,{}))
+  [
+    DestructiveInsert(result,1,StreamHead(stream));
+    Set(n,n-1);
+    If(n > 0,Set(stream,StreamTail(stream)));
+  ];
+  DestructiveReverse(result);
+];
+
+StreamDrop(_stream,_n) <--
+[
+  Internal'CheckStream("StreamDrop",stream);
+  While(n > 0 And Not Equals(stream,{}))
+  [
+    Set(stream,StreamTail(stream));
+    Set(n,n-1);
+  ];
+  stream;
+];
+
+StreamNth(_stream,_n) <--
+[
+  Check(IsPositiveInteger(n),"StreamNth: the index is not a positive integer");
+  Set(stream,StreamDrop(stream,n-1));
+  Check(Not Equals(stream,{}),"StreamNth: the stream has fewer elements");
+  StreamHead(stream);
+];
+
+/* Creating streams */
+
+10 # StreamFrom(n_IsInteger) <-- Stream(n,StreamFrom(n+1));
+20 # StreamFrom(_n)           <-- StreamFrom(n,1);
+
+StreamFrom(_n,_step) <-- Internal'StreamFrom(n,step,0);
+
+// a sum of many steps would be long, or inexact
+Internal'StreamFrom(_a,_step,_n) <-- Stream(a+n*step,Internal'StreamFrom(a,step,n+1));
+
+StreamIterate(_func,_x) <-- Stream(x,StreamIterate(func,Apply(func,{x})));
+
+/* Functions of streams */
+
+StreamMap(_func,_stream) <--
+[
+  Internal'CheckStream("StreamMap",stream);
+  If(Equals(stream,{}),
+    {},
+    Stream(Apply(func,{StreamHead(stream)}),StreamMap(func,StreamTail(stream))));
+];
+
+StreamMap(_func,_stream1,_stream2) <--
+[
+  Internal'CheckStream("StreamMap",stream1);
+  Internal'CheckStream("StreamMap",stream2);
+  If(Equals(stream1,{}) Or Equals(stream2,{}),
+    {},
+    Stream(Apply(func,{StreamHead(stream1),StreamHead(stream2)}),
+           StreamMap(func,StreamTail(stream1),StreamTail(stream2))));
+];
+
+StreamSelect(_func,_stream) <--
+[
+  Local(found);
+  Internal'CheckStream("StreamSelect",stream);
+  Set(found,False);
+  While(Not found And Not Equals(stream,{}))
+  [
+    Set(found,Apply(func,{StreamHead(stream)}));
+    Check(IsBoolean(found),"StreamSelect: the predicate is neither True nor False");
+    If(Not found,Set(stream,StreamTail(stream)));
+  ];
+  If(found,
+    Stream(StreamHead(stream),StreamSelect(func,StreamTail(stream))),
+    {});
+];
+
+/* Power series, given by the streams of their coefficients */
+
+/* The sum of the products of the elements of the list coefs with those of
+ * stream. The result is {sum,n}, where n is the number of elements if stream
+ * is shorter than the list, and Infinity otherwise.
+ */
+Internal'StreamConvolve(_coefs,_stream) <--
+[
+  Local(sum,n,ended);
+  Set(sum,0);
+  Set(n,0);
+  Set(ended,Equals(coefs,{}));
+  While(Not ended)
+    If(Equals(stream,{}),
+      Set(ended,True),
+      [
+        Set(sum,sum+Head(coefs)*StreamHead(stream));
+        Set(n,n+1);
+        Set(coefs,Tail(coefs));
+        If(Equals(coefs,{}),
+          [ Set(ended,True); Set(n,Infinity); ],
+          Set(stream,StreamTail(stream)));
+      ]);
+  {sum,n};
+];
+
+StreamMultiply(_a,_b) <--
+[
+  Internal'CheckStream("StreamMultiply",a);
+  Internal'CheckStream("StreamMultiply",b);
+  If(Equals(a,{}) Or Equals(b,{}),{},Internal'StreamMultiply(a,b,{},0));
+];
+
+/* coefs are the coefficients of a which have been used, the last one first,
+ * and padding is the number of zeros which were added when a had ended.
+ */
+Internal'StreamMultiply(_a,_b,_coefs,_padding) <--
+[
+  Local(sum);
+  If(Equals(a,{}),
+    [ Set(coefs,0:coefs); Set(padding,padding+1); ],
+    Set(coefs,StreamHead(a):coefs));
+  Set(sum,Internal'StreamConvolve(coefs,b));
+  If(sum[2] <= padding,
+    {}, // b has ended too, and the last coefficient of a has been used up
+    Stream(sum[1],
+           Internal'StreamMultiply(If(Equals(a,{}),{},StreamTail(a)),b,coefs,padding)));
+];
+
+StreamDivide(_a,_b) <--
+[
+  Local(b0);
+  Internal'CheckStream("StreamDivide",a);
+  Internal'CheckStream("StreamDivide",b);
+  Check(Not Equals(b,{}),"StreamDivide: division by zero");
+  Set(b0,StreamHead(b));
+  Check(Not(b0 = 0),"StreamDivide: the first coefficient of the divisor is zero");
+  If(Equals(a,{}),
+    {},
+    Stream(StreamHead(a)/b0,
+           Internal'StreamDivide(StreamTail(a),b0,StreamTail(b),{StreamHead(a)/b0})));
+];
+
+/* a and b are without their first coefficients, and coefs are the coefficients
+ * of the quotient, the last one first.
+ */
+Internal'StreamDivide(_a,_b0,_b,_coefs) <--
+[
+  Local(c);
+  Set(c,(If(Equals(a,{}),0,StreamHead(a))-Head(Internal'StreamConvolve(coefs,b)))/b0);
+  Stream(c,Internal'StreamDivide(If(Equals(a,{}),{},StreamTail(a)),b0,b,c:coefs));
+];
+
+StreamTaylor(_var,_at,_expr) <--
+[
+  Local(lps);
+  Check(IsAtom(var) And Not IsNumber(var),"StreamTaylor: the first argument is not a variable");
+  Check(IsFreeOf(var,at) And Not IsInfinity(at),"StreamTaylor: bad second argument");
+  If(Not(at = 0),Set(expr,Taylor'LPS'Replace(var,var+at,expr)));
+  Set(lps,TrapError(Taylor'LPS'Construct(var,expr),False));
+  Internal'StreamTaylor(lps,var,expr,0,{});
+];
+
+/* coefs are the coefficients from the n-th one on which have been computed. For
+ * a composed function like Exp(Sin(x)), lps begins from the start each time it
+ * needs more, so they are computed in blocks which grow with n.
+ */
+Internal'StreamTaylor(_lps,_var,_expr,_n,_coefs) <--
+[
+  If(Equals(coefs,{}),
+  [
+    If(Not Equals(lps,False),
+    [
+      Set(coefs,TrapError(Taylor'LPS'Coeffs(lps,n,n+Div(n,2)+3),False));
+      If(Taylor'LPS'ClearErrors() Or Equals(coefs,False),
+        Set(lps,False), // not known, as in Taylor
+        Check(Not(lps[1] < 0),"StreamTaylor: the function has a pole"));
+    ]);
+    If(Equals(lps,False),
+      Set(coefs,{Internal'TaylorCoefficient(var,expr,n)}));
+  ]);
+  Stream(Head(coefs),Internal'StreamTaylor(lps,var,expr,n+1,Tail(coefs)));
+];
+
+/* The n-th coefficient from the derivatives at 0. Their expressions often grow
+ * very large with n, so no more of them are calculated than needed.
+ */
+Internal'TaylorCoefficient(_var,_expr,_n) <--
+[
+  Local(sum);
+  Set(sum,Taylor1(var,0,n)(expr));
+  Check(Not Equals(sum,False) And IsFreeOf({Infinity,Undefined},sum),
+        "StreamTaylor: the power series isn't known");
+  Coef(sum,var,n);
+];
+
+];

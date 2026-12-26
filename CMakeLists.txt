@@ -217,6 +217,8 @@ set (YACAS_SCRIPTS
     scripts/stubs.rep/om.ys
     scripts/substitute.rep/code.ys
     scripts/substitute.rep/code.ys.def
+    scripts/streams.rep/code.ys
+    scripts/streams.rep/code.ys.def
     scripts/sums.rep/code.ys
     scripts/sums.rep/code.ys.def
     scripts/sums.rep/om.ys

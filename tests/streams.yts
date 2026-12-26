@@ -1,0 +1,140 @@
+// Streams: sequences which are computed as far as they are needed (so far only
+// in cyacas)
+
+Testing("Stream");
+
+Verify(StreamTake(StreamFrom(1),5), {1,2,3,4,5});
+Verify(StreamTake(StreamFrom(xxa,1/2),3), {xxa,xxa+1/2,xxa+1});
+Verify(StreamTake(StreamFrom(xxa),3), {xxa,xxa+1,xxa+2});
+Verify(StreamTake(StreamFrom(1),0), {});
+Verify(StreamHead(StreamFrom(3)), 3);
+Verify(StreamHead(StreamTail(StreamFrom(3))), 4);
+Verify(StreamNth(StreamFrom(1),5000), 5000);
+Verify(StreamTake(StreamDrop(StreamFrom(1),10),2), {11,12});
+Verify(StreamTake(StreamIterate(Lambda({xxn},2*xxn),1),6), {1,2,4,8,16,32});
+Verify(StreamTake(StreamIterate("Sin",xxa),3), {xxa,Sin(xxa),Sin(Sin(xxa))});
+Verify(ToString() Write(StreamFrom(1)), "Stream(1,Delay(...))");
+
+Verify(IsStream(StreamFrom(1)), True);
+Verify(IsStream({1,2}), True);
+Verify(IsStream({}), True);
+Verify(IsStream(5), False);
+
+// the rest is evaluated when it is needed, once
+xxcount := 0;
+xxf(xxn) := [xxcount := xxcount+1; Stream(xxn,xxf(xxn+1));];
+xxs := xxf(1);
+Verify(xxcount, 1);
+Verify(StreamTake(xxs,4), {1,2,3,4});
+Verify(xxcount, 4);
+Verify(StreamTake(xxs,3), {1,2,3});
+Verify(StreamNth(xxs,4), 4);
+Verify(xxcount, 4);
+Verify(StreamTake(StreamMap("+",xxs,xxs),2), {2,4});
+Verify(xxcount, 4);
+// it isn't evaluated again when the stream is
+Verify(StreamTake(Eval(xxs),4), {1,2,3,4});
+Verify(xxcount, 4);
+Retract("xxf",1);
+
+Testing("StreamFinite");
+
+// a list is a stream too
+Verify(StreamTake(Stream(1,{2,3}),5), {1,2,3});
+Verify(StreamTake({1,2,3},2), {1,2});
+Verify(StreamTake({1,2,3},5), {1,2,3});
+Verify(StreamDrop({1,2,3},2), {3});
+Verify(StreamDrop({1,2,3},5), {});
+Verify(StreamTake(StreamMap(Lambda({xxn},xxn^2),{1,2,3}),5), {1,4,9});
+Verify(StreamTake(StreamMap("*",StreamFrom(1),{xxa,xxb}),5), {xxa,2*xxb});
+Verify(StreamSelect("IsEven",{1,3}), {});
+Verify(StreamTake(StreamSelect("IsEven",{1,2,3,4}),5), {2,4});
+
+Testing("StreamFunctions");
+
+Verify(StreamTake(StreamSelect("IsPrime",StreamFrom(1)),10), {2,3,5,7,11,13,17,19,23,29});
+// a search ends with the first hit
+Verify(StreamHead(StreamSelect(Lambda({xxn},xxn^2>1000),StreamFrom(1))), 32);
+
+// streams which are defined by themselves
+xxfib := Stream(0,Stream(1,StreamMap("+",xxfib,StreamTail(xxfib))));
+Verify(StreamTake(xxfib,10), {0,1,1,2,3,5,8,13,21,34});
+Verify(StreamNth(xxfib,101), 354224848179261915075);
+Clear(xxfib);
+
+xxsieve(xxs) := [
+  Local(xxp);
+  xxp := StreamHead(xxs);
+  Stream(xxp,xxsieve(StreamSelect(`Lambda({xxm},Mod(xxm,@xxp)!=0),StreamTail(xxs))));
+];
+Verify(StreamTake(xxsieve(StreamFrom(2)),8), {2,3,5,7,11,13,17,19});
+Retract("xxsieve",1);
+
+Testing("StreamSeries");
+
+Verify(StreamTake(StreamMultiply({1,2,3},{4,5}),9), {4,13,22,15});
+Verify(StreamTake(StreamMultiply({4,5},{1,2,3}),9), {4,13,22,15});
+Verify(StreamTake(StreamMultiply({xxa},{xxb}),9), {xxa*xxb});
+Verify(StreamMultiply({},StreamFrom(1)), {});
+Verify(StreamMultiply(StreamFrom(1),{}), {});
+Verify(StreamTake(StreamMultiply(StreamFrom(1,0),StreamFrom(1,0)),5), {1,2,3,4,5});
+Verify(StreamTake(StreamDivide({1},{1,-1,-1}),8), {1,1,2,3,5,8,13,21});
+Verify(StreamTake(StreamDivide({4,13,22,15},{4,5}),5), {1,2,3,0,0});
+Verify(StreamTake(StreamDivide(StreamFrom(1),{2}),3), {1/2,1,3/2});
+Verify(StreamDivide({},{1,1}), {});
+
+// c(x)=1+x*c(x)^2
+xxc := Stream(1,StreamMultiply(xxc,xxc));
+Verify(StreamTake(xxc,9), {1,1,2,5,14,42,132,429,1430});
+Verify(StreamNth(xxc,51), Bin(100,50)/51);
+Clear(xxc);
+
+Verify(StreamTake(StreamTaylor(xxx,0,Tan(xxx)),8), {0,1,0,1/3,0,2/15,0,17/315});
+Verify(StreamTake(StreamTaylor(xxx,0,Exp(Sin(xxx))),6), {1,1,1/2,0,-1/8,-1/15});
+Verify(StreamTake(StreamTaylor(xxx,1,Ln(xxx)),5), {0,1,-1/2,1/3,-1/4});
+Verify(StreamTake(StreamTaylor(xxx,xxa,Exp(xxx)),3), {Exp(xxa),Exp(xxa),Exp(xxa)/2});
+Verify(StreamTake(StreamTaylor(xxx,0,Sin(xxx)/xxx),4), {1,0,-1/6,0});
+Verify(StreamTake(StreamTaylor(xxx,0,(1+xxx)^2),6), {1,2,1,0,0,0});
+// from the derivatives
+Verify(StreamTake(StreamTaylor(xxx,0,Sinh(xxx)),6), {0,1,0,1/6,0,1/120});
+Verify(StreamTake(StreamTaylor(xxx,0,Gamma(1+xxx)),2), {1,-gamma});
+
+Testing("StreamNumeric");
+
+// a stream which was created inside of N is numeric, one from outside isn't
+Verify(N(StreamTake(StreamMap("Sqrt",{4,1/4}),2)), {2,0.5});
+xxs := StreamMap("Sqrt",StreamFrom(1));
+Verify(N(StreamTake(xxs,3)), {1,Sqrt(2),Sqrt(3)});
+Clear(xxs);
+
+Testing("StreamErrors");
+
+Verify(TrapError(StreamTake(5,2),"error"), "error");
+Verify(TrapError(StreamTake(Stream(1,xxa),2),"error"), "error");
+Verify(StreamTake(Stream(1,xxa),1), {1});
+Verify(TrapError(StreamHead({}),"error"), "error");
+Verify(TrapError(StreamTail({}),"error"), "error");
+Verify(TrapError(StreamNth({1,2},3),"error"), "error");
+Verify(TrapError(StreamNth({1,2},0),"error"), "error");
+Verify(TrapError(StreamTake(StreamSelect("xxf",StreamFrom(1)),2),"error"), "error");
+Verify(TrapError(StreamDivide({1},{}),"error"), "error");
+Verify(TrapError(StreamDivide({1},{0,1}),"error"), "error");
+Verify(TrapError(StreamTaylor(xxx,0,1/xxx),"error"), "error");
+Verify(TrapError(StreamTaylor(xxx,0,Ln(xxx)),"error"), "error");
+Verify(TrapError(StreamTaylor(1,0,xxx),"error"), "error");
+// no errors are left behind
+Verify(StreamTake(StreamTaylor(xxx,0,Cos(xxx)),3), {1,0,-1/2});
+
+Testing("StreamNames");
+
+// functions can use variables which are named like the ones of the library
+ForEach(xxname,Hold({a,at,b,b0,c,coefs,ended,expr,found,func,head,lps,n,name,
+                     padding,rest,result,step,stream,stream1,stream2,sum,var,x}))
+[
+  MacroSet(xxname,2);
+  Verify(StreamTake(StreamMap(`Lambda({xxn},xxn*(@xxname)),{1,2}),2), {2,4});
+  Verify(StreamTake(StreamMap(`Lambda({xxn,xxm},xxn*xxm*(@xxname)),{1,2},{3,4}),2), {6,16});
+  Verify(StreamTake(StreamSelect(`Lambda({xxn},xxn>(@xxname)),StreamFrom(1)),2), {3,4});
+  Verify(StreamTake(StreamIterate(`Lambda({xxn},xxn*(@xxname)),1),3), {1,2,4});
+  MacroClear(xxname);
+];
