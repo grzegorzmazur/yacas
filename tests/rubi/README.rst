@@ -47,8 +47,8 @@ Conversion
 
 * Mathematica names become yacas ones where yacas has the function:
   ``Log`` → ``Ln`` (``Log[b, x]`` → ``Ln(x)/Ln(b)``), ``E^u`` → ``Exp(u)``,
-  ``ProductLog`` → ``LambertW``, ``EulerGamma`` → ``gamma``, ``Expand`` →
-  ``ExpandBrackets``. Other functions keep their names (``ArcSech``,
+  ``ProductLog`` → ``LambertW``, ``Expand`` → ``ExpandBrackets``. Other
+  functions and constants keep their names (``EulerGamma``, ``ArcSech``,
   ``PolyLog``, ``EllipticF``, ``Hypergeometric2F1``, ...); yacas leaves the
   ones it does not know unevaluated.
 * ``Derivative[n][f][x]`` → ``(Deriv(x, n) f(x))`` for a positive integer

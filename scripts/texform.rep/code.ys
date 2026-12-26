@@ -158,6 +158,7 @@ LocalSymbols(TeXFormRegularOps, TeXFormRegularPrefixOps, TeXFormGreekLetters, Te
   TeXFormSpecialNames := {
     {"I", "\\imath "},	// this prevents a real uppercase I, use BesselI instead
     {"Pi", "\\pi "},	// this makes it impossible to have an uppercase Pi... hopefully it's not needed
+    {"EulerGamma", "\\gamma "},
     {"Infinity", "\\infty "},
     {"TeX", "\\textrm{\\TeX\\/}"},
     {"LaTeX", "\\textrm{\\LaTeX\\/}"},

@@ -377,7 +377,7 @@ integration, calculating limits etc.
       6    120   5040   362880
       Out> True;
       In> Taylor(x,0,1) Gamma(x+1)
-      Out> 1-gamma*x;
+      Out> 1-EulerGamma*x;
       In> Taylor(x,0,1) Zeta(x+2)
       Out> Taylor(x,0,1)Zeta(x+2);
       In> Taylor(x,0,1) f(x)

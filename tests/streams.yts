@@ -97,7 +97,7 @@ Verify(StreamTake(StreamTaylor(xxx,0,Sin(xxx)/xxx),4), {1,0,-1/6,0});
 Verify(StreamTake(StreamTaylor(xxx,0,(1+xxx)^2),6), {1,2,1,0,0,0});
 // from the derivatives
 Verify(StreamTake(StreamTaylor(xxx,0,Sinh(xxx)),6), {0,1,0,1/6,0,1/120});
-Verify(StreamTake(StreamTaylor(xxx,0,Gamma(1+xxx)),2), {1,-gamma});
+Verify(StreamTake(StreamTaylor(xxx,0,Gamma(1+xxx)),2), {1,-EulerGamma});
 
 Testing("StreamNumeric");
 

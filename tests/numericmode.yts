@@ -11,11 +11,12 @@ Verify(NonN(InNumericMode()), False);
 
 // constants are exact in NonN, also inside N
 Verify(N(NonN(Pi/4)), Pi/4);
-Verify(N(NonN(gamma+GoldenRatio+Catalan)), gamma+GoldenRatio+Catalan);
+Verify(N(NonN(EulerGamma+GoldenRatio+Catalan)), EulerGamma+GoldenRatio+Catalan);
 Verify(N(NonN(Sin(Pi/4))), Sqrt(2)/2);
 Verify(N({NonN(Pi),IsNumber(Pi)}), {Pi,True});
-Verify(N(IsNumber(gamma) And IsNumber(GoldenRatio) And IsNumber(Catalan)), True);
-Verify({Pi,gamma,GoldenRatio,Catalan}, Hold({Pi,gamma,GoldenRatio,Catalan}));
+Verify(N(IsNumber(EulerGamma) And IsNumber(GoldenRatio) And IsNumber(Catalan)), True);
+Verify({Pi,EulerGamma,GoldenRatio,Catalan}, Hold({Pi,EulerGamma,GoldenRatio,Catalan}));
+Verify(N(EulerGamma)>0.577 And N(EulerGamma)<0.578, True);
 
 // an exact step of a function inside N
 xxf(xxn) := [Local(xxs); xxs:=NonN(Sin(Pi/4)); xxs*xxn;];
@@ -25,33 +26,35 @@ Retract("xxf",1);
 
 Testing("NumericModeVariables");
 
-// N doesn't change variables which are named like a constant
+// N doesn't change local variables and parameters which are named like a constant
+Verify([Local(EulerGamma); EulerGamma := 5; {N(1), EulerGamma, N(EulerGamma+1), EulerGamma};], {1,5,6,5});
+xxf(EulerGamma) := N(EulerGamma*2);
+Verify(xxf(3), 6);
+Retract("xxf",1);
+xxf(_EulerGamma) <-- N(EulerGamma*2);
+Verify(xxf(3), 6);
+Retract("xxf",1);
+
+// gamma is an ordinary variable, not Euler's constant
+Verify(N(gamma), Hold(gamma));
 gamma := 5;
-Verify(N(1), 1);
-Verify(gamma, 5);
 Verify(N(gamma+1), 6);
 Verify(gamma, 5);
+Verify(Digamma(3), 3/2-EulerGamma);
+NumericEqual(N(Digamma(3)), 0.9227843351, 9);
 Clear(gamma);
-Verify(gamma, Hold(gamma));
-Verify(N(gamma)>0.577 And N(gamma)<0.578, True);
-
-xxf(gamma) := N(gamma*2);
-Verify(xxf(3), 6);
-Retract("xxf",1);
-xxf(_gamma) <-- N(gamma*2);
-Verify(xxf(3), 6);
-Retract("xxf",1);
 
 Testing("ProtectedConstants");
 
 // a variable with the name of a constant would change the results of the library
-Verify({IsProtected(Pi),IsProtected(GoldenRatio),IsProtected(Catalan)}, {True,True,True});
+Verify({IsProtected(Pi),IsProtected(EulerGamma),IsProtected(GoldenRatio),IsProtected(Catalan)}, {True,True,True,True});
 Verify(TrapError(Pi := 3, "protected"), "protected");
+Verify(TrapError(EulerGamma := 5, "protected"), "protected");
 Verify(TrapError(GoldenRatio := 2, "protected"), "protected");
 Verify(TrapError(Catalan := 1, "protected"), "protected");
 Verify(TrapError(N([Pi := 3; Pi;]), "protected"), "protected");
 Verify(TrapError(Clear(Pi), "protected"), "protected");
-Verify({Pi,GoldenRatio,Catalan}, Hold({Pi,GoldenRatio,Catalan}));
+Verify({Pi,EulerGamma,GoldenRatio,Catalan}, Hold({Pi,EulerGamma,GoldenRatio,Catalan}));
 NumericEqual(N(Gamma(1/3)), 2.6789385347, 9);
 NumericEqual(N(DirichletBeta(2)), 0.9159655942, 9);
 

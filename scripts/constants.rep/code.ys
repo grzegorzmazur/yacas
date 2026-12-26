@@ -97,13 +97,13 @@ If(Equals(InVerboseMode(),True),Echo("Switching back to precision ",old'prec));
 	result;
 ]
 );
-CachedConstant(CacheOfConstantsN, gamma, GammaConstNum());
+CachedConstant(CacheOfConstantsN, EulerGamma, GammaConstNum());
 CachedConstant(CacheOfConstantsN, GoldenRatio, N( (1+Sqrt(5))/2 ) );
 CachedConstant(CacheOfConstantsN, Catalan, CatalanConstNum() );
 
 // in numeric mode, the constants have these values
 Builtin'NumericConstant(Pi, Internal'Pi());
-Builtin'NumericConstant(gamma, Internal'gamma());
+Builtin'NumericConstant(EulerGamma, Internal'EulerGamma());
 Builtin'NumericConstant(GoldenRatio, Internal'GoldenRatio());
 Builtin'NumericConstant(Catalan, Internal'Catalan());
 
@@ -112,5 +112,6 @@ Builtin'NumericConstant(Catalan, Internal'Catalan());
 // Functions of the library use these constants: a variable with one of the
 // names would change their results. Local variables can have them.
 Protect(Pi);
+Protect(EulerGamma);
 Protect(GoldenRatio);
 Protect(Catalan);

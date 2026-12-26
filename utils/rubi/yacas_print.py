@@ -23,7 +23,6 @@ class YacasPrintError(Exception):
 NAMES = {
     'Log': 'Ln',
     'ProductLog': 'LambertW',
-    'EulerGamma': 'gamma',
     'Expand': 'ExpandBrackets',
     # Rubi's Subst[u, x, v] (u with x replaced by v); yacas's Subst is a
     # bodied function with different arguments
