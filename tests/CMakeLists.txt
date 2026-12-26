@@ -95,4 +95,16 @@ if (ENABLE_JYACAS)
     foreach (_test ${YACAS_TESTS})
         add_test (NAME jyacas-${_test} WORKING_DIRECTORY ${PROJECT_SOURCE_DIR} COMMAND "${TEST_YACAS_CMD}" "${Java_JAVA_EXECUTABLE} -jar $<TARGET_PROPERTY:jyacas,JAR_FILE>" ${PROJECT_SOURCE_DIR}/tests ${_test})
     endforeach ()
+
+    if (UNIX)
+        # the output of a file and of -i is written out (#731): a failed check
+        # must be seen by test-yacas
+        add_test (NAME jyacas-file COMMAND sh -c "printf 'Verify(1+1,3);\\n' > jyacas-file.ys && '${Java_JAVA_EXECUTABLE}' -jar '$<TARGET_PROPERTY:jyacas,JAR_FILE>' jyacas-file.ys")
+        set_tests_properties (jyacas-file PROPERTIES PASS_REGULAR_EXPRESSION "\\*\\*\\*\\*\\*\\*")
+        add_test (NAME jyacas-expression COMMAND "${Java_JAVA_EXECUTABLE}" -jar $<TARGET_PROPERTY:jyacas,JAR_FILE> -i "Echo(1+2);")
+        set_tests_properties (jyacas-expression PROPERTIES PASS_REGULAR_EXPRESSION "3")
+        # every line of standard input is read, and the end of it ends the console
+        add_test (NAME jyacas-stdin COMMAND sh -c "printf 'Echo(\"one\");\\nEcho(\"two\");\\n' | '${Java_JAVA_EXECUTABLE}' -jar '$<TARGET_PROPERTY:jyacas,JAR_FILE>'")
+        set_tests_properties (jyacas-stdin PROPERTIES PASS_REGULAR_EXPRESSION "In> two" TIMEOUT 60)
+    endif ()
 endif ()
