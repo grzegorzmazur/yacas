@@ -1,0 +1,144 @@
+// Delay and Force (so far only in cyacas)
+
+Testing("Delay");
+
+xxcount := 0;
+xxd := Delay([xxcount := xxcount+1; xxcount*10;]);
+Verify(xxcount, 0);
+Verify(Force(xxd), 10);
+Verify(Force(xxd), 10);
+Verify(xxcount, 1);
+
+Verify(Force(5), 5);
+Verify(Force({1,xxx}), {1,xxx});
+Verify(Force(Delay(xxx+xxx)), 2*xxx);
+Verify(Force(Delay(Delay(Delay(4)))), 4);
+
+Verify(IsDelayed(Delay(1)), True);
+Verify(IsDelayed(xxd), True);
+Verify(IsDelayed(1), False);
+Verify(IsDelayed({Delay(1)}), False);
+Verify(IsDelayed(Array'Create(2,0)), False);
+Verify(IsGeneric(xxd), True);
+Verify(GenericTypeName(xxd), "Delayed");
+
+// a delayed expression is equal only to itself
+Verify(xxd = xxd, True);
+Verify(Delay(1) = Delay(1), False);
+
+// it is an element of a list like any other
+Verify(Force({1,Delay(1+1),3}[2]), 2);
+
+Testing("DelayPrint");
+
+Verify(ToString() Write(Delay(xxx+1)), "Delay(...)");
+Verify(ToString() Write({1,xxd}), "{1,Delay(...)}");
+
+Testing("DelayVariables");
+
+// local variables have the values which they had when Delay was called
+xxf(xxn) := Delay(xxn+1);
+xxd := xxf(5);
+Verify([Local(xxn); xxn := 100; Force(xxd);], 6);
+Verify([Local(xxa,xxk); xxa := 1; xxk := Delay(xxa*10); xxa := 2; {Force(xxk),xxa};], {10,2});
+
+// also those which had none
+xxf() := [Local(xxa); Delay(xxa+1);];
+xxd := xxf();
+xxa := 7;
+Verify(Force(xxd), Hold(xxa+1));
+
+// global variables have the value which they have when it is evaluated
+xxd := Delay(xxa+1);
+xxa := 8;
+Verify(Force(xxd), 9);
+xxa := 9;
+Verify(Force(xxd), 9);
+Clear(xxa);
+
+// an assignment to a local variable changes only the one of the expression
+Verify([Local(xxa,xxk); xxa := 1; xxk := Delay([xxa := xxa+1; xxa;]); {Force(xxk),xxa};], {2,1});
+// a global one is changed when the expression is evaluated
+xxd := Delay(xxa := 5);
+Verify(IsBound(xxa), False);
+Force(xxd);
+Verify(xxa, 5);
+Clear(xxa);
+
+Verify([Local(xxa); xxa := 3; Force(Delay(MapSingle(Lambda({xxx},xxx+xxa),{1,2})));], {4,5});
+Verify([Local(xxs); xxs := 0; ForEach(xxi,{Delay(1),Delay(2)}) xxs := xxs+Force(xxi); xxs;], 3);
+
+// macros and names used by Delay and Force themselves
+Verify([Local(expr,object); expr := 1; object := 2; Force(Delay(expr+object));], 3);
+Verify([Local(xxa); xxa := 2; Force(`Delay((@xxa)+xxa));], 4);
+
+Testing("DelayMode");
+
+// the value doesn't depend on the mode and the precision in which it is needed
+xxd := Delay(Sqrt(2)+Pi);
+Verify(N(Force(xxd)), Sqrt(2)+Pi);
+Verify(Force(xxd), Sqrt(2)+Pi);
+xxd := N(Delay({InNumericMode(),Builtin'Precision'Get()}),20);
+Verify(Force(xxd), {True,20});
+Verify({InNumericMode(),Builtin'Precision'Get()}, {False,10});
+xxd := Delay({InNumericMode(),Builtin'Precision'Get()});
+Verify(N({Force(xxd),InNumericMode(),Builtin'Precision'Get()},20), {{False,10},True,20});
+xxd := Delay(Builtin'Precision'Set(30));
+Force(xxd);
+Verify(Builtin'Precision'Get(), 10);
+
+// what was created in secure mode is evaluated in secure mode
+xxd := Secure(Delay(SystemCall("exit 0")));
+Verify(TrapError(Force(xxd),"refused"), "refused");
+
+Testing("DelayErrors");
+
+// after an error it can be evaluated again
+xxcount := 0;
+xxd := Delay([xxcount := xxcount+1; Check(xxcount > 1,"not yet"); xxcount;]);
+Verify(TrapError(Force(xxd),"failed"), "failed");
+Verify(Force(xxd), 2);
+Verify(Force(xxd), 2);
+xxcount := 0;
+xxd := Delay(Delay([xxcount := xxcount+1; Check(xxcount > 1,"not yet"); xxcount;]));
+Verify(TrapError(Force(xxd),"failed"), "failed");
+Verify(Force(xxd), 2);
+xxd := N(Delay(Check(False,"error")),20);
+Verify(TrapError(Force(xxd),{InNumericMode(),Builtin'Precision'Get()}), {False,10});
+
+// an expression which needs its own value
+xxd := Delay(Force(xxd)+1);
+Verify(TrapError(Force(xxd),"failed"), "failed");
+xxd := Delay(xxd);
+Verify(TrapError(Force(xxd),"failed"), "failed");
+
+Testing("DelayMany");
+
+// a value which is delayed again is followed in a loop
+xxf(xxn) := If(xxn = 0, "done", Delay(xxf(xxn-1)));
+Verify(Force(xxf(5000)), "done");
+// evaluation inside of an evaluation is limited by the depth
+xxf(xxn) := If(xxn = 0, Delay(0), [Local(xxr); xxr := xxf(xxn-1); Delay(Force(xxr)+1);]);
+Verify(Force(xxf(50)), 50);
+
+// an infinite list, which contains itself
+xxones := {1,Delay(xxones)};
+Verify(Force(Force(Force(xxones[2])[2])[2])[1], 1);
+// a long one
+xxf(xxn) := {xxn,Delay(xxf(xxn+1))};
+xxfirst := xxf(1);
+xxk := xxfirst;
+For(xxi := 1, xxi < 5000, xxi++) xxk := Force(xxk[2]);
+Verify(xxk[1], 5000);
+Verify(Force(xxfirst[2])[1], 2);
+Clear(xxfirst,xxk,xxones,xxd,xxcount,xxi);
+Retract("xxf",0);
+Retract("xxf",1);
+
+Testing("DelayNames");
+
+// users can have functions of their own with these names
+Force(xxm,xxa) := xxm*xxa;
+Verify(Force(2,3), 6);
+Verify(Force(Delay(5)), 5);
+Retract("Force",2);

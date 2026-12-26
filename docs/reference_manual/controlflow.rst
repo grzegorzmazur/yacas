@@ -105,6 +105,76 @@ Evaluation control
 
    .. seealso:: :func:`Hold`, :func:`HoldArg`, :func:`:=`
 
+.. function:: Delay(expr)
+
+   evaluate an expression only when its value is needed
+
+   :param expr: expression to be evaluated later
+
+.. function:: Force(object)
+
+   get the value of a delayed expression
+
+   :param object: any object
+
+.. function:: IsDelayed(object)
+
+   check for a delayed expression
+
+   :param object: any object
+
+   :func:`Delay` returns an object which stands for the value of ``expr``,
+   without evaluating it. :func:`Force` returns this value. The expression is
+   evaluated the first time :func:`Force` is called, and the value is kept for
+   the next times. If the value is a delayed expression too, :func:`Force`
+   goes on until it gets one which isn't. An object which isn't a delayed
+   expression is returned as it is.
+
+   Together they allow data which are computed as far as they are used, for
+   example lists without an end.
+
+   The value doesn't depend on where it is needed:
+
+   * The local variables in ``expr`` have the values which they had when
+     :func:`Delay` was called, and an assignment to them in ``expr`` has no
+     effect outside of it. Global variables have the value which they have when
+     the expression is evaluated.
+   * The expression is evaluated at the precision, and in or out of numeric
+     mode, as it was when :func:`Delay` was called. So ``N(Force(d))`` is exact
+     if ``d`` was created outside of :func:`N`; use ``N(Eval(Force(d)))`` to get
+     a number.
+
+   If the evaluation ends with an error, the expression will be evaluated again
+   the next time. An expression which needs its own value is an error.
+
+   Functions defined by the user can have these names.
+
+   .. note:: These functions are available only in cyacas so far.
+
+   :Example:
+
+   ::
+
+      In> d := Delay([Echo("computing"); 2^100;])
+      Out> Delay(...)
+      In> Force(d)
+      computing
+      Out> 1267650600228229401496703205376
+      In> Force(d)
+      Out> 1267650600228229401496703205376
+
+   A list of all integers from ``n`` on::
+
+      In> From(n) := {n, Delay(From(n+1))}
+      Out> True
+      In> s := From(1)
+      Out> {1,Delay(...)}
+      In> Force(s[2])
+      Out> {2,Delay(...)}
+
+   .. seealso:: :func:`Hold`, :func:`Eval`, :func:`N`,
+                :func:`SetGlobalLazyVariable`
+
 
 Conditional execution
 ---------------------

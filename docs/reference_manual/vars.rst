@@ -395,7 +395,8 @@ Variables
       Out> 5
       
 
-   .. seealso:: :func:`Set`, :func:`Clear`, :func:`Local`, :func:`%`, :func:`I`
+   .. seealso:: :func:`Set`, :func:`Clear`, :func:`Local`, :func:`%`, :func:`I`,
+                :func:`Delay`
 
 .. function:: UniqueConstant()
 

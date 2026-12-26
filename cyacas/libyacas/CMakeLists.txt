@@ -6,6 +6,7 @@ configure_file (
 set (SOURCES
   src/associationclass.cpp
   src/deffile.cpp
+  src/delayedclass.cpp
   src/infixparser.cpp
   src/lispatom.cpp
   src/lispenvironment.cpp
@@ -48,6 +49,7 @@ set (HEADERS
   include/yacas/associationclass.h
   include/yacas/corefunctions.h
   include/yacas/deffile.h
+  include/yacas/delayedclass.h
   include/yacas/errors.h
   include/yacas/evalfunc.h
   include/yacas/genericobject.h
