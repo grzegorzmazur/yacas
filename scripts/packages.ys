@@ -76,6 +76,7 @@ Defun(DefFileList,{}) {
     "stdfuncs.rep/nummethods.ys",
     "stubs.rep/code.ys",
     "substitute.rep/code.ys",
+    "streams.rep/code.ys",
     "sums.rep/code.ys",
     "sums.rep/taylor.ys",
     "sums.rep/taylor3.ys",
