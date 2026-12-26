@@ -118,8 +118,7 @@ void ParsedObject::InsertAtom(const LispString* aString)
 
 void ParsedObject::ReadExpression(int depth)
 {
-    if (StackIsLow())
-        return OnNewStack([&] { ReadExpression(depth); });
+    CheckStack();
 
     ReadAtom();
 
@@ -333,8 +332,7 @@ void InfixPrinter::Print(const LispPtr& aExpression,
 {
     assert(aExpression);
 
-    if (StackIsLow())
-        return OnNewStack([&] { Print(aExpression, aOutput, iPrecedence); });
+    CheckStack();
 
     const LispString* string = aExpression->String();
     if (string) {

@@ -10,11 +10,10 @@ if (EMSCRIPTEN)
     # and makes WebAssembly slower. Exceptions have to be on when compiling and
     # when linking.
     add_compile_options (-pedantic -Wall -fwasm-exceptions)
-    # The size of the stack decides how deeply expressions can be nested. The
-    # functions in JSPI_EXPORTS and main() can continue on new stacks of the
-    # browser, see stackguard.h.
-    add_link_options (-fwasm-exceptions -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=1MB
-        -sJSPI -sJSPI_EXPORTS=main,yacas_run_suspended,yacas_run_queued)
+    # The size of the stack decides how deeply expressions can be nested. When it
+    # is too big, the browser runs out of its own stack, which grows together
+    # with this one, before CheckStack() can stop the calculation.
+    add_link_options (-fwasm-exceptions -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=256KB)
 elseif (CMAKE_CXX_COMPILER_ID STREQUAL GNU OR CMAKE_CXX_COMPILER_ID STREQUAL Clang OR CMAKE_CXX_COMPILER_ID STREQUAL AppleClang)
     set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pedantic -Wall -fPIC")
 elseif (MSVC)

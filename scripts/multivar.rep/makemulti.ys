@@ -20,17 +20,44 @@ MultiExpressionList(_expr) <-- VarList(expr,"IsMultiExpression");
 10 # IsMultiExpression(_x * _y) <-- False;
 10 # IsMultiExpression(_x / _y) <-- False;
 10 # IsMultiExpression(_x ^ y_IsPositiveInteger) <-- False;
-11 # IsMultiExpression(_x ^ _y)_(IsPositiveInteger(Simplify(y))) <-- False;
-//10 # IsMultiExpression(x_IsConstant) <-- False;
-10 # IsMultiExpression(x_IsMultiConstant) <-- False;
+11 # IsMultiExpression(_x ^ _y)_(Not IsRational(y) And Not IsNumber(y) And IsPositiveInteger(Simplify(y))) <-- False;
+// Only after the rules above: the order of rules with the same precedence isn't
+// defined, and a sum or product is never a variable, so it needn't be searched.
+12 # IsMultiExpression(x_IsMultiConstant) <-- False;
 
 //TODO: shouldn't this be more global? The problem right now is
 // that IsConstant/IsVariable take Pi to be a constant...
-IsMultiConstant(_n) <-- (VarList(n,"IsVr")={});
+
+// True if no atom in n is a variable (IsVr). It looks at the last argument
+// first and stops at the first variable, so MakeMultiNomial, which tries it for
+// every subexpression, stops in the last term of a sum. It isn't recursive, so
+// long sums don't use up the stack.
+10 # IsMultiConstant(n_IsAtom) <-- Not IsVr(n);
+LocalSymbols(todo,e,result,arg) [
+20 # IsMultiConstant(_n) <--
+[
+  Local(todo,e,result,arg);
+  Set(todo,{n});
+  Set(result,True);
+  While(result And todo != {})
+  [
+    Set(e,Head(todo));
+    Set(todo,Tail(todo));
+    If(IsAtom(e),
+      If(IsVr(e), Set(result,False)),
+      ForEach(arg,Tail(Listify(e))) DestructiveInsert(todo,1,arg)
+    );
+  ];
+  result;
+];
+];
 10 # IsVr(n_IsNumber) <-- False;
 10 # IsVr(n_IsFunction) <-- False;
 10 # IsVr(n_IsString) <-- False;
 20 # IsVr(_n) <-- True;
+// a negative integer power is a quotient, not a new variable
+10 # IsMultiExpression(_x ^ y_IsNegativeInteger) <-- False;
+13 # IsMultiExpression(_x ^ _y)_(Not IsNumber(y) And IsNegativeInteger(Simplify(y))) <-- False;
 100 # IsMultiExpression(_x) <-- True;
 
 10 # IsMulti(MultiNomial(vars_IsList,_terms)) <-- True;
@@ -118,6 +145,11 @@ LocalSymbols(x,n,vars)  [
   15 #  MakeMultiNomial(_x ^ _n,vars_IsList)_(Not(IsInteger(n)) And IsInteger(Simplify(n))) <--
         MakeMultiNomial( x ^  Simplify(n),vars);
 
+  // a negative power is a quotient, also for a variable; only after the
+  // constants, which are one coefficient
+  27 #  MakeMultiNomial(_x ^ n_IsNegativeInteger,vars_IsList) <--
+        MakeMultiNomial(1/x^(-n),vars);
+
   50 #  MakeMultiNomial(_x ^ (_n),vars_IsList)_(Contains(vars,x)) <--
         [
           Set(n,Simplify(n));
@@ -129,20 +161,41 @@ LocalSymbols(x,n,vars)  [
 ];
 
 
+/* Quotients of MultiNomials. The quotients made by MakeMultiNomial have no
+   common factor, so x+y/z = (x*z+y)/z hasn't either. Otherwise, with rational
+   coefficients, the common factors are cancelled, and sums get the least
+   common multiple of the denominators. With other coefficients, such as
+   square roots, finding the gcd can take very long. */
 x_IsMulti + (y_IsMulti/z_IsMulti) <-- ((x*z+y)/z);
 (y_IsMulti/z_IsMulti) + x_IsMulti <-- ((x*z+y)/z);
-(y_IsMulti/z_IsMulti) + (x_IsMulti/w_IsMulti) <-- ((y*w+x*z)/(z*w));
-(y_IsMulti/z_IsMulti) - (x_IsMulti/w_IsMulti) <-- ((y*w-x*z)/(z*w));
-(y_IsMulti/z_IsMulti) * (x_IsMulti/w_IsMulti) <-- ((y*x)/(z*w));
-(y_IsMulti/z_IsMulti) / (x_IsMulti/w_IsMulti) <-- ((y*w)/(z*x));
+(y_IsMulti/z_IsMulti) + (x_IsMulti/w_IsMulti) <-- MultiAddQuotients(y,z,x,w);
+(y_IsMulti/z_IsMulti) - (x_IsMulti/w_IsMulti) <-- MultiAddQuotients(y,z,-x,w);
+(y_IsMulti/z_IsMulti) * (x_IsMulti/w_IsMulti) <-- MultiCancel((y*x)/(z*w));
+(y_IsMulti/z_IsMulti) / (x_IsMulti/w_IsMulti) <-- MultiCancel((y*w)/(z*x));
 x_IsMulti - (y_IsMulti/z_IsMulti) <-- ((x*z-y)/z);
 (y_IsMulti/z_IsMulti) - x_IsMulti <-- ((y-x*z)/z);
-(a_IsMulti/(c_IsMulti/b_IsMulti))    <-- ((a*b)/c);
-((a_IsMulti/c_IsMulti)/b_IsMulti)    <-- (a/(b*c));
-((a_IsMulti/b_IsMulti) * c_IsMulti)  <-- ((a*c)/b);
-(a_IsMulti * (c_IsMulti/b_IsMulti))  <-- ((a*c)/b);
+(a_IsMulti/(c_IsMulti/b_IsMulti))    <-- MultiCancel((a*b)/c);
+((a_IsMulti/c_IsMulti)/b_IsMulti)    <-- MultiCancel(a/(b*c));
+((a_IsMulti/b_IsMulti) * c_IsMulti)  <-- MultiCancel((a*c)/b);
+(a_IsMulti * (c_IsMulti/b_IsMulti))  <-- MultiCancel((a*c)/b);
 - ((a_IsMulti)/(b_IsMulti))         <-- (-a)/b;
 
+10 # MultiCancel(x_IsMulti/y_IsMulti)_(MultiIsRational(x) And MultiIsRational(y)) <-- MultiRemoveGcd(x/y);
+20 # MultiCancel(_q) <-- q;
+
+// y/z+x/w over the least common multiple of z and w
+LocalSymbols(y,z,x,w,g,zz,ww) [
+  10 # MultiAddQuotients(_y,_z,_x,_w)_(MultiIsRational(y) And MultiIsRational(z) And MultiIsRational(x) And MultiIsRational(w)) <--
+  [
+    Local(g,zz,ww);
+    g:=MultiGcd(z,w);
+    // MultiDivide changes its first argument, but z and w aren't used again
+    zz:=MultiDivide(z,{g})[1][1];
+    ww:=MultiDivide(w,{g})[1][1];
+    MultiRemoveGcd((y*ww+x*zz)/(zz*ww*g));
+  ];
+  20 # MultiAddQuotients(_y,_z,_x,_w) <-- (y*w+x*z)/(z*w);
+];
 
 MultiNomialMultiply(
      MultiNomial(_vars,_terms1)/MultiNomial(_vars,_terms2),

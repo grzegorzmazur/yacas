@@ -10,14 +10,16 @@ body { max-width: 34em; margin: 3em auto; padding: 0 1em; font: 17px/1.5 system-
 </head>
 <body>
 <h1>yacas online</h1>
-<p id="old" hidden>yacas online needs a newer browser: Chrome or Edge 137, Firefox 153, Safari 27, or on an iPhone or iPad, iOS or iPadOS 27.</p>
+<p id="safari" hidden>yacas online doesn't work in Safari yet, and in no browser on an iPhone or iPad: calculations fail or give wrong results. Please use Chrome, Edge or Firefox on a computer or an Android device.</p>
 <p><a href="notebooks/index.html?path=yacas.ipynb">Open yacas online</a></p>
 <script>
-// JavaScript Promise Integration, which the kernel needs
-if (globalThis.WebAssembly && "Suspending" in WebAssembly)
-    location.replace(document.querySelector("a").href);
+// Workers in Safari have too little stack. Other browsers on iPhones and iPads
+// are Safari inside.
+const isSafari = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium/.test(navigator.userAgent);
+if (isSafari)
+    document.getElementById("safari").hidden = false;
 else
-    document.getElementById("old").hidden = false;
+    location.replace(document.querySelector("a").href);
 </script>
 </body>
 </html>

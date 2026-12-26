@@ -21,7 +21,8 @@
 
 LocalSymbols(res)
 [
-   5  # Solve(expr_IsList, var_IsList)_(Length(expr) = 1 And Length(var) = 1 And IsAtom(Head(var))) <-- {Solve(Head(expr), Head(var))};
+   5  # Solve(expr_IsList, var_IsList)_(Length(expr) = 1 And Length(var) = 1 And IsAtom(Head(var))) <--
+        MapSingle("List", Solve(Head(expr), Head(var)));
   10  # Solve(expr_IsList, var_IsList) <-- Solve'System(expr, var);
   20  # Solve(_expr, _var)_(Not IsAtom(var) Or IsNumber(var) Or IsString(var)) <--
         [ Assert("Solve'TypeError", "Second argument, ":(ToString() Write(var)):", is not the name of a variable") False; {}; ];
@@ -335,6 +336,23 @@ LocalSymbols(x)
 
 /********** Solve'System **********/
 
+// The terms of e as a polynomial in the variables:
+// {{{degree of x, degree of y, ...}, coefficient}, ...}
+// The degree is -1 if e isn't a polynomial.
+Solve'System'Terms(_e, _vars) <-- [
+    Local(m);
+    m := MM(e, vars);
+    If (IsMulti(m), Solve'System'Terms(m[2], Length(vars), {}), {{{-1}, e}});
+];
+10 # Solve'System'Terms(_tree, 0, _degrees) <-- {{degrees, tree}};
+20 # Solve'System'Terms(_tree, _depth, _degrees) <-- [
+    Local(terms, branch);
+    terms := {};
+    ForEach (branch, tree)
+        terms := Concat(terms, Solve'System'Terms(branch[2], depth - 1, Append(degrees, branch[1])));
+    terms;
+];
+
 Solve'System(_eqns, _vars) <-- [
     Local(rules, e, ee, linear, A, b);
 
@@ -346,68 +364,71 @@ Solve'System(_eqns, _vars) <-- [
     A := {};
 
     ForEach (e, ee) [
-        Local(m, homogenous, Arow);
+        Local(term, constant, Arow);
 
         Arow := ZeroVector(Length(vars));
+        constant := 0;
 
-        m := MM(e, vars);
-        homogenous := True;
+        ForEach (term, Solve'System'Terms(e, vars))
+            If (linear And Not Internal'IsZeroElement(term[2]), [
+                Local(mld, mlc);
+                mld := term[1];
+                mlc := term[2];
 
-        While (linear And m[2] != {}) [
-            Local(mld, mlc);
-            mld := MultiDegree(m);
-            mlc := MultiLeadingCoef(m);
+                // the coefficient of the constant can be e.g. Sin(x)
+                linear := IsFreeOf(vars, mlc) And Min(mld) >= 0 And
+                          (IsZeroVector(mld) Or (Max(mld) = 1 And Add(mld) = 1));
 
-            If (IsZeroVector(mld), [
-                DestructiveAppend(b, -mlc);
-                homogenous := False;
-            ], [
-                If (Min(mld) = 0 And Max(mld) = 1 And Add(mld) = 1, [
-                    Arow[Find(mld, 1)] := mlc;
-                ], [
-                    linear := False;
-                ]);
+                If (linear,
+                    If (IsZeroVector(mld),
+                        constant := mlc,
+                        Arow[Find(mld, 1)] := mlc));
             ]);
 
-            m := MultiDropLeadingZeroes(MultiNomialAdd(m, MultiNomialNegate(MultiLT(m))));
-        ];
-
-        If (homogenous, DestructiveAppend(b, 0));
-
         DestructiveAppend(A, Arow);
+        DestructiveAppend(b, -constant);
     ];
 
     If (linear, [
-        Local(r, e);
-        r := {};
-        ForEach(e, Transpose({vars, MatrixSolve(A, b)})) [
-            DestructiveAppend(r, e[1] == e[2]);
-        ];
-        {r};
+        Local(aug, pivots, solvable, values, r, i);
+        aug := {};
+        For (i := 1, i <= Length(A), i++)
+            DestructiveAppend(aug, Append(A[i], b[i]));
+
+        pivots := Internal'GaussElimination(aug, Length(vars));
+
+        // the remaining equations are 0 == c
+        solvable := True;
+        For (i := Length(pivots) + 1, i <= Length(aug) And solvable, i++)
+            solvable := Internal'IsZeroElement(aug[i][Length(vars) + 1]);
+
+        // variables without a pivot can have any value: y == y
+        If (solvable, [
+            values := Internal'BackSubstitution(aug, pivots, FlatCopy(vars));
+            r := {};
+            For (i := 1, i <= Length(vars), i++)
+                DestructiveAppend(r, vars[i] == values[i]);
+            {r};
+        ], {});
     ], [
-        Local(polynomial);
+        Local(polynomial, solvable);
         polynomial := True;
         ForEach (e, ee) [
-            Local(m);
-
-            Arow := ZeroVector(Length(vars));
-
-            m := MM(e, vars);
-
-            While (polynomial And m[2] != {}) [
-                Local(mld, mlc);
-                mld := MultiDegree(m);
-                mlc := MultiLeadingCoef(m);
-
-                polynomial := Min(mld) >= 0 And IsRationalOrNumber(mlc);
-
-                m := MultiDropLeadingZeroes(MultiNomialAdd(m, MultiNomialNegate(MultiLT(m))));
-            ];
+            Local(term);
+            ForEach (term, Solve'System'Terms(e, vars))
+                polynomial := polynomial And
+                    Min(term[1]) >= 0 And IsRationalOrNumber(term[2]);
         ];
 
+        solvable := True;
         If (polynomial, [
-            Local(g, g1, i, j, x1, solutions, s, roots, r, solutions'final);
             ee := Groebner(ee);
+            // a number in the basis can't be 0
+            solvable := (Select("IsRationalOrNumber", ee) = {});
+        ]);
+
+        If (Not solvable, {}, If (polynomial, [
+            Local(g, g1, i, j, x1, solutions, s, roots, r, solutions'final);
             ForEach (i, 1 .. Length(ee))
                 ee[i] := MM(ee[i]);
 
@@ -485,7 +506,7 @@ Solve'System(_eqns, _vars) <-- [
         ], [
             // for anything else, just try to use a simple backsubstitution scheme
             Solve'SimpleBackSubstitution(eqns,vars);
-        ]);
+        ]));
     ]);
 ];
 

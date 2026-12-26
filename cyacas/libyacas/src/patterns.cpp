@@ -52,10 +52,7 @@ bool MatchSubList::ArgumentMatches(LispEnvironment& aEnvironment,
     if (!aExpression->SubList())
         return false;
 
-    if (StackIsLow())
-        return OnNewStack([&] {
-            return ArgumentMatches(aEnvironment, aExpression, arguments);
-        });
+    CheckStack();
 
     LispIterator iter(aExpression);
     LispObject* pObj = iter.getObj();
@@ -100,9 +97,7 @@ YacasPatternPredicateBase::MakeParamMatcher(LispEnvironment& aEnvironment,
     if (!aPattern)
         return nullptr;
 
-    if (StackIsLow())
-        return OnNewStack(
-            [&] { return MakeParamMatcher(aEnvironment, aPattern); });
+    CheckStack();
 
     if (aPattern->Number(aEnvironment.Precision()))
         return new MatchNumber(aPattern->Number(aEnvironment.Precision()));
