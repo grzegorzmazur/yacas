@@ -18,8 +18,6 @@ NormalForm
 if
 else
 N
-NonN
-InNumericMode
 V
 InVerboseMode
 }

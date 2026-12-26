@@ -71,52 +71,12 @@ Function("NrArgs",{aLeft}) Length(Listify(aLeft))-1;
 1 # Denom(_x / _y)      <-- y;
 2 # Denom(x_IsNumber)   <-- 1;
 
-/* Implementation of numeric mode */
-LocalSymbols(Numeric) [
-  Set(Numeric,False);
+/* Numeric mode. The mode itself is kept by the engine, like the precision */
 
-  // evaluate numerically with given precision
-  LocalSymbols(prev'Numeric, prev'digits, numeric'result, errorString) Macro("N",{expr,digits})
-  [ // we were in non-numeric mode
-      Local(prev'Numeric, prev'digits, numeric'result,errorString);
-      Set(prev'digits, Builtin'Precision'Get());
-      Builtin'Precision'Set(@digits);
-      AssignCachedConstantsN();
-      Set(prev'Numeric,Numeric);
-      Set(Numeric, True);
-      Set(errorString,"");
-      TrapError(Set(numeric'result, @expr),Set(errorString,GetCoreError()));
-      Set(Numeric,prev'Numeric);
-      If(Not Numeric,[
-          // clear constants
-          ClearCachedConstantsN();
-      ]);
-      Builtin'Precision'Set(prev'digits);
-      Check(errorString="",errorString);
-      numeric'result;
-  ];
+// evaluate numerically with given precision
+Macro("N",{expr,digits}) Builtin'EvalNumeric(@expr,@digits);
 
-  LocalSymbols(dig,ex) Macro("N",{expr})
-  [
-    Local(dig,ex);
-    Set(dig,Builtin'Precision'Get());
-    Set(ex,Hold(@expr));
-    `N(@ex,@dig);
-  ];
-
-  LocalSymbols(result) Macro("NonN",{expr})
-  [
-    Local(result);
-    GlobalPush(Numeric);
-    Numeric := False;
-    result := (@expr);
-    Numeric := GlobalPop();
-    result;
-  ];
-
-  Function("InNumericMode",{}) Numeric;
-
-]; //LocalSymbols(Numeric)
+Macro("N",{expr}) Builtin'EvalNumeric(@expr,Builtin'Precision'Get());
 
 // aNumberBody, prevVerbose and result are local symbols, so that the argument of
 // V can use variables with these names

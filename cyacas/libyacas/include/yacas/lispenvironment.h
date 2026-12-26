@@ -175,6 +175,20 @@ public:
   //@}
 
 public:
+  /// \name Numeric mode
+  //@{
+
+  /// true while an expression is evaluated by N, but not by NonN inside of it
+  bool NumericMode() const;
+  void SetNumericMode(bool aNumericMode);
+
+  /// Declare a constant which has a value only in numeric mode.
+  /// In numeric mode, unless there is a variable with this name, the value of
+  /// \a aName is that of \a aExpression at the current precision.
+  void SetNumericConstant(const LispString* aName, const LispPtr& aExpression);
+  //@}
+
+public:
   void SetPrettyPrinter(const LispString* aPrettyPrinter);
   const LispString* PrettyPrinter();
 
@@ -254,6 +268,20 @@ public: // Error reporting
 private:
     LispPtr *FindLocal(const LispString * aVariable);
 
+    void GetNumericConstant(const LispString* aName, LispPtr& aResult);
+
+    struct NumericConstant {
+        LispPtr expression;
+        LispPtr value;     // null until the constant is used
+        int precision = 0; // of value, in decimal digits
+    };
+
+    bool iNumericMode = false;
+    std::unordered_map<LispStringSmartPtr,
+                       NumericConstant,
+                       std::hash<const LispString*>>
+        iNumericConstants;
+
     struct LispLocalVariable {
         LispLocalVariable(const LispString* var, LispObject* val):
             var(var), val(val)
@@ -321,6 +349,16 @@ inline int LispEnvironment::Precision(void) const
 inline int LispEnvironment::BinaryPrecision(void) const
 {
   return iBinaryPrecision;
+}
+
+inline bool LispEnvironment::NumericMode() const
+{
+    return iNumericMode;
+}
+
+inline void LispEnvironment::SetNumericMode(bool aNumericMode)
+{
+    iNumericMode = aNumericMode;
 }
 
 

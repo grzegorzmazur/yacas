@@ -31,6 +31,7 @@ set (YACAS_TESTS
   newly.yts
   nthroot.yts
   numbers.yts
+  numericmode.yts
   numerics.yts
   nummethods.yts
   ode.yts

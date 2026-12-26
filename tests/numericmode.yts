@@ -1,0 +1,69 @@
+// Numeric mode, precision and the constants of numeric mode (N, NonN)
+
+Testing("NumericMode");
+
+Verify(InNumericMode(), False);
+Verify(N(InNumericMode()), True);
+Verify(N(NonN(InNumericMode())), False);
+Verify(N(NonN(N(InNumericMode()))), True);
+Verify(N({NonN(InNumericMode()),InNumericMode()}), {False,True});
+Verify(NonN(InNumericMode()), False);
+
+// constants are exact in NonN, also inside N
+Verify(N(NonN(Pi/4)), Pi/4);
+Verify(N(NonN(gamma+GoldenRatio+Catalan)), gamma+GoldenRatio+Catalan);
+Verify(N(NonN(Sin(Pi/4))), Sqrt(2)/2);
+Verify(N({NonN(Pi),IsNumber(Pi)}), {Pi,True});
+Verify(N(IsNumber(gamma) And IsNumber(GoldenRatio) And IsNumber(Catalan)), True);
+Verify({Pi,gamma,GoldenRatio,Catalan}, Hold({Pi,gamma,GoldenRatio,Catalan}));
+
+// an exact step of a function inside N
+xxf(xxn) := [Local(xxs); xxs:=NonN(Sin(Pi/4)); xxs*xxn;];
+Verify(Abs(N(xxf(2)-Sqrt(2)))<0.00000001, True);
+Verify(xxf(2), Sqrt(2));
+Retract("xxf",1);
+
+Testing("NumericModeVariables");
+
+// N doesn't change variables which are named like a constant
+gamma := 5;
+Verify(N(1), 1);
+Verify(gamma, 5);
+Verify(N(gamma+1), 6);
+Verify(gamma, 5);
+Clear(gamma);
+Verify(gamma, Hold(gamma));
+Verify(N(gamma)>0.577 And N(gamma)<0.578, True);
+
+xxf(gamma) := N(gamma*2);
+Verify(xxf(3), 6);
+Retract("xxf",1);
+xxf(_gamma) <-- N(gamma*2);
+Verify(xxf(3), 6);
+Retract("xxf",1);
+
+Testing("NumericModeErrors");
+
+// the mode and the precision are restored after an error
+Verify(TrapError(N(Check(False,"error"),30),Failed), Failed);
+Verify(InNumericMode(), False);
+Verify(Builtin'Precision'Get(), 10);
+Verify(N(TrapError(NonN(Check(False,"error")),InNumericMode())), True);
+Verify(N([TrapError(NonN(Check(False,"error")),0); IsNumber(Pi);]), True);
+Verify(NonN(TrapError(N(Check(False,"error"),30),{InNumericMode(),Builtin'Precision'Get()})), {False,10});
+Verify(TrapError(N(1,xxn),Failed), Failed);
+Verify(TrapError(N(1,0),Failed), Failed);
+Verify({InNumericMode(),Builtin'Precision'Get()}, {False,10});
+
+Testing("NumericModePrecision");
+
+Verify(N(Builtin'Precision'Get(),30), 30);
+Verify(N(N(Builtin'Precision'Get()),30), 30);
+Verify(N(N(Builtin'Precision'Get(),20),30), 20);
+Verify(N({N(Builtin'Precision'Get(),20),Builtin'Precision'Get()},30), {20,30});
+Verify(N([Builtin'Precision'Set(20); Builtin'Precision'Get();]), 20);
+Verify(Builtin'Precision'Get(), 10);
+
+// a constant follows the precision, also within the same N
+Verify(N([Local(xxp); xxp:=Pi; Builtin'Precision'Set(50); Abs(Pi-Internal'Pi())<10^(-45);]), True);
+Verify(N(Abs(Sin(Pi))<10^(-55),60), True);
