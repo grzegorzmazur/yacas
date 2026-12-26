@@ -42,6 +42,27 @@ xxf(_gamma) <-- N(gamma*2);
 Verify(xxf(3), 6);
 Retract("xxf",1);
 
+Testing("ProtectedConstants");
+
+// a variable with the name of a constant would change the results of the library
+Verify({IsProtected(Pi),IsProtected(GoldenRatio),IsProtected(Catalan)}, {True,True,True});
+Verify(TrapError(Pi := 3, "protected"), "protected");
+Verify(TrapError(GoldenRatio := 2, "protected"), "protected");
+Verify(TrapError(Catalan := 1, "protected"), "protected");
+Verify(TrapError(N([Pi := 3; Pi;]), "protected"), "protected");
+Verify(TrapError(Clear(Pi), "protected"), "protected");
+Verify({Pi,GoldenRatio,Catalan}, Hold({Pi,GoldenRatio,Catalan}));
+NumericEqual(N(Gamma(1/3)), 2.6789385347, 9);
+NumericEqual(N(DirichletBeta(2)), 0.9159655942, 9);
+
+// a local variable or a parameter doesn't: functions don't see those of their caller
+xxf(Pi) := {N(Pi*2), N(Gamma(1/3))};
+Verify(xxf(3)[1], 6);
+NumericEqual(xxf(3)[2], 2.6789385347, 9);
+Retract("xxf",1);
+Verify([Local(Catalan); Catalan := 1; {Catalan, DirichletBeta(2)};][1], 1);
+NumericEqual([Local(Catalan); Catalan := 1; N(DirichletBeta(2));], 0.9159655942, 9);
+
 Testing("NumericModeErrors");
 
 // the mode and the precision are restored after an error

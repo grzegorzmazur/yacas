@@ -85,6 +85,9 @@ Mathematical constants
    This is a :term:`cached constant` which is recalculated only when
    precision is increased.
 
+   ``Pi`` is protected, see :func:`Protect`: it can't be used as the name of a
+   global variable.
+
    :Example:
 
    ::
@@ -138,6 +141,9 @@ Mathematical constants
    This is a :term:`cached constant` which is recalculated only when precision
    is increased.
 
+   ``GoldenRatio`` is protected, see :func:`Protect`: it can't be used as the name
+   of a global variable.
+
    :Example:
 
    ::
@@ -172,6 +178,9 @@ Mathematical constants
 
    This is a :term:`cached constant` which is recalculated only
    when precision is increased.
+
+   ``Catalan`` is protected, see :func:`Protect`: it can't be used as the name
+   of a global variable.
 
    :Example:
 
