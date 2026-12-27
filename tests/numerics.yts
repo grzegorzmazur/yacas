@@ -334,6 +334,20 @@ Verify(N(Erf(a)), Erf(a));
 Verify(Erf(2), Hold(Erf(2)));
 Verify(Erf(-Infinity), -1);
 
+// Erfc isn't calculated as 1-Erf(x) when almost all digits would be lost
+NumericEqual(N(Erfc(1.5),20)*10^1, 0.33894853524689272933, 18);
+NumericEqual(N(Erfc(3),20)*10^4, 0.22090496998585441373, 18);
+NumericEqual(N(Erfc(5),20)*10^11, 0.15374597944280348502, 18);
+NumericEqual(N(Erfc(10),20)*10^44, 0.2088487583762544757, 18);
+NumericEqual(N(Erfc(30),20)*10^392, 0.25646562037561116, 18);
+NumericEqual(N(Re(Erfc(6+2*I)),20)*10^15, 0.76466264866152424002, 17);
+NumericEqual(N(Im(Erfc(6+2*I)),20)*10^15, 0.816444869943385355, 17);
+NumericEqual(N(Erfc(-3),20), 1.9999779095030014146, 18);
+NumericEqual(N(Erfc(1/2),20), 0.47950012218695346232, 18);
+Verify(Erfc(2), 1-Erf(2));
+Verify(Erfc(Infinity), 0);
+Verify(N(Erfc(a)), 1-Erf(a));
+
 If(Interpreter() = "yacas",
     Verify( RoundTo(N(Erf(50*I+20)/10^910,22),19), // verified with Maple
     RoundTo(1.09317119002909585408+I*0.00475463306931818955275, 19)

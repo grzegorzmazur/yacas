@@ -25,31 +25,40 @@ MultiSimp(_expr) <--
   MultiSimp2(MM(expr,vars));
 ];
 
+// content times primitive part
 10 # MultiSimp2(_a / _b) <--
 [
   Local(c1,c2,gcd,cmn,vars);
 
+  // a monomial denominator is positive
+  If(MultiIsNegative(b) And MultiTermCount(b) = 1, [a := -a; b := -b;]);
 
   c1 := MultiContentTerm(a);
   c2 := MultiContentTerm(b);
   gcd:=If(IsRational(c1[2]) And IsRational(c2[2]), Gcd(c1[2],c2[2]), 1);
-  c1[2] := c1[2]/gcd;
-  c2[2] := c2[2]/gcd;
 
   cmn:=Min(c1[1],c2[1]);
-  c1[1] := c1[1] - cmn;
-  c2[1] := c2[1] - cmn;
 
   vars:=MultiVars(a);
   Check(vars = MultiVars(b),"incompatible Multivars to simplify");
 
-  (NormalForm(CreateTerm(vars,c1))/NormalForm(CreateTerm(vars,c2)))
-    *(NormalForm(MultiPrimitivePart(a))/NormalForm(MultiPrimitivePart(b)));
+  (NormalForm(CreateTerm(vars,{c1[1]-cmn,c1[2]/gcd}))
+     *NormalForm(MultiPrimitivePart(a,c1)))
+    /(NormalForm(CreateTerm(vars,{c2[1]-cmn,c2[2]/gcd}))
+     *NormalForm(MultiPrimitivePart(b,c2)));
 ];
 
+// a rational content's denominator goes below
 20 # MultiSimp2(expr_IsMulti) <--
 [
-  NormalForm(MultiContent(expr))*NormalForm(MultiPrimitivePart(expr));
+  Local(c,d);
+  c := MultiContentTerm(expr);
+  If(c[2] = 0, 0,
+  [
+    d := If(IsRational(c[2]), Denom(c[2]), 1);
+    (NormalForm(CreateTerm(MultiVars(expr),{c[1],c[2]*d}))
+       *NormalForm(MultiPrimitivePart(expr,c)))/d;
+  ]);
 ];
 30 # MultiSimp2(_expr) <-- expr;
 
@@ -98,31 +107,40 @@ MultiTimesConstant(multi_IsMulti,_c) <--
 MultiContent(multi_IsMulti)
    <-- CreateTerm(MultiVars(multi),MultiContentTerm(multi));
 
+// {lowest powers, gcd of the coefficients} of the terms; terms with the
+// coefficient 0 don't count (sparse trees can hold them). The gcd is
+// positive, 1 if a coefficient isn't rational, and 0 for the polynomial 0.
 MultiContentTerm(multi_IsMulti)
 <--
 [
   Local(least,gcd);
-  Set(least, MultiDegree(multi));
-  Set(gcd,MultiLeadingCoef(multi));
+  Set(least, {});
+  Set(gcd, 0);
   ScanMultiNomial("MultiContentScan",multi);
+  If(least = {}, Set(least, FillList(0,Length(MultiVars(multi)))));
+  If(gcd = False, Set(gcd, 1));
   {least,gcd};
 ];
 
-MultiContentScan(_coefs,_fact) <--
+// gcd is False once a coefficient isn't rational
+MultiContentScan(_coefs,_fact)_(fact != 0) <--
 [
-  Set(least,Min({least,coefs}));
-  Set(gcd,If(IsRational(gcd) And IsRational(fact), Gcd(gcd,fact), 1));
+  Set(least,If(least = {}, coefs, Min({least,coefs})));
+  Set(gcd,If(IsRational(fact) And (gcd = 0 Or IsRational(gcd)),
+             If(gcd = 0, Abs(fact), Gcd(gcd,fact)),
+             False));
 ];
 UnFence("MultiContentScan",2);
 
-MultiPrimitivePart(MultiNomial(vars_IsList,_terms))
+// multi divided by its content
+MultiPrimitivePart(multi_IsMulti) <--
+  MultiPrimitivePart(multi,MultiContentTerm(multi));
+MultiPrimitivePart(MultiNomial(vars_IsList,_terms),cont_IsList)
 <--
-[
-  Local(cont);
-  Set(cont,MultiContentTerm(MultiNomial(vars,terms)));
-  Set(cont,CreateTerm(vars,{-cont[1],1/(cont[2])}));
-  MultiNomialMultiply(MultiNomial(vars,terms), cont);
-];
+  If(cont[2] = 0,
+     MultiNomial(vars,terms),
+     MultiNomialMultiply(MultiNomial(vars,terms),
+                         CreateTerm(vars,{-cont[1],1/(cont[2])})));
 
 // a constant denominator which isn't rational goes into the coefficients;
 // MultiSimp2 takes a rational one out of the numerator
