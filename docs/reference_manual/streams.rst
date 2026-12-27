@@ -10,8 +10,6 @@ A stream consists of its first element and of a delayed expression for the rest
 completely, and the empty list is the end of a stream. So all functions here can
 also be used with lists.
 
-.. note:: Streams are available only in cyacas so far.
-
 .. function:: Stream(head, rest)
 
    create a stream

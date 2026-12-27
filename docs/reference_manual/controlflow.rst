@@ -149,8 +149,6 @@ Evaluation control
 
    Functions defined by the user can have these names.
 
-   .. note:: These functions are available only in cyacas so far.
-
    :Example:
 
    ::

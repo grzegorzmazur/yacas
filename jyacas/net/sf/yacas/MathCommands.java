@@ -567,6 +567,12 @@ class MathCommands
          "InNumericMode",
          new YacasEvaluator(new YacasInNumericMode(),0, YacasEvaluator.Fixed|YacasEvaluator.Function));
     aEnvironment.CoreCommands().put(
+         "Builtin'Delay",
+         new YacasEvaluator(new YacasBuiltinDelay(),1, YacasEvaluator.Fixed|YacasEvaluator.Macro));
+    aEnvironment.CoreCommands().put(
+         "Builtin'Force",
+         new YacasEvaluator(new YacasBuiltinForce(),1, YacasEvaluator.Fixed|YacasEvaluator.Function));
+    aEnvironment.CoreCommands().put(
          "PatchLoad",
          new YacasEvaluator(new LispPatchLoad(),1, YacasEvaluator.Fixed|YacasEvaluator.Function));
     aEnvironment.CoreCommands().put(
@@ -2562,6 +2568,25 @@ class MathCommands
     public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
     {
       LispStandard.InternalBoolean(aEnvironment,RESULT(aEnvironment, aStackTop),aEnvironment.NumericMode());
+    }
+  }
+
+  class YacasBuiltinDelay extends YacasEvalCaller
+  {
+    @Override
+    public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
+    {
+      DelayedClass delayed = new DelayedClass(aEnvironment, ARGUMENT(aEnvironment, aStackTop, 1).Get());
+      RESULT(aEnvironment, aStackTop).Set(LispGenericClass.New(delayed));
+    }
+  }
+
+  class YacasBuiltinForce extends YacasEvalCaller
+  {
+    @Override
+    public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
+    {
+      RESULT(aEnvironment, aStackTop).Set(DelayedClass.Force(aEnvironment, ARGUMENT(aEnvironment, aStackTop, 1).Get()));
     }
   }
 
