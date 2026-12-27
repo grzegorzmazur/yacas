@@ -8,12 +8,34 @@
 #endif
 
 namespace stackguard_detail {
+    // Whether the bounds of the stack can be found out on this platform, so
+    // that CheckStack can throw before the stack overflows.
+#if defined(_WIN32) || defined(__EMSCRIPTEN__) || defined(__APPLE__) ||     \
+    defined(__linux__) || defined(__FreeBSD__)
+    constexpr bool supported = true;
+#else
+    constexpr bool supported = false;
+#endif
+
     // The address below which the stack of the calling thread is considered
     // exhausted: UINTPTR_MAX until it is found out, 0 when the bounds of the
     // stack can't be found out.
     extern thread_local constinit std::uintptr_t stack_limit;
 
     void Check(std::uintptr_t aStackPointer);
+
+    // While it lives, CheckStack lets the calling thread use half of the part
+    // of the stack it leaves unused, for code that reports a stack error.
+    class StackReserve {
+    public:
+        StackReserve();
+        ~StackReserve();
+        StackReserve(const StackReserve&) = delete;
+        StackReserve& operator=(const StackReserve&) = delete;
+
+    private:
+        std::uintptr_t iSavedLimit;
+    };
 }
 
 // Throws LispErrStackExhausted when the stack of the calling thread is close

@@ -252,9 +252,14 @@ void TracedStackEvaluator::ShowStack(LispEnvironment& aEnvironment,
 {
     LispLocalEvaluator local(aEnvironment, new BasicEvaluator);
 
+    // the last frames only: the stack can be tens of thousands deep
     const std::size_t upto = objs.size();
+    const std::size_t shown = 40;
+    const std::size_t from = upto > shown ? upto - shown : 0;
+    if (from > 0)
+        aEnvironment.CurrentOutput() << "(" << from << " frames before)\n";
 
-    for (std::size_t i = 0; i < upto; ++i) {
+    for (std::size_t i = from; i < upto; ++i) {
         aEnvironment.CurrentOutput() << i << ": ";
         aEnvironment.CurrentPrinter().Print(
             objs[i]->iOperator, aEnvironment.CurrentOutput(), aEnvironment);
@@ -303,6 +308,16 @@ void TracedStackEvaluator::Eval(LispEnvironment& aEnvironment,
     if (aEnvironment.iEvalDepth >= aEnvironment.iMaxEvalDepth) {
         ShowStack(aEnvironment, aEnvironment.CurrentOutput());
         throw LispErrMaxRecurseDepthReached();
+    }
+
+    // the stack usually runs out before MaxEvalDepth is reached; show it
+    // where that happens
+    try {
+        CheckStack();
+    } catch (const LispErrStackExhausted&) {
+        const stackguard_detail::StackReserve reserve;
+        ShowStack(aEnvironment, aEnvironment.CurrentOutput());
+        throw;
     }
 
     LispPtr* subList = aExpression->SubList();

@@ -11,6 +11,7 @@
 #include "yacas/rubibuiltins.h"
 #include "yacas/rubicanonical.h"
 #include "yacas/rubirules.h"
+#include "yacas/stackguard.h"
 #include "yacas/standard.h"
 
 #include <algorithm>
@@ -574,6 +575,8 @@ LispPtr RubiEvaluator::Evaluate(const LispPtr& e)
         LispEnvironment& env;
         explicit Depth(LispEnvironment& e) : env(e)
         {
+            // MaxEvalDepth needn't be below what the stack allows
+            CheckStack();
             if (++env.iEvalDepth >= env.iMaxEvalDepth) {
                 --env.iEvalDepth;
                 throw LispErrMaxRecurseDepthReached();
