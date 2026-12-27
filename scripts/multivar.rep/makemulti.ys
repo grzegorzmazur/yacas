@@ -78,13 +78,12 @@ LocalSymbols(x,y,vars)  [
 10 #  MakeMultiNomial(x_IsMultiConstant,vars_IsList) <--
       CreateTerm(vars,{FillList(0,Length(vars)),x});
 20 #  MakeMultiNomial(_x,vars_IsList)_(Contains(vars,x)) <-- MultiSingleFactor(vars,x,1);
-30 #  MakeMultiNomial(_x + _y,vars_IsList) <--
-      MakeMultiNomial(x,vars) + MakeMultiNomial(y,vars);
-30 #  MakeMultiNomial(_x * _y,vars_IsList) <--
-      MakeMultiNomial(x,vars) * MakeMultiNomial(y,vars);
-30 #  MakeMultiNomial(- _x,vars_IsList) <-- -MakeMultiNomial(x,vars);
-30 #  MakeMultiNomial(_x - _y,vars_IsList) <--
-      MakeMultiNomial(x,vars) - MakeMultiNomial(y,vars);
+// sums, differences and products in a loop: a long sum or a deeply nested
+// expression is a deep tree
+30 #  MakeMultiNomial(_x + _y,vars_IsList) <-- MultiMakeTree(x+y,vars);
+30 #  MakeMultiNomial(_x * _y,vars_IsList) <-- MultiMakeTree(x*y,vars);
+30 #  MakeMultiNomial(- _x,vars_IsList) <-- MultiMakeTree(-x,vars);
+30 #  MakeMultiNomial(_x - _y,vars_IsList) <-- MultiMakeTree(x-y,vars);
 30 #  MakeMultiNomial(MultiNomial(_vars,_terms),vars_IsList)
       <-- MultiNomial(vars,terms);
 
@@ -95,6 +94,129 @@ LocalSymbols(x,y,vars)  [
       ];
 
 ];
+
+/* MakeMultiNomial of a sum, difference or product without recursion. A chain
+   of + and - is taken apart into its terms with their signs, a chain of * into
+   its factors; with a stack, these nodes are put in post-order (a node after
+   its operands). Then the other subexpressions are converted with
+   MakeMultiNomial and the nodes applied to the converted operands, with a
+   stack of values. The terms are added in pairs, then the pairs, and so on: a
+   long sum in order of falling powers, added one term after the other, would
+   take quadratic time. Constant subexpressions are taken apart too (testing
+   each node with IsMultiConstant takes quadratic time in deeply nested
+   expressions); their coefficients are added and multiplied again. */
+LocalSymbols(e,vars,stack,order,t,values,item,ops,n,i,signs,parts,u,s,next,op) [
+  MultiMakeTree(_e,_vars) <--
+  [
+    Local(stack,order,t,values,ops,n,i,signs);
+    stack := {e};
+    order := {};
+    While(stack != {})
+    [
+      t := Head(stack);
+      DestructiveDelete(stack,1);
+      If(MultiIsTreeNode(t),
+      [
+        ops := MultiTreeOperands(t);
+        DestructiveInsert(order,1,{ops[1],ops[2]});
+        ForEach(item,ops[3]) DestructiveInsert(stack,1,item);
+      ],
+        DestructiveInsert(order,1,{t}));
+    ];
+    values := {};
+    ForEach(item,order)
+    [
+      If(Length(item) = 1,
+        DestructiveInsert(values,1,MakeMultiNomial(item[1],vars)),
+      [
+        // the operands are on top of the stack, the last one first
+        n := If(item[1] = "+", Length(item[2]), item[2]);
+        ops := {};
+        For(i := 1, i <= n, i++)
+        [
+          DestructiveInsert(ops,1,Head(values));
+          DestructiveDelete(values,1);
+        ];
+        If(item[1] = "+",
+        [
+          signs := item[2];
+          For(i := 1, i <= n, i++) If(signs[i] < 0, ops[i] := -ops[i]);
+        ]);
+        DestructiveInsert(values,1,MultiPairwise(item[1],ops));
+      ]);
+    ];
+    Head(values);
+  ];
+
+  // {"+", signs, terms} or {"*", count, factors} of a chain of + and - or of *
+  MultiTreeOperands(_t) <--
+  [
+    Local(stack,parts,signs,u,s);
+    parts := {};
+    signs := {};
+    If(Type(t) = "*",
+    [
+      stack := {t};
+      While(stack != {})
+      [
+        u := Head(stack);
+        DestructiveDelete(stack,1);
+        If(Type(u) = "*" And Length(u) = 2,
+          [ DestructiveInsert(stack,1,u[2]); DestructiveInsert(stack,1,u[1]); ],
+          DestructiveInsert(parts,1,u));
+      ];
+      {"*",Length(parts),DestructiveReverse(parts)};
+    ],
+    [
+      stack := {{t,1}};
+      While(stack != {})
+      [
+        u := Head(stack)[1];
+        s := Head(stack)[2];
+        DestructiveDelete(stack,1);
+        If(Type(u) = "+" Or Type(u) = "-",
+          If(Length(u) = 2,
+          [
+            DestructiveInsert(stack,1,{u[2],If(Type(u) = "-",-s,s)});
+            DestructiveInsert(stack,1,{u[1],s});
+          ],
+            DestructiveInsert(stack,1,{u[1],If(Type(u) = "-",-s,s)})),
+        [
+          DestructiveInsert(parts,1,u);
+          DestructiveInsert(signs,1,s);
+        ]);
+      ];
+      {"+",DestructiveReverse(signs),DestructiveReverse(parts)};
+    ]);
+  ];
+
+  // the sum or product of the list, adding or multiplying neighbours in rounds
+  MultiPairwise(_op,_parts) <--
+  [
+    Local(next,i,n);
+    While(Length(parts) > 1)
+    [
+      next := {};
+      n := Length(parts);
+      For(i := 1, i < n, i := i + 2)
+      [
+        DestructiveInsert(next,1,If(op = "+", parts[1]+parts[2], parts[1]*parts[2]));
+        DestructiveDelete(parts,1);
+        DestructiveDelete(parts,1);
+      ];
+      If(parts != {}, DestructiveInsert(next,1,Head(parts)));
+      parts := DestructiveReverse(next);
+    ];
+    Head(parts);
+  ];
+];
+
+10 # MultiIsTreeNode(_x + _y) <-- True;
+10 # MultiIsTreeNode(_x - _y) <-- True;
+10 # MultiIsTreeNode(_x * _y) <-- True;
+10 # MultiIsTreeNode(- _x) <-- True;
+10 # MultiIsTreeNode(+ _x) <-- True;
+20 # MultiIsTreeNode(_x) <-- False;
 
 LocalSymbols(x,y,z,vars,gcd,a,a)  [
   20 #  MakeMultiNomial(_x / (_y / _z),vars_IsList)
