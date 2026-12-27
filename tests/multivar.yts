@@ -68,6 +68,27 @@ TestYacas(Together(Sin(x)/x+2/3+Exp(y)/(Pi/a)), (3*Sin(x)*Pi+3*x*Exp(y)*a+2*x*Pi
 // the numerator is 0
 Verify(NormalForm(MM(((x+1)^2-x^2-2*x-1)/(1-x))),0);
 
+NextTest("Long and deeply nested expressions");
+
+// MakeMultiNomial isn't recursive along sums, differences and products
+[
+  Local(e,m,h,k);
+  e:=Add(x^(1 .. 1000));
+  m:=MM(e,{x});
+  Verify(MultiDegree(m),{1000});
+  Verify(Length(m[2]),1000);
+  // falling powers, a sum as NormalForm makes it
+  Verify(MM(NormalForm(m),{x}) = m,True);
+  Verify(MultiDegree(MM(x-Add(x^(2 .. 1000)),{x})),{1000});
+  // ((x+1)*1+1)*1+..., 1000 levels deep
+  h:=x;
+  For(k:=1,k<=1000,k++) h:=UnList({Atom("*"),UnList({Atom("+"),h,1}),1});
+  Verify(NormalForm(MM(h,{x})),x+1000);
+  // Simplify doesn't evaluate its argument again
+  Verify(Simplify(Add(x^(1 .. 600))) = x*NormalForm(MM(Add(x^(0 .. 599)),{x})),True);
+  Verify(Together(e) = NormalForm(m),True);
+];
+
 NextTest("Test Groebner");
 
 Verify(Groebner({x,0}),{x});
