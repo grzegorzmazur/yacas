@@ -123,6 +123,8 @@ UnFence("D",3);
 2 # (Deriv(_var)LnGamma(_x)) <-- PolyGamma(0,x)*(Deriv(var)x);
 2 # (Deriv(_var)Digamma(_x)) <-- PolyGamma(1,x)*(Deriv(var)x);
 2 # (Deriv(_var)PolyGamma(_n,_x))_(IsFreeOf(var,n)) <-- PolyGamma(n+1,x)*(Deriv(var)x);
+2 # (Deriv(_var)Erf(_x)) <-- 2*Exp(-x^2)/Sqrt(Pi)*(Deriv(var)x);
+2 # (Deriv(_var)Erfc(_x)) <-- -2*Exp(-x^2)/Sqrt(Pi)*(Deriv(var)x);
 2 # (Deriv(_var)((_x)!)) <-- Gamma(1+x)*PolyGamma(0,1+x)*(Deriv(var) x);
 
 LocalSymbols(var,var2,a,b,y)[
