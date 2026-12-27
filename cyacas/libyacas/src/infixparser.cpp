@@ -117,6 +117,88 @@ void ParsedObject::InsertAtom(const LispString* aString)
     iResult = ptr;
 }
 
+bool ParsedObject::BeginsWithOperator(const LispOperators& aOperators,
+                                      const std::string& aToken) const
+{
+    for (std::size_t len = aToken.size(); len > 0; --len)
+        if (aOperators.find(iParser.iEnvironment.HashTable().LookUp(
+                aToken.substr(0, len))) != aOperators.end())
+            return true;
+
+    return false;
+}
+
+bool ParsedObject::OperandFollows(bool aAfterOperand) const
+{
+    const char32_t c = iParser.iInput.Peek();
+
+    // ++(a) is a call of the function ++, but b++(a) is a sum
+    return c != std::char_traits<char32_t>::eof() &&
+           (IsAlNum(c) || c == '{' || c == '"' || (aAfterOperand && c == '('));
+}
+
+void ParsedObject::SplitOperators(bool aAfterOperand)
+{
+    const LispOperators& prefix = iParser.iPrefixOperators;
+    const LispOperators& infix = iParser.iInfixOperators;
+    const LispOperators& postfix = iParser.iPostfixOperators;
+
+    const auto isOneOf = [](const LispOperators& aOperators,
+                            const LispString* aToken) {
+        return aOperators.find(aToken) != aOperators.end();
+    };
+
+    if (iLookAhead->empty() || !IsSymbolic((*iLookAhead)[0]))
+        return;
+
+    if (isOneOf(aAfterOperand ? infix : prefix, iLookAhead))
+        return;
+
+    // -- is the postfix operator in a-- and a symbol in {++, --}, but not an
+    // operator in a--b and --b
+    if ((isOneOf(postfix, iLookAhead) || isOneOf(infix, iLookAhead)) &&
+        !OperandFollows(aAfterOperand))
+        return;
+
+    const std::string token = *iLookAhead;
+
+    for (std::size_t len = token.size() - 1; len > 0; --len) {
+        const LispString* op =
+            iParser.iEnvironment.HashTable().LookUp(token.substr(0, len));
+        const std::string rest = token.substr(len);
+
+        const bool found =
+            aAfterOperand
+                ? (isOneOf(infix, op) && BeginsWithOperator(prefix, rest)) ||
+                      (isOneOf(postfix, op) &&
+                       (BeginsWithOperator(infix, rest) ||
+                        BeginsWithOperator(postfix, rest)))
+                : isOneOf(prefix, op) && BeginsWithOperator(prefix, rest);
+
+        if (found) {
+            iLookAhead = op;
+            iParser.iInput.SetPosition(iParser.iInput.Position() -
+                                       rest.size());
+            return;
+        }
+    }
+}
+
+void ParsedObject::ReadPostfixOperators()
+{
+    for (;;) {
+        SplitOperators(true);
+
+        if (iParser.iPostfixOperators.find(iLookAhead) ==
+            iParser.iPostfixOperators.end())
+            return;
+
+        InsertAtom(iLookAhead);
+        MatchToken(iLookAhead);
+        Combine(1);
+    }
+}
+
 void ParsedObject::ReadExpression(int depth)
 {
     CheckStack();
@@ -142,48 +224,13 @@ void ParsedObject::ReadExpression(int depth)
             const LispString* theOperator = iParser.iEnvironment.iNth->String();
             InsertAtom(theOperator);
             Combine(2);
+            ReadPostfixOperators();
         } else {
             LispOperators::const_iterator opi =
                 iParser.iInfixOperators.find(iLookAhead);
 
-            if (opi == iParser.iInfixOperators.end()) {
-                if (!IsSymbolic((*iLookAhead)[0]))
-                    return;
-
-                const std::size_t origlen = iLookAhead->size();
-                std::size_t len = origlen;
-
-                while (len > 1) {
-                    len -= 1;
-                    const LispString* lookUp =
-                        iParser.iEnvironment.HashTable().LookUp(
-                            iLookAhead->substr(0, len));
-
-                    opi = iParser.iInfixOperators.find(lookUp);
-
-                    if (opi != iParser.iInfixOperators.end()) {
-
-                        const LispString* lookUpRight =
-                            iParser.iEnvironment.HashTable().LookUp(
-                                iLookAhead->substr(len, origlen - len));
-
-                        if (iParser.iPrefixOperators.find(lookUpRight) !=
-                            iParser.iPrefixOperators.end()) {
-                            iLookAhead = lookUp;
-                            LispInput& input = iParser.iInput;
-                            std::size_t newPos =
-                                input.Position() - (origlen - len);
-                            input.SetPosition(newPos);
-                            break;
-                        }
-
-                        opi = iParser.iInfixOperators.end();
-                    }
-                }
-
-                if (opi == iParser.iInfixOperators.end())
-                    return;
-            }
+            if (opi == iParser.iInfixOperators.end())
+                return;
 
             if (depth < opi->second.iPrecedence)
                 return;
@@ -197,6 +244,8 @@ void ParsedObject::ReadExpression(int depth)
 
 void ParsedObject::ReadAtom()
 {
+    SplitOperators(false);
+
     LispOperators::const_iterator opi =
         iParser.iPrefixOperators.find(iLookAhead);
     if (opi != iParser.iPrefixOperators.end()) {
@@ -293,14 +342,7 @@ void ParsedObject::ReadAtom()
             Combine(nrargs);
     }
 
-    // Parse postfix operators
-
-    while (iParser.iPostfixOperators.find(iLookAhead) !=
-           iParser.iPostfixOperators.end()) {
-        InsertAtom(iLookAhead);
-        MatchToken(iLookAhead);
-        Combine(1);
-    }
+    ReadPostfixOperators();
 }
 
 void InfixPrinter::WriteToken(std::ostream& aOutput, const std::string& aString)

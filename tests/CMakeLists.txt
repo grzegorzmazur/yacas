@@ -41,6 +41,7 @@ set (YACAS_TESTS
   orthopoly.yts
   outer.yts
   padic.yts
+  parser.yts
   physics.yts
   plots.yts
   poly.yts
