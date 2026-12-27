@@ -12,9 +12,14 @@ expressions.
 
    try to simplify an expression
 
-   This function tries to simplify the expression ``expr`` as much  as
-   possible. It does this by grouping powers within terms, and then
-   grouping similar terms.
+   This function writes ``expr`` as a rational function: one fraction,
+   cancelled, with the common factor of the numerator and of the denominator
+   pulled out. Subexpressions which aren't sums, products, quotients or
+   integer powers, such as ``Sin(x)`` or ``Sqrt(x)``, are treated like
+   variables. If ``expr`` itself is smaller (has fewer leaves in its
+   expression tree), it is returned as it is: ``Simplify((x+1)^6)`` gives
+   ``(x+1)^6``. So equal expressions can give different results; for a form
+   which is the same for all of them, use :func:`Together`.
 
    :Example:
 
@@ -24,6 +29,12 @@ expressions.
       Out> (b*a^3)/b-a^3;
       In> Simplify(a*b*a^2/b-a^3)
       Out> 0;
+      In> Simplify((x^2-1)/(x+1))
+      Out> x-1;
+      In> Simplify(x^3*y+x*y)
+      Out> x*y*(x^2+1);
+      In> Simplify((x+1)^6)
+      Out> (x+1)^6;
 
 
    .. seealso:: :func:`Together`, :func:`FactorialSimplify`, :func:`LnCombine`, :func:`LnExpand`, :func:`RadSimp`, :func:`TrigSimpCombine`

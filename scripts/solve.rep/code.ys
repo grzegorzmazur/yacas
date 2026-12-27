@@ -63,10 +63,15 @@ LocalSymbols(res)
   85  # Solve(_expr, _var)_((res := Solve'Simple(expr, 0, var)) != Failed) <-- res;
   90  # Solve(_expr, _var)_((res := Solve'Reduce(expr, var)) != Failed) <-- res;
   95  # Solve(_expr, _var)_((res := Solve'Divide(expr, var)) != Failed) <-- res;
-  100 # Solve(_expr, _var)_((res := Simplify(expr)) != expr) <-- Solve(res, var);
+  100 # Solve(_expr, _var)_((res := Solve'NormalForm(expr)) != expr) <-- Solve(res, var);
   110 # Solve(_expr, _var) <--
         [ Assert("Solve'Fails", "cannot solve equation ":(ToString() Write(expr)):" for ":ToString() Write(var)) False; {}; ];
 ];
+
+// the normal form (as Simplify gives it for its input, without choosing the
+// smaller): retrying with it can make an equation solvable
+10 # Solve'NormalForm((_l) == (_r)) <-- (MultiSimp(l - r) == 0);
+20 # Solve'NormalForm(_e) <-- MultiSimp(e);
 
 /********** Solve'Poly **********/
 
@@ -323,12 +328,12 @@ LocalSymbols(x)
  */
 
 10 # Solve'Divide(_e1 + _e2, _var)_(HasExpr(e1, var) And HasExpr(e2, var)
-        And Not (HasExpr(Simplify(1 + (e2/e1)), e1)
-              Or HasExpr(Simplify(1 + (e2/e1)), e2)))
+        And Not (HasExpr(Solve'NormalForm(1 + (e2/e1)), e1)
+              Or HasExpr(Solve'NormalForm(1 + (e2/e1)), e2)))
                                            <-- Solve(1 + (e2/e1), var);
 10 # Solve'Divide(_e1 - _e2, _var)_(HasExpr(e1, var) And HasExpr(e2, var)
-        And Not (HasExpr(Simplify(1 - (e2/e1)), e1)
-              Or HasExpr(Simplify(1 - (e2/e1)), e2)))
+        And Not (HasExpr(Solve'NormalForm(1 - (e2/e1)), e1)
+              Or HasExpr(Solve'NormalForm(1 - (e2/e1)), e2)))
                                            <-- Solve(1 - (e2/e1), var);
 
 20 # Solve'Divide(_e, _v) <-- Failed;
@@ -513,9 +518,9 @@ Solve'System(_eqns, _vars) <-- [
 10 # Solve'SimpleBackSubstitution'FindAlternativeForms((_lx) == (_rx)) <--
 [
   Local(newEq);
-  newEq := (Simplify(lx) == Simplify(rx));
+  newEq := (Solve'NormalForm(lx) == Solve'NormalForm(rx));
   If (newEq != (lx == rx) And newEq != (0==0),DestructiveAppend(eq,newEq));
-  newEq := (Simplify(lx - rx) == 0);
+  newEq := Solve'NormalForm(lx == rx);
   If (newEq != (lx == rx) And newEq != (0==0),DestructiveAppend(eq,newEq));
 ];
 20 # Solve'SimpleBackSubstitution'FindAlternativeForms(_equation) <--
