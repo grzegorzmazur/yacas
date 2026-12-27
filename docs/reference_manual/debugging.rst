@@ -7,7 +7,7 @@ Debugging
    show calling stack after an error occurs
 
    :func:`TraceStack` shows the calling stack after an error occurred. It shows
-   the last few items on the stack, not to flood the screen. These are usually
+   the last 40 items on the stack, not to flood the screen. These are usually
    the only items of interest on the stack. This is probably by far the most
    useful debugging function in yacas. It shows the last few things it did just
    after an error was generated somewhere.
@@ -20,33 +20,23 @@ Debugging
    This functionality is not offered by default because it slows down the
    evaluation code.
 
-   Here is an example of a function calling itself recursively, causing yacas to
-   flood its stack::
+   Here is an example of a function calling itself recursively, until the stack
+   runs out. :func:`TraceStack` shows the last 40 frames::
 
-      In> f(x):=f(Sin(x))
+      In> f(x) := f(x)
       Out> True;
       In> TraceStack(f(2))
-      Debug> 982 :  f (Rule # 0 in body)
-      Debug> 983 :  f (Rule # 0 in body)
-      Debug> 984 :  f (Rule # 0 in body)
-      Debug> 985 :  f (Rule # 0 in body)
-      Debug> 986 :  f (Rule # 0 in body)
-      Debug> 987 :  f (Rule # 0 in body)
-      Debug> 988 :  f (Rule # 0 in body)
-      Debug> 989 :  f (Rule # 0 in body)
-      Debug> 990 :  f (Rule # 0 in body)
-      Debug> 991 :  f (Rule # 0 in body)
-      Debug> 992 :  f (Rule # 0 in body)
-      Debug> 993 :  f (Rule # 0 in body)
-      Debug> 994 :  f (Rule # 0 in body)
-      Debug> 995 :  f (User function)
-      Debug> 996 :  Sin (Rule # 0 in pattern)
-      Debug> 997 :  IsList (Internal function)
+      (19410 frames before)
+      19410: f (Rule # 1025 in body)
+            f(x)
+      19411:  f (Rule # 1025 in body)
+            f(x)
+      ...
+      19450:  f (User function)
+            f(x)
       Error on line 1 in file [CommandLine]
-      Max evaluation stack depth reached.
-      Please use MaxEvalDepth to increase the stack
-      size as needed.
-
+      Stack space exhausted.
+      The expression is nested too deeply, or the recursion is too deep.
 
    .. seealso:: :func:`TraceExp`, :func:`TraceRule`
 

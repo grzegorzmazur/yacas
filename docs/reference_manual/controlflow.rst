@@ -10,35 +10,35 @@ Evaluation control
    set the maximum evaluation depth
 
    Use this command to set the maximum evaluation depth to ``n``. The default
-   value is 1000.
+   value is 1000000 where yacas knows the size of its stack (Linux, macOS,
+   Windows, FreeBSD and the browser): there the stack is what limits the
+   depth, at several thousand levels, and an evaluation that needs more
+   fails with an error instead of crashing yacas. Elsewhere the default is
+   1000.
 
    The point of having a maximum evaluation depth is to catch any infinite
    recursion. For example, after the definition ``f(x) := f(x)``, evaluating the
    expression ``f(x)`` would call ``f(x)``, which would call ``f(x)``, etc. The
-   interpreter will halt if the maximum evaluation depth is reached. Also
-   indirect recursion, e.g. the pair of definitions ``f(x) := g(x)`` and ``g(x)
-   := f(x)``, will be caught.
-
-   An example of an infinite recursion, caught because the maximum
-   evaluation depth is reached::
+   interpreter will halt when the stack runs out or the maximum evaluation
+   depth is reached. Also indirect recursion, e.g. the pair of definitions
+   ``f(x) := g(x)`` and ``g(x) := f(x)``, will be caught::
 
       In> f(x) := f(x)
       Out> True;
       In> f(x)
-
       Error on line 1 in file [CommandLine]
-      Max evaluation stack depth reached.
-      Please use MaxEvalDepth to increase the stack
-      size as needed.
+      Stack space exhausted.
+      The expression is nested too deeply, or the recursion is too deep.
 
-   However, a long calculation may cause the maximum evaluation depth to
-   be reached without the presence of infinite recursion. The function
-   :func:`MaxEvalDepth` is meant for these cases::
+   A smaller maximum stops a runaway calculation earlier, with its own
+   error; a calculation that needs more depth then has to raise it::
 
       In> 10 # g(0) <-- 1;
       Out> True;
       In> 20 # g(n_IsPositiveInteger) <-- \
       2 * g(n-1);
+      Out> True;
+      In> MaxEvalDepth(1000);
       Out> True;
       In> g(1001);
       Error on line 1 in file [CommandLine]

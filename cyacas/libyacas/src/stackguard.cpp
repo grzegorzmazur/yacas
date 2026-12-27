@@ -42,6 +42,9 @@ EM_JS(int, yacas_measure_stack, (), {
 #endif
 
 namespace {
+    // the part of the stack below stack_limit, once it is found out
+    thread_local constinit std::uintptr_t margin = 0;
+
 #if defined(__EMSCRIPTEN__)
     // The depth which yacas_measure_stack() has to reach for the whole stack seen
     // by the program (STACK_SIZE in cyacas/CMakeLists.txt) to be usable. The
@@ -108,7 +111,8 @@ namespace {
         if (low == 0 || high <= low)
             return 0;
 
-        return low + std::min<std::uintptr_t>(max_margin, (high - low) / 8);
+        margin = std::min<std::uintptr_t>(max_margin, (high - low) / 8);
+        return low + margin;
     }
 }
 
@@ -124,5 +128,16 @@ namespace stackguard_detail {
         }
 
         throw LispErrStackExhausted();
+    }
+
+    StackReserve::StackReserve() : iSavedLimit(stack_limit)
+    {
+        if (stack_limit != 0 && stack_limit != UINTPTR_MAX)
+            stack_limit -= margin / 2;
+    }
+
+    StackReserve::~StackReserve()
+    {
+        stack_limit = iSavedLimit;
     }
 }

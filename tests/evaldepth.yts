@@ -1,0 +1,35 @@
+// The stack limits how deep the evaluation goes: MaxEvalDepth is high by
+// default where CheckStack knows the size of the stack. A deep evaluation
+// gives its result or runs out of stack (on a small stack, as in the
+// browser), but doesn't stop at an evaluation depth of 1000.
+
+NextTest("The stack limits how deep the evaluation goes");
+
+// whether evaluating code stops at MaxEvalDepth
+EvalDepth'Stops(code) :=
+[
+  Local(e, n, i, found);
+  e := "";
+  TrapError(Eval(code), e := GetCoreError());
+  n := Length("Max evaluation");
+  found := False;
+  For(i := 1, i + n - 1 <= Length(e), i++)
+    If(StringMid'Get(i, n, e) = "Max evaluation", found := True);
+  found;
+];
+
+10 # EvalDepth'Count(0) <-- 0;
+20 # EvalDepth'Count(n_IsPositiveInteger) <-- 1 + EvalDepth'Count(n-1);
+
+Verify(EvalDepth'Stops(Hold(Eval(Add(x^(1 .. 3000))))), False);
+Verify(EvalDepth'Stops(Hold(EvalDepth'Count(2000))), False);
+Verify(EvalDepth'Stops(Hold(Add(x^(1 .. 3000)) Where x == 1)), False);
+
+// an infinite recursion still ends with an error
+Function("EvalDepth'Loop", {x}) EvalDepth'Loop(x);
+Verify(TrapError(EvalDepth'Loop(1), "error"), "error");
+
+// a lower MaxEvalDepth stops at that depth (low enough for any stack)
+MaxEvalDepth(100);
+Verify(EvalDepth'Stops(Hold(EvalDepth'Count(200))), True);
+MaxEvalDepth(1000000);

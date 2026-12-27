@@ -6,6 +6,7 @@
 #include "yacas/lispuserfunc.h"
 #include "yacas/mathuserfunc.h"
 #include "yacas/standard.h"
+#include "yacas/stackguard.h"
 
 // we need this only for digits_to_bits
 #include "yacas/numbers.h"
@@ -29,7 +30,10 @@ LispEnvironment::LispEnvironment(YacasCoreCommands& aCoreCommands,
     iInputDirectories(),
     // iCleanup(),
     iEvalDepth(0),
-    iMaxEvalDepth(1000),
+    // Where CheckStack knows the stack, the stack limits the depth (an
+    // infinite recursion ends with "Stack space exhausted"); elsewhere a
+    // depth that a stack of a megabyte allows.
+    iMaxEvalDepth(stackguard_detail::supported ? 1000000 : 1000),
     iExpansionDepth(0),
     stop_evaluation(false),
     iEvaluator(new BasicEvaluator),

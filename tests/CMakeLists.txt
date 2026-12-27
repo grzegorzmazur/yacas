@@ -66,6 +66,7 @@ set (YACAS_TESTS
 
 # tests of features that only cyacas has
 set (YACAS_CYACAS_TESTS
+  evaldepth.yts
   rubicanonical.yts
   rubidriver.yts
   rubiutilities.yts
