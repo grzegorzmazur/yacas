@@ -150,7 +150,7 @@ bool LispEnvironment::GetLocal(const LispString* aVariable, LispPtr& aValue)
 }
 
 void LispEnvironment::SetVariable(const LispString* aVariable,
-                                  LispPtr& aValue,
+                                  const LispPtr& aValue,
                                   bool aGlobalLazyVariable)
 {
     if (LispPtr* local = FindLocal(aVariable)) {

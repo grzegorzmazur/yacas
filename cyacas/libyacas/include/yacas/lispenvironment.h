@@ -80,7 +80,7 @@ public:
   /// LispGlobalVariable is constructed, and it is associated with
   /// \a aValue in #iGlobals.
   /// \sa FindLocal
-  void SetVariable(const LispString* aString, LispPtr& aValue, bool aGlobalLazyVariable);
+  void SetVariable(const LispString* aString, const LispPtr& aValue, bool aGlobalLazyVariable);
 
   /// Get the value assigned to a variable.
   /// \param aVariable name of the variable
