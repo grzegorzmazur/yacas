@@ -20,7 +20,7 @@ MultiExpressionList(_expr) <-- VarList(expr,"IsMultiExpression");
 10 # IsMultiExpression(_x * _y) <-- False;
 10 # IsMultiExpression(_x / _y) <-- False;
 10 # IsMultiExpression(_x ^ y_IsPositiveInteger) <-- False;
-11 # IsMultiExpression(_x ^ _y)_(Not IsRational(y) And Not IsNumber(y) And IsPositiveInteger(Simplify(y))) <-- False;
+11 # IsMultiExpression(_x ^ _y)_(Not IsRational(y) And Not IsNumber(y) And IsPositiveInteger(Together(y))) <-- False;
 // Only after the rules above: the order of rules with the same precedence isn't
 // defined, and a sum or product is never a variable, so it needn't be searched.
 12 # IsMultiExpression(x_IsMultiConstant) <-- False;
@@ -57,7 +57,7 @@ LocalSymbols(todo,e,result,arg) [
 20 # IsVr(_n) <-- True;
 // a negative integer power is a quotient, not a new variable
 10 # IsMultiExpression(_x ^ y_IsNegativeInteger) <-- False;
-13 # IsMultiExpression(_x ^ _y)_(Not IsNumber(y) And IsNegativeInteger(Simplify(y))) <-- False;
+13 # IsMultiExpression(_x ^ _y)_(Not IsNumber(y) And IsNegativeInteger(Together(y))) <-- False;
 100 # IsMultiExpression(_x) <-- True;
 
 10 # IsMulti(MultiNomial(vars_IsList,_terms)) <-- True;
@@ -142,8 +142,8 @@ LocalSymbols(x,n,vars)  [
         result;
       ];
 
-  15 #  MakeMultiNomial(_x ^ _n,vars_IsList)_(Not(IsInteger(n)) And IsInteger(Simplify(n))) <--
-        MakeMultiNomial( x ^  Simplify(n),vars);
+  15 #  MakeMultiNomial(_x ^ _n,vars_IsList)_(Not(IsInteger(n)) And IsInteger(Together(n))) <--
+        MakeMultiNomial( x ^  Together(n),vars);
 
   // a negative power is a quotient, also for a variable; only after the
   // constants, which are one coefficient
@@ -152,7 +152,7 @@ LocalSymbols(x,n,vars)  [
 
   50 #  MakeMultiNomial(_x ^ (_n),vars_IsList)_(Contains(vars,x)) <--
         [
-          Set(n,Simplify(n));
+          Set(n,Together(n));
           If(IsInteger(n),
             MultiSingleFactor(vars,x,n),
             MultiSingleFactor(vars,x^n,1)

@@ -116,7 +116,7 @@ LocalSymbols(aaa, n)
 	e:=OdeNormalForm(e);
 	e:=OdeSubstitute(e,{{n},aaa^n*Exp(aaa*x)});
 	e:=Subst(Exp(aaa*x),1)e;
-	Simplify(Subst(aaa,x)e);
+	Together(Subst(aaa,x)e);
   ];
 ];
 

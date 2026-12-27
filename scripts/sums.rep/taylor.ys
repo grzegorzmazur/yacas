@@ -139,7 +139,7 @@ Taylor'LPS'ClearErrors() <--
    ];
    value := N(Eval(number));
    If (Not IsNumber(value),
-      Simplify(c) = 0,
+      Together(c) = 0,
    If (Abs(value) > 0.00001,
       False,
    [

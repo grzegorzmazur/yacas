@@ -732,7 +732,7 @@ DivPoly(_A,_B,_var,_deg) <--
     Local(f);
     f:=Content(b);
     b:=PrimitivePart(b);
-    A:=Simplify(A/f);
+    A:=Together(A/f);
     denom:=Coef(b,0);
   ];
   a:=MakeUni(A,var);

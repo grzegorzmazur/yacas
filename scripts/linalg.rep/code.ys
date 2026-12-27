@@ -852,7 +852,7 @@ Internal'GaussElimination(_aug,_n) <--
 // so this is checked with numbers in place of the variables.
 10 # Internal'IsZeroElement(x_IsRationalOrNumber) <-- (x = 0);
 20 # Internal'IsZeroElement(_x) <--
-	(x = 0 Or TrapError(Taylor'LPS'IsZero(x), Simplify(x) = 0)); // a variable can be y[1]
+	(x = 0 Or TrapError(Taylor'LPS'IsZero(x), Together(x) = 0)); // a variable can be y[1]
 
 // Back substitution. aug and pivots are from Internal'GaussElimination, and x has
 // the values of the unknowns which don't have a pivot. The others are set.
