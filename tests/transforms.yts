@@ -2,7 +2,7 @@ Verify( LaplaceTransform(t,s,1), 1/s );
 Verify( LaplaceTransform(t,s,t^3), 6/s^4);
 Verify( LaplaceTransform(t,s,t), 1/s^2 );
 Verify( LaplaceTransform(t,s,-t), -1/s^2 );
-Verify( LaplaceTransform(t,s,t*Exp(4*t)), 1/(4*(s/4-1))^2 );
+Verify( LaplaceTransform(t,s,t*Exp(4*t)), 1/(s-4)^2 );
 Verify( LaplaceTransform(t,s,Exp(4*t)*Cos(4*t)), (s-4)/(16*(((s-4)/4)^2+1)) );
 Verify( LaplaceTransform(t,s,-Exp(4*t)*Cos(4*t)), -(s-4)/(16*(((s-4)/4)^2+1)) );
 Verify( LaplaceTransform(t,s,t^3*Cosh(t)) Where s==2, 82/27 );
@@ -22,3 +22,21 @@ Verify( LaplaceTransform(t,s,Ln(t)), -(EulerGamma+Ln(s))/s );
 Verify( LaplaceTransform(t,s,Ln(t)^2), Pi^2/(6*s)+(EulerGamma+Ln(s))^2/s );
 // the second derivative of Gamma(x) for x=1
 Verify( LaplaceTransform(t,s,Ln(t)^2) Where s==1, Pi^2/6+EulerGamma^2 );
+
+// exponential functions, alone and as factors
+Verify( LaplaceTransform(t,s,Exp(t)), 1/(s-1) );
+Verify( LaplaceTransform(t,s,Exp(-t)), 1/(s+1) );
+Verify( LaplaceTransform(t,s,Exp(-t/2)), 1/(s+1/2) );
+Verify( LaplaceTransform(t,s,Exp(a*t)), 1/(s-a) );
+Verify( LaplaceTransform(t,s,Exp(a-b*t)), Exp(a)/(s+b) );
+Verify( LaplaceTransform(t,s,1/Exp(t)), 1/(s+1) );
+Verify( LaplaceTransform(t,s,Exp(-t)^2), 1/(s+2) );
+Verify( LaplaceTransform(t,s,3*Exp(-t)+1), 3/(s+1)+1/s );
+Verify( LaplaceTransform(t,s,Exp(-t)*Sin(t)), 1/((s+1)^2+1) );
+Verify( LaplaceTransform(t,s,Sin(t)/Exp(2*t)), 1/((s+2)^2+1) );
+Verify( LaplaceTransform(t,s,Exp(2*t)*t*Sin(t)) Where s==3, 1/2 );
+Verify( LaplaceTransform(t,s,Exp(-t)*Exp(-2*t)*Cos(t)), (s+3)/((s+3)^2+1) );
+Verify( LaplaceTransform(x,y,x^3*Exp(-x)), 6/(y+1)^4 );
+Verify( LaplaceTransform(t,s,Exp(2)), Exp(2)/s );
+Verify( LaplaceTransform(t,s,Exp(-t^2)), Hold(LaplaceTransform(t,s,Exp(-t^2))) );
+Verify( LaplaceTransform(t,s,f(t)*Exp(-t)), Hold(LaplaceTransform(t,s,f(t)*Exp(-t))) );

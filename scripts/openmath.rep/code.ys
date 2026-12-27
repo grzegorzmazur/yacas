@@ -688,7 +688,6 @@ OMDef( "List", "list1","list" );
 
 // [20010916 AGP] I couldn't find these symbols in the def files:
 //     "E"        ,  "nums1", "e"
-//     "Gamma"    ,  "nums1", "gamma"
 OMDef( "Infinity" ,  "nums1", "infinity" );
 OMDef( "Undefined",  "nums1", "NaN"      );
 // [20010916 AGP] From stdopers.ys:
@@ -729,3 +728,4 @@ Use("limit.rep/om.ys");
 //Use("numbers.rep/om.ys");// Sqrt is loaded before (stubs.rep) than IntNthRoot.
 Use("functional.rep/om.ys");
 Use("solve.rep/om.ys");
+Use("specfunc.rep/om.ys");
