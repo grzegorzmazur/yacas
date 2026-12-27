@@ -89,14 +89,12 @@ public:
   /// - If there is a local variable with the name \a aString,
   ///   \a aResult is set to point to the value assigned to this local
   ///   variable.
-  /// - If there is a global variable \a aString and its
-  ///   #iEvalBeforeReturn is false, its value is returned via
-  ///   \a aResult.
-  /// - If there is a global variable \a aString and its
-  ///   #iEvalBeforeReturn is true, its value is evaluated. The
-  ///   result is assigned back to the variable, its
-  ///   #iEvalBeforeReturn is set to false, and a copy of the result
-  ///   is returned in \a aResult.
+  /// - If there is a global variable \a aString which isn't lazy, its
+  ///   value is returned via \a aResult.
+  /// - If there is a lazy global variable \a aString, its value is
+  ///   evaluated. In exact mode this is done once, and the result is
+  ///   assigned back to the variable. In numeric mode it is done each
+  ///   time, and the variable isn't changed.
   /// - Otherwise, \a aResult is set to #nullptr.
   void GetVariable(const LispString* aVariable, LispPtr& aResult);
 

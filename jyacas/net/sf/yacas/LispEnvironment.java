@@ -173,7 +173,7 @@ final class LispEnvironment
     iGlobals.put(aVariable, global);
     if (aGlobalLazyVariable)
     {
-      global.SetEvalBeforeReturn(true);
+      global.iLazy = true;
     }
   }
 
@@ -189,11 +189,16 @@ final class LispEnvironment
     LispGlobalVariable l = iGlobals.get(aVariable);
     if (l != null)
     {
-      if (l.iEvalBeforeReturn)
+      if (l.iLazy && (iNumericMode || !l.iEvaluated))
       {
         iEvaluator.Eval(this, aResult, l.iValue);
-        l.iValue.Set(aResult.Get());
-        l.iEvalBeforeReturn = false;
+        // A numeric result depends on the precision, and must not replace
+        // the exact one.
+        if (!iNumericMode)
+        {
+          l.iValue.Set(aResult.Get());
+          l.iEvaluated = true;
+        }
       }
       else
       {

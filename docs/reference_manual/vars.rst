@@ -415,9 +415,9 @@ Variables
    include the global variables ``%`` and ``I``.  The use of lazy in
    the name stems from the concept of lazy evaluation.  The object the
    global variable is bound to will only be evaluated when called.
-   The {SetGlobalLazyVariable} property only holds once: after that,
-   the result of evaluation is stored in the global variable, and it
-   won't be reevaluated again::
+   The variable is evaluated only once: after that, the result of
+   evaluation is stored in the global variable, and it won't be
+   reevaluated again::
 
      In> SetGlobalLazyVariable(a,Hold(Taylor(x,0,30)Sin(x)))
      Out> True
@@ -425,8 +425,18 @@ Variables
    Then the first time you call ``a`` it evaluates ``Taylor(...)`` and
    assigns the result to ``a``. The next time you call ``a`` it
    immediately returns the result.  :func:`SetGlobalLazyVariable` is
-   called for ``%`` each time ``%`` changes.  The following example
-   demonstrates the sequence of execution::
+   called for ``%`` each time ``%`` changes.
+
+   Inside of :func:`N` the variable is evaluated numerically each time
+   it is used, and the result isn't stored. So the variable stays exact,
+   and its numeric value has the current precision::
+
+     In> SetGlobalLazyVariable(b,Hold(Sqrt(2)))
+     Out> True
+     In> {N(b),N(b,20),b}
+     Out> {1.4142135623,1.4142135623730950488,Sqrt(2)}
+
+   The following example demonstrates the sequence of execution::
 
      In> SetGlobalLazyVariable(test,Hold(Write("hello")))
      Out> True

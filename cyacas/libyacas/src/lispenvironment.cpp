@@ -171,7 +171,7 @@ void LispEnvironment::SetVariable(const LispString* aVariable,
                 .first;
 
     if (aGlobalLazyVariable)
-        i->second.SetEvalBeforeReturn(true);
+        i->second.iLazy = true;
 }
 
 void LispEnvironment::GetVariable(const LispString* aVariable, LispPtr& aResult)
@@ -186,16 +186,21 @@ void LispEnvironment::GetVariable(const LispString* aVariable, LispPtr& aResult)
     auto i = iGlobals.find(aVariable);
 
     if (i != iGlobals.end()) {
-        if (i->second.iEvalBeforeReturn) {
+        if (i->second.iLazy && (iNumericMode || !i->second.iEvaluated)) {
             // The evaluation can change or clear the variable itself, so the
             // expression has to be kept and the variable looked up again.
             LispPtr expression(i->second.iValue);
             iEvaluator->Eval(*this, aResult, expression);
 
+            // A numeric result depends on the precision, and must not replace
+            // the exact one.
+            if (iNumericMode)
+                return;
+
             i = iGlobals.find(aVariable);
             if (i != iGlobals.end()) {
                 i->second.iValue = aResult;
-                i->second.iEvalBeforeReturn = false;
+                i->second.iEvaluated = true;
             }
         } else {
             aResult = i->second.iValue;

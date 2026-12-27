@@ -2,28 +2,17 @@ package net.sf.yacas;
 
 
 /// Value of a Lisp global variable.
-/// The only special feature of this class is the attribute
-/// #iEvalBeforeReturn, which defaults to #LispFalse. If this
-/// attribute is set to #LispTrue, the value in #iValue needs to be
-/// evaluated to get the value of the Lisp variable.
+/// A lazy variable is evaluated when it is used: once in exact mode, and each
+/// time in numeric mode, where the result isn't kept.
 /// \sa LispEnvironment::GetVariable()
 
 final class LispGlobalVariable
 {
-  public LispGlobalVariable(LispGlobalVariable aOther)
-  {
-    iValue = aOther.iValue;
-    iEvalBeforeReturn = aOther.iEvalBeforeReturn;
-  }
   public LispGlobalVariable(LispPtr aValue)
   {
     iValue.Set(aValue.Get());
-    iEvalBeforeReturn = false;
-  }
-  public  void SetEvalBeforeReturn(boolean aEval)
-  {
-   iEvalBeforeReturn = aEval;
   }
   LispPtr iValue = new LispPtr();
-  boolean iEvalBeforeReturn;
+  boolean iLazy = false;
+  boolean iEvaluated = false;  // iValue is the result of the exact evaluation
 }
