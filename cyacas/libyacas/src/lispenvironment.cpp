@@ -141,8 +141,18 @@ LispPtr* LispEnvironment::FindLocal(const LispString* aVariable)
     return nullptr;
 }
 
+bool LispEnvironment::GetLocal(const LispString* aVariable, LispPtr& aValue)
+{
+    const LispPtr* local = FindLocal(aVariable);
+    if (!local)
+        return false;
+
+    aValue = *local;
+    return true;
+}
+
 void LispEnvironment::SetVariable(const LispString* aVariable,
-                                  LispPtr& aValue,
+                                  const LispPtr& aValue,
                                   bool aGlobalLazyVariable)
 {
     if (LispPtr* local = FindLocal(aVariable)) {
@@ -163,7 +173,7 @@ void LispEnvironment::SetVariable(const LispString* aVariable,
                 .first;
 
     if (aGlobalLazyVariable)
-        i->second.SetEvalBeforeReturn(true);
+        i->second.iLazy = true;
 }
 
 void LispEnvironment::GetVariable(const LispString* aVariable, LispPtr& aResult)
@@ -178,21 +188,47 @@ void LispEnvironment::GetVariable(const LispString* aVariable, LispPtr& aResult)
     auto i = iGlobals.find(aVariable);
 
     if (i != iGlobals.end()) {
-        if (i->second.iEvalBeforeReturn) {
+        if (i->second.iLazy && (iNumericMode || !i->second.iEvaluated)) {
             // The evaluation can change or clear the variable itself, so the
             // expression has to be kept and the variable looked up again.
             LispPtr expression(i->second.iValue);
             iEvaluator->Eval(*this, aResult, expression);
 
+            // A numeric result depends on the precision, and must not replace
+            // the exact one.
+            if (iNumericMode)
+                return;
+
             i = iGlobals.find(aVariable);
             if (i != iGlobals.end()) {
                 i->second.iValue = aResult;
-                i->second.iEvalBeforeReturn = false;
+                i->second.iEvaluated = true;
             }
         } else {
             aResult = i->second.iValue;
         }
+    } else if (iNumericMode) {
+        GetNumericConstant(aVariable, aResult);
     }
+}
+
+void LispEnvironment::SetNumericConstant(const LispString* aName,
+                                         const LispPtr& aExpression)
+{
+    iNumericConstants[aName] = aExpression;
+}
+
+void LispEnvironment::GetNumericConstant(const LispString* aName,
+                                         LispPtr& aResult)
+{
+    const auto i = iNumericConstants.find(aName);
+
+    if (i == iNumericConstants.end())
+        return;
+
+    // The evaluation can declare constants, so the expression has to be kept.
+    LispPtr expression(i->second);
+    iEvaluator->Eval(*this, aResult, expression);
 }
 
 void LispEnvironment::UnsetVariable(const LispString* var)

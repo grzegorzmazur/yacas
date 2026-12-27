@@ -225,6 +225,17 @@ Verify(IsEvenFunction(1/x,x), False);
 Verify(IsEvenFunction(2/x,x), False);
 Verify(IsEvenFunction(2*1/x,x), False);
 
+NextTest("Comparisons with variables named like the pattern variables");
+
+// the rules for < evaluated a symbol n or m as their own pattern variable (#732)
+Verify(0 < n, Hold(0 < n));
+Verify(n > 0, Hold(0 < n));
+Verify(5 < n, Hold(5 < n));
+Verify(m < 1, Hold(m < 1));
+Verify(n <= 3, Not (Hold(3 < n)));
+Verify(Apply({{n},n>0},{2}), True);
+Verify(Select({{m},m<2},{1,2,3}), {1});
+
 NextTest("Comparisons of expressions with 0");
 
 // a sign which isn't known was taken for a known one (#603)

@@ -8,11 +8,46 @@
 10 # LapTran(_var1,_var2, _y*c_IsConstant)	<-- c*LapTran(var1,var2,y);
 10 # LapTran(_var1,_var2, _y/c_IsConstant) 	<-- LapTran(var1,var2,y)/c;
 
-// Shift properties
-10 # LapTran(_var1,_var2, Exp(c_IsConstant*_var1)*_expr  ) <-- LapTran(var1,var2-c,expr);
-10 # LapTran(_var1,_var2, Exp(-c_IsConstant*_var1)*_expr ) <-- LapTran(var1,var2+c,expr);
-10 # LapTran(_var1,_var2, _expr*Exp(c_IsConstant*_var1)  ) <-- LapTran(var1,var2-c,expr);
-10 # LapTran(_var1,_var2, _expr*Exp(-c_IsConstant*_var1) ) <-- LapTran(var1,var2+c,expr);
+// Shift property: Exp(c*t+d)*f(t), where c and d can be any constants
+5 # LapTran(_var1,_var2,_expr)_(LapTran'SplitExp(var1,var2,expr)[2] != expr)
+	<-- LapTran'Shift(var1,var2,expr,LapTran'SplitExp(var1,var2,expr));
+
+// Find the factors Exp(c*t+d) of a product: the result {a,b} means Exp(a)*b.
+10 # LapTran'SplitExp(_var1,_var2, Exp(_arg) )_(IsFreeOf(var2,arg) And Not IsFreeOf(var1,arg)
+	And IsFreeOf(var1, Simplify(Deriv(var1) arg)))	<-- {arg, 1};
+10 # LapTran'SplitExp(_var1,_var2, Exp(_arg)^(n_IsInteger) )	<-- LapTran'SplitExp(var1,var2,Exp(n*arg));
+10 # LapTran'SplitExp(_var1,_var2, _x*_y )	<--
+[
+	Local(a,b);
+	a := LapTran'SplitExp(var1,var2,x);
+	b := LapTran'SplitExp(var1,var2,y);
+	{a[1]+b[1], a[2]*b[2]};
+];
+10 # LapTran'SplitExp(_var1,_var2, _x/_y )	<--
+[
+	Local(a,b);
+	a := LapTran'SplitExp(var1,var2,x);
+	b := LapTran'SplitExp(var1,var2,y);
+	{a[1]-b[1], a[2]/b[2]};
+];
+10 # LapTran'SplitExp(_var1,_var2, -_x )	<--
+[
+	Local(a);
+	a := LapTran'SplitExp(var1,var2,x);
+	{a[1], -a[2]};
+];
+20 # LapTran'SplitExp(_var1,_var2,_expr)	<-- {0, expr};
+
+LapTran'Shift(_var1,_var2,_expr,{_arg,_rest}) <--
+[
+	Local(result, coef);
+	coef := Simplify(Deriv(var1) arg);
+	result := LapTran(var1,var2,rest);
+	If(HasFunc(result, LaplaceTransform),
+		`Hold(LaplaceTransform(@var1,@var2,@expr)),
+		Exp(Simplify(Eval(Subst(var1,0) arg))) * Eval(Subst(var2, If(IsNegativeReal(coef), var2+Simplify(-coef), var2-coef)) result)
+	);
+];
 
 // Other operational properties
 10 # LapTran(_var1,_var2, _expr/_var1 )		<-- Integrate(var2,var2,Infinity) LapTran(var1,var2,expr) ;
@@ -20,6 +55,9 @@
 10 # LapTran(_var1,_var2, _var1^(n_IsInteger)*_expr )  <-- (-1)^n * Deriv(var2,n) LapTran(var1,var2,expr);
 10 # LapTran(_var1,_var2, _expr*_var1 )                <-- - Deriv(var2) LapTran(var1,var2,expr);
 10 # LapTran(_var1,_var2, _expr*_var1^(n_IsInteger)  ) <-- (-1)^n * Deriv(var2,n) LapTran(var1,var2,expr);
+
+// constants
+40 # LapTran(_var1,_var2, _expr )_IsFreeOf({var1,var2},expr)	<-- expr/var2;
 
 // didn't match, return unevaled
 100 # LapTran(_var1,_var2, _expr )	<-- `Hold(LaplaceTransform(@var1,@var2,@expr));
@@ -54,16 +92,15 @@ LapTranDef(_in,_out) <--
 LapTranDef( (_t)^(n_IsConstant),	Gamma(n+1)/s^(n+1) );
 LapTranDef( _t, 			1/s^2 );
 LapTranDef( Sqrt(_t), 			Sqrt(Pi)/(2*s^(3/2)) );
-LapTranDef( c_IsFreeOf({t,s}),		c/s );
 LapTranDef( Sin(_t),	 		1/(s^2+1) );
 LapTranDef( Cos(_t), 			s/(s^2+1) );
-LapTranDef( Sinh(_t),			c/(s^2-1) );
+LapTranDef( Sinh(_t),			1/(s^2-1) );
 LapTranDef( Cosh(_t),			s/(s^2-1) );
 LapTranDef( Exp(_t),			1/(s-1) );
 LapTranDef( BesselJ(n_IsConstant,_t),	(Sqrt(s^2+1)-s)^n /Sqrt(s^2+1) );
-LapTranDef( BesselI(n_IsConstant,_t),	(s-Sqrt(s^2+1))^n /Sqrt(s^2-1) );
-LapTranDef( Ln(_t),			-(gamma+Ln(s))/s);
-LapTranDef( Ln(_t)^2,			Pi^2/(6*s)+(gamma+Ln(s))/s );
+LapTranDef( BesselI(n_IsConstant,_t),	(s-Sqrt(s^2-1))^n /Sqrt(s^2-1) );
+LapTranDef( Ln(_t),			-(EulerGamma+Ln(s))/s);
+LapTranDef( Ln(_t)^2,			Pi^2/(6*s)+(EulerGamma+Ln(s))^2/s );
 LapTranDef( Erf(_t),			Exp(s^2/4)*Erfc(s/2)/s );
 LapTranDef( Erf(Sqrt(_t)),		1/(Sqrt(s+1)*s) );
 ];

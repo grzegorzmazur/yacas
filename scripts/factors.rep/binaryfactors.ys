@@ -241,12 +241,22 @@ Function(Fct,{poly,var})
 
 BinaryFactors(expr):=
 [
-  Local(result,uni,coefs);
-  uni:=MakeUni(expr,VarList(expr)[1]);
-  uni:=Listify(uni);
-  coefs:=uni[4];
-  coefs:=Concat(ZeroVector(uni[3]),coefs);
-  result:=Fct(coefs,uni[2]);
+  Local(result,var,uni,coefs);
+  var:=VarList(expr)[1];
+  uni:=MakeUni(expr,var);
+  // The terms can cancel each other: all of them, then uni can be the number 0, or
+  // the ones of highest degree, e.g. in (x+1)^2-x^2
+  coefs:=If(IsUniVar(uni), Concat(ZeroVector(uni[2]),uni[3]), {uni});
+  DropEndZeroes(coefs);
+  if (Length(coefs)>1)
+  [
+    result:=Fct(coefs,var);
+  ]
+  else
+  [
+    result:=If(coefs={}, 0, coefs[1]);
+    result:=If(IsInteger(result), Factors(result), {{result,1}});
+  ];
 //  Echo(result,list);
 //  Echo((Add(list*x^(0 .. (Length(list)-1)))));
 //  Factorize(x-result)*(Add(list*x^(0 .. (Length(list)-1))));

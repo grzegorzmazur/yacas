@@ -961,9 +961,11 @@ calculations with arbitrary precision.
    are frequently used.
 
    The call to {CachedConstant} defines a new function named {Cname()}
-   that returns the value of the constant at given precision. If the
-   precision is increased, the value will be recalculated as
-   necessary, otherwise calling {Cname()} will take very little time.
+   that returns the value of the constant at the current precision. The
+   value is calculated once for each precision, afterwards calling
+   {Cname()} takes very little time. A value which was calculated with
+   more digits isn't used, so that the results of later calculations with
+   fewer digits, and the time they take, don't depend on it.
 
    The parameter {Cfunc} must be an expression that can be evaluated
    and returns the value of the desired constant at the current
@@ -971,29 +973,21 @@ calculations with arbitrary precision.
    by default.)
 
    The associative list {cache} contains elements of the form {{Cname,
-   prec, value}}, as illustrated in the example. If this list does not
-   exist, it will be created.
+   values}}, where {values} is a list of pairs {{prec, value}}, as
+   illustrated in the example. If this list does not exist, it will be
+   created.
 
-   This mechanism is currently used by {N()} to precompute the values
-   of :math:`Pi` and :math:`gamma` (and the golden ratio through {GoldenRatio},
-   and {Catalan}).  The name of the cache for {N()} is
-   {CacheOfConstantsN}.  The code in the function {N()} assigns
-   unevaluated calls to {Internal'Pi()} and {Internal'gamma()} to the
-   atoms {Pi} and {gamma} and declares them to be lazy global
-   variables through {SetGlobalLazyVariable} (with equivalent
-   functions assigned to other constants that are added to the list of
-   cached constants).
-
-   The result is that the constants will be recalculated only when
-   they are used in the expression under {N()}.  In other words, the
-   code in {N()} does the equivalent of ::
-
-     SetGlobalLazyVariable(mypi,Hold(Internal'Pi()));
-     SetGlobalLazyVariable(mygamma,Hold(Internal'gamma()));
-
-   After this, evaluating an expression such as {1/2+gamma} will call
-   the function {Internal'gamma()} but not the function
-   {Internal'Pi()}.
+   This mechanism is currently used to precompute the values of
+   :data:`Pi` and :data:`EulerGamma` (and the golden ratio through
+   :data:`GoldenRatio`, and :data:`Catalan`).  These atoms have a value
+   only in numeric mode, that is, inside of :func:`N`, and unless a
+   variable with the same name exists. (They are protected, so this can only
+   be a local variable.)
+   The value is that of a call to
+   {Internal'Pi()}, {Internal'EulerGamma()} etc., at the current precision,
+   and it is computed only when the constant is used: evaluating
+   ``N(1/2+EulerGamma)`` will call the function {Internal'EulerGamma()} but not
+   the function {Internal'Pi()}.
 
    :Example:
 
@@ -1010,7 +1004,7 @@ calculations with arbitrary precision.
       Out> {{"Ln2",20,0.69314718055994530942}};
 
    .. seealso:: :func:`N`, :func:`Builtin'Precision'Set`, :func:`Pi`,
-                :func:`GoldenRatio`, :func:`Catalan`, :func:`gamma`
+                :func:`GoldenRatio`, :func:`Catalan`, :func:`EulerGamma`
 
 .. function:: NewtonNum(func, x0[, prec0[, order]])
 
@@ -1295,7 +1289,6 @@ calculations with arbitrary precision.
    calculate part in non-numeric mode
 
    {expr} -- expression to evaluate
-   {prec} -- integer, precision to use
 
    When in numeric mode, :func:`InNumericMode` will return :data:`True`, else it
    will return :data:`False`. Yacas is in numeric mode when evaluating an
@@ -1313,7 +1306,8 @@ calculations with arbitrary precision.
    that check for this predicate are usually left alone.
 
    When in numeric mode, :func:`NonN` can be called to switch back to non-numeric
-   mode temporarily.
+   mode temporarily. Constants such as :data:`Pi` are exact again while ``expr``
+   is being evaluated.
 
    :func:`NonN` is a macro. Its argument ``expr`` will only be evaluated after
    the numeric mode has been set appropriately.
@@ -1328,6 +1322,8 @@ calculations with arbitrary precision.
       Out> True
       In> N(NonN(InNumericMode()))
       Out> False
+      In> N({Pi/4, NonN(Pi/4)})
+      Out> {0.785398163397448,Pi/4}
 
    .. seealso:: :func:`N`, :func:`Builtin'Precision'Set`,
                 :func:`Builtin'Precision'Get`, :func:`Pi`,

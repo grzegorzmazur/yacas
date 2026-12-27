@@ -67,6 +67,13 @@ final class InfixPrinter extends LispPrinter
             WriteToken(aOutput, "(");
             Print(((AssociationClass)aExpression.Get().Generic()).ToList(), aOutput, KMaxPrecedence);
             WriteToken(aOutput, ")");
+        } else if (aExpression.Get().Generic() instanceof DelayedClass) {
+            // without the expression, as the values of its variables would be
+            // missing, and without the value, which can contain the object
+            WriteToken(aOutput, "Delay");
+            WriteToken(aOutput, "(");
+            WriteToken(aOutput, "...");
+            WriteToken(aOutput, ")");
         } else {
             WriteToken(aOutput,aExpression.Get().Generic().TypeName());
         }

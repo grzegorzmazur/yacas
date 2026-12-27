@@ -409,6 +409,7 @@ IntPureSquare(x,num_IsFreeOf(var)/(_x),1,1,(num/(Sqrt(Matched'b()*Matched'a())))
 
 ///// Integrating Special Functions
 IntFunc(x,Erf(_x), x*Erf(x)+ 1/(Exp(x^2)*Sqrt(Pi)) );
+IntFunc(x,Erfc(_x), x*Erfc(x)- 1/(Exp(x^2)*Sqrt(Pi)) );
 ];
 
 

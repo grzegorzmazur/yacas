@@ -32,7 +32,7 @@ import tempfile
 
 COLUMNS = {'integrand': 4, 'optimal': 5, 'alternative': 6}
 IDENT = re.compile(r'[A-Za-z][A-Za-z0-9]*')
-NOT_VARIABLES = {'Pi', 'I', 'gamma', 'Infinity'}
+NOT_VARIABLES = {'Pi', 'I', 'EulerGamma', 'Infinity'}
 
 
 def variables(text):

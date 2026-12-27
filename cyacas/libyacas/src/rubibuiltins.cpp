@@ -393,7 +393,7 @@ private:
             return true;
         if (!e->SubList()) {
             const LispString* s = e->String();
-            static const char* const constants[] = {"Pi", "E", "gamma", "Catalan", "GoldenRatio", "Degree"};
+            static const char* const constants[] = {"Pi", "E", "EulerGamma", "Catalan", "GoldenRatio", "Degree"};
             for (const char* c : constants)
                 if (s && *s == c)
                     return true;

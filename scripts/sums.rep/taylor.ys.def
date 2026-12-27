@@ -1,4 +1,8 @@
 Taylor2
 Taylor'LPS'Expand
 Taylor'LPS'ClearErrors
+Taylor'LPS'IsZero
+Taylor'LPS'Construct
+Taylor'LPS'Coeffs
+Taylor'LPS'Replace
 }

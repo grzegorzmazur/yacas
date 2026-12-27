@@ -1,0 +1,18 @@
+name: Install Emscripten
+description: Install Emscripten and Ninja in Ubuntu, and add them to the path
+inputs:
+  version:
+    default: 4.0.9
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y ninja-build
+        git clone --depth 1 --branch "$VERSION" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+        "$RUNNER_TEMP/emsdk/emsdk" install "$VERSION"
+        "$RUNNER_TEMP/emsdk/emsdk" activate "$VERSION"
+        echo "$RUNNER_TEMP/emsdk/upstream/emscripten" >> "$GITHUB_PATH"

@@ -3,6 +3,20 @@ NextTest("Test arithmetic");
 
 TestYacas(NormalForm(MM((x+y)^5)),y^5+5*x*y^4+10*x^2*y^3+10*x^3*y^2+5*x^4*y+x^5);
 
+NextTest("Test constants and variables");
+
+// MM above has loaded the code
+Verify(IsMultiConstant(2*Sqrt(3)+Sin(1/2)),True);
+Verify(IsMultiConstant(2*Sqrt(3)+Sin(x)),False);
+// Pi is taken as a variable
+Verify(IsMultiConstant(Pi),False);
+Verify(IsMultiConstant({1,{2,y}}),False);
+Verify(MultiExpressionList(x^2+Sin(y)*Sqrt(2)+Pi),{x,Sin(y),Pi});
+Verify(NormalForm(MM((2+Sqrt(3))*x+Sqrt(3)*x)),x*(Sqrt(12)+2));
+Verify(NormalForm(MM(x/(1+Sqrt(2)))),x/(Sqrt(2)+1));
+// sums with many terms take time proportional to the number of terms
+Verify(Simplify(Add(Table(x^k,k,0,60,1))-Add(Table(x^k,k,1,60,1))),1);
+
 NextTest("Test division");
 
 // MultiDivide(f,{g1,...}) is {{q1,...},r} with f = q1*g1+...+r
@@ -22,6 +36,59 @@ Verify(MultiLeadingCoef(MM((x+1)^3-x^3,{x})),3);
 Verify(MultiDegree(MM((x+y)^2-x^2,{x,y})),{1,1});
 Verify(MultiLeadingCoef(MM((x+1)^2-x^2-2*x-1,{x})),0);
 
+NextTest("Test MultiGcd");
+
+Verify(MultiGcd(x+1,x+1),x+1);
+Verify(MultiGcd(2*x+2,4*x+4),x+1);
+Verify(MultiGcd(x^2-1,x^2+2*x+1),x+1);
+Verify(MultiGcd(x^2+x,x^3+x^2),x^2+x);
+Verify(MultiGcd(x^3+x^2,x^2+x),x^2+x);
+Verify(MultiGcd(x*y,x),x);
+// a positive leading coefficient, integer coefficients
+Verify(MultiGcd(-x-1,x^2-1),x+1);
+Verify(MultiGcd(x/2+1/2,x^2-1),x+1);
+// a constant has no divisor but 1
+Verify(MultiGcd(6,4),1);
+Verify(MultiGcd(x,0),x);
+Verify(MultiGcd(0,x+1),x+1);
+Verify(SquareFree(x^3*(x-1)^2),x^2-x);
+// several variables
+Verify(MultiGcd(x*y+x+y+1,x*y+y),x+1);
+Verify(MultiGcd(x^2*y-y,x*y^2+y^2),x*y+y);
+Verify(MultiGcd(Expand((x+y)^2*(x-y)),Expand((x+y)*(x+2*y+1))),x+y);
+Verify(MultiGcd(Expand((a+b)*(x+1)*z),Expand((a-b)*(x+1)*z^2)),z*x+z);
+// another variable first, with rational coefficients
+[
+  Local(v);
+  v:={Sin(x),x,Exp(y),a,Pi};
+  Verify(NormalForm(MultiGcd(MM(1,v),MultiTimesConstant(MM(Pi,v),2/3)+MM(Exp(y)*a,v))),1);
+  Verify(NormalForm(MultiReorderVars(MultiTimesConstant(MM(Pi,v),2/3)+MM(x,v),{Pi,Sin(x),x,Exp(y),a})),2*Pi/3+x);
+];
+TestYacas(Together(Sin(x)/x+2/3+Exp(y)/(Pi/a)), (3*Sin(x)*Pi+3*x*Exp(y)*a+2*x*Pi)/(3*x*Pi));
+// the numerator is 0
+Verify(NormalForm(MM(((x+1)^2-x^2-2*x-1)/(1-x))),0);
+
+NextTest("Long and deeply nested expressions");
+
+// MakeMultiNomial isn't recursive along sums, differences and products
+[
+  Local(e,m,h,k);
+  e:=Add(x^(1 .. 1000));
+  m:=MM(e,{x});
+  Verify(MultiDegree(m),{1000});
+  Verify(Length(m[2]),1000);
+  // falling powers, a sum as NormalForm makes it
+  Verify(MM(NormalForm(m),{x}) = m,True);
+  Verify(MultiDegree(MM(x-Add(x^(2 .. 1000)),{x})),{1000});
+  // ((x+1)*1+1)*1+..., 1000 levels deep
+  h:=x;
+  For(k:=1,k<=1000,k++) h:=UnList({Atom("*"),UnList({Atom("+"),h,1}),1});
+  Verify(NormalForm(MM(h,{x})),x+1000);
+  // Simplify doesn't evaluate its argument again
+  Verify(Simplify(Add(x^(1 .. 600))) = x*NormalForm(MM(Add(x^(0 .. 599)),{x})),True);
+  Verify(Together(e) = NormalForm(m),True);
+];
+
 NextTest("Test Groebner");
 
 Verify(Groebner({x,0}),{x});
@@ -38,3 +105,21 @@ Verify(Groebner({(x+1)^2-x^2,x-y}),{2*x+1,x-y,y+1/2});
   MultiDivide(x,polynomials);
   Verify(polynomials,{x*(y-1),y*(x-1)});
 ];
+
+NextTest("Multiplication by one term");
+
+// MultiNomialMultiply goes over the factor with fewer terms, and multiplies by
+// a single term in linear time; MultiMonomialMultiply makes a new MultiNomial
+TestYacas(NormalForm(MultiNomialMultiply(MM(x^3+2*x+1,{x}),MM(3*x^2,{x}))),3*x^5+6*x^3+3*x^2);
+TestYacas(NormalForm(MultiNomialMultiply(MM(3*x^2,{x}),MM(x^3+2*x+1,{x}))),3*x^5+6*x^3+3*x^2);
+TestYacas(NormalForm(MultiNomialMultiply(MM(x+1,{x}),MM(x^3+2*x+1,{x}))),x^4+x^3+2*x^2+3*x+1);
+TestYacas(NormalForm(MultiMonomialMultiply(MM(x*y+y^2+1,{x,y}),{1,2},2/3)),2/3*(x^2*y^3+x*y^4+x*y^2));
+[
+  Local(p,q);
+  p:=MM(x^2+x,{x});
+  q:=MultiMonomialMultiply(p,{-1},1);
+  Verify(NormalForm(p),x^2+x);
+  TestYacas(NormalForm(q),x+1);
+];
+Verify(MultiMinExponents({3,1,2},{2,5,2}),{2,1,2});
+Verify(NormalForm(MultiPrimitivePart(MM(4*x^3*y+6*x*y^2,{x,y}))),2*x^2+3*y);

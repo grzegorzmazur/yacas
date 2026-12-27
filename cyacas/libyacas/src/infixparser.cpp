@@ -2,6 +2,7 @@
 #include "yacas/infixparser.h"
 #include "yacas/arrayclass.h"
 #include "yacas/associationclass.h"
+#include "yacas/delayedclass.h"
 #include "yacas/errors.h"
 #include "yacas/lispatom.h"
 #include "yacas/lisperror.h"
@@ -367,6 +368,13 @@ void InfixPrinter::Print(const LispPtr& aExpression,
                     WriteToken(aOutput, ",");
             }
             WriteToken(aOutput, "}");
+            WriteToken(aOutput, ")");
+        } else if (dynamic_cast<const DelayedClass*>(g)) {
+            // without the expression, as the values of its variables would be
+            // missing, and without the value, which can contain the object
+            WriteToken(aOutput, "Delay");
+            WriteToken(aOutput, "(");
+            WriteToken(aOutput, "...");
             WriteToken(aOutput, ")");
         } else {
             WriteToken(aOutput, g->TypeName());

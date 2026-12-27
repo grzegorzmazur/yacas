@@ -64,6 +64,26 @@ Protect(item);
 Verify(Simplify(x+x), 2*x);
 UnProtect(item);
 
+Verify(IsProtected(item), False);
+Protect(item);
+Verify(IsProtected(item), True);
+Verify(TrapError(item := 1, "protected"), "protected");
+Verify(TrapError(Clear(item), "protected"), "protected");
+Verify(TrapError([item(_x) <-- x;], "protected"), "protected");
+Verify(item, Hold(item));
+// local variables and parameters aren't affected
+Verify([Local(item); item := 2; item;], 2);
+xxf(item) := item + 1;
+Verify(xxf(2), 3);
+Retract("xxf", 1);
+UnProtect(item);
+Verify(IsProtected(item), False);
+item := 1;
+Verify(item, 1);
+Clear(item);
+Verify(TrapError(True := 1, "protected"), "protected");
+Verify(TrapError(False := 1, "protected"), "protected");
+
 NextTest("Conditional");
 // (#604)
 

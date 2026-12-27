@@ -82,8 +82,11 @@ Mathematical constants
    The :term:`constant` represents the `number π <https://en.wikipedia.org/wiki/Pi>`_.
    It is available symbolically as ``Pi`` or numerically through ``N(Pi)``.
 
-   This is a :term:`cached constant` which is recalculated only when
-   precision is increased.
+   This is a :term:`cached constant` which is calculated once for each
+   precision.
+
+   ``Pi`` is protected, see :func:`Protect`: it can't be used as the name of a
+   global variable.
 
    :Example:
 
@@ -135,8 +138,11 @@ Mathematical constants
    It is available symbolically as ``GoldenRatio`` or
    numerically through ``N(GoldenRatio)``.
 
-   This is a :term:`cached constant` which is recalculated only when precision
-   is increased.
+   This is a :term:`cached constant` which is calculated once for each
+   precision.
+
+   ``GoldenRatio`` is protected, see :func:`Protect`: it can't be used as the name
+   of a global variable.
 
    :Example:
 
@@ -151,7 +157,7 @@ Mathematical constants
       In> V(N(GoldenRatio,20));
       
       CachedConstant: Info: constant GoldenRatio is
-      being recalculated at precision 20 
+      being recalculated at precision 20
       Out> 1.6180339887498948482;
 
 
@@ -170,8 +176,11 @@ Mathematical constants
    It is available symbolically as ``Catalan`` or numerically
    through ``N(Catalan)``.
 
-   This is a :term:`cached constant` which is recalculated only
-   when precision is increased.
+   This is a :term:`cached constant` which is calculated once for each
+   precision.
+
+   ``Catalan`` is protected, see :func:`Protect`: it can't be used as the name
+   of a global variable.
 
    :Example:
 
@@ -189,7 +198,7 @@ Mathematical constants
 
 .. seealso:: :func:`N`, :func:`CachedConstant`
 
-.. data:: gamma
+.. data:: EulerGamma
 
    Euler–Mascheroni constant :math:`\gamma`
 
@@ -198,11 +207,17 @@ Mathematical constants
    .. math::
       \gamma := \lim_{n\to\infty}\left(-\ln(n)+\sum_{k=1}^n\frac{1}{k}\right)=0.5772156649\ldots
 
-   It is available symbolically as ``gamma`` or numerically
-   through ``N(gamma)``.
+   It is available symbolically as ``EulerGamma`` or numerically
+   through ``N(EulerGamma)``.
 
-   This is a :term:`cached constant` which is recalculated only
-   when precision is increased.
+   This is a :term:`cached constant` which is calculated once for each
+   precision.
+
+   ``EulerGamma`` is protected, see :func:`Protect`: it can't be used as the
+   name of a global variable.
+
+   Up to version 1.9.1 this constant was called ``gamma``, which is an ordinary
+   variable now.
 
    .. note::
       Euler's :math:`\Gamma(x)` function is the capitalized :func:`Gamma` in yacas.
@@ -211,14 +226,14 @@ Mathematical constants
 
    ::
 
-      In> gamma+Pi
-      Out> gamma+Pi;
-      In> N(gamma+Pi)
+      In> EulerGamma+Pi
+      Out> EulerGamma+Pi;
+      In> N(EulerGamma+Pi)
       Out> 3.7188083184;
-      In> V(N(gamma,20))
+      In> V(N(EulerGamma,20))
     
-      CachedConstant: Info: constant gamma is being
-        recalculated at precision 20 
+      CachedConstant: Info: constant EulerGamma is
+        being recalculated at precision 20
       GammaConstNum: Info: used 56 iterations at
         working precision 24 
       Out> 0.57721566490153286061;

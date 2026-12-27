@@ -32,7 +32,7 @@ import rubi_source as rs
 # yacas_print.NAMES, for the functions that can be in an integrand or a
 # result: an integrand comes from yacas and has yacas's names)
 NAMES = {'Log': 'Ln', 'ProductLog': 'LambertW'}
-CONSTANTS = {'EulerGamma': Symbol('gamma'), 'I': Expr(Symbol('Complex'), 0, 1)}
+CONSTANTS = {'I': Expr(Symbol('Complex'), 0, 1)}
 
 # Rubi's utility functions whose definitions the engine runs as they are
 # (issues #436, #437): those the rules use and these, and every utility

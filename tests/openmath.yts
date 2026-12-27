@@ -20,6 +20,13 @@ Macro(OMTest1,{expr})
   Verify(Hold(@expr),`Hold(@result));
 ];
 
+// nums1:gamma is Euler's constant, not the gamma function
+Verify(ToString() OMForm(EulerGamma), "<OMOBJ>" : Nl() : "  <OMS cd=\"nums1\" name=\"gamma\"/>" : Nl() : "</OMOBJ>" : Nl());
+Verify(FromString("<OMOBJ><OMS cd=\"nums1\" name=\"gamma\"/></OMOBJ>") OMRead(), EulerGamma);
+OMTest1(Pi+EulerGamma);
+OMTest1(Gamma(x)+EulerGamma);
+OMTest1(LnGamma(x)*Digamma(x)+Zeta(x)*Erf(x)-BesselJ(1,x));
+
 OMTest1(2+3);
 OMTest1(2*a+3*Sin(Cos(a*x+b)));
 

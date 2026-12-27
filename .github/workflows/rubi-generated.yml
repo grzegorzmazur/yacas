@@ -17,7 +17,7 @@ on:
       - 'tests/rubi/**'
       - '.github/workflows/rubi-generated.yml'
   push:
-    branches: [rubi]
+    branches: [rubi, master]
     paths:
       - 'third_party/rubi/**'
       - 'utils/rubi/**'

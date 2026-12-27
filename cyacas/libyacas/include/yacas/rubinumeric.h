@@ -10,9 +10,9 @@
 /// from a cancellation: a sum whose terms are 1e10 and whose value is 1e-9
 /// is zero to working precision, one whose terms are 1 is not.
 ///
-/// Numbers, Rational and Complex have their values; Pi, E, gamma (Euler's
-/// constant), Catalan, GoldenRatio and Degree theirs. Plus, Times, Power,
-/// Ln, the trigonometric and hyperbolic functions and their inverses
+/// Numbers, Rational and Complex have their values; Pi, E, EulerGamma,
+/// Catalan, GoldenRatio and Degree theirs. Plus, Times, Power, Ln, the
+/// trigonometric and hyperbolic functions and their inverses
 /// (Rubi's inert sin, cos, ... too), Abs, Re, Im, Conjugate and Sqrt are
 /// evaluated on principal branches, as Mathematica's are, with its values
 /// on the branch cuts (issue #447): ArcSin[2] the limit from below,

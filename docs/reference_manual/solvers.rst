@@ -24,8 +24,26 @@ Symbolic Solvers
    {Where} operator  can be used to substitute this solution in
    another expression. If the  given equation {eq} does not have any
    solutions, or if {Solve} is  unable to find any, then an empty list
-   is returned.    The current implementation is far from perfect. In
-   particular, the  user should keep the following points in mind:
+   is returned.    The current implementation is far from perfect.
+
+   A system of equations is solved if "eq" and "var" are lists. Then the
+   result is a list of solutions, and each of them is a list with an
+   equation for every variable. If a system of linear equations has more
+   than one solution, a variable which can have any value is in the form
+   {var == var}.
+
+   :Example:
+
+   ::
+
+      In> Solve(x^2==1,x)
+      Out> {x==1,x==(-1)};
+      In> Solve({x+y==3,x-y==1},{x,y})
+      Out> {{x==2,y==1}};
+      In> Solve({x+y==3},{x,y})
+      Out> {{x==3-y,y==y}};
+      In> Solve({x+y==3,x+y==4},{x,y})
+      Out> {};
 
 
 .. function:: OldSolve(eq, var)

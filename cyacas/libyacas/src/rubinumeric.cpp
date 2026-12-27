@@ -239,7 +239,7 @@ const std::map<std::string, R>& constants()
     static const std::map<std::string, R> cs = {
         {"Pi", std::numbers::pi_v<R>},
         {"E", std::numbers::e_v<R>},
-        {"gamma", std::numbers::egamma_v<R>},
+        {"EulerGamma", std::numbers::egamma_v<R>},
         {"Catalan", 0.915965594177219015054603514932384110774L},
         {"GoldenRatio", std::numbers::phi_v<R>},
         {"Degree", std::numbers::pi_v<R> / 180},

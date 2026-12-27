@@ -12,7 +12,7 @@ RubiRule[7119, "8.3 Exponential integral functions:29",
 
 RubiRule[7120, "8.3 Exponential integral functions:36",
   Int[Times[ExpIntegralE[1, Times[Optional[Pattern[b, Blank[]]], Pattern[x, Blank[]]]], Power[Pattern[x, Blank[]], -1]], Pattern[x, Blank[Symbol]]],
-  Condition[Plus[Times[b, x, HypergeometricPFQ[List[1, 1, 1], List[2, 2, 2], Times[-1, b, x]]], Times[-1, gamma, Ln[x]], Times[-1, Power[2, -1], Power[Ln[Times[b, x]], 2]]], FreeQ[b, x]]]
+  Condition[Plus[Times[b, x, HypergeometricPFQ[List[1, 1, 1], List[2, 2, 2], Times[-1, b, x]]], Times[-1, EulerGamma, Ln[x]], Times[-1, Power[2, -1], Power[Ln[Times[b, x]], 2]]], FreeQ[b, x]]]
 
 RubiRule[7121, "8.3 Exponential integral functions:42",
   Int[Times[Power[Pattern[x, Blank[]], Pattern[m, Blank[]]], ExpIntegralE[Pattern[n, Blank[]], Times[Optional[Pattern[b, Blank[]]], Pattern[x, Blank[]]]]], Pattern[x, Blank[Symbol]]],

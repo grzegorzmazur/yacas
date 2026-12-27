@@ -6,7 +6,7 @@ Special functions
 
    `Euler`_'s `Gamma`_ function
 
-   .. note:: Euler's constant is represented by :const:`gamma` in yacas.
+   .. note:: Euler's constant is represented by :const:`EulerGamma` in yacas.
 
    :Example:
 
@@ -21,7 +21,7 @@ Special functions
       In> N(Gamma(1.5),30);
       Out> 0.88622692545275801364908374167;
 
-   .. seealso:: :func:`!`, :func:`PolyGamma`, :const:`gamma`
+   .. seealso:: :func:`!`, :func:`PolyGamma`, :const:`EulerGamma`
 
 .. function:: PolyGamma(m, x)
 
@@ -39,7 +39,7 @@ Special functions
       In> D(x) Gamma(x)
       Out> Gamma(x)*PolyGamma(0,x);
       In> PolyGamma(0,3)
-      Out> 3/2-gamma;
+      Out> 3/2-EulerGamma;
       In> PolyGamma(1,1)
       Out> Pi^2/6;
 

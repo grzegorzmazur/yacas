@@ -69,12 +69,12 @@ Glossary
     set with :func:`N`.
 
     Some constants take a long time to compute and therefore they are
-    cached at the highest precision computed so far.  These are the
+    cached, one value for each precision used so far.  These are the
     `cached constants`.
 
     .. seealso:: :func:`N`, :func:`CachedConstant`, :data:`Pi`,
                  :data:`GoldenRatio`, :data:`CatalanConstant`,
-                 :data:`gamma`
+                 :data:`EulerGamma`
 
   equation 
     To denote symbolic equations, the operator {==} is used.  This

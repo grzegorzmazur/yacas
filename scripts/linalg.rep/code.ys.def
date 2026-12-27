@@ -46,6 +46,9 @@ MatrixPower
 Diagonal
 Sparsity
 MatrixSolve
+Internal'GaussElimination
+Internal'BackSubstitution
+Internal'IsZeroElement
 Cholesky
 LU
 LDU

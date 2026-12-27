@@ -82,7 +82,7 @@ public:
   /// LispGlobalVariable is constructed, and it is associated with
   /// \a aValue in #iGlobals.
   /// \sa FindLocal
-  void SetVariable(const LispString* aString, LispPtr& aValue, bool aGlobalLazyVariable);
+  void SetVariable(const LispString* aString, const LispPtr& aValue, bool aGlobalLazyVariable);
 
   /// Get the value assigned to a variable.
   /// \param aVariable name of the variable
@@ -91,14 +91,12 @@ public:
   /// - If there is a local variable with the name \a aString,
   ///   \a aResult is set to point to the value assigned to this local
   ///   variable.
-  /// - If there is a global variable \a aString and its
-  ///   #iEvalBeforeReturn is false, its value is returned via
-  ///   \a aResult.
-  /// - If there is a global variable \a aString and its
-  ///   #iEvalBeforeReturn is true, its value is evaluated. The
-  ///   result is assigned back to the variable, its
-  ///   #iEvalBeforeReturn is set to false, and a copy of the result
-  ///   is returned in \a aResult.
+  /// - If there is a global variable \a aString which isn't lazy, its
+  ///   value is returned via \a aResult.
+  /// - If there is a lazy global variable \a aString, its value is
+  ///   evaluated. In exact mode this is done once, and the result is
+  ///   assigned back to the variable. In numeric mode it is done each
+  ///   time, and the variable isn't changed.
   /// - Otherwise, \a aResult is set to #nullptr.
   void GetVariable(const LispString* aVariable, LispPtr& aResult);
 
@@ -106,6 +104,11 @@ public:
   void PushLocalFrame(bool aFenced);
   void PopLocalFrame();
   void NewLocal(const LispString* aVariable, LispObject* aValue);
+
+  /// True if there is a local variable with this name which is visible in the
+  /// current scope. Its value, which is null if it has none, is returned via
+  /// \a aValue.
+  bool GetLocal(const LispString* aVariable, LispPtr& aValue);
 
   /// True if the variable is defined in the current local frame itself, and not
   /// only in one that is visible from it.
@@ -174,6 +177,21 @@ public:
   void SetPrecision(int aPrecision);
   int Precision(void) const;
   int BinaryPrecision(void) const;
+  //@}
+
+public:
+  /// \name Numeric mode
+  //@{
+
+  /// true while an expression is evaluated by N, but not by NonN inside of it
+  bool NumericMode() const;
+  void SetNumericMode(bool aNumericMode);
+
+  /// Declare a constant which has a value only in numeric mode.
+  /// In numeric mode, unless there is a variable with this name, the value of
+  /// \a aName is that of \a aExpression at the current precision. The
+  /// expression is evaluated each time, so it should keep its value itself.
+  void SetNumericConstant(const LispString* aName, const LispPtr& aExpression);
   //@}
 
 public:
@@ -255,6 +273,15 @@ public: // Error reporting
 
 private:
     LispPtr *FindLocal(const LispString * aVariable);
+
+    void GetNumericConstant(const LispString* aName, LispPtr& aResult);
+
+    bool iNumericMode = false;
+    // the expressions which give the values of the constants
+    std::unordered_map<LispStringSmartPtr,
+                       LispPtr,
+                       std::hash<const LispString*>>
+        iNumericConstants;
 
     struct LispLocalVariable {
         LispLocalVariable(const LispString* var, LispObject* val):
@@ -349,6 +376,16 @@ inline int LispEnvironment::BinaryPrecision(void) const
   return iBinaryPrecision;
 }
 
+inline bool LispEnvironment::NumericMode() const
+{
+    return iNumericMode;
+}
+
+inline void LispEnvironment::SetNumericMode(bool aNumericMode)
+{
+    iNumericMode = aNumericMode;
+}
+
 
 
 inline const YacasCoreCommands& LispEnvironment::CoreCommands() const
@@ -387,6 +424,40 @@ private:
     LispEnvironment& iEnvironment;
 };
 
+
+
+/// Switches numeric mode on or off for as long as it lives, so that the mode is
+/// restored also when an error propagates.
+class LispLocalNumericMode: NonCopyable
+{
+public:
+  LispLocalNumericMode(LispEnvironment& aEnvironment, bool aNumericMode)
+      : iEnvironment(aEnvironment), iPrevious(aEnvironment.NumericMode())
+  {
+    iEnvironment.SetNumericMode(aNumericMode);
+  }
+  ~LispLocalNumericMode() { iEnvironment.SetNumericMode(iPrevious); }
+
+private:
+  LispEnvironment& iEnvironment;
+  const bool iPrevious;
+};
+
+/// Sets the precision for as long as it lives.
+class LispLocalPrecision: NonCopyable
+{
+public:
+  LispLocalPrecision(LispEnvironment& aEnvironment, int aPrecision)
+      : iEnvironment(aEnvironment), iPrevious(aEnvironment.Precision())
+  {
+    iEnvironment.SetPrecision(aPrecision);
+  }
+  ~LispLocalPrecision() { iEnvironment.SetPrecision(iPrevious); }
+
+private:
+  LispEnvironment& iEnvironment;
+  const int iPrevious;
+};
 
 
 class LispSecureFrame
