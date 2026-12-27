@@ -68,6 +68,24 @@ TestYacas(Together(Sin(x)/x+2/3+Exp(y)/(Pi/a)), (3*Sin(x)*Pi+3*x*Exp(y)*a+2*x*Pi
 // the numerator is 0
 Verify(NormalForm(MM(((x+1)^2-x^2-2*x-1)/(1-x))),0);
 
+NextTest("Multiplication by one term");
+
+// MultiNomialMultiply goes over the factor with fewer terms, and multiplies by
+// a single term in linear time; MultiMonomialMultiply makes a new MultiNomial
+TestYacas(NormalForm(MultiNomialMultiply(MM(x^3+2*x+1,{x}),MM(3*x^2,{x}))),3*x^5+6*x^3+3*x^2);
+TestYacas(NormalForm(MultiNomialMultiply(MM(3*x^2,{x}),MM(x^3+2*x+1,{x}))),3*x^5+6*x^3+3*x^2);
+TestYacas(NormalForm(MultiNomialMultiply(MM(x+1,{x}),MM(x^3+2*x+1,{x}))),x^4+x^3+2*x^2+3*x+1);
+TestYacas(NormalForm(MultiMonomialMultiply(MM(x*y+y^2+1,{x,y}),{1,2},2/3)),2/3*(x^2*y^3+x*y^4+x*y^2));
+[
+  Local(p,q);
+  p:=MM(x^2+x,{x});
+  q:=MultiMonomialMultiply(p,{-1},1);
+  Verify(NormalForm(p),x^2+x);
+  TestYacas(NormalForm(q),x+1);
+];
+Verify(MultiMinExponents({3,1,2},{2,5,2}),{2,1,2});
+Verify(NormalForm(MultiPrimitivePart(MM(4*x^3*y+6*x*y^2,{x,y}))),2*x^2+3*y);
+
 NextTest("Test Groebner");
 
 Verify(Groebner({x,0}),{x});
