@@ -109,6 +109,11 @@ and ``*/`` may delimit a multi-line comment.
    readability would require it to be either made up entirely of letters or
    entirely of non-letter characters (such as "+", ":" etc.).
 
+   Operators made up of non-letter characters can be written next to each
+   other, as in ``n!/2``, ``a:=-@x`` or ``5--3``. The longest operator which
+   makes sense is taken first, so ``a<-1`` is ``a <- 1``, and the comparison
+   needs a space: ``a< -1``.
+
    :Example:
 
    ::

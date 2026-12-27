@@ -77,60 +77,13 @@ class ParsedObject
             String theOperator = iParser.iEnvironment.iNth.String();
             InsertAtom(theOperator);
             Combine(2);
+            ReadPostfixOperators();
         }
         else
         {
             LispInFixOperator op = iParser.iInfixOperators.get(iLookAhead);
             if (op == null)
-            {
-//printf("op [%s]\n",iLookAhead.String());
-              if (LispTokenizer.IsSymbolic(iLookAhead.charAt(0)))
-              {
-                int origlen = iLookAhead.length();
-                int len = origlen;
-//printf("IsSymbolic, len=%d\n",len);
-
-                while (len>1)
-                {
-                  len--;
-                  String lookUp =
-                    iParser.iEnvironment.HashTable().LookUp(iLookAhead.substring(0,len));
-
-//printf("trunc %s\n",lookUp.String());
-                  op = iParser.iInfixOperators.get(lookUp);
-//if (op) printf("FOUND\n");
-                  if (op != null)
-                  {
-String toLookUp = iLookAhead.substring(len,origlen);
-                    String lookUpRight =
-                      iParser.iEnvironment.HashTable().LookUp(toLookUp);
-
-//printf("right: %s (%d)\n",lookUpRight.String(),origlen-len);
-
-                    if (iParser.iPrefixOperators.get(lookUpRight) != null)
-                    {
-//printf("ACCEPT %s\n",lookUp.String());
-                      iLookAhead = lookUp;
-                      LispInput input = iParser.iInput;
-                      int newPos = input.Position()-(origlen-len);
-                      input.SetPosition(newPos);
-                      break;
-                    }
-                    else op=null;
-                  }
-                }
-                if (op == null) return;
-              }
-              else
-              {
                 return;
-              }
-
-
-
-
-//              return;
-            }
             if (depth < op.iPrecedence)
                 return;
             int upper=op.iPrecedence;
@@ -140,9 +93,81 @@ String toLookUp = iLookAhead.substring(len,origlen);
         }
     }
   }
+  // Does aToken begin with one of aOperators?
+  boolean BeginsWithOperator(LispOperators aOperators, String aToken)
+  {
+    for (int len = aToken.length(); len > 0; len--)
+      if (aOperators.get(aToken.substring(0,len)) != null)
+        return true;
+    return false;
+  }
+  // Does an operand begin immediately after the token?
+  boolean OperandFollows(boolean aAfterOperand) throws Exception
+  {
+    if (iParser.iInput.EndOfStream())
+      return false;
+    char c = iParser.iInput.Peek();
+    // ++(a) is a call of the function ++, but b++(a) is a sum
+    return LispTokenizer.IsAlNum(c) || c == '{' || c == '"' || (aAfterOperand && c == '(');
+  }
+  // Operators next to each other are read as one token, "!-" in n!-1 for
+  // instance. If the token can't be an operator here, but begins with one that
+  // can be here and be followed by the rest, keep only this operator and leave
+  // the rest to be read again. The longest such operator is taken.
+  void SplitOperators(boolean aAfterOperand) throws Exception
+  {
+    LispOperators prefix = iParser.iPrefixOperators;
+    LispOperators infix = iParser.iInfixOperators;
+    LispOperators postfix = iParser.iPostfixOperators;
+
+    if (iLookAhead.length() == 0 || !LispTokenizer.IsSymbolic(iLookAhead.charAt(0)))
+      return;
+
+    if ((aAfterOperand ? infix : prefix).get(iLookAhead) != null)
+      return;
+
+    // -- is the postfix operator in a-- and a symbol in {++, --}, but not an
+    // operator in a--b and --b
+    if ((postfix.get(iLookAhead) != null || infix.get(iLookAhead) != null) &&
+        !OperandFollows(aAfterOperand))
+      return;
+
+    for (int len = iLookAhead.length() - 1; len > 0; len--)
+    {
+      String op = iLookAhead.substring(0,len);
+      String rest = iLookAhead.substring(len);
+
+      boolean found = aAfterOperand
+        ? (infix.get(op) != null && BeginsWithOperator(prefix, rest)) ||
+          (postfix.get(op) != null &&
+           (BeginsWithOperator(infix, rest) || BeginsWithOperator(postfix, rest)))
+        : prefix.get(op) != null && BeginsWithOperator(prefix, rest);
+
+      if (found)
+      {
+        iLookAhead = iParser.iEnvironment.HashTable().LookUp(op);
+        LispInput input = iParser.iInput;
+        input.SetPosition(input.Position() - rest.length());
+        return;
+      }
+    }
+  }
+  void ReadPostfixOperators() throws Exception
+  {
+    for (;;)
+    {
+      SplitOperators(true);
+      if (iParser.iPostfixOperators.get(iLookAhead) == null)
+        return;
+      InsertAtom(iLookAhead);
+      MatchToken(iLookAhead);
+      Combine(1);
+    }
+  }
   void ReadAtom() throws Exception
   {
     LispInFixOperator op;
+    SplitOperators(false);
     // Parse prefix operators
     op = iParser.iPrefixOperators.get(iLookAhead);
     if (op != null)
@@ -256,14 +281,7 @@ String toLookUp = iLookAhead.substring(len,origlen);
 
     }
 
-    // Parse postfix operators
-
-    while ((op = iParser.iPostfixOperators.get(iLookAhead)) != null)
-    {
-        InsertAtom(iLookAhead);
-        MatchToken(iLookAhead);
-        Combine(1);
-    }
+    ReadPostfixOperators();
   }
   void GetOtherSide(int aNrArgsToCombine, int depth) throws Exception
   {

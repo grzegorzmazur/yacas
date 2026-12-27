@@ -10,6 +10,7 @@
 #include "lispoperator.h"
 
 #include <ostream>
+#include <string_view>
 #include <unordered_map>
 
 class InfixParser final: public LispParser
@@ -52,6 +53,17 @@ private:
     void MatchToken(const LispString * aToken);
     void ReadExpression(int depth);
     void ReadAtom();
+    void ReadPostfixOperators();
+
+    /// Operators next to each other are read as one token, "!-" in n!-1 for
+    /// instance. If the token can't be an operator here, but begins with one
+    /// that can be here and be followed by the rest, keep only this operator
+    /// and leave the rest to be read again. The longest such operator is taken.
+    void SplitOperators(bool aAfterOperand);
+    /// Does an operand begin immediately after the token?
+    bool OperandFollows(bool aAfterOperand) const;
+    bool BeginsWithOperator(const LispOperators& aOperators,
+                            std::string_view aToken) const;
 
 private:
     void GetOtherSide(int aNrArgsToCombine, int depth);

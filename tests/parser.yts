@@ -1,0 +1,75 @@
+
+// Reading expressions
+
+// Operators next to each other are one token for the tokenizer. The parser
+// takes it apart, unless it is an operator that can be there (#791)
+[
+  Local(entry);
+  ForEach(entry, {
+    // a postfix operator, then an infix one
+    {"n!-1", Hold((n!) - 1)},
+    {"n!+1", Hold((n!) + 1)},
+    {"n!*2", Hold((n!) * 2)},
+    {"n!/2", Hold((n!) / 2)},
+    {"n!^2", Hold((n!) ^ 2)},
+    {"n!!-1", Hold((n!!) - 1)},
+    {"n!!!", Hold((n!!) !)},
+    {"n++-1", Hold((n++) - 1)},
+    {"a---b", Hold((a--) - b)},
+    {"n!-@x", Hold((n!) - (@ x))},
+    {"a^n!/2", Hold((a ^ (n!)) / 2)},
+
+    // prefix operators
+    {"-@x", Hold(- (@ x))},
+    {"-@x+1", Hold((- (@ x)) + 1)},
+    {"-@f(x)", Hold(- (@ f(x)))},
+    {"+-x", Hold(+ (- x))},
+    {"`@x", Hold(` (@ x))},
+    {"`-@x", Hold(` (- (@ x)))},
+    {"{-@x,`@y}", Hold({- (@ x), ` (@ y)})},
+    {"f(-@x)", Hold(f(- (@ x)))},
+
+    // an infix operator, then prefix ones
+    {"a:=-1", Hold(a := (- 1))},
+    {"a*-b", Hold(a * (- b))},
+    {"a:=-@x", Hold(a := (- (@ x)))},
+    {"a:=`@x", Hold(a := (` (@ x)))},
+    {"a^-@x", Hold(a ^ (- (@ x)))},
+    {"a+-@x", Hold(a + (- (@ x)))},
+
+    // a postfix operator after an index
+    {"a[1]!", Hold((a[1]) !)},
+    {"a[1]!/2", Hold(((a[1]) !) / 2)},
+
+    // operators and symbols which stay as they are
+    {"a<-1", Hold(a <- 1)},
+    {"a!=1", Hold(a != 1)},
+    {"a--", Hold(a --)},
+    {"f(a++)", Hold(f(a ++))},
+    {"{:=,<,++,--}", Hold({:=, <, ++, --})},
+    {"++(a)", UnList({++, a})},
+
+    // -- isn't an operator if an operand follows
+    {"a--b", Hold(a - (- b))},
+    {"a++b", Hold(a + (+ b))},
+    {"a--(b)", Hold(a - (- b))},
+    {"a[1]--b", Hold((a[1]) - (- b))},
+    {"--b", Hold(- (- b))},
+    {"a+--b", Hold(a + (- (- b)))}
+  }) Verify(FromString(entry[1] : ";") Read(), entry[2]);
+];
+
+Verify(5--3, 8);
+n := 4;
+Verify(n!/2, 12);
+Verify(n!-1, 23);
+Clear(n);
+
+[
+  Local(x);
+  x := 3;
+  Verify(`(-@x), -3);
+  Macro("RegressNegative", {y}) -@y;
+  Verify(RegressNegative(x + 1), -4);
+  Retract("RegressNegative", 1);
+];
