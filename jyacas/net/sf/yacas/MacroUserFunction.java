@@ -21,10 +21,6 @@ class MacroUserFunction extends BranchingUserFunction
   public void Evaluate(LispPtr  aResult,LispEnvironment  aEnvironment,
                 LispPtr  aArguments) throws Exception
   {
-    int arity = Arity();
-    int i;
-
-    //hier
 /*TODO fixme
     if (Traced())
     {
@@ -34,6 +30,37 @@ class MacroUserFunction extends BranchingUserFunction
         tr.Set(null);
     }
 */
+    LispPtr expansion = new LispPtr();
+    if (ExpandCall(expansion, aEnvironment, aArguments))
+      aEnvironment.iEvaluator.Eval(aEnvironment, aResult, expansion);
+    else
+      aResult.Set(expansion.Get());
+/*TODO fixme
+    if (Traced())
+    {
+        LispPtr tr;
+        tr.Set(LispSubList.New(aArguments.Get()));
+        TraceShowLeave(aEnvironment, aResult,tr);
+        tr.Set(null);
+    }
+*/
+  }
+
+  // Expand a call without evaluating the result, which is the body of the
+  // first rule that matches with the arguments filled in. If there is no such
+  // rule, the result is the call itself and false is returned.
+  public boolean Expand(LispPtr aResult, LispEnvironment aEnvironment,
+                        LispPtr aArguments) throws Exception
+  {
+    return ExpandCall(aResult, aEnvironment, aArguments);
+  }
+
+  private boolean ExpandCall(LispPtr aResult, LispEnvironment aEnvironment,
+                             LispPtr aArguments) throws Exception
+  {
+    int arity = Arity();
+    int i;
+
     LispIterator iter = new LispIterator(aArguments);
     iter.GoNext();
 
@@ -77,7 +104,6 @@ class MacroUserFunction extends BranchingUserFunction
         }
     }
 */
-    LispPtr substedBody = new LispPtr();
     {
       // declare a new local stack.
       aEnvironment.PushLocalFrame(false);
@@ -91,7 +117,7 @@ class MacroUserFunction extends BranchingUserFunction
             aEnvironment.NewLocal(variable,arguments[i].Get());
         }
 
-        // walk the rules database, returning the evaluated result if the
+        // walk the rules database, returning the expanded body if the
         // predicate is true.
         UserStackInformation st = aEnvironment.iEvaluator.StackInformation();
         for (i=0;i<iRules.size();)
@@ -107,9 +133,8 @@ class MacroUserFunction extends BranchingUserFunction
                 st.iSide = 1;
 
                 BackQuoteBehaviour behaviour = new BackQuoteBehaviour(aEnvironment);
-                LispStandard.InternalSubstitute(substedBody, thisRule.Body(), behaviour);
-  //              aEnvironment.iEvaluator.Eval(aEnvironment, aResult, thisRule.Body());
-                break;
+                LispStandard.InternalSubstitute(aResult, thisRule.Body(), behaviour);
+                return true;
             }
 
             i = NextRule(i, thisRule);
@@ -125,42 +150,24 @@ class MacroUserFunction extends BranchingUserFunction
       }
     }
 
-
-    if (substedBody.Get() != null)
-    {
-        aEnvironment.iEvaluator.Eval(aEnvironment, aResult, substedBody);
-    }
-    else
     // No predicate was true: return a new expression with the evaluated
     // arguments.
-      {
-        LispPtr full = new LispPtr();
-        full.Set(aArguments.Get().Copy(false));
-        if (arity == 0)
-        {
-            full.Get().Next().Set(null);
-        }
-        else
-        {
-            full.Get().Next().Set(arguments[0].Get());
-            for (i=0;i<arity-1;i++)
-            {
-                arguments[i].Get().Next().Set(arguments[i+1].Get());
-            }
-        }
-        aResult.Set(LispSubList.New(full.Get()));
-    }
-//FINISH:
-/*TODO fixme
-    if (Traced())
+    LispPtr full = new LispPtr();
+    full.Set(aArguments.Get().Copy(false));
+    if (arity == 0)
     {
-        LispPtr tr;
-        tr.Set(LispSubList.New(aArguments.Get()));
-        TraceShowLeave(aEnvironment, aResult,tr);
-        tr.Set(null);
+        full.Get().Next().Set(null);
     }
-*/
+    else
+    {
+        full.Get().Next().Set(arguments[0].Get());
+        for (i=0;i<arity-1;i++)
+        {
+            arguments[i].Get().Next().Set(arguments[i+1].Get());
+        }
+    }
+    aResult.Set(LispSubList.New(full.Get()));
+    return false;
   }
 }
-
 

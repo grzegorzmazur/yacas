@@ -16,6 +16,16 @@ class ListedMacroUserFunction extends MacroUserFunction
   @Override
   public void Evaluate(LispPtr aResult, LispEnvironment aEnvironment, LispPtr aArguments) throws Exception
   {
+    super.Evaluate(aResult, aEnvironment, ListArguments(aEnvironment, aArguments));
+  }
+  @Override
+  public boolean Expand(LispPtr aResult, LispEnvironment aEnvironment, LispPtr aArguments) throws Exception
+  {
+    return super.Expand(aResult, aEnvironment, ListArguments(aEnvironment, aArguments));
+  }
+  // Put the arguments that belong to the last parameter into a list.
+  private LispPtr ListArguments(LispEnvironment aEnvironment, LispPtr aArguments) throws Exception
+  {
     LispPtr newArgs = new LispPtr();
     LispIterator iter = new LispIterator(aArguments);
     LispPtr ptr =  newArgs;
@@ -41,7 +51,7 @@ class ListedMacroUserFunction extends MacroUserFunction
         head.Get().Next().Set(iter.GetObject());
         ptr.Set(LispSubList.New(head.Get()));
     }
-    super.Evaluate(aResult, aEnvironment, newArgs);
+    return newArgs;
   }
 }
 
