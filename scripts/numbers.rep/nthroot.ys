@@ -112,8 +112,9 @@ Function("NthRoot'Save",{m,n,r})
    ]);
 ];
 
-//TODO why is NthRoot'Table both lazy global and protected with LocalSymbols?
-Function("NthRoot'Clear",{}) SetGlobalLazyVariable(NthRoot'Table,List());
+// not lazy: the list is changed in place, and a lazy variable is evaluated
+// again in numeric mode
+Function("NthRoot'Clear",{}) Set(NthRoot'Table,List());
 
 // create empty table
 NthRoot'Clear();

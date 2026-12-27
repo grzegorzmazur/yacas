@@ -92,6 +92,28 @@ Clear(xxcalls);
 Clear(xxcache);
 Retract("Internal'xxconst",0);
 
+Testing("LazyVariablesInNumericMode");
+
+// the numeric value of a lazy variable, like %, isn't kept
+SetGlobalLazyVariable(xxlazy, Hold(Sqrt(2)));
+Verify([Local(r); r:={N(xxlazy), xxlazy}; {IsNumber(r[1]), r[2]};], {True,Sqrt(2)});
+SetGlobalLazyVariable(xxlazy, Hold(Sqrt(2)));
+Verify([Local(r); r:={xxlazy, N(xxlazy)}; {r[1], IsNumber(r[2])};], {Sqrt(2),True});
+SetGlobalLazyVariable(xxlazy, Hold(Sqrt(2)));
+N(xxlazy);
+NumericEqual(N(xxlazy,30), 1.41421356237309504880168872421, 30);
+Verify(N(NonN(xxlazy)), Sqrt(2));
+Verify(xxlazy^2, 2);
+
+// assigning a value ends it
+Set(xxlazy, Hold(1+1));
+Verify(N(xxlazy), Hold(1+1));
+
+// it can clear itself, also in numeric mode
+SetGlobalLazyVariable(xxlazy, Hold([Clear(xxlazy); 5;]));
+Verify(N(xxlazy), 5);
+Verify(IsBound(xxlazy), False);
+
 Testing("NumericModeErrors");
 
 // the mode and the precision are restored after an error
