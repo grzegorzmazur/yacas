@@ -16,7 +16,33 @@
 25 # Simplify(if (_a) _b) <-- "if" @ {Simplify(a), Simplify(b)};
 25 # Simplify(_a else _b) <-- "else" @ {Simplify(a), Simplify(b)};
 
-50 # Simplify(_expr) <-- MultiSimp(Eval(expr));
+// the normal form, unless the expression is smaller
+50 # Simplify(_expr) <-- Simplify'Smaller(Eval(expr));
+
+Simplify'Smaller(_e) <--
+[
+  Local(r);
+  r := MultiSimp(e);
+  If(Simplify'LeafCount(r) <= Simplify'LeafCount(e), r, e);
+];
+
+// the number of atoms in the expression tree, function names included; a loop,
+// because long sums are deep trees
+Simplify'LeafCount(_e) <--
+[
+  Local(stack,count,t);
+  stack := {e};
+  count := 0;
+  While(stack != {})
+  [
+    t := Head(stack);
+    DestructiveDelete(stack,1);
+    If(IsAtom(t),
+       count++,
+       ForEach(item,Listify(t)) DestructiveInsert(stack,1,item));
+  ];
+  count;
+];
 
 // Together: one fraction, cancelled and expanded; the same for equal
 // rational functions (of the same kernels)
