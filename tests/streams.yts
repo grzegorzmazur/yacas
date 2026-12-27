@@ -1,5 +1,4 @@
-// Streams: sequences which are computed as far as they are needed (so far only
-// in cyacas)
+// Streams: sequences which are computed as far as they are needed
 
 Testing("Stream");
 

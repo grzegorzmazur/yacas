@@ -3,7 +3,6 @@
  * A stream is Stream(head,rest), where rest is a delayed expression (see Delay)
  * whose value is a stream again, or a list. So a list is a stream which has
  * been computed completely, and {} is the end of a stream.
- *
  */
 
 // Functions given by the user, like Lambda({n},n*k), are evaluated here. They can
@@ -13,10 +12,6 @@ LocalSymbols(head,rest,stream,stream1,stream2,func,x,n,step,result,found,
 [
 
 Macro("Stream",{head,rest}) UnList({Atom("Stream"),@head,Builtin'Delay(@rest)});
-
-// jyacas doesn't have delayed expressions yet
-If(IsGeneric(Builtin'Delay(0)),True,
-  Macro("Stream",{head,rest}) Check(False,"Streams are not available in this version of yacas"));
 
 10 # IsStream(x_IsList) <-- True;
 20 # IsStream(_x)       <-- (Type(x) = "Stream");

@@ -23,6 +23,7 @@ set (JYACAS_SRCS
     net/sf/yacas/LispGenericClass.java
     net/sf/yacas/ArrayClass.java
     net/sf/yacas/AssociationClass.java
+    net/sf/yacas/DelayedClass.java
     net/sf/yacas/LispInFixOperator.java
     net/sf/yacas/LispPtr.java
     net/sf/yacas/LispObject.java
