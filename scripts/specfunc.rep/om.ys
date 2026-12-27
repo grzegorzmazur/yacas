@@ -1,5 +1,5 @@
 // From code.ys.def:
-OMDef( "Gamma", "nums1", "gamma" );
+OMDef( "Gamma"          , "yacas", "Gamma" ); // nums1:gamma is EulerGamma
 OMDef( "LnGamma"        , "yacas", "LnGamma" );
 OMDef( "Zeta"           , "yacas", "Zeta" );
 OMDef( "Bernoulli"      , "yacas", "Bernoulli" );
