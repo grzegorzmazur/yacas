@@ -6,3 +6,19 @@ Verify( LaplaceTransform(t,s,t*Exp(4*t)), 1/(4*(s/4-1))^2 );
 Verify( LaplaceTransform(t,s,Exp(4*t)*Cos(4*t)), (s-4)/(16*(((s-4)/4)^2+1)) );
 Verify( LaplaceTransform(t,s,-Exp(4*t)*Cos(4*t)), -(s-4)/(16*(((s-4)/4)^2+1)) );
 Verify( LaplaceTransform(t,s,t^3*Cosh(t)) Where s==2, 82/27 );
+
+// entries of the table, with values which can be checked by hand
+Verify( LaplaceTransform(t,s,Sinh(t)), 1/(s^2-1) );
+Verify( LaplaceTransform(t,s,Sinh(2*t)) Where s==3, 2/5 );
+Verify( LaplaceTransform(t,s,Cosh(2*t)) Where s==3, 3/5 );
+Verify( LaplaceTransform(t,s,Sin(2*t)) Where s==3, 2/13 );
+Verify( LaplaceTransform(t,s,Cos(2*t)) Where s==3, 3/13 );
+Verify( LaplaceTransform(t,s,BesselJ(1,t)) Where s==3/4, 2/5 );
+Verify( LaplaceTransform(t,s,BesselJ(2,t)) Where s==3/4, 1/5 );
+Verify( LaplaceTransform(t,s,BesselI(0,t)) Where s==5/4, 4/3 );
+Verify( LaplaceTransform(t,s,BesselI(1,t)) Where s==5/4, 2/3 );
+Verify( LaplaceTransform(t,s,BesselI(2,t)) Where s==5/4, 1/3 );
+Verify( LaplaceTransform(t,s,Ln(t)), -(EulerGamma+Ln(s))/s );
+Verify( LaplaceTransform(t,s,Ln(t)^2), Pi^2/(6*s)+(EulerGamma+Ln(s))^2/s );
+// the second derivative of Gamma(x) for x=1
+Verify( LaplaceTransform(t,s,Ln(t)^2) Where s==1, Pi^2/6+EulerGamma^2 );
