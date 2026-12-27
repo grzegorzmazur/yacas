@@ -101,11 +101,21 @@ MultiTogether(_expr) <-- MultiTogether2(MM(expr,MultiExpressionList(expr)));
 
 MultiTimesConstant(multi_IsMulti,_c) <--
   If(c = 1, multi,
-     MultiNomialMultiply(multi,
-       CreateTerm(MultiVars(multi),{FillList(0,Length(MultiVars(multi))),c})));
+     MultiMonomialMultiply(multi,FillList(0,Length(MultiVars(multi))),c));
 
 MultiContent(multi_IsMulti)
    <-- CreateTerm(MultiVars(multi),MultiContentTerm(multi));
+
+// the smaller exponent of each variable; Min of two lists takes 15 times longer
+LocalSymbols(a,b,r,i) [
+  MultiMinExponents(_a,_b) <--
+  [
+    Local(r,i);
+    r := {};
+    For(i := Length(a), i > 0, i--) DestructiveInsert(r,1,If(a[i] < b[i], a[i], b[i]));
+    r;
+  ];
+];
 
 // {lowest powers, gcd of the coefficients} of the terms; terms with the
 // coefficient 0 don't count (sparse trees can hold them). The gcd is
@@ -125,7 +135,7 @@ MultiContentTerm(multi_IsMulti)
 // gcd is False once a coefficient isn't rational
 MultiContentScan(_coefs,_fact)_(fact != 0) <--
 [
-  Set(least,If(least = {}, coefs, Min({least,coefs})));
+  Set(least,If(least = {}, coefs, MultiMinExponents(least,coefs)));
   Set(gcd,If(IsRational(fact) And (gcd = 0 Or IsRational(gcd)),
              If(gcd = 0, Abs(fact), Gcd(gcd,fact)),
              False));
@@ -139,14 +149,13 @@ MultiPrimitivePart(MultiNomial(vars_IsList,_terms),cont_IsList)
 <--
   If(cont[2] = 0,
      MultiNomial(vars,terms),
-     MultiNomialMultiply(MultiNomial(vars,terms),
-                         CreateTerm(vars,{-cont[1],1/(cont[2])})));
+     MultiMonomialMultiply(MultiNomial(vars,terms),-cont[1],1/(cont[2])));
 
 // a constant denominator which isn't rational goes into the coefficients;
 // MultiSimp2 takes a rational one out of the numerator
 5 # MultiRemoveGcd(x_IsMulti/y_IsMulti)_(MultiDegree(y) = FillList(0,Length(MultiVars(y)))
       And MultiLeadingCoef(y) != 0 And Not IsRational(MultiLeadingCoef(y))) <--
-  MultiNomialMultiply(x,CreateTerm(MultiVars(y),{MultiDegree(y),1/MultiLeadingCoef(y)}));
+  MultiMonomialMultiply(x,MultiDegree(y),1/MultiLeadingCoef(y));
 10 # MultiRemoveGcd(x_IsMulti/y_IsMulti) <--
 [
   Local(gcd);
@@ -295,11 +304,11 @@ MultiVars(MultiNomial(_vars,_terms)) <-- vars;
   vars:=MultiVars(f);
   cf:=MultiMonomialContent(f);
   cg:=MultiMonomialContent(g);
-  // without the powers of the variables; MultiNomialMultiply makes new ones,
+  // without the powers of the variables; MultiMonomialMultiply makes new ones,
   // so f and g of the caller aren't changed
-  f:=MultiNomialMultiply(f,CreateTerm(vars,{-cf,1}));
-  g:=MultiNomialMultiply(g,CreateTerm(vars,{-cg,1}));
-  MultiNomialMultiply(CreateTerm(vars,{Min(cf,cg),1}),MultiEuclidGcd(f,g));
+  f:=MultiMonomialMultiply(f,-cf,1);
+  g:=MultiMonomialMultiply(g,-cg,1);
+  MultiMonomialMultiply(MultiEuclidGcd(f,g),Min(cf,cg),1);
 ];
 
 LocalSymbols(f,g,vars,zero,one,new,r)
@@ -488,7 +497,7 @@ MultiLeadingCoefInFirst(p_IsMulti) <--
 
 // p/d when d divides p; p isn't changed
 MultiExactDivide(p_IsMulti,d_IsMulti) <--
-  MultiDivide(MultiNomialMultiply(p,CreateTerm(MultiVars(p),{FillList(0,Length(MultiVars(p))),1})),{d})[1][1];
+  MultiDivide(MultiMonomialMultiply(p,FillList(0,Length(MultiVars(p))),1),{d})[1][1];
 
 // The primitive part of the gcd of a and b, which are primitive and have a
 // positive degree in the first variable
@@ -593,7 +602,7 @@ LocalSymbols(least) [
     least;
   ];
   MultiMonomialContentScan(_coefs,_fact) <--
-    If(fact != 0, Set(least,Min({least,coefs})));
+    If(fact != 0, Set(least,MultiMinExponents(least,coefs)));
   UnFence("MultiMonomialContentScan",2);
 ];
 
@@ -609,7 +618,7 @@ LocalSymbols(gcd) [
     If(IsRational(lc) And lc < 0, gcd:=-gcd);
     If(gcd = 1 Or gcd = 0,
       multi,
-      MultiNomialMultiply(multi,CreateTerm(MultiVars(multi),{FillList(0,Length(MultiVars(multi))),1/gcd})));
+      MultiMonomialMultiply(multi,FillList(0,Length(MultiVars(multi))),1/gcd));
   ];
   MultiNormalizeScan(_coefs,_fact) <--
     Set(gcd,If(IsRational(gcd) And IsRational(fact), If(fact = 0, gcd, Gcd(gcd,fact)), 1));

@@ -25,19 +25,62 @@ MultiNomialNegate(MultiNomial(_vars,_terms))
       SparseTreeMap(Hold({{coefs,list},-list}),Length(vars),terms);
       MultiNomial(vars,terms);
     ];
+// Each term of the first factor is multiplied with the second factor and added
+// to the result, so the first factor should be the one with fewer terms; a
+// monomial is multiplied in linear time.
 MultiNomialMultiply(MultiNomial(_vars,_x),_multi2)
     <--
     [
-      Local(result);
-      Set(result,MakeMultiNomial(0,vars));
-      SparseTreeScan("muadm",Length(vars),x);
-      result;
+      Local(result,y,m);
+      If(IsMulti(multi2) And Length(multi2[2]) < Length(x),
+         [ y := x; x := multi2[2]; multi2 := MultiNomial(vars,y); ]);
+      m := If(IsMulti(multi2), MultiMonomialTerm(x,Length(vars),{}), False);
+      If(m != False,
+        MultiMonomialMultiply(multi2,m[1],m[2]),
+      [
+        Set(result,MakeMultiNomial(0,vars));
+        SparseTreeScan("muadm",Length(vars),x);
+        result;
+      ]);
     ];
+
+// {exponents, coefficient} if the sparse tree has one term, otherwise False
+10 # MultiMonomialTerm(_c,0,_exps) <-- {exps,c};
+20 # MultiMonomialTerm(t_IsList,_depth,_exps)_(Length(t) = 1) <--
+  MultiMonomialTerm(t[1][2],depth-1,Concat(exps,{t[1][1]}));
+30 # MultiMonomialTerm(_t,_depth,_exps) <-- False;
 muadm(_coefs,_fact) <--
 [
   Set(result,MultiNomialMultiplyAdd(result, multi2,coefs,fact));
 ];
 UnFence("muadm",2);
+
+// multi times c*vars^exps. The order of the terms stays the same, so the tree
+// is copied with the exponents shifted: linear time, where MultiNomialMultiply
+// inserts the terms one by one. The result is always a new MultiNomial.
+MultiMonomialMultiply(MultiNomial(_vars,_terms),exps_IsList,_c) <--
+  MultiNomial(vars,MultiMonoMulTree(terms,exps,c));
+
+LocalSymbols(list,exps,c,e,rest,r,item) [
+  5 # MultiMonoMulTree(_list,{},_c) <-- list*c;
+  10 # MultiMonoMulTree(_list,{_e},_c) <--
+  [
+    Local(r);
+    r := {};
+    // DestructiveInsert, because : copies the list
+    ForEach(item,list) DestructiveInsert(r,1,{item[1]+e,item[2]*c});
+    DestructiveReverse(r);
+  ];
+  20 # MultiMonoMulTree(_list,_exps,_c) <--
+  [
+    Local(r,e,rest);
+    e := Head(exps);
+    rest := Tail(exps);
+    r := {};
+    ForEach(item,list) DestructiveInsert(r,1,{item[1]+e,MultiMonoMulTree(item[2],rest,c)});
+    DestructiveReverse(r);
+  ];
+];
 
 
 /* NormalForm: done as an explicit loop in stead of using SparseTreeScan
