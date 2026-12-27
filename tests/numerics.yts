@@ -19,8 +19,9 @@ If(Interpreter() = "yacas",
     NumericEqual( N(Sinh(2),10), 3.6268604078,10) // matter of discussion whether rounding should be to nearest
 );
 
-NumericEqual( N(ArcSin(2), 9), Complex(1.570796327,1.316957897),9);
-NumericEqual( N(ArcCos(2),9), Complex(0,-1.316957897),9);
+// on the branch cuts, Mathematica's values (issue #447)
+NumericEqual( N(ArcSin(2), 9), Complex(1.570796327,-1.316957897),9);
+NumericEqual( N(ArcCos(2),9), Complex(0,1.316957897),9);
 
 If(Interpreter() = "yacas",
     NumericEqual( N(ArcTan(2*I), 12), N(Complex(1.57079632679,0.54930614433),12),11) // calculating to precision+1 because RoundTo rounds... cluttering the last digit with round-off
@@ -30,11 +31,11 @@ NumericEqual( N(ArcSinh(2), 9), 1.443635475,9);
 NumericEqual( N(ArcCosh(2), 9), 1.316957897,9);
 
 If(Interpreter() = "yacas",
-    NumericEqual( N(ArcCosh(-2), 8), Complex(-1.3169579,3.14159265),8)
+    NumericEqual( N(ArcCosh(-2), 8), Complex(1.3169579,3.14159265),8)
 );
 
 If(Interpreter() = "yacas",
-    NumericEqual( N(ArcTanh(2), 9), Complex(0.549306144,1.570796327),9)
+    NumericEqual( N(ArcTanh(2), 10), Complex(0.549306144,-1.570796327),9)
 );
 
 /* Numerical tests - all confirmed with Maple */

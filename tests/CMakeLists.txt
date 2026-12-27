@@ -4,6 +4,7 @@ set (YACAS_TESTS
   arithmetic.yts
   association.yts
   binaryfactors.yts
+  branchcuts.yts
   bitops.yts
   c_tex_form.yts
   calculus.yts
@@ -62,6 +63,18 @@ set (YACAS_TESTS
   uservars.yts
   varnames.yts)
 
+# tests of features that only cyacas has
+set (YACAS_CYACAS_TESTS
+  rubicanonical.yts
+  rubidriver.yts
+  rubiutilities.yts
+  rubieval.yts
+  rubiform.yts
+  rubilanguage.yts
+  rubimatch.yts
+  rubipolynomial.yts
+  rubirules.yts)
+
 
 # the test runner: tests/test-yacas <yacas command> <test directory> <test>...
 if (WIN32)
@@ -70,11 +83,13 @@ else ()
     set (TEST_YACAS_CMD ${CMAKE_CURRENT_SOURCE_DIR}/test-yacas)
 endif ()
 
-install (FILES ${YACAS_TESTS} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/yacas/tests COMPONENT app)
+install (FILES ${YACAS_TESTS} ${YACAS_CYACAS_TESTS} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/yacas/tests COMPONENT app)
 install (PROGRAMS ${TEST_YACAS_CMD} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/yacas/tests COMPONENT app)
+# rule files rubirules.yts reads, as tests/rubi/... from the directory the tests run in
+install (FILES rubi/test-rules-linear.m rubi/test-rules-sin.m rubi/test-rules-first.m DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/yacas/tests/rubi COMPONENT app)
 
 if (ENABLE_CYACAS_CONSOLE)
-    foreach (_test ${YACAS_TESTS})
+    foreach (_test ${YACAS_TESTS} ${YACAS_CYACAS_TESTS})
         if (EMSCRIPTEN)
             # the emulator is Node.js
             add_test (NAME cyacas-${_test} WORKING_DIRECTORY ${PROJECT_SOURCE_DIR} COMMAND "tests/test-yacas" "'${CMAKE_CROSSCOMPILING_EMULATOR}' '$<TARGET_FILE:yacas>' -pc --rootdir scripts" "tests" "${_test}")

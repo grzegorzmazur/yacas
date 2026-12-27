@@ -1,0 +1,353 @@
+// Rubi's zero tests and comparison predicates (issue #436): the built-in
+// functions they rest on (yacas/rubibuiltins.h) and Rubi's own definitions
+// (rubi.rep/rules/utilities.m)
+
+Verify(RubiLoadRules("rubi.rep/rules/utilities.m") > 0, True);
+Use("rubi.rep/utilities.ys");
+
+// the engine's value of f(e), e written in yacas and not evaluated by yacas
+Function("RubiUtilities'Of", {f, e}) RubiEvaluate(UnList({f, ToRubiForm(e)}));
+HoldArgNr("RubiUtilities'Of", 2, 2);
+Function("RubiUtilities'Of", {f, e, v}) RubiEvaluate(UnList({f, ToRubiForm(e), ToRubiForm(v)}));
+HoldArgNr("RubiUtilities'Of", 3, 2);
+HoldArgNr("RubiUtilities'Of", 3, 3);
+Function("RubiUtilities'Of", {f, e, v, w}) RubiEvaluate(UnList({f, ToRubiForm(e), ToRubiForm(v), ToRubiForm(w)}));
+HoldArgNr("RubiUtilities'Of", 4, 2);
+HoldArgNr("RubiUtilities'Of", 4, 3);
+HoldArgNr("RubiUtilities'Of", 4, 4);
+
+// the text of the engine's value of an expression in FullForm
+Function("RubiUtilities'Show", {s})
+[
+  Local(t);
+  t := ToString() Write(RubiEvaluate(RubiFromFullForm(s)));
+  While(Length(t) > 0 And StringMid'Get(1, 1, t) = " ") t := StringMid'Get(2, Length(t) - 1, t);
+  t;
+];
+
+Testing("PossibleZeroQ");
+Verify(RubiUtilities'Of(PossibleZeroQ, 0), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, 1/2), False);
+Verify(RubiUtilities'Of(PossibleZeroQ, 10^(-40)), False);
+Verify(RubiUtilities'Of(PossibleZeroQ, a - a), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, a - b), False);
+Verify(RubiUtilities'Of(PossibleZeroQ, b*c - a*d), False);
+Verify(RubiUtilities'Of(PossibleZeroQ, Sqrt(2) - Sqrt(3)), False);
+// zero, and yacas's Simplify doesn't see it
+Verify(Simplify(Sqrt(5 + 2*Sqrt(6)) - Sqrt(2) - Sqrt(3)) = 0, False);
+Verify(RubiUtilities'Of(PossibleZeroQ, Sqrt(5 + 2*Sqrt(6)) - Sqrt(2) - Sqrt(3)), True);
+Verify(Simplify(Sqrt(3 + 2*Sqrt(2)) - 1 - Sqrt(2)) = 0, False);
+Verify(RubiUtilities'Of(PossibleZeroQ, Sqrt(3 + 2*Sqrt(2)) - 1 - Sqrt(2)), True);
+Verify(Simplify(Sin(x)^2 + Cos(x)^2 - 1) = 0, False);
+Verify(RubiUtilities'Of(PossibleZeroQ, Sin(x)^2 + Cos(x)^2 - 1), True);
+Verify(Simplify(Ln(4) - 2*Ln(2)) = 0, False);
+Verify(RubiUtilities'Of(PossibleZeroQ, Ln(4) - 2*Ln(2)), True);
+Verify(Simplify(Cos(x)^2 - (1 + Cos(2*x))/2) = 0, False);
+Verify(RubiUtilities'Of(PossibleZeroQ, Cos(x)^2 - (1 + Cos(2*x))/2), True);
+Verify(Simplify(Sinh(x) - (Exp(x) - Exp(-x))/2) = 0, False);
+Verify(RubiUtilities'Of(PossibleZeroQ, Sinh(x) - (Exp(x) - Exp(-x))/2), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, Sqrt(2)*Sqrt(3) - Sqrt(6)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcTan(1) - Pi/4), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, Tan(x) - Sin(x)/Cos(x)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, x^2 - 1 - (x - 1)*(x + 1)), True);
+// cancellation of large terms; rational expressions are tested exactly
+Verify(RubiUtilities'Of(PossibleZeroQ, (1 + 10^8*x)^3 - 1 - 3*10^8*x - 3*10^16*x^2 - 10^24*x^3), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, (1 + 10^8*x)^3 - 1 - 3*10^8*x - 3*10^16*x^2 - 10^24*x^3 - 10^(-6)), False);
+Verify(RubiUtilities'Of(PossibleZeroQ, (1 + 10^8*x)^3 - 3*10^8*x - 3*10^16*x^2 - 10^24*x^3), False);
+// a number away from zero settles it first; a zero and what the number
+// can't tell are tested exactly (#655)
+Verify(RubiUtilities'Of(PossibleZeroQ, Expand((a + b)^30) - (a + b)^30), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, Expand((a + b)^30) - (a + b)^30 + 10^(-40)), False);
+Verify(RubiUtilities'Of(PossibleZeroQ, Expand((a + b)^30) - (a + b)^30 + a^29*b), False);
+Verify(RubiUtilities'Of(PossibleZeroQ, 1/(x - 1) - 1/(x + 1) - 2/(x^2 - 1)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, 1/(x - 1) - 1/(x + 1) - 2/(x^2 + 1)), False);
+// zero only for some values: principal branches, as Mathematica's
+Verify(RubiUtilities'Of(PossibleZeroQ, Sqrt(a^2) - a), False);
+Verify(RubiUtilities'Of(PossibleZeroQ, Ln(a*b) - Ln(a) - Ln(b)), False);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcTan(x) + ArcCot(x) - Pi/2), False);
+Verify(RubiUtilities'Of(PossibleZeroQ, Exp(Ln(x)) - x), True);
+// on the branch cuts, Mathematica's values (#447): ArcSin(2) is the limit
+// from below, Ln(-2) the one from above
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcSin(2) - Pi/2 + I*ArcCosh(2)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcSin(-2) + Pi/2 - I*ArcCosh(2)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcCos(2) - I*ArcCosh(2)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcCos(-2) - Pi + I*ArcCosh(2)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcTanh(2) - ArcTanh(1/2) + I*Pi/2), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcTanh(-2) + ArcTanh(1/2) - I*Pi/2), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcCosh(-2) - ArcCosh(2) - I*Pi), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcCosh(1/2) - I*Pi/3), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcTan(-2*I) + Pi/2 + I*ArcTanh(1/2)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcSinh(-2*I) + ArcCosh(2) + I*Pi/2), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcCot(I/2) + Pi/2 + I*ArcTanh(1/2)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcCoth(1/2) - ArcTanh(1/2) + I*Pi/2), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcSec(1/2) - I*ArcCosh(2)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, ArcCsc(-1/2) + Pi/2 - I*ArcCosh(2)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, Ln(-2) - Ln(2) - I*Pi), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, Sqrt(-3) - I*Sqrt(3)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, (-8)^(1/3) - 1 - I*Sqrt(3)), True);
+// functions the evaluation doesn't know
+Verify(RubiUtilities'Of(PossibleZeroQ, f(x)*(a + b) - a*f(x) - b*f(x)), True);
+Verify(RubiUtilities'Of(PossibleZeroQ, f(x) - g(x)), False);
+
+// zero off the real line but 2 Pi I for 0 < c x < 1: not zero (#558)
+Verify(RubiUtilities'Show("PossibleZeroQ[Plus[Ln[Plus[1, Times[-1, Power[c, 2], Power[x, 2]]]], Times[-1, Ln[Times[-1, Power[c, 2], Power[x, 2]]]], Times[-1, Ln[Plus[1, Times[-1, Power[c, -1], Power[x, -1]]]]], Times[-1, Ln[Plus[1, Times[Power[c, -1], Power[x, -1]]]]]]]"), "False");
+// zero everywhere
+Verify(RubiUtilities'Show("PossibleZeroQ[Plus[Ln[Power[E, x]], Times[-1, x]]]"), "True");
+Verify(RubiUtilities'Show("PossibleZeroQ[Plus[Power[Sin[x], 2], Power[Cos[x], 2], -1]]"), "True");
+
+Testing("EqQ and NeQ");
+Verify(RubiUtilities'Of(EqQ, a, a), True);
+Verify(RubiUtilities'Of(EqQ, a, b), False);
+Verify(RubiUtilities'Of(EqQ, x^2 - 1, (x - 1)*(x + 1)), True);
+Verify(RubiUtilities'Of(EqQ, Sqrt(5 + 2*Sqrt(6)), Sqrt(2) + Sqrt(3)), True);
+Verify(RubiUtilities'Of(EqQ, b*c - a*d, 0), False);
+Verify(RubiUtilities'Of(NeQ, m, -1), True);
+Verify(RubiUtilities'Of(NeQ, -1, -1), False);
+Verify(RubiUtilities'Of(NeQ, 2*b*c - 2*a*d, 2*(b*c - a*d)), False);
+
+Testing("IGtQ, ILtQ, IGeQ, ILeQ");
+Verify(RubiUtilities'Of(IGtQ, 3, 0), True);
+Verify(RubiUtilities'Of(IGtQ, 0, 0), False);
+Verify(RubiUtilities'Of(IGtQ, 3/2, 0), False);
+Verify(RubiUtilities'Of(IGtQ, n, 0), False);
+Verify(RubiUtilities'Of(ILtQ, -2, -1), True);
+Verify(RubiUtilities'Of(ILtQ, -1, -1), False);
+Verify(RubiUtilities'Of(IGeQ, 0, 0), True);
+Verify(RubiUtilities'Of(ILeQ, -1, -1), True);
+Verify(RubiUtilities'Of(ILeQ, -1, -3/2), False);
+
+Testing("GtQ, LtQ, GeQ, LeQ");
+Verify(RubiUtilities'Of(GtQ, 2, 1), True);
+Verify(RubiUtilities'Of(GtQ, 1, 2), False);
+Verify(RubiUtilities'Of(GtQ, Sqrt(2), 1), True);
+Verify(RubiUtilities'Of(GtQ, 1, Sqrt(2)), False);
+Verify(RubiUtilities'Of(GtQ, Pi, 3), True);
+Verify(RubiUtilities'Of(LtQ, Sqrt(2) - 2, 0), True);
+Verify(RubiUtilities'Of(GtQ, a, 0), False);
+Verify(RubiUtilities'Of(LtQ, a, 0), False);
+// complex numbers are neither
+Verify(RubiUtilities'Of(GtQ, I, 0), False);
+Verify(RubiUtilities'Of(LtQ, I, 0), False);
+Verify(RubiUtilities'Of(GtQ, 3, 2, 1), True);
+Verify(RubiUtilities'Of(GtQ, 3, 1, 2), False);
+Verify(RubiUtilities'Of(GeQ, 1, 1), True);
+Verify(RubiUtilities'Of(GeQ, Sqrt(5 + 2*Sqrt(6)), Sqrt(2) + Sqrt(3)), True);
+Verify(RubiUtilities'Of(GtQ, Sqrt(5 + 2*Sqrt(6)), Sqrt(2) + Sqrt(3)), False);
+Verify(RubiUtilities'Of(LeQ, -1/2, 0, 1/2), True);
+
+Testing("PosQ and NegQ");
+Verify(RubiUtilities'Of(PosQ, 2), True);
+Verify(RubiUtilities'Of(PosQ, -2), False);
+Verify(RubiUtilities'Of(PosQ, 0), False);
+Verify(RubiUtilities'Of(PosQ, a), True);
+Verify(RubiUtilities'Of(PosQ, -a), False);
+Verify(RubiUtilities'Of(PosQ, -a*b), False);
+Verify(RubiUtilities'Of(PosQ, a - b), True);
+Verify(RubiUtilities'Of(PosQ, b - a), False);
+Verify(RubiUtilities'Of(PosQ, x^2), True);
+Verify(RubiUtilities'Of(PosQ, -x^3), False);
+Verify(RubiUtilities'Of(PosQ, I), True);
+Verify(RubiUtilities'Of(PosQ, -1 + I), False);
+Verify(RubiUtilities'Of(PosQ, Sqrt(2) - 2), False);
+Verify(RubiUtilities'Of(PosQ, Pi - 3), True);
+Verify(RubiUtilities'Of(NegQ, -2), True);
+Verify(RubiUtilities'Of(NegQ, 0), False);
+Verify(RubiUtilities'Of(NegQ, a), False);
+Verify(RubiUtilities'Of(NegQ, -a), True);
+
+Testing("IntegersQ, FractionQ, RationalQ, HalfIntegerQ");
+Verify(RubiUtilities'Of(IntegersQ, 1, 2, -3), True);
+Verify(RubiUtilities'Of(IntegersQ, 1, 1/2), False);
+Verify(RubiUtilities'Of(IntegersQ, n), False);
+Verify(RubiUtilities'Of(FractionQ, 1/2, -3/4), True);
+Verify(RubiUtilities'Of(FractionQ, 1/2, 1), False);
+Verify(RubiUtilities'Of(RationalQ, 1, -1/2), True);
+Verify(RubiUtilities'Of(RationalQ, 1, Sqrt(2)), False);
+Verify(RubiUtilities'Of(HalfIntegerQ, 3/2, -1/2), True);
+Verify(RubiUtilities'Of(HalfIntegerQ, 1/3), False);
+
+Testing("built-in functions");
+Verify(RubiUtilities'Show("IntegerQ[3]"), "True");
+Verify(RubiUtilities'Show("IntegerQ[3.0]"), "False");
+Verify(RubiUtilities'Show("NumberQ[Complex[1, 2]]"), "True");
+Verify(RubiUtilities'Show("NumberQ[Pi]"), "False");
+Verify(RubiUtilities'Show("NumericQ[Plus[Pi, Power[2, Rational[1, 2]]]]"), "True");
+Verify(RubiUtilities'Show("NumericQ[Plus[Pi, x]]"), "False");
+Verify(RubiUtilities'Show("List[NumericQ[EulerGamma], NumericQ[gamma]]"), "{True,False}");
+Verify(RubiUtilities'Show("List[EvenQ[4], EvenQ[3], OddQ[-3], EvenQ[x]]"), "{True,False,True,False}");
+Verify(RubiUtilities'Show("List[Head[3], Head[1.5], Head[Rational[1, 2]], Head[Complex[0, 1]], Head[x], Head[\"s\"], Head[Plus[a, b]]]"),
+       "{Integer,Real,Rational,Complex,Symbol,String,Plus}");
+Verify(RubiUtilities'Show("Head[N[Power[2, Rational[1, 2]]]]"), "Real");
+Verify(RubiUtilities'Show("Head[N[Power[-2, Rational[1, 2]]]]"), "Complex");
+Verify(RubiUtilities'Show("N[Plus[x, 1]]"), "Plus(1,x)");
+Verify(RubiUtilities'Show("Greater[N[Pi], 3.14159]"), "True");
+Verify(RubiUtilities'Show("List[Equal[a, a], Equal[Rational[1, 2], Rational[2, 4]], Equal[2, 3], Equal[Power[2, Rational[1, 2]], Times[2, Power[2, Rational[-1, 2]]]]]"),
+       "{True,True,False,True}");
+// undecided: left as they are
+Verify(RubiUtilities'Show("Equal[a, b]"), "Equal(a,b)");
+Verify(RubiUtilities'Show("Greater[x, 1]"), "Greater(x,1)");
+Verify(RubiUtilities'Show("Less[Complex[0, 1], 1]"), "Less(Complex(0,1),1)");
+Verify(RubiUtilities'Show("List[Unequal[1, 2], Unequal[a, a]]"), "{True,False}");
+// several arguments (#437)
+Verify(RubiUtilities'Show("List[Equal[1, 1, Rational[2, 2]], Equal[1, 1, 2], Unequal[1, 2, 3], Unequal[1, 2, 1], Equal[a]]"),
+       "{True,False,True,False,True}");
+Verify(RubiUtilities'Show("Equal[1, 1, a]"), "Equal(1,1,a)");
+Verify(RubiUtilities'Show("List[Re[Complex[1, 2]], Im[Complex[1, 2]], Im[3], Abs[Complex[3, 4]], Abs[Rational[-1, 2]], Conjugate[Complex[1, 2]]]"),
+       "{1,2,0,5,Rational(1,2),Complex(1,-2)}");
+Verify(RubiUtilities'Show("Re[x]"), "Re(x)");
+Verify(RubiUtilities'Show("List[FreeQ[List[a, b, Sin[x]], x], FreeQ[List[a, b], x], FreeQ[f[a], f]]"), "{False,True,False}");
+Verify(RubiUtilities'Show("List[FreeQ[Plus[a, Power[x, 2]], Power[x, Blank[]]], FreeQ[Plus[a, x], Power[x, Blank[]]]]"), "{False,True}");
+Verify(RubiUtilities'Show("List[First[Plus[a, b, c]], Rest[Times[-1, a]], Last[f[a, b]], Most[f[a, b]], Length[f[a, b]], Length[x]]"),
+       "{a,a,b,f(a),2,0}");
+Verify(RubiUtilities'Show("List[Part[Power[a, 2], 2], Part[Power[a, 2], 0], Part[f[g[a, b]], 1, -1]]"), "{2,Power,b}");
+Verify(RubiUtilities'Show("Part[f[a], 2]"), "Part(f(a),2)");
+Verify(RubiUtilities'Show("List[Quiet[Plus[1, 1]], Refine[Greater[x, 0]]]"), "{2,Greater(x,0)}");
+
+// what section 1.1.1 needs (#437), from Rubi's definitions
+Testing("LinearQ, Coeff, Expon");
+Verify(RubiUtilities'Show("List[LinearQ[Plus[a, Times[b, x]], x], LinearQ[Power[x, 2], x], LinearQ[a, x], LinearQ[List[Plus[a, x], Times[2, x]], x]]"),
+       "{True,False,False,True}");
+Verify(RubiUtilities'Show("List[Coeff[Plus[a, Times[b, x], Times[c, Power[x, 2]]], x, 2], Coeff[Times[Plus[a, Times[b, x]], Power[c, -1]], x, 1], Expon[Plus[a, Times[b, Power[x, 3]]], x], Expon[Times[Plus[a, Times[b, x]], Power[Plus[c, Times[d, x]], -1]], x]]"),
+       "{c,Times(b,Power(c,-1)),3,1}");
+
+Testing("Rt");
+Verify(RubiUtilities'Show("List[Rt[4, 2], Rt[8, 3], Rt[Times[4, Power[a, 2]], 2], Rt[a, 2], Rt[-4, 2], Rt[Rational[1, 4], 2], Rt[-8, 3], Rt[Times[-1, a], 2]]"),
+       "{2,2,Times(2,a),Power(a,Rational(1,2)),Complex(0,2),Rational(1,2),-2,Power(Times(-1,a),Rational(1,2))}");
+
+Testing("Star, Subst, Simp, RemoveContent");
+Verify(RubiUtilities'Show("List[Star[2, Plus[a, b]], Star[-1, Plus[a, Times[b, x]]], Star[a, b]]"),
+       "{Plus(Times(2,a),Times(2,b)),Plus(Times(-1,a),Times(-1,b,x)),Times(a,b)}");
+Verify(RubiUtilities'Show("Subst[Power[x, 2], x, Plus[a, Times[b, x]]]"), "Power(Plus(a,Times(b,x)),2)");
+Verify(RubiUtilities'Show("Subst[Times[x, Power[Plus[1, x], -1]], x, Power[x, 2]]"), "Times(Power(x,2),Power(Plus(1,Power(x,2)),-1))");
+// the antiderivative's constant terms are dropped
+Verify(RubiUtilities'Show("Subst[Power[x, 2], x, Plus[a, b]]"), "0");
+Verify(RubiUtilities'Show("List[Simp[Times[Rational[1, 2], Plus[Times[2, a], Times[2, b, x]]], x], Simp[Plus[a, b], x], Simp[Times[-1, Plus[Times[-1, a], Times[-1, b, x]]], x]]"),
+       "{Plus(a,Times(b,x)),Plus(a,b),Plus(a,Times(b,x))}");
+Verify(RubiUtilities'Show("List[RemoveContent[Plus[a, Times[b, x]], x], RemoveContent[Times[2, c, Plus[a, Times[b, x]]], x], RemoveContent[Plus[Times[-1, a], Times[-1, b, x]], x]]"),
+       "{Plus(a,Times(b,x)),Plus(a,Times(b,x)),Plus(a,Times(b,x))}");
+
+Testing("ExpandIntegrand");
+Verify(RubiUtilities'Show("ExpandIntegrand[Power[Plus[a, Times[b, x]], 2], x]"), "Plus(Power(a,2),Times(2,a,b,x),Times(Power(b,2),Power(x,2)))");
+Verify(RubiUtilities'Show("ExpandIntegrand[Times[x, Power[Plus[a, Times[b, x]], -1]], x]"),
+       "Plus(Power(b,-1),Times(-1,a,Power(b,-1),Power(Plus(a,Times(b,x)),-1)))");
+Verify(RubiUtilities'Show("ExpandIntegrand[Times[Power[x, -2], Power[Plus[a, Times[b, x]], -1]], x]"),
+       "Plus(Times(Power(a,-1),Power(x,-2)),Times(-1,Power(a,-2),b,Power(x,-1)),Times(Power(a,-2),Power(b,2),Power(Plus(a,Times(b,x)),-1)))");
+Verify(RubiUtilities'Show("ExpandIntegrand[Times[Power[Plus[a, Times[b, x]], 3], Power[x, -3]], x]"),
+       "Plus(Power(b,3),Times(Power(a,3),Power(x,-3)),Times(3,Power(a,2),b,Power(x,-2)),Times(3,a,Power(b,2),Power(x,-1)))");
+
+// #498: D, and the values of Log and PolyLog that Mathematica evaluates
+Testing("D");
+Verify(RubiUtilities'Show("D[Times[c, Plus[a, Times[b, x]]], x]"), "Times(b,c)");
+Verify(RubiUtilities'Show("D[Power[x, n], x]"), "Times(n,Power(x,Plus(-1,n)))");
+Verify(RubiUtilities'Show("D[Power[F, Times[c, Plus[a, Times[b, x]]]], x]"), "Times(b,c,Power(F,Times(c,Plus(a,Times(b,x)))),Ln(F))");
+Verify(RubiUtilities'Show("D[Power[x, x], x]"), "Times(Power(x,x),Plus(1,Ln(x)))");
+Verify(RubiUtilities'Show("D[Sin[Power[x, 2]], x]"), "Times(2,x,Cos(Power(x,2)))");
+Verify(RubiUtilities'Show("D[Ln[Plus[1, x]], x]"), "Power(Plus(1,x),-1)");
+Verify(RubiUtilities'Show("D[ArcTan[x], x]"), "Power(Plus(1,Power(x,2)),-1)");
+Verify(RubiUtilities'Show("D[ArcSinh[Times[2, x]], x]"), "Times(2,Power(Plus(1,Times(4,Power(x,2))),Rational(-1,2)))");
+Verify(RubiUtilities'Show("D[Sec[x], x]"), "Times(Sec(x),Tan(x))");
+Verify(RubiUtilities'Show("D[Erf[x], x]"), "Times(2,Power(E,Times(-1,Power(x,2))),Power(Pi,Rational(-1,2)))");
+Verify(RubiUtilities'Show("D[ExpIntegralEi[x], x]"), "Times(Power(E,x),Power(x,-1))");
+Verify(RubiUtilities'Show("D[PolyLog[3, Times[a, x]], x]"), "Times(Power(x,-1),PolyLog(2,Times(a,x)))");
+Verify(RubiUtilities'Show("D[a, x]"), "0");
+Verify(RubiUtilities'Show("D[x, x]"), "1");
+// what isn't known stays
+Verify(RubiUtilities'Show("D[Plus[Power[x, 2], f[x]], x]"), "Plus(Times(2,x),D(f(x))x)");
+
+Testing("Log and PolyLog values");
+Verify(RubiUtilities'Show("List[Ln[E], Ln[1], Ln[Power[E, 2]], Ln[Power[E, Rational[1, 2]]], Ln[Power[E, x]], Ln[2]]"),
+       "{1,0,2,Rational(1,2),Ln(Power(E,x)),Ln(2)}");
+Verify(RubiUtilities'Show("PolyLog[1, z]"), "Times(-1,Ln(Plus(1,Times(-1,z))))");
+Verify(RubiUtilities'Show("PolyLog[0, z]"), "Times(Power(Plus(1,Times(-1,z)),-1),z)");
+Verify(RubiUtilities'Show("PolyLog[2, z]"), "PolyLog(2,z)");
+
+// UnifyTerm built in, as Rubi's definition does it, quotients of different
+// powers of x not simplified (#514)
+Testing("UnifyTerm");
+Verify(RubiUtilities'Show("UnifyTerm[Times[a, x], List[Times[b, Power[x, 2]], Times[c, x], d], x]"),
+       "{Times(b,Power(x,2)),Times(a,Plus(1,Times(Power(a,-1),c)),x),d}");
+Verify(RubiUtilities'Show("UnifyTerm[Times[a, x], List[Times[b, Power[x, 2]], d], x]"), "{Times(b,Power(x,2)),d,Times(a,x)}");
+Verify(RubiUtilities'Show("UnifyTerm[Times[a, Power[Plus[1, x], -1]], List[Times[b, Power[Plus[1, x], -1]], c], x]"),
+       "{Times(a,Plus(1,Times(Power(a,-1),b)),Power(Plus(1,x),-1)),c}");
+Verify(RubiUtilities'Show("UnifySum[Plus[Times[a, x], Times[b, x], Times[c, Power[x, 2]], Times[d, Power[x, 2]], e], x]"),
+       "Plus(e,Times(a,Plus(1,Times(Power(a,-1),b)),x),Times(c,Plus(1,Times(Power(c,-1),d)),Power(x,2)))");
+
+// FunctionOfExponentialTest sets $base$ and $expon$ for the Block of its
+// callers (#537)
+Testing("FunctionOfExponential");
+Verify(RubiUtilities'Show("FunctionOfExponentialQ[Power[Plus[a, Times[b, Power[E, x]]], -1], x]"), "True");
+Verify(RubiUtilities'Show("FunctionOfExponentialQ[Plus[Power[E, x], Power[E, Times[2, x]]], x]"), "True");
+Verify(RubiUtilities'Show("FunctionOfExponentialQ[Plus[x, Power[E, x]], x]"), "False");
+Verify(RubiUtilities'Show("FunctionOfExponential[Power[Plus[a, Times[b, Power[f, Times[c, x]]]], -1], x]"), "Power(f,Times(c,x))");
+Verify(RubiUtilities'Show("FunctionOfExponentialFunction[Plus[Power[E, x], Power[E, Times[2, x]]], x]"), "Plus(x,Power(x,2))");
+
+// TrigReduce, TrigExpand and TrigToExp, as Mathematica's (#559)
+Testing("TrigReduce, TrigExpand, TrigToExp");
+Verify(RubiUtilities'Show("TrigReduce[Power[Sin[x], 3]]"), "Plus(Times(Rational(3,4),Sin(x)),Times(Rational(-1,4),Sin(Times(3,x))))");
+Verify(RubiUtilities'Show("TrigReduce[Times[Power[Sin[x], 2], Power[Cos[x], 2]]]"), "Plus(Rational(1,8),Times(Rational(-1,8),Cos(Times(4,x))))");
+Verify(RubiUtilities'Show("TrigReduce[Times[x, Power[Cosh[x], 2]]]"), "Times(x,Plus(Rational(1,2),Times(Rational(1,2),Cosh(Times(2,x)))))");
+Verify(RubiUtilities'Show("TrigReduce[Sin[x]]"), "Sin(x)");
+Verify(RubiUtilities'Show("TrigExpand[Sin[Times[3, x]]]"), "Plus(Times(3,Power(Cos(x),2),Sin(x)),Times(-1,Power(Sin(x),3)))");
+Verify(RubiUtilities'Show("TrigExpand[Cos[Plus[a, b]]]"), "Plus(Times(Cos(a),Cos(b)),Times(-1,Sin(a),Sin(b)))");
+Verify(RubiUtilities'Show("TrigExpand[Cosh[Times[2, x]]]"), "Plus(Power(Cosh(x),2),Power(Sinh(x),2))");
+Verify(RubiUtilities'Show("TrigToExp[Sin[x]]"), "Plus(Times(Complex(0,Rational(1,2)),Power(E,Times(Complex(0,-1),x))),Times(Complex(0,Rational(-1,2)),Power(E,Times(Complex(0,1),x))))");
+Verify(RubiUtilities'Show("TrigToExp[Cosh[x]]"), "Plus(Times(Rational(1,2),Power(E,Times(-1,x))),Times(Rational(1,2),Power(E,x)))");
+// Derivative(0, f, x) is f(x) (#554)
+Testing("Derivative of order 0");
+Verify(RubiUtilities'Show("Derivative[0, f, x]"), "f(x)");
+Verify(RubiUtilities'Show("Derivative[1, f, x]"), "Derivative(1,f,x)");
+Verify(RubiUtilities'Show("FunctionOfQ[Derivative[0, f, x], Power[f[x], -1], x]"), "True");
+// Gamma(1, z) and ExpIntegralE(0, z), which Mathematica evaluates (#553)
+Testing("Gamma(1, z) and ExpIntegralE(0, z)");
+Verify(RubiUtilities'Show("Gamma[1, Times[a, x]]"), "Power(E,Times(-1,a,x))");
+Verify(RubiUtilities'Show("ExpIntegralE[0, Plus[a, Times[b, x]]]"), "Times(Power(E,Plus(Times(-1,a),Times(-1,b,x))),Power(Plus(a,Times(b,x)),-1))");
+Verify(RubiUtilities'Show("Gamma[2, z]"), "Gamma(2,z)");
+Verify(RubiUtilities'Show("ExpIntegralE[1, z]"), "ExpIntegralE(1,z)");
+Verify(RubiUtilities'Show("Gamma[1]"), "1");
+Verify(RubiUtilities'Show("Gamma[5]"), "24");
+Verify(RubiUtilities'Show("Gamma[0]"), "Gamma(0)");
+// FunctionExpand of the incomplete gamma function of a positive integer
+// order, the one use the rules make of it (#546)
+Testing("FunctionExpand");
+Verify(RubiUtilities'Show("FunctionExpand[Gamma[3, z]]"), "Times(2,Power(E,Times(-1,z)),Plus(1,z,Times(Rational(1,2),Power(z,2))))");
+Verify(RubiUtilities'Show("FunctionExpand[Gamma[1, z]]"), "Power(E,Times(-1,z))");
+Verify(RubiUtilities'Show("FunctionExpand[Gamma[a, z]]"), "Gamma(a,z)");
+Verify(RubiUtilities'Show("FunctionExpand[Gamma[0, z]]"), "Gamma(0,z)");
+
+// trig and hyperbolic functions by sign, I and multiples of Pi/2, as
+// Mathematica evaluates them (#560)
+Testing("trig values");
+Verify(RubiUtilities'Show("Sin[Times[-1, x]]"), "Times(-1,Sin(x))");
+Verify(RubiUtilities'Show("Cos[Plus[Times[-1, a], Times[-1, x]]]"), "Cos(Plus(a,x))");
+Verify(RubiUtilities'Show("Sin[Plus[-1, x]]"), "Times(-1,Sin(Plus(1,Times(-1,x))))");
+Verify(RubiUtilities'Show("Sin[Plus[a, Times[-1, x]]]"), "Sin(Plus(a,Times(-1,x)))");
+Verify(RubiUtilities'Show("Sinh[Times[-1, x]]"), "Times(-1,Sinh(x))");
+Verify(RubiUtilities'Show("Sin[Times[Complex[0, 1], x]]"), "Times(Complex(0,1),Sinh(x))");
+Verify(RubiUtilities'Show("Cos[Times[Complex[0, -2], x]]"), "Cosh(Times(2,x))");
+Verify(RubiUtilities'Show("Sin[Plus[x, Times[Rational[1, 2], Pi]]]"), "Cos(x)");
+Verify(RubiUtilities'Show("Cos[Plus[a, x, Pi]]"), "Times(-1,Cos(Plus(a,x)))");
+Verify(RubiUtilities'Show("Tan[Plus[x, Times[Rational[1, 2], Pi]]]"), "Times(-1,Cot(x))");
+Verify(RubiUtilities'Show("Sin[Times[Rational[1, 2], Pi]]"), "1");
+Verify(RubiUtilities'Show("Sin[Plus[x, Times[Rational[1, 3], Pi]]]"), "Sin(Plus(Times(Rational(1,3),Pi),x))");
+Verify(RubiUtilities'Show("sin[Plus[x, Times[Rational[1, 2], Pi]]]"), "sin(Plus(Times(Rational(1,2),Pi),x))");
+// of inverse functions of the same family (#571)
+Verify(RubiUtilities'Show("Sin[ArcSin[z]]"), "z");
+Verify(RubiUtilities'Show("Cos[ArcSin[Times[a, x]]]"), "Power(Plus(1,Times(-1,Power(a,2),Power(x,2))),Rational(1,2))");
+Verify(RubiUtilities'Show("Tan[ArcSin[z]]"), "Times(z,Power(Plus(1,Times(-1,Power(z,2))),Rational(-1,2)))");
+Verify(RubiUtilities'Show("Sin[ArcCot[z]]"), "Times(Power(Plus(1,Power(z,-2)),Rational(-1,2)),Power(z,-1))");
+Verify(RubiUtilities'Show("Tan[ArcSec[z]]"), "Times(Power(Plus(1,Times(-1,Power(z,-2))),Rational(1,2)),z)");
+Verify(RubiUtilities'Show("Sec[ArcTan[z]]"), "Power(Plus(1,Power(z,2)),Rational(1,2))");
+Verify(RubiUtilities'Show("Csc[ArcCsc[z]]"), "z");
+Verify(RubiUtilities'Show("Cosh[ArcSinh[z]]"), "Power(Plus(1,Power(z,2)),Rational(1,2))");
+Verify(RubiUtilities'Show("Sinh[ArcCosh[z]]"), "Times(Power(Plus(-1,z),Rational(1,2)),Power(Plus(1,z),Rational(1,2)))");
+Verify(RubiUtilities'Show("Tanh[ArcTanh[z]]"), "z");
+Verify(RubiUtilities'Show("Sin[ArcSinh[z]]"), "Sin(ArcSinh(z))");
+// the other odd functions Mathematica takes the sign out of (#595)
+Testing("odd functions");
+Verify(RubiUtilities'Show("ArcTanh[Times[-1, Sin[x]]]"), "Times(-1,ArcTanh(Sin(x)))");
+Verify(RubiUtilities'Show("ArcSin[Plus[-1, x]]"), "Times(-1,ArcSin(Plus(1,Times(-1,x))))");
+Verify(RubiUtilities'Show("Erf[Times[-2, x]]"), "Times(-1,Erf(Times(2,x)))");
+Verify(RubiUtilities'Show("SinIntegral[Rational[-1, 2]]"), "Times(-1,SinIntegral(Rational(1,2)))");
+Verify(RubiUtilities'Show("ArcCos[Times[-1, x]]"), "ArcCos(Times(-1,x))");
+Verify(RubiUtilities'Show("Erf[Plus[a, Times[-1, x]]]"), "Erf(Plus(a,Times(-1,x)))");
+Verify(RubiUtilities'Show("Sin[ArcSin[Times[-1, z]]]"), "Times(-1,z)");

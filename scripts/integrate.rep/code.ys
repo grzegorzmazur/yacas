@@ -4,7 +4,28 @@ UnFence("IntegrateMultiplicative",4);
 
 10# (Integrate(_var)(expr_IsList))
     <-- Map("Integrate",{FillList(var,Length(expr)),expr});
-20 # (Integrate(_var)(_expr)) <-- IntSub(var,expr,AntiDeriv(var,IntClean(var,expr)));
+20 # (Integrate(_var)(_expr)) <-- Integrate'Antiderivative(var,expr);
+
+LocalSymbols(var,expr,r) [
+// the antiderivative of expr: Rubi's, where yacas has its engine (cyacas
+// does, jyacas does not), else and when Rubi gives none the legacy
+// integrator's (#445); Integrate(var) expr unevaluated when neither does
+Function("Integrate'Antiderivative",{var,expr})
+[
+  Local(r);
+  r := If(Rubi'Available(), Rubi'Integrate(var,expr), `Hold(Integrate(@var)(@expr)));
+  If(Type(r) = "Integrate", Integrate'Legacy(var,expr), r);
+];
+
+// the legacy integrator alone; Integrate(var) expr unevaluated when what it
+// gives still holds AntiDeriv
+Function("Integrate'Legacy",{var,expr})
+[
+  Local(r);
+  r := IntSub(var,expr,AntiDeriv(var,IntClean(var,expr)));
+  If(HasFunc(r,AntiDeriv), `Hold(Integrate(@var)(@expr)), r);
+];
+]; // LocalSymbols
 
 
 10 # IntSub(_var,_expr,Integrate(_var)(_expr2)) <--
@@ -44,12 +65,9 @@ UnFence("IntegrateMultiplicative",4);
 12 # indefIntegrate(_var,_from,_to,_expr,_a,_b)_(from = -to And IsEvenFunction(expr,var)) <--
      2*indefIntegrate(var,0,to,expr,a,b);
 
-100 # indefIntegrate(_var,_from,_to,_expr,_a,_b)_(Type(AntiDeriv(var,IntClean(var,expr))) != "AntiDeriv")
-    <--
-    IntegrateRange(var,expr,from,to,AntiDeriv(var,IntClean(var,expr)));
-101 # indefIntegrate(_var,_from,_to,_expr,_a,_b)
-    <-- `Hold(Integrate(@var,@from,@to)(@expr));
-//    <-- IntegrateRange(var,expr,from,to,AntiDeriv(var,expr));
+// the antiderivative Integrate(var) expr gives, at the limits (#445)
+100 # indefIntegrate(_var,_from,_to,_expr,_a,_b)
+    <-- IntegrateRange(var,expr,from,to,Integrate'Antiderivative(var,expr));
 
 
 

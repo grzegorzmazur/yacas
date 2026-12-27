@@ -1,0 +1,242 @@
+// Rule files, the rule store and dispatch for the Rubi engine (issue #434)
+
+// text of an expression, without the space Write may put in front
+Function("RubiRules'Show", {e})
+[
+  Local(s);
+  s := ToString() Write(e);
+  While(Length(s) > 0 And StringMid'Get(1, 1, s) = " ") s := StringMid'Get(2, Length(s) - 1, s);
+  s;
+];
+
+// a yacas expression, in engine form, evaluated by the engine
+Function("RubiRules'Of", {e}) RubiRules'Show(RubiEvaluate(ToRubiForm(e)));
+HoldArg("RubiRules'Of", e);
+
+Testing("RubiFromFullForm");
+Verify(RubiRules'Show(RubiFromFullForm("f[x, -1, 2.5, \"s\", g[]]")), "f(x,-1,2.5,\"s\",g())");
+Verify(RubiRules'Show(RubiFromFullForm("Pattern[F, Blank[]][x]")), "Pattern(F,Blank())(x)");
+Verify(RubiRules'Show(RubiFromFullForm("f[(* a (* nested *) comment *) x]")), "f(x)");
+Verify(RubiRules'Show(RubiFromFullForm("Rubi'Var'E")), "Rubi'Var'E");
+Verify(IsNumber(RubiFromFullForm("-12")), True);
+Verify(RubiRules'Show(RubiFromFullForm("1.5*^3")), "1.5e3");
+Verify(IsNumber(RubiFromFullForm("1.5*^-3")), True);
+Verify(TrapError(RubiFromFullForm("f[x"), "error"), "error");
+Verify(TrapError(RubiFromFullForm("f[x] g"), "error"), "error");
+
+// stand-ins for Rubi's utility functions
+Function("Rubi'FreeQ", {u, x}) IsFreeOf(x, u);
+Function("Rubi'NeQ", {u, v}) Not(Equals(u, v));
+Function("Rubi'Star", {u, v}) Times(u, v);
+Function("Rubi'Identity", {u}) u;
+Function("Rubi'RemoveContent", {u, x}) u;
+Function("Rubi'SumQ", {u}) Not(IsAtom(u)) And Type(u) = "Plus";
+Function("Rubi'IntSum", {u, x}) UnList(Concat({Plus}, MapSingle({{t}, UnList({Int, t, x})}, Tail(Listify(u)))));
+
+// eight of Rubi's rules, with their load order numbers (the tests run in
+// the source directory)
+RubiClearRules(Int);
+Verify(RubiLoadRules("tests/rubi/test-rules-linear.m"), 8);
+
+Testing("RubiLoadRules dispatch");
+Verify(RubiRuleCount(Int), 8);
+Verify(RubiRules'Of(Int(3/x, x)), "Times(3,Ln(x))");
+Verify(RubiRules'Of(Int(1/x, x)), "Ln(x)");
+Verify(RubiRules'Of(Int(x^2, x)), "Times(Rational(1,3),Power(x,3))");
+Verify(RubiRules'Of(Int(-x^2, x)), "Times(Rational(-1,3),Power(x,3))");
+Verify(RubiRules'Of(Int(x^m, x)), "Times(Power(Plus(1,m),-1),Power(x,Plus(1,m)))");
+Verify(RubiRules'Of(Int(1/(2 + 3*x), x)), "Times(Rational(1,3),Ln(Plus(2,Times(3,x))))");
+Verify(RubiRules'Of(Int((2 + 3*x)^5, x)), "Times(Rational(1,18),Power(Plus(2,Times(3,x)),6))");
+Verify(RubiRules'Of(Int(5, x)), "Times(5,x)");
+Verify(RubiRules'Of(Int(a, x)), "Times(a,x)");
+// a sum, term by term: the rules call Int again
+Verify(RubiRules'Of(Int(1 + 2*x + 3*x^2, x)), "Plus(x,Power(x,2),Power(x,3))");
+// no rule for Sin yet: Int stays
+Verify(RubiRules'Of(Int(Sin(x), x)), "Int(Sin(x),x)");
+Verify(RubiRules'Of(Int(2*Sin(x), x)), "Times(2,Int(Sin(x),x))");
+Verify(RubiRules'Show(RubiRuleHits(Int)),
+       "{{\"1.1.1.1:109\",2},{\"1.1.1.1:115\",5},{\"1.1.1.1:153\",1},{\"1.1.1.1:159\",1},{\"1.1.1.1:201\",3},{\"1.1.1.1:218\",1},{\"1.4.1:78\",1}}");
+
+Testing("RubiTiming and RubiRuleTimes (#527)");
+Verify(RubiRuleTimes(Int), {});
+Verify(RubiTiming(True), True);
+Verify(RubiRules'Of(Int(x^2, x)), "Times(Rational(1,3),Power(x,3))");
+// {name, tries, seconds failed, seconds applied}: the rule that applied
+// was tried once, after the rules before it failed
+[
+  Local(times, applied);
+  times := RubiRuleTimes(Int);
+  Verify(Length(times) > 1, True);
+  Verify(Select({{e}, Length(e) != 4 Or Not IsString(e[1]) Or e[2] < 1 Or e[3] < 0 Or e[4] < 0}, times), {});
+  applied := Select({{e}, e[1] = "1.1.1.1:115"}, times);
+  Verify(Length(applied), 1);
+  Verify(applied[1][2], 1);
+  Verify(applied[1][3], 0);
+];
+// with timing off the counts stay; on again, they start from zero
+Verify(RubiTiming(False), True);
+[
+  Local(before);
+  before := RubiRuleTimes(Int);
+  RubiRules'Of(Int(x^3, x));
+  Verify(Length(RubiRuleTimes(Int)) = Length(before), True);
+];
+Verify(RubiTiming(True), True);
+Verify(RubiRuleTimes(Int), {});
+Verify(RubiTiming(False), True);
+Verify(TrapError(RubiTiming(1), "error"), "error");
+
+Testing("RubiDeclareRules lazy loading");
+Verify(RubiDeclareRules("tests/rubi/test-rules-sin.m", Int, {Sin}), True);
+Verify(RubiRuleCount(Int), 8);
+// the file is not needed without Sin
+Verify(RubiRules'Of(Int(x^2, x)), "Times(Rational(1,3),Power(x,3))");
+Verify(RubiRuleCount(Int), 8);
+Verify(RubiRules'Of(Int(Sin(x), x)), "Times(-1,Cos(x))");
+Verify(RubiRuleCount(Int), 9);
+Verify(RubiRules'Of(Int(2*Sin(x), x)), "Times(-2,Cos(x))");
+// a rule read later still comes in its place in the order
+Verify(RubiDeclareRules("tests/rubi/test-rules-first.m", Int, {}), True);
+Verify(RubiRules'Of(Int(5, x)), "first(5)");
+Verify(RubiRuleCount(Int), 10);
+Verify(RubiRules'Of(Int(x^2, x)), "Times(Rational(1,3),Power(x,3))");
+
+Testing("RubiDefineRules");
+Verify(RubiDefineRules("RubiRule[3000, \"g\", g[Pattern[x, Blank[]]], List[x, x]] RubiRule[3001, \"h\", h[], 0]"), 2);
+Verify(RubiRuleCount(g), 1);
+Verify(RubiRules'Of(g(1 + 1)), "{2,2}");
+Verify(RubiRules'Of(g(1, 2)), "g(1,2)");
+Verify(RubiRules'Show(RubiRuleHits(g)), "{{\"g\",1}}");
+Verify(RubiClearRules(g), True);
+Verify(RubiClearRules(h), True);
+
+// a rule with the left-hand side and conditions of an earlier one takes its
+// place, as a redefinition in Mathematica (#565)
+Testing("RubiDefineRules redefinition");
+Verify(RubiDefineRules("RubiRule[1, \"r1\", r[Pattern[n, Blank[]]], Condition[down[n], Less[n, 0]]] RubiRule[2, \"r2\", r[Pattern[n, Blank[]]], last[n]] RubiRule[3, \"r3\", r[Pattern[n, Blank[]]], Condition[up[n], Less[n, 0]]]"), 3);
+Verify(RubiRuleCount(r), 2);
+Verify(RubiRules'Of(r(-1)), "up(-1)");
+Verify(RubiRules'Of(r(1)), "last(1)");
+Verify(RubiRules'Show(RubiRuleHits(r)), "{{\"r3\",1},{\"r2\",1}}");
+// rules read later replace too, in the place of the earlier
+Verify(RubiDefineRules("RubiRule[4, \"r4\", r[Pattern[n, Blank[]]], last2[n]]"), 1);
+Verify(RubiRuleCount(r), 2);
+Verify(RubiRules'Of(r(1)), "last2(1)");
+// other conditions, another pattern name, or a With's condition make
+// another definition
+Verify(RubiDefineRules("RubiRule[5, \"r5\", r[Pattern[n, Blank[]]], Condition[five[n], Less[n, -5]]] RubiRule[6, \"r6\", r[Pattern[m, Blank[]]], Condition[six[m], Less[m, 0]]] RubiRule[7, \"r7\", r[Pattern[n, Blank[]]], Condition[With[List[Set[k, n]], Condition[seven[k], Less[k, -7]]], Less[n, 0]]]"), 3);
+Verify(RubiRuleCount(r), 5);
+Verify(RubiClearRules(r), True);
+
+Testing("RubiClearRules");
+Verify(RubiClearRules(Int), True);
+Verify(RubiRuleCount(Int), 0);
+Verify(RubiRules'Of(Int(x^2, x)), "Int(Power(x,2),x)");
+Verify(TrapError(RubiDefineRules("RubiRule[1, \"bad\", x]"), "error"), "error");
+Verify(TrapError(RubiDefineRules("RubiRule[a, \"bad\", f[x], x]"), "error"), "error");
+
+Testing("RubiValue");
+Verify(RubiDefineRules("RubiValue[$RubiRules`Flag, False] RubiRule[1, \"k\", k[], If[$RubiRules`Flag, 1, 2]]"), 1);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("$RubiRules`Flag"))), "False");
+Verify(RubiRules'Of(k()), "2");
+Verify(RubiDefineRules("RubiValue[$RubiRules`Flag, Plus[1, 1]]"), 0);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("$RubiRules`Flag"))), "2");
+Verify(RubiClearRules(k), True);
+Verify(TrapError(RubiDefineRules("RubiValue[f[x], 1]"), "error"), "error");
+
+// Block (#537): the locals keep their names and take their values for as
+// long as the body is evaluated, so the functions it calls see them, as in
+// Mathematica; their values afterwards are the ones from before
+Testing("Block");
+Verify(RubiDefineRules("RubiValue[$RubiRules`Base, 0]
+  RubiRule[1, \"bs\", bs[Pattern[v, Blank[]]], Set[$RubiRules`Base, v]]
+  RubiRule[1, \"bg\", bg[], $RubiRules`Base]
+  RubiRule[1, \"bq\", bq[], Block[List[Set[$RubiRules`Base, Null]], CompoundExpression[bs[3], $RubiRules`Base]]]
+  RubiRule[1, \"bb\", bb[Pattern[n, Blank[]]], Block[List[Set[$RubiRules`Base, n]], bg[]]]
+  RubiRule[1, \"bc\", bc[Pattern[n, Blank[]]], Block[List[Set[$RubiRules`Base, n]], Condition[bg[], SameQ[bg[], 2]]]]"), 5);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("List[bq[], $RubiRules`Base]"))), "{3,0}");
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("List[bb[5], bg[]]"))), "{5,0}");
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("List[Block[List[$RubiRules`Base], bg[]], bg[]]"))), "{$RubiRules`Base,0}");
+// a condition in the body of a rule's Block is checked with the values
+Verify(RubiRules'Of(bc(2)), "2");
+Verify(RubiRules'Of(bc(3)), "bc(3)");
+// the values come back when the body throws
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("List[Catch[Block[List[Set[$RubiRules`Base, 7]], Throw[bg[]]]], bg[]]"))), "{7,0}");
+Verify(RubiClearRules(bs) And RubiClearRules(bg) And RubiClearRules(bq) And RubiClearRules(bb) And RubiClearRules(bc), True);
+
+// RubiTrackSteps (issue #435): G(n) is the n-th Fibonacci number, with a
+// rule whose condition fails before the others
+Testing("RubiTrackSteps");
+Verify(RubiDefineRules("RubiRule[0, \"never\", G[Pattern[n, Blank[]]], Condition[n, False]]
+                        RubiRule[1, \"g0\", G[0], 0]
+                        RubiRule[2, \"g1\", G[1], 1]
+                        RubiRule[3, \"gn\", G[Pattern[n, Blank[Integer]]], Plus[G[Plus[n, -1]], G[Plus[n, -2]]]]"), 4);
+Verify(RubiTrackSteps(G, 0, True), True);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("G[3]"))), "2");
+// in the order the rules applied; the failed condition is no step
+Verify(RubiRules'Show(RubiStepLog()),
+       "{{\"gn\",G(3)},{\"gn\",G(2)},{\"g1\",G(1)},{\"g0\",G(0)},{\"g1\",G(1)}}");
+Verify(RubiStepCount(), 5);
+// without the log, results are remembered: G(25) takes 25 evaluations
+// instead of 242785, and counts the same steps
+Verify(RubiTrackSteps(G, 0, False), True);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("G[25]"))), "75025");
+Verify(RubiStepCount(), 242785);
+Verify(RubiStepLog(), {});
+// steps of remembered results count against the limit too
+Verify(RubiTrackSteps(G, 1000, False), True);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("G[12]"))), "144");
+Verify(RubiStepCount(), 465);
+Verify(TrapError(RubiEvaluate(RubiFromFullForm("G[13]")), "limit"), "limit");
+Verify(RubiTrackSteps(G, 3, True), True);
+Verify(TrapError(RubiEvaluate(RubiFromFullForm("G[3]")), "limit"), "limit");
+Verify(Length(RubiStepLog()), 3);
+// stopped: nothing counted
+Verify(RubiTrackSteps(False, 0, False), True);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("G[10]"))), "55");
+Verify(RubiStepCount(), 0);
+Verify(TrapError(RubiTrackSteps(G, -1, False), "error"), "error");
+// as in Rubi, no steps count while $StepCounter is Null, as in IntHide's
+// Block (#538), and none are logged; an integer value counts them
+Verify(RubiTrackSteps(G, 0, True), True);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("List[G[3], Block[List[Set[$StepCounter, Null]], G[3]]]"))), "{2,2}");
+Verify(RubiStepCount(), 5);
+Verify(Length(RubiStepLog()), 5);
+Verify(RubiTrackSteps(G, 0, False), True);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("Block[List[Set[$StepCounter, 0]], G[3]]"))), "2");
+Verify(RubiStepCount(), 5);
+// a result remembered while steps were hidden is computed again when they
+// count; one remembered while they counted counts no steps when hidden
+Verify(RubiTrackSteps(G, 0, False), True);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("List[Block[List[Set[$StepCounter, Null]], G[4]], G[4]]"))), "{3,3}");
+Verify(RubiStepCount(), 9);
+Verify(RubiTrackSteps(G, 0, False), True);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("List[G[5], Block[List[Set[$StepCounter, Null]], G[5]]]"))), "{5,5}");
+Verify(RubiStepCount(), 15);
+// the limit counts the hidden steps
+Verify(RubiTrackSteps(G, 3, False), True);
+Verify(TrapError(RubiEvaluate(RubiFromFullForm("Block[List[Set[$StepCounter, Null]], G[3]]")), "limit"), "limit");
+// nor does a rule that ends in Unintegrable count, as in Rubi (#542)
+Verify(RubiDefineRules("RubiRule[4, \"gu\", G[Pattern[n, Blank[Symbol]]], Unintegrable[n]]"), 1);
+Verify(RubiTrackSteps(G, 0, True), True);
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("List[G[y], G[2]]"))), "{Unintegrable(y),1}");
+Verify(RubiStepCount(), 3);
+Verify(Length(RubiStepLog()), 3);
+Verify(RubiTrackSteps(False, 0, False), True);
+Verify(RubiClearRules(G), True);
+
+// Rubi's rules as utils/rubi/rubi_convert.py writes them (issue #425)
+Testing("Rubi's rule files");
+Load("rubi.rep/rules.ys");
+Verify(Length(Rubi'RuleFiles), 201);
+Verify(Rubi'RuleFiles[1], {"rubi.rep/rules/values.m", {}});
+RubiRules'Count := 0;
+ForEach(RubiRules'File, Rubi'RuleFiles) RubiRules'Count := RubiRules'Count + RubiLoadRules(RubiRules'File[1]);
+// the Int rules, IntLinearQ, IntBinomialQ (three) and IntQuadraticQ, and 674
+// definitions of utility functions
+Verify(RubiRules'Count, 8070);
+// less the 75 that replace others with the same pattern and conditions
+Verify(RubiRuleCount(Int), 7316);
+Verify({RubiRuleCount(IntLinearQ), RubiRuleCount(IntBinomialQ), RubiRuleCount(IntQuadraticQ)}, {1, 3, 1});
+Verify(RubiRules'Show(RubiEvaluate(RubiFromFullForm("$UseGamma"))), "False");
+Verify(RubiClearRules(Int), True);

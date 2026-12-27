@@ -25,7 +25,9 @@
 #include <sstream>
 #include <vector>
 #include <deque>
+#include <memory>
 
+#include <unordered_map>
 #include <unordered_set>
 
 typedef std::unordered_set<LispStringSmartPtr, std::hash<const LispString*> > LispIdentifiers;
@@ -338,7 +340,31 @@ public:
   LispTokenizer* iCurrentTokenizer;
 
   std::deque<LispPtr> iStack;
+
+public:
+  /// The state of type T that a part of the library keeps for this
+  /// environment, made on first use and destroyed with the environment, so
+  /// that sessions don't share it and it doesn't outlive its session. T
+  /// should be a type of that part's own: each type has one slot.
+  template <typename T>
+  T& State();
+
+private:
+  // a slot for each T, found by the address of a variable that State<T>
+  // has, so no RTTI is needed; emptied first in the destructor
+  std::unordered_map<const void*, std::shared_ptr<void>> iStates;
 };
+
+template <typename T>
+T& LispEnvironment::State()
+{
+    // not const: a linker may fold identical constants into one
+    static char slot;
+    std::shared_ptr<void>& state = iStates[&slot];
+    if (!state)
+        state = std::make_shared<T>();
+    return *static_cast<T*>(state.get());
+}
 
 inline int LispEnvironment::Precision(void) const
 {

@@ -101,6 +101,8 @@ LispEnvironment::LispEnvironment(YacasCoreCommands& aCoreCommands,
 
 LispEnvironment::~LispEnvironment()
 {
+    // the states may hold expressions and strings of this environment
+    iStates.clear();
     delete iEvaluator;
     delete iDebugger;
 }

@@ -69,3 +69,16 @@ all 4,027 in the sample and all 145,380 in the full suite parse, with nothing
 left over. ``utils/rubi/check_tests.py numeric`` evaluates the original
 Mathematica expressions and the converted ones at random points: in the
 sample, all 3,050 expressions made of elementary functions agree.
+
+Rule files for the engine's tests
+=================================
+
+``tests/rubirules.yts`` reads these, in the engine's FullForm rule format
+(``cyacas/libyacas/include/yacas/rubirules.h``):
+
+``test-rules-linear.m``
+    Eight of Rubi 4.17.3's rules (seven from ``1.1.1.1 (a+b x)^m``, and the
+    sum rule from ``1.4.1 Algebraic function simplification``), written by
+    hand with their numbers in Rubi's load order. Rubi is MIT licensed too.
+``test-rules-sin.m``, ``test-rules-first.m``
+    One made-up rule each, for lazy loading.

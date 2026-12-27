@@ -124,7 +124,8 @@ class LiteTest(unittest.TestCase):
         cells = self.wait_for_all()
         for _, outputs in cells:
             self.assertEqual([o["output_type"] for o in outputs], ["execute_result"])
-        self.assertEqual(self.text(cells[1]), "-(x+1)*Exp(-x)")
+        # Rubi's antiderivative of x*Exp(-x) (#445)
+        self.assertEqual(self.text(cells[1]), "-(Exp(-x)+Exp(-x)*x)")
         self.assertIn("text/latex", cells[1][1][0]["data"])
         for plot in cells[-2:]:
             self.assertIn("image/svg+xml", plot[1][0]["data"])

@@ -1,0 +1,229 @@
+// Mathematica's language constructs and list functions in the Rubi engine
+// (issue #484): the cases Rubi's utility functions use, with Mathematica's
+// results
+
+// the text of the engine's value of an expression in FullForm
+Function("RubiLanguage'Show", {s})
+[
+  Local(t);
+  t := ToString() Write(RubiEvaluate(RubiFromFullForm(s)));
+  While(Length(t) > 0 And StringMid'Get(1, 1, t) = " ") t := StringMid'Get(2, Length(t) - 1, t);
+  t;
+];
+
+Testing("pure functions and compound heads");
+Verify(RubiLanguage'Show("Function[Plus[Slot[1], Slot[2]]][a, b]"), "Plus(a,b)");
+Verify(RubiLanguage'Show("Function[x, Power[x, 2]][Plus[a, 1]]"), "Power(Plus(1,a),2)");
+Verify(RubiLanguage'Show("Function[List[x, y], Times[x, y]][a, b]"), "Times(a,b)");
+Verify(RubiLanguage'Show("Map[Function[Power[Slot[1], 2]], List[a, b, c]]"), "{Power(a,2),Power(b,2),Power(c,2)}");
+Verify(RubiLanguage'Show("Map[Function[Times[2, Slot[1]]], Plus[a, b]]"), "Plus(Times(2,a),Times(2,b))");
+Verify(RubiLanguage'Show("Map[f, x]"), "x");
+Verify(RubiLanguage'Show("Apply[Plus, List[a, b, a]]"), "Plus(Times(2,a),b)");
+Verify(RubiLanguage'Show("Apply[f, x]"), "x");
+Verify(RubiLanguage'Show("Apply[Function[List[Times[a, Slot[1]], Slot[2]]], List[u, v]]"), "{Times(a,u),v}");
+
+Testing("Catch, Throw, Return, Scan");
+Verify(RubiLanguage'Show("Catch[CompoundExpression[Scan[Function[If[IntegerQ[Slot[1]], Null, Throw[False]]], List[1, 2, x]], True]]"), "False");
+Verify(RubiLanguage'Show("Catch[CompoundExpression[Scan[Function[If[IntegerQ[Slot[1]], Null, Throw[False]]], List[1, 2, 3]], True]]"), "True");
+Verify(RubiLanguage'Show("Scan[Function[If[Greater[Slot[1], 2], Return[Slot[1]]]], List[1, 2, 3, 4]]"), "3");
+Verify(RubiLanguage'Show("Scan[f, List[1, 2]]"), "Null");
+Verify(RubiLanguage'Show("Module[List[Set[v, 0], Set[w, 0]], CompoundExpression[Scan[Function[If[FreeQ[Slot[1], x], Set[v, Plus[Slot[1], v]], Set[w, Plus[Slot[1], w]]]], Plus[a, b, x, Power[x, 2]]], List[v, w]]]"), "{Plus(a,b),Plus(x,Power(x,2))}");
+
+Testing("TimeConstrained (#689)");
+// its seconds stand for a number of calls evaluated (RubiWork), not time
+Verify(RubiLanguage'Show("TimeConstrained[Plus[1, 2], 1, failed]"), "3");
+Verify(RubiLanguage'Show("TimeConstrained[CompoundExpression[Set[i, 0], While[True, Set[i, Plus[i, 1]]], i], 1, failed]"), "failed");
+Verify(RubiLanguage'Show("TimeConstrained[CompoundExpression[Set[i, 0], While[True, Set[i, Plus[i, 1]]], i], Rational[1, 100]]"), "$Aborted");
+// the outermost limit passed gives up
+Verify(RubiLanguage'Show("TimeConstrained[List[TimeConstrained[CompoundExpression[Set[i, 0], While[True, Set[i, Plus[i, 1]]], i], 10, inner], 2], Rational[1, 100], outer]"), "outer");
+Verify(RubiLanguage'Show("TimeConstrained[List[TimeConstrained[CompoundExpression[Set[i, 0], While[True, Set[i, Plus[i, 1]]], i], Rational[1, 1000], inner], 2], 1, outer]"), "{inner,2}");
+// without a positive number of seconds, no limit
+Verify(RubiLanguage'Show("TimeConstrained[Plus[1, 2], t, failed]"), "3");
+Verify(IsInteger(RubiWork()) And RubiWork() > 0, True);
+
+Testing("compound heads");
+Verify(RubiLanguage'Show("Head[u][v]"), "Symbol(v)");
+Verify(RubiLanguage'Show("Function[Head[Slot[1]]][Sin[x]][y]"), "Sin(y)");
+
+Testing("Switch, Sum, Product");
+Verify(RubiLanguage'Show("Switch[Cos, Sin, 1, Cos, 2, Blank[], 3]"), "2");
+Verify(RubiLanguage'Show("Switch[Tan, Sin, 1, Cos, 2, Blank[], 3]"), "3");
+Verify(RubiLanguage'Show("Switch[Tan, Sin, 1, Cos, 2]"), "Switch(Tan,Sin,1,Cos,2)");
+Verify(RubiLanguage'Show("Sum[Power[x, k], List[k, 1, 4]]"), "Plus(x,Power(x,2),Power(x,3),Power(x,4))");
+Verify(RubiLanguage'Show("Product[Plus[x, k], List[k, 1, 3]]"), "Times(Plus(1,x),Plus(2,x),Plus(3,x))");
+Verify(RubiLanguage'Show("Sum[Power[x, k], List[k, 1, n]]"), "Sum(Power(x,k),{k,1,n})");
+
+Testing("Reap, Sow, Do, While, AppendTo");
+Verify(RubiLanguage'Show("Reap[CompoundExpression[Sow[1], Sow[a], 3]]"), "{3,{{1,a}}}");
+Verify(RubiLanguage'Show("Reap[5]"), "{5,{}}");
+Verify(RubiLanguage'Show("Do[Sow[Power[ii, 2]], List[ii, 3]]"), "Null");
+Verify(RubiLanguage'Show("Reap[Do[Sow[Power[ii, 2]], List[ii, 3]]]"), "{Null,{{1,4,9}}}");
+Verify(RubiLanguage'Show("Reap[Do[Sow[List[i, j]], List[i, 2], List[j, i, 2]]]"), "{Null,{{{1,1},{1,2},{2,2}}}}");
+Verify(RubiLanguage'Show("Module[List[Set[n, 0]], CompoundExpression[While[Less[n, 5], Set[n, Plus[n, 2]]], n]]"), "6");
+Verify(RubiLanguage'Show("Module[List[Set[l, List[]]], CompoundExpression[AppendTo[l, a], AppendTo[l, b], l]]"), "{a,b}");
+
+Testing("held arguments");
+Verify(RubiLanguage'Show("Hold[Plus[1, 1]]"), "Hold(Plus(1,1))");
+Verify(RubiLanguage'Show("Defer[Int][Plus[1, 1], x]"), "Defer(Int)(2,x)");
+Verify(RubiLanguage'Show("RuleDelayed[Plus[1, 1], Plus[1, 1]]"), "RuleDelayed(2,Plus(1,1))");
+Verify(RubiLanguage'Show("Rule[Plus[1, 1], Plus[1, 1]]"), "Rule(2)2");
+Verify(RubiLanguage'Show("TimeConstrained[Plus[1, 1], 10, 0]"), "2");
+Verify(RubiLanguage'Show("Print[\"hello\", x]"), "Null");
+
+Testing("Select, MemberQ, DeleteCases");
+Verify(RubiLanguage'Show("Select[List[1, a, 2, b], IntegerQ]"), "{1,2}");
+Verify(RubiLanguage'Show("Select[List[1, a, 2, b], Function[Not[IntegerQ[Slot[1]]]], 1]"), "{a}");
+Verify(RubiLanguage'Show("MemberQ[List[a, Sin[x], b], Sin[Blank[]]]"), "True");
+Verify(RubiLanguage'Show("MemberQ[List[a, b], c]"), "False");
+Verify(RubiLanguage'Show("DeleteCases[List[a, 1, b, 2], Blank[Integer]]"), "{a,b}");
+Verify(RubiLanguage'Show("DeleteCases[List[a, b, a, a], a, 1, 1]"), "{b,a,a}");
+
+Testing("ReplaceAll, ReplacePart");
+Verify(RubiLanguage'Show("ReplaceAll[Plus[x, Power[x, 2]], Rule[x, Plus[a, 1]]]"), "Plus(1,a,Power(Plus(1,a),2))");
+Verify(RubiLanguage'Show("ReplaceAll[f[Sinc[t]], Rule[Sinc[Pattern[z, Blank[]]], Times[Sin[z], Power[z, -1]]]]"), "f(Times(Power(t,-1),Sin(t)))");
+Verify(RubiLanguage'Show("ReplaceAll[List[a, b], List[Rule[a, b], Rule[b, a]]]"), "{b,a}");
+Verify(RubiLanguage'Show("ReplaceAll[Sin[Times[2, x]], RuleDelayed[Sin[Pattern[u, Blank[]]], Cos[u]]]"), "Cos(Times(2,x))");
+Verify(RubiLanguage'Show("ReplacePart[List[a, b, c], Rule[2, x]]"), "{a,x,c}");
+Verify(RubiLanguage'Show("ReplacePart[List[a, b, c], x, 3]"), "{a,b,x}");
+Verify(RubiLanguage'Show("ReplacePart[f[g[a, b], c], Rule[List[1, 2], z]]"), "f(g(a,z),c)");
+
+Testing("lists");
+Verify(RubiLanguage'Show("Append[List[a, b], c]"), "{a,b,c}");
+Verify(RubiLanguage'Show("Prepend[f[a, b], c]"), "f(c,a,b)");
+Verify(RubiLanguage'Show("Append[Plus[a, b], c]"), "Plus(a,b,c)");
+Verify(RubiLanguage'Show("Drop[List[a, b, c, d], 1]"), "{b,c,d}");
+Verify(RubiLanguage'Show("Drop[List[a, b, c, d], -1]"), "{a,b,c}");
+Verify(RubiLanguage'Show("Drop[List[a, b, c, d], List[2]]"), "{a,c,d}");
+Verify(RubiLanguage'Show("Drop[List[a, b, c, d], List[2, 3]]"), "{a,d}");
+Verify(RubiLanguage'Show("Flatten[List[a, List[b, List[c]], d]]"), "{a,b,c,d}");
+Verify(RubiLanguage'Show("Flatten[List[a, List[b, List[c]], d], 1]"), "{a,b,{c},d}");
+Verify(RubiLanguage'Show("Sort[List[c, a, b, 3, 1]]"), "{1,3,a,b,c}");
+Verify(RubiLanguage'Show("Sort[List[List[3, a], List[1, b]], Function[Less[Part[Slot[1], 1], Part[Slot[2], 1]]]]"), "{{1,b},{3,a}}");
+Verify(RubiLanguage'Show("Reverse[List[a, b, c]]"), "{c,b,a}");
+Verify(RubiLanguage'Show("Order[a, b]"), "1");
+Verify(RubiLanguage'Show("Order[b, a]"), "-1");
+Verify(RubiLanguage'Show("Order[a, a]"), "0");
+Verify(RubiLanguage'Show("OrderedQ[List[a, b]]"), "True");
+Verify(RubiLanguage'Show("OrderedQ[List[b, a]]"), "False");
+Verify(RubiLanguage'Show("List[ListQ[List[a]], ListQ[a], AtomQ[a], AtomQ[Rational[1, 2]], AtomQ[Plus[a, b]]]"), "{True,False,True,True,False}");
+Verify(RubiLanguage'Show("List[LeafCount[Plus[1, a]], LeafCount[Rational[1, 2]], LeafCount[x], LeafCount[Times[2, Power[x, 2]]]]"), "{3,3,1,5}");
+
+Testing("numbers");
+Verify(RubiLanguage'Show("Identity[Plus[a, a]]"), "Times(2,a)");
+Verify(RubiLanguage'Show("Max[1, Rational[3, 2], Power[2, Rational[1, 2]]]"), "Rational(3,2)");
+Verify(RubiLanguage'Show("Min[List[3, 1, 2]]"), "1");
+Verify(RubiLanguage'Show("Max[x, 1]"), "Max(x,1)");
+Verify(RubiLanguage'Show("Min[Part[List[a, -2], 2], 0]"), "-2");
+Verify(RubiLanguage'Show("List[GCD[12, 18], GCD[Rational[1, 2], Rational[1, 3]], GCD[-4, 6], LCM[4, 6], GCD[0, 5]]"), "{6,Rational(1,6),2,12,5}");
+Verify(RubiLanguage'Show("List[IntegerPart[Rational[7, 2]], IntegerPart[Rational[-7, 2]], FractionalPart[Rational[7, 2]], FractionalPart[Rational[-7, 2]], IntegerPart[3]]"), "{3,-3,Rational(1,2),Rational(-1,2),3}");
+Verify(RubiLanguage'Show("List[FactorInteger[12], FactorInteger[-12], FactorInteger[Rational[4, 9]], FactorInteger[1], FactorInteger[7]]"), "{{{2,2},{3,1}},{{-1,1},{2,2},{3,1}},{{2,2},{3,-2}},{{1,1}},{{7,1}}}");
+// integers of any size (#600): a power of 2 times small primes, the prime
+// 2^63-25, a product of two primes above 2^32 (Pollard's rho), and a
+// rational with a large denominator
+Verify(RubiLanguage'Show("FactorInteger[217824477277121937408]"), "{{2,50},{3,1},{64489,1}}");
+Verify(RubiLanguage'Show("FactorInteger[9223372036854775783]"), "{{9223372036854775783,1}}");
+Verify(RubiLanguage'Show("FactorInteger[18446744400127067027]"), "{{4294967311,1},{4294967357,1}}");
+Verify(RubiLanguage'Show("FactorInteger[Rational[-7, 5387039565333547777523712]]"), "{{-1,1},{2,-70},{3,-3},{7,1},{13,-2}}");
+Verify(RubiLanguage'Show("List[CoprimeQ[4, 9], CoprimeQ[4, 6], Mod[7, 3], Mod[-7, 3], Mod[7, -3], Sign[-3], Sign[0], Sign[Plus[Power[2, Rational[1, 2]], -2]]]"), "{True,False,1,2,-1,-1,0,-1}");
+// #510
+Verify(RubiLanguage'Show("List[Floor[Rational[7, 2]], Floor[Rational[-7, 2]], Floor[-3], Floor[x]]"), "{3,-4,-3,Floor(x)}");
+Verify(RubiLanguage'Show("List[Quotient[7, 2], Quotient[-7, 2], Quotient[7, -2]]"), "{3,-4,-4}");
+Verify(RubiLanguage'Show("List[Factorial[5], Factorial[0], Binomial[5, 2], Binomial[-3, 2], Binomial[5, 7], Binomial[n, 2]]"), "{120,1,10,6,0,Binomial(n,2)}");
+Verify(RubiLanguage'Show("List[Inequality[0, Less, 1, LessEqual, 2], Inequality[0, Less, 3, LessEqual, 2], Inequality[0, Less, m, LessEqual, 2]]"), "{True,False,Inequality(0,Less,m,LessEqual,2)}");
+// Infinity above every real number, -Infinity below (#521); Exponent[0, x] is -Infinity
+Verify(RubiLanguage'Show("List[LessEqual[Times[-1, Infinity], 4], Less[Times[-1, Infinity], Rational[-7, 2]], Greater[Infinity, 10], Less[-1.5, Infinity], Less[4, Times[-1, Infinity]]]"), "{True,True,True,True,False}");
+Verify(RubiLanguage'Show("List[GreaterEqual[Infinity, Infinity], Less[Infinity, Infinity], Less[Times[-1, Infinity], Infinity], Less[Times[-1, Infinity], Sqrt[2]]]"), "{True,False,True,True}");
+Verify(RubiLanguage'Show("List[Less[Times[-1, Infinity], m], Less[Infinity, Complex[0, 1]]]"), "{Less(Times(-1,Infinity),m),Less(Infinity,Complex(0,1))}");
+Verify(RubiLanguage'Show("List[Max[Times[-1, Infinity], 3, 1], Min[Infinity, 2], Inequality[Times[-1, Infinity], Less, 0, LessEqual, 2]]"), "{3,2,True}");
+Verify(RubiLanguage'Show("If[LessEqual[Exponent[0, x], 4], a, b]"), "a");
+
+Testing("errors");
+// a Throw with no Catch around it
+Verify(TrapError(RubiEvaluate(RubiFromFullForm("Throw[1]")), "error"), "error");
+// Return outside a rule: the value
+Verify(RubiLanguage'Show("Return[Plus[1, 1]]"), "2");
+// a rule's right-hand side gives what Return returns
+Verify(RubiDefineRules("RubiRule[1, \"r\", RubiLanguage'R[Pattern[x, Blank[]]], CompoundExpression[If[IntegerQ[x], Return[int]], other]]"), 1);
+Verify(RubiLanguage'Show("List[RubiLanguage'R[1], RubiLanguage'R[a]]"), "{int,other}");
+Verify(RubiClearRules(RubiLanguage'R), True);
+Verify(TrapError(RubiEvaluate(RubiFromFullForm("Do[Null, List[i, 1, 10000000]]")), "error"), "error");
+
+// (#437)
+Testing("arithmetic on lists");
+Verify(RubiLanguage'Show("Times[List[1, 2], List[a, b]]"), "{a,Times(2,b)}");
+Verify(RubiLanguage'Show("Plus[List[a, b], 1]"), "{Plus(1,a),Plus(1,b)}");
+Verify(RubiLanguage'Show("Power[List[a, b], 2]"), "{Power(a,2),Power(b,2)}");
+Verify(RubiLanguage'Show("Times[List[a, b], List[c]]"), "Times({a,b},{c})");
+
+Testing("a symbol whose value is a function");
+Verify(RubiDefineRules("RubiValue[RubiLanguage`Square, Function[Power[Slot[1], 2]]]"), 0);
+Verify(RubiLanguage'Show("RubiLanguage`Square[Plus[a, 1]]"), "Power(Plus(1,a),2)");
+Verify(RubiLanguage'Show("Module[List[Set[f, Function[Times[2, Slot[1]]]]], f[a]]"), "Times(2,a)");
+
+Testing("sequences");
+Verify(RubiLanguage'Show("f[a, Sequence[b, c], d]"), "f(a,b,c,d)");
+Verify(RubiLanguage'Show("List[Sequence[]]"), "{}");
+Verify(RubiDefineRules("RubiRule[1, \"r\", RubiLanguage'G[Pattern[x, Blank[]], Pattern[ys, BlankSequence[]]], List[x, List[ys]]]"), 1);
+Verify(RubiLanguage'Show("RubiLanguage'G[a, b, c]"), "{a,{b,c}}");
+Verify(RubiLanguage'Show("RubiLanguage'G[a, b]"), "{a,{b}}");
+Verify(RubiLanguage'Show("RubiLanguage'G[a]"), "RubiLanguage'G(a)");
+Verify(RubiClearRules(RubiLanguage'G), True);
+
+// Rubi declares ReapList HoldFirst: Sow in its argument is reaped by it
+Testing("ReapList holds its argument");
+Verify(RubiDefineRules("RubiRule[1, \"r\", ReapList[Pattern[u, Blank[]]], With[List[Set[lst, Part[Reap[u], 2]]], If[SameQ[lst, List[]], lst, Part[lst, 1]]]]"), 1);
+Verify(RubiLanguage'Show("ReapList[Do[Sow[Times[2, ii]], List[ii, 3]]]"), "{2,4,6}");
+Verify(RubiLanguage'Show("ReapList[Null]"), "{}");
+Verify(RubiClearRules(ReapList), True);
+
+Testing("SameQ and UnsameQ of several arguments");
+Verify(RubiLanguage'Show("SameQ[a, a, a]"), "True");
+Verify(RubiLanguage'Show("SameQ[a, a, b]"), "False");
+Verify(RubiLanguage'Show("Apply[SameQ, List[a, Power[a, 2], Power[a, 3]]]"), "False");
+Verify(RubiLanguage'Show("SameQ[a]"), "True");
+Verify(RubiLanguage'Show("UnsameQ[a, b, c]"), "True");
+Verify(RubiLanguage'Show("UnsameQ[a, b, a]"), "False");
+
+// a rule's locals don't capture symbols of a pattern variable's value
+// (Mathematica renames them): here the f, v and w of the integrand
+Testing("locals and pattern variables' values");
+Verify(RubiDefineRules("RubiRule[1, \"r\", RubiLanguage'W[Pattern[u, Blank[]]], With[List[Set[f, g[u]]], h[f, u]]]"), 1);
+Verify(RubiLanguage'Show("RubiLanguage'W[Plus[f, 1]]"), "h(g(Plus(1,f)),Plus(1,f))");
+Verify(RubiDefineRules("RubiRule[1, \"r\", RubiLanguage'M[Pattern[u, Blank[]]], Module[List[Set[v, 2]], List[v, u]]]"), 1);
+Verify(RubiLanguage'Show("RubiLanguage'M[v]"), "{2,v}");
+Verify(RubiDefineRules("RubiRule[1, \"r\", RubiLanguage'S[Pattern[u, Blank[]]], Sum[Times[k, u], List[k, 1, 2]]]"), 1);
+// Sum's iterator is scoped dynamically, not renamed, as in Mathematica:
+// the k of the value is the iterator too (#498)
+Verify(RubiLanguage'Show("RubiLanguage'S[k]"), "5");
+Verify(RubiDefineRules("RubiRule[1, \"r\", RubiLanguage'F[Pattern[u, Blank[]]], Map[Function[w, List[w, u]], List[1, 2]]]"), 1);
+Verify(RubiLanguage'Show("RubiLanguage'F[w]"), "{{1,w},{2,w}}");
+// a With value is outside the scope: With({u = u + 1}, ...) is the pattern variable's u
+Verify(RubiDefineRules("RubiRule[1, \"r\", RubiLanguage'P[Pattern[u, Blank[]]], With[List[Set[u, Plus[u, 1]]], Times[2, u]]]"), 1);
+Verify(RubiLanguage'Show("RubiLanguage'P[a]"), "Times(2,Plus(1,a))");
+Verify(RubiDefineRules("RubiValue[RubiLanguage`G, Function[List[u], With[List[Set[v, Power[u, 2]]], List[v, u]]]]"), 0);
+Verify(RubiLanguage'Show("RubiLanguage`G[v]"), "{Power(v,2),v}");
+// values of pattern variables aren't evaluated again (#502), and held
+// expressions show them as they are
+Verify(RubiDefineRules("RubiRule[1, \"r\", RubiLanguage'H[Pattern[u, Blank[]]], List[Hold[u], HoldForm[f[u]], Defer[u], Function[w, List[w, u]], Unevaluated[u], u, f[u]]]"), 1);
+Verify(RubiLanguage'Show("RubiLanguage'H[Plus[a, b]]"), "{Hold(Plus(a,b)),HoldForm(f(Plus(a,b))),Defer(Plus(a,b)),Function(w$){w$,Plus(a,b)},Unevaluated(Plus(a,b)),Plus(a,b),f(Plus(a,b))}");
+Verify(RubiDefineRules("RubiRule[1, \"r\", RubiLanguage'K[Pattern[u, Blank[]]], With[List[Set[v, u]], List[Hold[v], v]]]"), 1);
+Verify(RubiLanguage'Show("RubiLanguage'K[Plus[a, b]]"), "{Hold(Plus(a,b)),Plus(a,b)}");
+ForEach(f, {RubiLanguage'W, RubiLanguage'M, RubiLanguage'S, RubiLanguage'F, RubiLanguage'P, RubiLanguage'H, RubiLanguage'K}) RubiClearRules(f);
+
+// Condition evaluates its pattern, not its test (#437)
+Testing("Condition's pattern is evaluated");
+Verify(RubiLanguage'Show("MatchQ[Power[Plus[a, x], 2], Condition[Power[Pattern[v, Blank[]], Plus[1, 1]], FreeQ[v, y]]]"), "True");
+Verify(RubiLanguage'Show("Condition[Plus[1, 1], Plus[2, 3]]"), "Condition(2,Plus(2,3))");
+
+// Mathematica runs an iterator up to the largest value at most a rational
+// bound (#498)
+Testing("iterators with a rational bound");
+Verify(RubiLanguage'Show("Sum[k, List[k, 0, Rational[3, 2]]]"), "1");
+Verify(RubiLanguage'Show("Sum[k, List[k, Rational[7, 2]]]"), "6");
+Verify(RubiLanguage'Show("Sum[k, List[k, 0, Rational[-3, 2]]]"), "0");
+Verify(RubiLanguage'Show("Product[Plus[k, 1], List[k, 1, Rational[5, 2]]]"), "6");
+
+// as Rubi's rules for 1/(a + b x^n) use it: Module[{k, u}, u = ...k...;
+// Sum[u, {k, 1, (n-1)/2}]], the iterator reaching into u's value (#498)
+Testing("Sum's iterator in a value");
+Verify(RubiLanguage'Show("Module[List[k, u], CompoundExpression[Set[u, f[k]], Sum[u, List[k, 1, 3]]]]"), "Plus(f(1),f(2),f(3))");
