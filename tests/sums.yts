@@ -13,11 +13,11 @@ Verify( Sum(i, 0, n-1, r^i), (1-r^(n-1+1))/(1-r) );
 
 // New tests for Sum() ->
 Verify( Sum(k,0,n,k), n*(n+1)/2 );
-Verify( Sum(k,1,n,k), (n^2+n)/2 );
+Verify( Sum(k,1,n,k), n*(n+1)/2 );
 TestYacas( Sum(k,0,n,k), Sum(k,1,n,k) );
 
 Verify( Sum(k,0,n,2*k), n*(n+1) );
-Verify( Sum(k,1,n,2*k), n^2+n );
+Verify( Sum(k,1,n,2*k), n*(n+1) );
 TestYacas( Sum(k,0,n,2*k), Sum(k,1,n,2*k) );
 
 // Geometric sums
@@ -59,7 +59,7 @@ Verify( Sum(i, 1, n, i^2 * z^i), (z*(1+z-((n+1)^2)*(z^n) + (2*(n^2)+2*n-1)*z^(n+
   term := x^k/k!;
   Verify(Sum(k, 0, Infinity, term), Exp(x));
   term := k;
-  Verify(Sum(k, 1, n, term), (n^2+n)/2);
+  Verify(Sum(k, 1, n, term), n*(n+1)/2);
   term := {k, k^2};
   Verify(Sum(k, 1, 3, term), {6, 14});
   term := 7;
