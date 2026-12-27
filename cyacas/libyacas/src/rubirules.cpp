@@ -253,10 +253,13 @@ struct RuleSet {
 
 using Store = std::map<const LispString*, RuleSet>;
 
+struct Stored {
+    Store rules;
+};
+
 Store& storeOf(LispEnvironment& env)
 {
-    static std::map<const LispEnvironment*, Store> stores;
-    return stores[&env];
+    return env.State<Stored>().rules;
 }
 
 // what RubiTrackSteps asked for: which function's rules count as steps,
@@ -285,8 +288,7 @@ struct Tracking {
 
 Tracking& trackingOf(LispEnvironment& env)
 {
-    static std::map<const LispEnvironment*, Tracking> tracking;
-    return tracking[&env];
+    return env.State<Tracking>();
 }
 
 // whether Rubi counts the steps now: not while $StepCounter has a value
@@ -330,10 +332,13 @@ void key(const LispPtr& e, std::string& out)
 }
 
 // the values RubiValue records give symbols
+struct Values {
+    std::map<const LispString*, LispPtr> of;
+};
+
 std::map<const LispString*, LispPtr>& valuesOf(LispEnvironment& env)
 {
-    static std::map<const LispEnvironment*, std::map<const LispString*, LispPtr>> values;
-    return values[&env];
+    return env.State<Values>().of;
 }
 
 struct Names {
