@@ -777,7 +777,42 @@ and ``*/`` may delimit a multi-line comment.
         Out> {2,1};
 
    .. seealso:: :func:`RuleBase`, :func:`Backquoting`,
-                :func:`DefMacroRuleBaseListed`, :func:`LocalSymbols`
+                :func:`DefMacroRuleBaseListed`, :func:`LocalSymbols`,
+                :func:`MacroExpand`
+
+.. function:: MacroExpand(expr)
+
+   show what a macro does
+
+   :param expr: call of a macro, or a backquoted expression
+
+   :func:`MacroExpand` returns the expression that the macro would evaluate,
+   without evaluating it. This helps to find out why a macro doesn't do what it
+   should. The predicates of the rules of the macro are evaluated to find the
+   right one.
+
+   Only ``expr`` itself is expanded, not the macros used in it or in the result.
+   If it isn't a call of a macro, it is returned as it is. ``expr`` is not
+   evaluated; use a backquote for an expression which is the value of a variable:
+   ```MacroExpand(@x)``.
+
+   :Example:
+
+   ::
+
+      In> Macro("swap",{x,y}) [Local(tmp); tmp:=@x; @x:=@y; @y:=tmp;];
+      Out> True;
+      In> MacroExpand(swap(a,b))
+      Out> [Local($tmp'0);$tmp'0:=a;a:=b;b:= $tmp'0;];
+      In> v:=3
+      Out> 3;
+      In> MacroExpand(`(x+@v))
+      Out> x+3;
+
+   The macro's own variable ``tmp`` has another name in the expansion, see
+   :func:`DefMacroRuleBase`.
+
+   .. seealso:: :func:`Backquoting`, :func:`TraceExp`
 
 .. function:: DefMacroRuleBaseListed(name, params)
 

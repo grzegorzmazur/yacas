@@ -603,6 +603,9 @@ class MathCommands
          "`",
          new YacasEvaluator(new LispBackQuote(),1, YacasEvaluator.Fixed|YacasEvaluator.Macro));
     aEnvironment.CoreCommands().put(
+         "MacroExpand",
+         new YacasEvaluator(new LispMacroExpand(),1, YacasEvaluator.Fixed|YacasEvaluator.Macro));
+    aEnvironment.CoreCommands().put(
          "MathDebugInfo",
          new YacasEvaluator(new LispDumpBigNumberDebugInfo(),1, YacasEvaluator.Fixed|YacasEvaluator.Function));
     aEnvironment.CoreCommands().put(
@@ -4430,6 +4433,39 @@ class MathCommands
       LispPtr result = new LispPtr();
       LispStandard.InternalSubstitute(result, ARGUMENT(aEnvironment, aStackTop,  1), behaviour);
       aEnvironment.iEvaluator.Eval(aEnvironment, RESULT(aEnvironment, aStackTop), result);
+    }
+  }
+
+  class LispMacroExpand extends YacasEvalCaller
+  {
+    @Override
+    public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
+    {
+      LispPtr expr = ARGUMENT(aEnvironment, aStackTop, 1);
+      LispPtr call = expr.Get().SubList();
+
+      if (call != null && call.Get() != null)
+      {
+        String name = call.Get().String();
+        LispPtr args = call.Get().Next();
+
+        if (name != null && name.equals("`") && args.Get() != null && args.Get().Next().Get() == null)
+        {
+          BackQuoteBehaviour behaviour = new BackQuoteBehaviour(aEnvironment);
+          LispStandard.InternalSubstitute(RESULT(aEnvironment, aStackTop), args, behaviour);
+          return;
+        }
+
+        LispUserFunction function = BasicEvaluator.GetUserFunction(aEnvironment, call);
+        if (function instanceof MacroUserFunction)
+        {
+          ((MacroUserFunction)function).Expand(RESULT(aEnvironment, aStackTop), aEnvironment, call);
+          return;
+        }
+      }
+
+      // not a macro
+      RESULT(aEnvironment, aStackTop).Set(expr.Get().Copy(false));
     }
   }
 

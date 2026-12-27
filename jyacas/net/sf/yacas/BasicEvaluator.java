@@ -133,7 +133,7 @@ class BasicEvaluator extends LispEvaluatorBase
     aEnvironment.iEvalDepth--;
   }
 
-  LispUserFunction GetUserFunction(LispEnvironment aEnvironment, LispPtr subList) throws Exception
+  static LispUserFunction GetUserFunction(LispEnvironment aEnvironment, LispPtr subList) throws Exception
   {
     LispObject head = subList.Get();
 

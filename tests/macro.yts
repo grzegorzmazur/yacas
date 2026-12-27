@@ -183,3 +183,58 @@
   Retract(foo,1);
   Retract(foo,2);
 ];
+
+// MacroExpand: the expansion of a macro or a backquote, not evaluated (#792)
+[
+  Local(v);
+  v:=3;
+  Verify(MacroExpand(`(x+@v)),Hold(x+3));
+  Verify(MacroExpand(`foo(@v,1+1)),Hold(foo(3,1+1)));
+  Verify(MacroExpand(1+1),Hold(1+1));
+  Verify(MacroExpand(v),Hold(v));
+  Verify(MacroExpand(5),5);
+  Verify(MacroExpand(undefinedfunction(1+1)),Hold(undefinedfunction(1+1)));
+
+  Macro(foo,{x,y}) bar(@y,@x);
+  Verify(MacroExpand(foo(1+1,v)),Hold(bar(v,1+1)));
+  // only the outermost call is expanded
+  Verify(MacroExpand(foo(foo(1,2),3)),Hold(bar(3,foo(1,2))));
+  Verify(MacroExpand({foo(1,2)}),Hold({foo(1,2)}));
+  Retract(foo,2);
+];
+
+// the macro is not run, but it can be afterwards (#792)
+[
+  Local(a,b,expansion);
+  {a,b}:={1,2};
+  Macro(foo,{x,y}) [Local(t); t:=@x; @x:=@y; @y:=t;];
+  expansion:=MacroExpand(foo(a,b));
+  Verify(Type(expansion),"Prog");
+  Verify({a,b},{1,2});
+  Eval(expansion);
+  Verify({a,b},{2,1});
+  // an expression in a variable
+  expansion:=Hold(foo(p,q));
+  Verify(Type(`MacroExpand(@expansion)),"Prog");
+  Retract(foo,2);
+];
+
+// macros with several rules, and with any number of arguments (#792)
+[
+  Local(v);
+  Macro() foo(x);
+  10 # foo(x_IsNumber) <-- number(@x);
+  20 # foo(_x)_(v=3) <-- other(@x);
+  v:=3;
+  Verify(MacroExpand(foo(2)),Hold(number(2)));
+  Verify(MacroExpand(foo(z)),Hold(other(z)));
+  v:=4;
+  Verify(MacroExpand(foo(z)),Hold(foo(z)));
+  Retract(foo,1);
+
+  Macro("foolisted",{x,l,...}) {@x,@l};
+  Verify(MacroExpand(foolisted(1,2)),{1,2});
+  Verify(MacroExpand(foolisted(1,2,3)),{1,{2,3}});
+  Verify(foolisted(1,2,3),{1,{2,3}});
+  Retract("foolisted",2);
+];

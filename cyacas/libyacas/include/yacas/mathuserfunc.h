@@ -7,6 +7,8 @@
 
 #include <vector>
 
+class TemplateExpander;
+
 /// A mathematical function defined by several rules.
 /// This is the basic class which implements functions in Yacas.
 /// Evaluation is done by consulting a set of rewriting rules. The
@@ -204,6 +206,15 @@ class MacroUserFunction : public BranchingUserFunction
 public:
   MacroUserFunction(LispPtr& aParameters);
   void Evaluate(LispPtr& aResult,LispEnvironment& aEnvironment, LispPtr& aArguments) const override;
+
+  /// Expand a call without evaluating the result, which is the body of the
+  /// first rule that matches with the arguments filled in. If there is no such
+  /// rule, the result is the call itself and false is returned. aExpander has
+  /// to be kept until the result has been evaluated.
+  virtual bool Expand(LispPtr& aResult,
+                      LispEnvironment& aEnvironment,
+                      LispPtr& aArguments,
+                      TemplateExpander& aExpander) const;
 };
 
 
@@ -213,6 +224,16 @@ public:
   ListedMacroUserFunction(LispPtr& aParameters);
   bool IsArity(unsigned aArity) const override;
   void Evaluate(LispPtr& aResult,LispEnvironment& aEnvironment, LispPtr& aArguments) const override;
+  bool Expand(LispPtr& aResult,
+              LispEnvironment& aEnvironment,
+              LispPtr& aArguments,
+              TemplateExpander& aExpander) const override;
+
+private:
+  /// Put the arguments that belong to the last parameter into a list.
+  void ListArguments(LispPtr& aResult,
+                     LispEnvironment& aEnvironment,
+                     LispPtr& aArguments) const;
 };
 
 

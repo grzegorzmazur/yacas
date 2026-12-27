@@ -327,13 +327,37 @@ void MacroUserFunction::Evaluate(LispPtr& aResult,
                                  LispEnvironment& aEnvironment,
                                  LispPtr& aArguments) const
 {
-    const unsigned arity = Arity();
-
     if (Traced()) {
         LispPtr tr(LispSubList::New(aArguments));
         TraceShowEnter(aEnvironment, tr);
         tr = (nullptr);
     }
+
+    {
+        TemplateExpander expander(aEnvironment, TemplateExpander::Macro);
+        LispPtr expansion;
+        // not the one of ListedMacroUserFunction, whose Evaluate has already
+        // put the arguments into a list
+        if (MacroUserFunction::Expand(
+                expansion, aEnvironment, aArguments, expander))
+            InternalEval(aEnvironment, aResult, expansion);
+        else
+            aResult = expansion;
+    }
+
+    if (Traced()) {
+        LispPtr tr(LispSubList::New(aArguments));
+        TraceShowLeave(aEnvironment, aResult, tr);
+        tr = nullptr;
+    }
+}
+
+bool MacroUserFunction::Expand(LispPtr& aResult,
+                               LispEnvironment& aEnvironment,
+                               LispPtr& aArguments,
+                               TemplateExpander& aExpander) const
+{
+    const unsigned arity = Arity();
 
     LispIterator iter(aArguments);
     ++iter;
@@ -363,8 +387,6 @@ void MacroUserFunction::Evaluate(LispPtr& aResult,
         }
     }
 
-    TemplateExpander expander(aEnvironment, TemplateExpander::Macro);
-    LispPtr substedBody;
     {
         // declare a new local stack.
         LispLocalFrame frame(aEnvironment, false);
@@ -376,7 +398,7 @@ void MacroUserFunction::Evaluate(LispPtr& aResult,
             aEnvironment.NewLocal(variable, arguments[i]);
         }
 
-        // walk the rules database, returning the evaluated result if the
+        // walk the rules database, returning the expanded body if the
         // predicate is true.
         UserStackInformation& st = aEnvironment.iEvaluator->StackInformation();
         for (std::size_t i = 0; i < iRules.size();) {
@@ -389,36 +411,27 @@ void MacroUserFunction::Evaluate(LispPtr& aResult,
             if (matches) {
                 st.iSide = 1;
 
-                expander.Expand(substedBody, thisRule->Body());
-                break;
+                aExpander.Expand(aResult, thisRule->Body());
+                return true;
             }
 
             i = NextRule(i, thisRule);
         }
     }
 
-    if (!!substedBody) {
-        InternalEval(aEnvironment, aResult, substedBody);
-    } else
     // No predicate was true: return a new expression with the evaluated
     // arguments.
-    {
-        LispPtr full(aArguments->Copy());
-        if (arity == 0) {
-            full->Nixed() = nullptr;
-        } else {
-            full->Nixed() = arguments[0];
-            for (unsigned i = 0; i + 1 < arity; ++i) {
-                arguments[i]->Nixed() = arguments[i + 1];
-            }
+    LispPtr full(aArguments->Copy());
+    if (arity == 0) {
+        full->Nixed() = nullptr;
+    } else {
+        full->Nixed() = arguments[0];
+        for (unsigned i = 0; i + 1 < arity; ++i) {
+            arguments[i]->Nixed() = arguments[i + 1];
         }
-        aResult = LispSubList::New(full);
     }
-    if (Traced()) {
-        LispPtr tr(LispSubList::New(aArguments));
-        TraceShowLeave(aEnvironment, aResult, tr);
-        tr = nullptr;
-    }
+    aResult = LispSubList::New(full);
+    return false;
 }
 
 ListedMacroUserFunction::ListedMacroUserFunction(LispPtr& aParameters) :
@@ -436,8 +449,27 @@ void ListedMacroUserFunction::Evaluate(LispPtr& aResult,
                                        LispPtr& aArguments) const
 {
     LispPtr newArgs;
+    ListArguments(newArgs, aEnvironment, aArguments);
+    MacroUserFunction::Evaluate(aResult, aEnvironment, newArgs);
+}
+
+bool ListedMacroUserFunction::Expand(LispPtr& aResult,
+                                     LispEnvironment& aEnvironment,
+                                     LispPtr& aArguments,
+                                     TemplateExpander& aExpander) const
+{
+    LispPtr newArgs;
+    ListArguments(newArgs, aEnvironment, aArguments);
+    return MacroUserFunction::Expand(
+        aResult, aEnvironment, newArgs, aExpander);
+}
+
+void ListedMacroUserFunction::ListArguments(LispPtr& aResult,
+                                            LispEnvironment& aEnvironment,
+                                            LispPtr& aArguments) const
+{
     LispIterator iter(aArguments);
-    LispPtr* ptr = &newArgs;
+    LispPtr* ptr = &aResult;
     const int arity = Arity();
     // TODO: the code would look a lot easier if we could do with only an
     // iterator
@@ -456,6 +488,4 @@ void ListedMacroUserFunction::Evaluate(LispPtr& aResult,
         head->Nixed() = iter.getObj();
         *ptr = LispSubList::New(head);
     }
-
-    MacroUserFunction::Evaluate(aResult, aEnvironment, newArgs);
 }

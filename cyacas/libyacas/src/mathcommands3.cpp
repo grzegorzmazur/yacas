@@ -752,6 +752,34 @@ void LispBackQuote(LispEnvironment& aEnvironment, int aStackTop)
     InternalEval(aEnvironment, RESULT, result);
 }
 
+void LispMacroExpand(LispEnvironment& aEnvironment, int aStackTop)
+{
+    LispPtr& expr = ARGUMENT(1);
+    LispPtr* call = expr->SubList();
+
+    if (call && !!*call) {
+        const LispString* name = (*call)->String();
+        LispPtr& args = (*call)->Nixed();
+
+        if (name && *name == "`" && !!args && !args->Nixed()) {
+            TemplateExpander expander(aEnvironment,
+                                      TemplateExpander::Backquote);
+            expander.Expand(RESULT, args);
+            return;
+        }
+
+        if (const auto* macro = dynamic_cast<const MacroUserFunction*>(
+                GetUserFunction(aEnvironment, call))) {
+            TemplateExpander expander(aEnvironment, TemplateExpander::Macro);
+            macro->Expand(RESULT, aEnvironment, *call, expander);
+            return;
+        }
+    }
+
+    // not a macro
+    RESULT = expr->Copy();
+}
+
 void interpreter(LispEnvironment& aEnvironment, int aStackTop)
 {
     RESULT = (LispAtom::New(aEnvironment, "\"yacas\""));
