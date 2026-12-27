@@ -18,7 +18,7 @@
 
 class LispGlobalVariable {
 public:
-    LispGlobalVariable(LispPtr& aValue): iValue(aValue) {}
+    explicit LispGlobalVariable(const LispPtr& aValue): iValue(aValue) {}
 
     LispPtr iValue;
     // The variable is evaluated when it is used: once in exact mode, and each
