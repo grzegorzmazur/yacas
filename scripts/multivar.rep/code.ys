@@ -53,6 +53,48 @@ MultiSimp(_expr) <--
 ];
 30 # MultiSimp2(_expr) <-- expr;
 
+// The rational normal form: one fraction, cancelled and expanded. With
+// rational coefficients, numerator and denominator have integer coefficients
+// without a common factor; the denominator's leading coefficient is positive.
+MultiTogether(_expr) <-- MultiTogether2(MM(expr,MultiExpressionList(expr)));
+
+10 # MultiTogether2(_a / _b) <--
+[
+  Local(na,nb,k);
+  If(MultiLeadingCoef(a) = 0, 0,
+  [
+    na := MultiNormalize(a);
+    nb := MultiNormalize(b);
+    // a/b = k*na/nb
+    k := (MultiLeadingCoef(a)/MultiLeadingCoef(na))
+           /(MultiLeadingCoef(b)/MultiLeadingCoef(nb));
+    If(IsRational(k),
+       NormalForm(MultiTimesConstant(na,Numer(k)))
+         /NormalForm(MultiTimesConstant(nb,Denom(k))),
+       NormalForm(MultiTimesConstant(na,k))/NormalForm(nb));
+  ]);
+];
+
+20 # MultiTogether2(p_IsMulti) <--
+[
+  Local(np,k);
+  If(MultiLeadingCoef(p) = 0, 0,
+  [
+    np := MultiNormalize(p);
+    k := MultiLeadingCoef(p)/MultiLeadingCoef(np);
+    If(IsRational(k) And Denom(k) != 1,
+       NormalForm(MultiTimesConstant(np,Numer(k)))/Denom(k),
+       NormalForm(p));
+  ]);
+];
+
+30 # MultiTogether2(_x) <-- x;
+
+MultiTimesConstant(multi_IsMulti,_c) <--
+  If(c = 1, multi,
+     MultiNomialMultiply(multi,
+       CreateTerm(MultiVars(multi),{FillList(0,Length(MultiVars(multi))),c})));
+
 MultiContent(multi_IsMulti)
    <-- CreateTerm(MultiVars(multi),MultiContentTerm(multi));
 
