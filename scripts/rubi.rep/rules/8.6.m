@@ -8,7 +8,7 @@ RubiRule[7202, "8.6 Gamma functions:23",
 
 RubiRule[7203, "8.6 Gamma functions:29",
   Int[Times[Gamma[0, Times[Optional[Pattern[b, Blank[]]], Pattern[x, Blank[]]]], Power[Pattern[x, Blank[]], -1]], Pattern[x, Blank[Symbol]]],
-  Condition[Plus[Times[b, x, HypergeometricPFQ[List[1, 1, 1], List[2, 2, 2], Times[-1, b, x]]], Times[-1, gamma, Ln[x]], Times[-1, Power[2, -1], Power[Ln[Times[b, x]], 2]]], FreeQ[b, x]]]
+  Condition[Plus[Times[b, x, HypergeometricPFQ[List[1, 1, 1], List[2, 2, 2], Times[-1, b, x]]], Times[-1, EulerGamma, Ln[x]], Times[-1, Power[2, -1], Power[Ln[Times[b, x]], 2]]], FreeQ[b, x]]]
 
 RubiRule[7204, "8.6 Gamma functions:41",
   Int[Times[Gamma[Pattern[n, Blank[]], Times[Optional[Pattern[b, Blank[]]], Pattern[x, Blank[]]]], Power[Pattern[x, Blank[]], -1]], Pattern[x, Blank[Symbol]]],

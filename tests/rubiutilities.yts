@@ -173,6 +173,7 @@ Verify(RubiUtilities'Show("NumberQ[Complex[1, 2]]"), "True");
 Verify(RubiUtilities'Show("NumberQ[Pi]"), "False");
 Verify(RubiUtilities'Show("NumericQ[Plus[Pi, Power[2, Rational[1, 2]]]]"), "True");
 Verify(RubiUtilities'Show("NumericQ[Plus[Pi, x]]"), "False");
+Verify(RubiUtilities'Show("List[NumericQ[EulerGamma], NumericQ[gamma]]"), "{True,False}");
 Verify(RubiUtilities'Show("List[EvenQ[4], EvenQ[3], OddQ[-3], EvenQ[x]]"), "{True,False,True,False}");
 Verify(RubiUtilities'Show("List[Head[3], Head[1.5], Head[Rational[1, 2]], Head[Complex[0, 1]], Head[x], Head[\"s\"], Head[Plus[a, b]]]"),
        "{Integer,Real,Rational,Complex,Symbol,String,Plus}");

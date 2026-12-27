@@ -16,7 +16,7 @@ RubiRule[7175, "8.5 Hyperbolic integral functions:35",
 
 RubiRule[7176, "8.5 Hyperbolic integral functions:42",
   Int[Times[CoshIntegral[Times[Optional[Pattern[b, Blank[]]], Pattern[x, Blank[]]]], Power[Pattern[x, Blank[]], -1]], Pattern[x, Blank[Symbol]]],
-  Condition[Plus[Times[-1, Power[2, -1], b, x, HypergeometricPFQ[List[1, 1, 1], List[2, 2, 2], Times[-1, b, x]]], Times[1, Power[2, -1], b, x, HypergeometricPFQ[List[1, 1, 1], List[2, 2, 2], Times[b, x]]], Times[gamma, Ln[x]], Times[1, Power[2, -1], Power[Ln[Times[b, x]], 2]]], FreeQ[b, x]]]
+  Condition[Plus[Times[-1, Power[2, -1], b, x, HypergeometricPFQ[List[1, 1, 1], List[2, 2, 2], Times[-1, b, x]]], Times[1, Power[2, -1], b, x, HypergeometricPFQ[List[1, 1, 1], List[2, 2, 2], Times[b, x]]], Times[EulerGamma, Ln[x]], Times[1, Power[2, -1], Power[Ln[Times[b, x]], 2]]], FreeQ[b, x]]]
 
 RubiRule[7177, "8.5 Hyperbolic integral functions:51",
   Int[Times[Power[Plus[Optional[Pattern[c, Blank[]]], Times[Optional[Pattern[d, Blank[]]], Pattern[x, Blank[]]]], Optional[Pattern[m, Blank[]]]], SinhIntegral[Plus[Optional[Pattern[a, Blank[]]], Times[Optional[Pattern[b, Blank[]]], Pattern[x, Blank[]]]]]], Pattern[x, Blank[Symbol]]],

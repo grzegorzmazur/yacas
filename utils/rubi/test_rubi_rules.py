@@ -26,7 +26,7 @@ class TestEngine(unittest.TestCase):
     def test_names(self):
         self.assertEqual(engine('Log[a+b x]'), 'Ln[Plus[a, Times[b, x]]]')
         self.assertEqual(engine('ProductLog[x]'), 'LambertW[x]')
-        self.assertEqual(engine('Gamma[n, x] + EulerGamma'), 'Plus[Gamma[n, x], gamma]')
+        self.assertEqual(engine('Gamma[n, x] + EulerGamma'), 'Plus[Gamma[n, x], EulerGamma]')
         self.assertEqual(engine('Sin[x]'), 'Sin[x]')
 
     def test_constants(self):

@@ -16,7 +16,7 @@ RubiRule[7146, "8.4 Trig integral functions:35",
 
 RubiRule[7147, "8.4 Trig integral functions:42",
   Int[Times[CosIntegral[Times[Optional[Pattern[b, Blank[]]], Pattern[x, Blank[]]]], Power[Pattern[x, Blank[]], -1]], Pattern[x, Blank[Symbol]]],
-  Condition[Plus[Times[-1, Power[2, -1], Complex[0, 1], b, x, HypergeometricPFQ[List[1, 1, 1], List[2, 2, 2], Times[-1, Complex[0, 1], b, x]]], Times[1, Power[2, -1], Complex[0, 1], b, x, HypergeometricPFQ[List[1, 1, 1], List[2, 2, 2], Times[Complex[0, 1], b, x]]], Times[gamma, Ln[x]], Times[1, Power[2, -1], Power[Ln[Times[b, x]], 2]]], FreeQ[b, x]]]
+  Condition[Plus[Times[-1, Power[2, -1], Complex[0, 1], b, x, HypergeometricPFQ[List[1, 1, 1], List[2, 2, 2], Times[-1, Complex[0, 1], b, x]]], Times[1, Power[2, -1], Complex[0, 1], b, x, HypergeometricPFQ[List[1, 1, 1], List[2, 2, 2], Times[Complex[0, 1], b, x]]], Times[EulerGamma, Ln[x]], Times[1, Power[2, -1], Power[Ln[Times[b, x]], 2]]], FreeQ[b, x]]]
 
 RubiRule[7148, "8.4 Trig integral functions:51",
   Int[Times[Power[Plus[Optional[Pattern[c, Blank[]]], Times[Optional[Pattern[d, Blank[]]], Pattern[x, Blank[]]]], Optional[Pattern[m, Blank[]]]], SinIntegral[Plus[Optional[Pattern[a, Blank[]]], Times[Optional[Pattern[b, Blank[]]], Pattern[x, Blank[]]]]]], Pattern[x, Blank[Symbol]]],

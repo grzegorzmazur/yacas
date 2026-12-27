@@ -255,7 +255,7 @@ def numeric_checker():
         'ExpandBrackets': lambda u: u,
         'Factorial': lambda z: ctx.gamma(z + 1),
     }
-    constants = {'Pi': ctx.pi, 'E': ctx.e, 'I': ctx.mpc(0, 1), 'gamma': ctx.euler, 'Catalan': ctx.catalan}
+    constants = {'Pi': ctx.pi, 'E': ctx.e, 'I': ctx.mpc(0, 1), 'EulerGamma': ctx.euler, 'Catalan': ctx.catalan}
     token = re.compile(r'\s*(?:(\d+\.\d*(?:[eE][-+]?\d+)?|\d+)|([A-Za-z][A-Za-z0-9]*)|(\S))')
 
     def compile_(text):
