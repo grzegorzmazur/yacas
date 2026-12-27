@@ -107,8 +107,7 @@ namespace {
 
 RubiWork& workOf(LispEnvironment& env)
 {
-    static std::map<const LispEnvironment*, RubiWork> works;
-    return works[&env];
+    return env.State<RubiWork>();
 }
 
 // no limit while yacas evaluates: the engine's calls into yacas functions
@@ -287,6 +286,12 @@ struct Conjuncts {
     std::size_t early = 0;
 };
 
+// the conjuncts of the condition at the top of the right-hand side, by
+// rule (the cache keeps the rules it knows alive)
+struct ConditionCache {
+    std::map<const LispObject*, std::pair<LispPtr, Conjuncts>> rules;
+};
+
 void patternNames(const LispPtr& p, const LispString* pattern, std::vector<const LispString*>& out)
 {
     const Args es = elements(p);
@@ -352,10 +357,7 @@ private:
 std::optional<LispPtr> RubiEvaluator::Apply(const LispPtr& aLhs, const LispPtr& aRhs, const LispPtr& aExpression,
                                             const std::function<void()>& aCommit)
 {
-    // the conjuncts of the condition at the top of the right-hand side, by
-    // rule (the cache keeps the rules it knows alive)
-    static std::map<const LispEnvironment*, std::map<const LispObject*, std::pair<LispPtr, Conjuncts>>> cache;
-    auto& known = cache[&env_];
+    auto& known = env_.State<ConditionCache>().rules;
     auto it = known.find(aRhs.ptr());
     if (it == known.end()) {
         if (known.size() > 100000)

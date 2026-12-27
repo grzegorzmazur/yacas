@@ -63,8 +63,7 @@ struct Remembered {
 
 Remembered& rememberedOf(LispEnvironment& env)
 {
-    static std::map<const LispEnvironment*, Remembered> remembered;
-    return remembered[&env];
+    return env.State<Remembered>();
 }
 
 Args elements(const LispPtr& e)
