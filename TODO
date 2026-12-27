@@ -61,7 +61,7 @@ TODO:
 - document the source code.
 - document HoldArg in combination with <-- (or actually remove HoldArg? I want to depreciate UnFence/HoldArg in favor of macros)
 - document II, ReII, ImII, IsComplexII
-- document ExpressionDepth, PAdicExpandInternal, GetPrimeFactors, Rem, Roots, Apart, Together
+- document ExpressionDepth, PAdicExpandInternal, GetPrimeFactors, Rem, Roots, Apart
 - document UnHoldable, GcdReduce, ApplyPure, DestructiveAppendList, Pattern'Matches, Pattern'Create, RuleBaseDefined, Lambda (in combination with Apply), Primes, MapArgs, Substitute,
 - document %, |, &, ^, if, else (else binds to the last if)
 - document DivPoly, RootsWithMultiples,

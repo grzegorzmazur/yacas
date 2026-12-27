@@ -26,7 +26,34 @@ expressions.
       Out> 0;
 
 
-   .. seealso:: :func:`FactorialSimplify`, :func:`LnCombine`, :func:`LnExpand`, :func:`RadSimp`, :func:`TrigSimpCombine`
+   .. seealso:: :func:`Together`, :func:`FactorialSimplify`, :func:`LnCombine`, :func:`LnExpand`, :func:`RadSimp`, :func:`TrigSimpCombine`
+
+.. function:: Together(expr)
+
+   write a rational expression as one fraction
+
+   This function writes ``expr`` as one fraction, with numerator and
+   denominator expanded and without common factors. Subexpressions which
+   aren't sums, products, quotients or integer powers, such as ``Sin(x)``
+   or ``Sqrt(x)``, are treated like variables. If the coefficients are
+   rational, numerator and denominator have integer coefficients without a
+   common factor, and the leading coefficient of the denominator is
+   positive. So two rational expressions which are equal give the same
+   result, and an expression which is zero gives 0. Lists, equations and
+   inequalities are done element by element, or side by side.
+
+   :Example:
+
+   ::
+
+      In> Together(1/x+1/(x+1))
+      Out> (2*x+1)/(x^2+x);
+      In> Together(x/2+1/3)
+      Out> (3*x+2)/6;
+      In> Together((x^2-1)/(x+1)-x)
+      Out> -1;
+
+   .. seealso:: :func:`Simplify`
 
 .. function:: RadSimp(expr)
 
