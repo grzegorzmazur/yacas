@@ -21,6 +21,11 @@ expressions.
    ``(x+1)^6``. So equal expressions can give different results; for a form
    which is the same for all of them, use :func:`Together`.
 
+   In an equation or inequality, if the difference of the two sides is a
+   number, the relation is decided: ``Simplify(x+1>x)`` gives ``True``.
+   Otherwise each side is simplified. Lists are simplified element by
+   element.
+
    :Example:
 
    ::

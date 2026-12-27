@@ -4,13 +4,16 @@
 
 15 # Simplify(Complex(_r,_i)) <-- Complex(Simplify(r),Simplify(i));
 
-20 # Simplify((_xex) == (_yex)) <-- (Simplify(xex-yex) == 0);
-
-20 # Simplify((_xex) > (_yex)) <-- (Simplify(xex-yex) > 0);
-20 # Simplify((_xex) < (_yex)) <-- (Simplify(xex-yex) < 0);
-20 # Simplify((_xex) >= (_yex)) <-- (Simplify(xex-yex) >= 0);
-20 # Simplify((_xex) <= (_yex)) <-- (Simplify(xex-yex) <= 0);
-20 # Simplify((_xex) !== (_yex)) <-- (Simplify(xex-yex) !== 0);
+// relations: True or False if the difference of the sides is a number,
+// otherwise each side simplified
+20 # Simplify((_xex) == (_yex)) <-- Simplify'Relation("==",xex,yex);
+20 # Simplify((_xex) !== (_yex)) <-- Simplify'Relation("!==",xex,yex);
+20 # Simplify((_xex) > (_yex)) <-- Simplify'Relation(">",xex,yex);
+20 # Simplify((_xex) < (_yex)) <-- Simplify'Relation("<",xex,yex);
+20 # Simplify((_xex) >= (_yex)) <-- Simplify'Relation(">=",xex,yex);
+20 # Simplify((_xex) <= (_yex)) <-- Simplify'Relation("<=",xex,yex);
+// a >= b and a <= b evaluate to Not b > a and Not a > b
+20 # Simplify(Not ((_xex) < (_yex))) <-- Not Simplify'Relation("<",xex,yex);
 
 // conditionals
 25 # Simplify(if (_a) _b) <-- "if" @ {Simplify(a), Simplify(b)};
@@ -18,6 +21,27 @@
 
 // the normal form, unless the expression is smaller
 50 # Simplify(_expr) <-- Simplify'Smaller(Eval(expr));
+
+LocalSymbols(d)
+[
+  Simplify'Relation(_op,_a,_b) <--
+  [
+    Local(d);
+    d := Together(a-b);
+    If(IsComplex(d) And VarList(d) = {}
+         And (op = "==" Or op = "!==" Or IsZero(Im(d))),
+       Simplify'Decide(op,d),
+       Apply(op,{Simplify(a),Simplify(b)}));
+  ];
+];
+
+// d is the number lhs-rhs; it's real for an order
+Simplify'Decide("==",_d) <-- (d = 0);
+Simplify'Decide("!==",_d) <-- (d != 0);
+Simplify'Decide(">",_d) <-- (d > 0);
+Simplify'Decide("<",_d) <-- (d < 0);
+Simplify'Decide(">=",_d) <-- (d >= 0);
+Simplify'Decide("<=",_d) <-- (d <= 0);
 
 Simplify'Smaller(_e) <--
 [
