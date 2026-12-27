@@ -101,7 +101,7 @@ RealRoots'RationalBound(_x) <--
 
  As described in Davenport.
  */
- 5 # MaximumBound(_p)_(IsZero(p Where x==0)) <-- MaximumBound(Simplify(p/x));
+ 5 # MaximumBound(_p)_(IsZero(p Where x==0)) <-- MaximumBound(Together(p/x));
 10 # MaximumBound(_p)_(Degree(p)>0) <--
 [
   Local(an,powers);
@@ -139,7 +139,7 @@ BoundRealRoots(_p,_Mmin,_Mmax) <--
   if (IsZero(p Where x==0))
   [
     result:={{0,0}};
-    While(Not IsZero(p) And IsZero(p Where x==0)) p:=Simplify(p/x);
+    While(Not IsZero(p) And IsZero(p Where x==0)) p:=Together(p/x);
   ];
   S:=SturmSequence(p);
   Vmin := SturmVariations(S,-Infinity);
@@ -182,7 +182,7 @@ BoundRealRoots(_p,_Mmin,_Mmax) <--
       if (IsZero(p Where x == c))
       [
         Local(M,Vcmin,Vcplus,pnew);
-        pnew := Simplify((p Where x == x+c)/x);
+        pnew := Together((p Where x == x+c)/x);
         M:=MinimumBound(pnew);
 //Echo("Mi = ",M);
         Vcmin  := SturmVariations(S, c-M);

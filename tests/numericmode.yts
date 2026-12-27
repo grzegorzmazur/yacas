@@ -1,0 +1,141 @@
+// Numeric mode, precision and the constants of numeric mode (N, NonN)
+
+Testing("NumericMode");
+
+Verify(InNumericMode(), False);
+Verify(N(InNumericMode()), True);
+Verify(N(NonN(InNumericMode())), False);
+Verify(N(NonN(N(InNumericMode()))), True);
+Verify(N({NonN(InNumericMode()),InNumericMode()}), {False,True});
+Verify(NonN(InNumericMode()), False);
+
+// constants are exact in NonN, also inside N
+Verify(N(NonN(Pi/4)), Pi/4);
+Verify(N(NonN(EulerGamma+GoldenRatio+Catalan)), EulerGamma+GoldenRatio+Catalan);
+Verify(N(NonN(Sin(Pi/4))), Sqrt(2)/2);
+Verify(N({NonN(Pi),IsNumber(Pi)}), {Pi,True});
+Verify(N(IsNumber(EulerGamma) And IsNumber(GoldenRatio) And IsNumber(Catalan)), True);
+Verify({Pi,EulerGamma,GoldenRatio,Catalan}, Hold({Pi,EulerGamma,GoldenRatio,Catalan}));
+Verify(N(EulerGamma)>0.577 And N(EulerGamma)<0.578, True);
+
+// an exact step of a function inside N
+xxf(xxn) := [Local(xxs); xxs:=NonN(Sin(Pi/4)); xxs*xxn;];
+Verify(Abs(N(xxf(2)-Sqrt(2)))<0.00000001, True);
+Verify(xxf(2), Sqrt(2));
+Retract("xxf",1);
+
+Testing("NumericModeVariables");
+
+// N doesn't change local variables and parameters which are named like a constant
+Verify([Local(EulerGamma); EulerGamma := 5; {N(1), EulerGamma, N(EulerGamma+1), EulerGamma};], {1,5,6,5});
+xxf(EulerGamma) := N(EulerGamma*2);
+Verify(xxf(3), 6);
+Retract("xxf",1);
+xxf(_EulerGamma) <-- N(EulerGamma*2);
+Verify(xxf(3), 6);
+Retract("xxf",1);
+
+// gamma is an ordinary variable, not Euler's constant
+Verify(N(gamma), Hold(gamma));
+gamma := 5;
+Verify(N(gamma+1), 6);
+Verify(gamma, 5);
+Verify(Digamma(3), 3/2-EulerGamma);
+NumericEqual(N(Digamma(3)), 0.9227843351, 9);
+Clear(gamma);
+
+Testing("ProtectedConstants");
+
+// a variable with the name of a constant would change the results of the library
+Verify({IsProtected(Pi),IsProtected(EulerGamma),IsProtected(GoldenRatio),IsProtected(Catalan)}, {True,True,True,True});
+Verify(TrapError(Pi := 3, "protected"), "protected");
+Verify(TrapError(EulerGamma := 5, "protected"), "protected");
+Verify(TrapError(GoldenRatio := 2, "protected"), "protected");
+Verify(TrapError(Catalan := 1, "protected"), "protected");
+Verify(TrapError(N([Pi := 3; Pi;]), "protected"), "protected");
+Verify(TrapError(Clear(Pi), "protected"), "protected");
+Verify({Pi,EulerGamma,GoldenRatio,Catalan}, Hold({Pi,EulerGamma,GoldenRatio,Catalan}));
+NumericEqual(N(Gamma(1/3)), 2.6789385347, 9);
+NumericEqual(N(DirichletBeta(2)), 0.9159655942, 9);
+
+// a local variable or a parameter doesn't: functions don't see those of their caller
+xxf(Pi) := {N(Pi*2), N(Gamma(1/3))};
+Verify(xxf(3)[1], 6);
+NumericEqual(xxf(3)[2], 2.6789385347, 9);
+Retract("xxf",1);
+Verify([Local(Catalan); Catalan := 1; {Catalan, DirichletBeta(2)};][1], 1);
+NumericEqual([Local(Catalan); Catalan := 1; N(DirichletBeta(2));], 0.9159655942, 9);
+
+Testing("ConstantsAndPrecision");
+
+// a calculation with many digits doesn't change later ones with fewer digits
+[
+  Local(xxvalues, xxbefore, xxafter);
+  xxvalues() := {N(Pi), N(EulerGamma), N(GoldenRatio), N(Catalan), N(Pi/7), N(Pi,15), N({Pi,N(Pi,20),Pi})};
+  xxbefore := ToString() Write(xxvalues());
+  {N(Pi,60), N(EulerGamma,60), N(GoldenRatio,60), N(Catalan,60), N(Gamma(1/3),40)};
+  xxafter := ToString() Write(xxvalues());
+  Verify(xxafter, xxbefore);
+  Retract("xxvalues",0);
+];
+NumericEqual(N(Pi,60), 3.1415926535897932384626433832795028841971693993751058209749446, 60);
+NumericEqual(N(EulerGamma,60), 0.577215664901532860606512090082402431042159335939923598805767, 60);
+NumericEqual(N(GoldenRatio,60), 1.6180339887498948482045868343656381177203091798057628621354486, 60);
+NumericEqual(N(Catalan,60), 0.915965594177219015054603514932384110774149374281672134266498, 60);
+
+// each value is calculated once
+xxcalls := 0;
+CachedConstant(xxcache, xxconst, [xxcalls++; 1/Builtin'Precision'Get();]);
+Verify({N(Internal'xxconst(),20), N(Internal'xxconst(),10), N(Internal'xxconst(),20), N(Internal'xxconst(),10)}, {0.05,0.1,0.05,0.1});
+Verify(xxcalls, 2);
+Clear(xxcalls);
+Clear(xxcache);
+Retract("Internal'xxconst",0);
+
+Testing("LazyVariablesInNumericMode");
+
+// the numeric value of a lazy variable, like %, isn't kept
+SetGlobalLazyVariable(xxlazy, Hold(Sqrt(2)));
+Verify([Local(r); r:={N(xxlazy), xxlazy}; {IsNumber(r[1]), r[2]};], {True,Sqrt(2)});
+SetGlobalLazyVariable(xxlazy, Hold(Sqrt(2)));
+Verify([Local(r); r:={xxlazy, N(xxlazy)}; {r[1], IsNumber(r[2])};], {Sqrt(2),True});
+SetGlobalLazyVariable(xxlazy, Hold(Sqrt(2)));
+N(xxlazy);
+NumericEqual(N(xxlazy,30), 1.41421356237309504880168872421, 30);
+Verify(N(NonN(xxlazy)), Sqrt(2));
+Verify(xxlazy^2, 2);
+
+// assigning a value ends it
+Set(xxlazy, Hold(1+1));
+Verify(N(xxlazy), Hold(1+1));
+
+// it can clear itself, also in numeric mode
+SetGlobalLazyVariable(xxlazy, Hold([Clear(xxlazy); 5;]));
+Verify(N(xxlazy), 5);
+Verify(IsBound(xxlazy), False);
+
+Testing("NumericModeErrors");
+
+// the mode and the precision are restored after an error
+Verify(TrapError(N(Check(False,"error"),30),Failed), Failed);
+Verify(InNumericMode(), False);
+Verify(Builtin'Precision'Get(), 10);
+Verify(N(TrapError(NonN(Check(False,"error")),InNumericMode())), True);
+Verify(N([TrapError(NonN(Check(False,"error")),0); IsNumber(Pi);]), True);
+Verify(NonN(TrapError(N(Check(False,"error"),30),{InNumericMode(),Builtin'Precision'Get()})), {False,10});
+Verify(TrapError(N(1,xxn),Failed), Failed);
+Verify(TrapError(N(1,0),Failed), Failed);
+Verify({InNumericMode(),Builtin'Precision'Get()}, {False,10});
+
+Testing("NumericModePrecision");
+
+Verify(N(Builtin'Precision'Get(),30), 30);
+Verify(N(N(Builtin'Precision'Get()),30), 30);
+Verify(N(N(Builtin'Precision'Get(),20),30), 20);
+Verify(N({N(Builtin'Precision'Get(),20),Builtin'Precision'Get()},30), {20,30});
+Verify(N([Builtin'Precision'Set(20); Builtin'Precision'Get();]), 20);
+Verify(Builtin'Precision'Get(), 10);
+
+// a constant follows the precision, also within the same N
+Verify(N([Local(xxp); xxp:=Pi; Builtin'Precision'Set(50); Abs(Pi-Internal'Pi())<10^(-45);]), True);
+Verify(N(Abs(Sin(Pi))<10^(-55),60), True);

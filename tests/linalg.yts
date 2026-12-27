@@ -175,6 +175,19 @@ Verify( OrthonormalBasis({{1,1,1},{0,1,1},{0,0,1}}),
   A:={{2,4,-2,-2},{1,2,4,-3},{-3,-3,8,-2},{-1,1,6,-3}};
   b:={-4,5,7,7};
   Verify( MatrixSolve(A,b), {1,2,3,4} );
+  // rows have to be switched
+  Verify( MatrixSolve({{0,1,1},{1,0,1},{1,1,0}},{2,2,2}), {1,1,1} );
+  Verify( MatrixSolve({{1,1,1},{1,1,2},{1,2,1}},{1,2,3}), {-2,2,1} );
+  Verify( MatrixSolve({{0,0,1},{0,2,0},{3,0,0}},{1,2,3}), {1,1,1} );
+  // (a+1)^2-a^2-2*a-1 is 0
+  Verify( MatrixSolve({{(a+1)^2-a^2-2*a-1,1},{1,1}},{1,3}), {2,1} );
+  // singular
+  Verify( MatrixSolve({{1,1},{1,1}},{2,2}), {Undefined,Undefined} );
+  // the arguments are not changed
+  A:={{0,1},{1,1}};
+  b:={1,2};
+  Verify( MatrixSolve(A,b), {1,1} );
+  Verify( {A,b}, {{{0,1},{1,1}},{1,2}} );
 ];
 
 [

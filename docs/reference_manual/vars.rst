@@ -218,6 +218,63 @@ Variables
 
    .. seealso:: :func:`Set`, :func:`:=`
 
+.. function:: Protect(symbol)
+
+   protect a symbol against changes
+
+   :param symbol: atom, name of a variable or function. It isn't evaluated.
+
+   It is an error to assign a value to a protected symbol, to clear it, or to
+   define rules for a function with this name. :func:`UnProtect` removes the
+   protection.
+
+   The functions of the library are protected, and so are :data:`True`,
+   :data:`False`, :data:`Infinity`, :data:`Undefined`, :data:`Pi`,
+   :data:`EulerGamma`, :data:`GoldenRatio` and :data:`Catalan`.
+
+   Local variables and parameters of functions can have the name of a protected
+   symbol.
+
+   :Example:
+
+   ::
+
+      In> a := 5
+      Out> 5
+      In> Protect(a)
+      Out> True
+      In> TrapError(a := 6, "a is protected")
+      Out> "a is protected"
+      In> a
+      Out> 5
+      In> [ Local(a); a := 6; a; ]
+      Out> 6
+      In> UnProtect(a)
+      Out> True
+      In> a := 6
+      Out> 6
+
+   .. seealso:: :func:`UnProtect`, :func:`IsProtected`, :func:`Local`
+
+.. function:: UnProtect(symbol)
+
+   remove the protection of a symbol
+
+   :param symbol: atom, name of a variable or function. It isn't evaluated.
+
+   This is needed to add a rule to a function of the library, for instance.
+   Most of them rely on each other, so protect the function again afterwards.
+
+   .. seealso:: :func:`Protect`, :func:`IsProtected`
+
+.. function:: IsProtected(symbol)
+
+   test for a protected symbol
+
+   :param symbol: atom, name of a variable or function. It isn't evaluated.
+
+   .. seealso:: :func:`Protect`, :func:`UnProtect`
+
 .. function:: Local(var, ...)
 
    declare new local variables
@@ -358,9 +415,9 @@ Variables
    include the global variables ``%`` and ``I``.  The use of lazy in
    the name stems from the concept of lazy evaluation.  The object the
    global variable is bound to will only be evaluated when called.
-   The {SetGlobalLazyVariable} property only holds once: after that,
-   the result of evaluation is stored in the global variable, and it
-   won't be reevaluated again::
+   The variable is evaluated only once: after that, the result of
+   evaluation is stored in the global variable, and it won't be
+   reevaluated again::
 
      In> SetGlobalLazyVariable(a,Hold(Taylor(x,0,30)Sin(x)))
      Out> True
@@ -368,8 +425,18 @@ Variables
    Then the first time you call ``a`` it evaluates ``Taylor(...)`` and
    assigns the result to ``a``. The next time you call ``a`` it
    immediately returns the result.  :func:`SetGlobalLazyVariable` is
-   called for ``%`` each time ``%`` changes.  The following example
-   demonstrates the sequence of execution::
+   called for ``%`` each time ``%`` changes.
+
+   Inside of :func:`N` the variable is evaluated numerically each time
+   it is used, and the result isn't stored. So the variable stays exact,
+   and its numeric value has the current precision::
+
+     In> SetGlobalLazyVariable(b,Hold(Sqrt(2)))
+     Out> True
+     In> {N(b),N(b,20),b}
+     Out> {1.4142135623,1.4142135623730950488,Sqrt(2)}
+
+   The following example demonstrates the sequence of execution::
 
      In> SetGlobalLazyVariable(test,Hold(Write("hello")))
      Out> True
@@ -395,7 +462,8 @@ Variables
       Out> 5
       
 
-   .. seealso:: :func:`Set`, :func:`Clear`, :func:`Local`, :func:`%`, :func:`I`
+   .. seealso:: :func:`Set`, :func:`Clear`, :func:`Local`, :func:`%`, :func:`I`,
+                :func:`Delay`
 
 .. function:: UniqueConstant()
 

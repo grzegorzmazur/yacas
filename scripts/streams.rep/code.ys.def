@@ -1,0 +1,15 @@
+Stream
+IsStream
+StreamHead
+StreamTail
+StreamTake
+StreamDrop
+StreamNth
+StreamFrom
+StreamIterate
+StreamMap
+StreamSelect
+StreamMultiply
+StreamDivide
+StreamTaylor
+}

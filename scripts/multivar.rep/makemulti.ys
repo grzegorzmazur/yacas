@@ -20,17 +20,44 @@ MultiExpressionList(_expr) <-- VarList(expr,"IsMultiExpression");
 10 # IsMultiExpression(_x * _y) <-- False;
 10 # IsMultiExpression(_x / _y) <-- False;
 10 # IsMultiExpression(_x ^ y_IsPositiveInteger) <-- False;
-11 # IsMultiExpression(_x ^ _y)_(IsPositiveInteger(Simplify(y))) <-- False;
-//10 # IsMultiExpression(x_IsConstant) <-- False;
-10 # IsMultiExpression(x_IsMultiConstant) <-- False;
+11 # IsMultiExpression(_x ^ _y)_(Not IsRational(y) And Not IsNumber(y) And IsPositiveInteger(Together(y))) <-- False;
+// Only after the rules above: the order of rules with the same precedence isn't
+// defined, and a sum or product is never a variable, so it needn't be searched.
+12 # IsMultiExpression(x_IsMultiConstant) <-- False;
 
 //TODO: shouldn't this be more global? The problem right now is
 // that IsConstant/IsVariable take Pi to be a constant...
-IsMultiConstant(_n) <-- (VarList(n,"IsVr")={});
+
+// True if no atom in n is a variable (IsVr). It looks at the last argument
+// first and stops at the first variable, so MakeMultiNomial, which tries it for
+// every subexpression, stops in the last term of a sum. It isn't recursive, so
+// long sums don't use up the stack.
+10 # IsMultiConstant(n_IsAtom) <-- Not IsVr(n);
+LocalSymbols(todo,e,result,arg) [
+20 # IsMultiConstant(_n) <--
+[
+  Local(todo,e,result,arg);
+  Set(todo,{n});
+  Set(result,True);
+  While(result And todo != {})
+  [
+    Set(e,Head(todo));
+    Set(todo,Tail(todo));
+    If(IsAtom(e),
+      If(IsVr(e), Set(result,False)),
+      ForEach(arg,Tail(Listify(e))) DestructiveInsert(todo,1,arg)
+    );
+  ];
+  result;
+];
+];
 10 # IsVr(n_IsNumber) <-- False;
 10 # IsVr(n_IsFunction) <-- False;
 10 # IsVr(n_IsString) <-- False;
 20 # IsVr(_n) <-- True;
+// a negative integer power is a quotient, not a new variable
+10 # IsMultiExpression(_x ^ y_IsNegativeInteger) <-- False;
+13 # IsMultiExpression(_x ^ _y)_(Not IsNumber(y) And IsNegativeInteger(Together(y))) <-- False;
 100 # IsMultiExpression(_x) <-- True;
 
 10 # IsMulti(MultiNomial(vars_IsList,_terms)) <-- True;
@@ -51,13 +78,12 @@ LocalSymbols(x,y,vars)  [
 10 #  MakeMultiNomial(x_IsMultiConstant,vars_IsList) <--
       CreateTerm(vars,{FillList(0,Length(vars)),x});
 20 #  MakeMultiNomial(_x,vars_IsList)_(Contains(vars,x)) <-- MultiSingleFactor(vars,x,1);
-30 #  MakeMultiNomial(_x + _y,vars_IsList) <--
-      MakeMultiNomial(x,vars) + MakeMultiNomial(y,vars);
-30 #  MakeMultiNomial(_x * _y,vars_IsList) <--
-      MakeMultiNomial(x,vars) * MakeMultiNomial(y,vars);
-30 #  MakeMultiNomial(- _x,vars_IsList) <-- -MakeMultiNomial(x,vars);
-30 #  MakeMultiNomial(_x - _y,vars_IsList) <--
-      MakeMultiNomial(x,vars) - MakeMultiNomial(y,vars);
+// sums, differences and products in a loop: a long sum or a deeply nested
+// expression is a deep tree
+30 #  MakeMultiNomial(_x + _y,vars_IsList) <-- MultiMakeTree(x+y,vars);
+30 #  MakeMultiNomial(_x * _y,vars_IsList) <-- MultiMakeTree(x*y,vars);
+30 #  MakeMultiNomial(- _x,vars_IsList) <-- MultiMakeTree(-x,vars);
+30 #  MakeMultiNomial(_x - _y,vars_IsList) <-- MultiMakeTree(x-y,vars);
 30 #  MakeMultiNomial(MultiNomial(_vars,_terms),vars_IsList)
       <-- MultiNomial(vars,terms);
 
@@ -68,6 +94,129 @@ LocalSymbols(x,y,vars)  [
       ];
 
 ];
+
+/* MakeMultiNomial of a sum, difference or product without recursion. A chain
+   of + and - is taken apart into its terms with their signs, a chain of * into
+   its factors; with a stack, these nodes are put in post-order (a node after
+   its operands). Then the other subexpressions are converted with
+   MakeMultiNomial and the nodes applied to the converted operands, with a
+   stack of values. The terms are added in pairs, then the pairs, and so on: a
+   long sum in order of falling powers, added one term after the other, would
+   take quadratic time. Constant subexpressions are taken apart too (testing
+   each node with IsMultiConstant takes quadratic time in deeply nested
+   expressions); their coefficients are added and multiplied again. */
+LocalSymbols(e,vars,stack,order,t,values,item,ops,n,i,signs,parts,u,s,next,op) [
+  MultiMakeTree(_e,_vars) <--
+  [
+    Local(stack,order,t,values,ops,n,i,signs);
+    stack := {e};
+    order := {};
+    While(stack != {})
+    [
+      t := Head(stack);
+      DestructiveDelete(stack,1);
+      If(MultiIsTreeNode(t),
+      [
+        ops := MultiTreeOperands(t);
+        DestructiveInsert(order,1,{ops[1],ops[2]});
+        ForEach(item,ops[3]) DestructiveInsert(stack,1,item);
+      ],
+        DestructiveInsert(order,1,{t}));
+    ];
+    values := {};
+    ForEach(item,order)
+    [
+      If(Length(item) = 1,
+        DestructiveInsert(values,1,MakeMultiNomial(item[1],vars)),
+      [
+        // the operands are on top of the stack, the last one first
+        n := If(item[1] = "+", Length(item[2]), item[2]);
+        ops := {};
+        For(i := 1, i <= n, i++)
+        [
+          DestructiveInsert(ops,1,Head(values));
+          DestructiveDelete(values,1);
+        ];
+        If(item[1] = "+",
+        [
+          signs := item[2];
+          For(i := 1, i <= n, i++) If(signs[i] < 0, ops[i] := -ops[i]);
+        ]);
+        DestructiveInsert(values,1,MultiPairwise(item[1],ops));
+      ]);
+    ];
+    Head(values);
+  ];
+
+  // {"+", signs, terms} or {"*", count, factors} of a chain of + and - or of *
+  MultiTreeOperands(_t) <--
+  [
+    Local(stack,parts,signs,u,s);
+    parts := {};
+    signs := {};
+    If(Type(t) = "*",
+    [
+      stack := {t};
+      While(stack != {})
+      [
+        u := Head(stack);
+        DestructiveDelete(stack,1);
+        If(Type(u) = "*" And Length(u) = 2,
+          [ DestructiveInsert(stack,1,u[2]); DestructiveInsert(stack,1,u[1]); ],
+          DestructiveInsert(parts,1,u));
+      ];
+      {"*",Length(parts),DestructiveReverse(parts)};
+    ],
+    [
+      stack := {{t,1}};
+      While(stack != {})
+      [
+        u := Head(stack)[1];
+        s := Head(stack)[2];
+        DestructiveDelete(stack,1);
+        If(Type(u) = "+" Or Type(u) = "-",
+          If(Length(u) = 2,
+          [
+            DestructiveInsert(stack,1,{u[2],If(Type(u) = "-",-s,s)});
+            DestructiveInsert(stack,1,{u[1],s});
+          ],
+            DestructiveInsert(stack,1,{u[1],If(Type(u) = "-",-s,s)})),
+        [
+          DestructiveInsert(parts,1,u);
+          DestructiveInsert(signs,1,s);
+        ]);
+      ];
+      {"+",DestructiveReverse(signs),DestructiveReverse(parts)};
+    ]);
+  ];
+
+  // the sum or product of the list, adding or multiplying neighbours in rounds
+  MultiPairwise(_op,_parts) <--
+  [
+    Local(next,i,n);
+    While(Length(parts) > 1)
+    [
+      next := {};
+      n := Length(parts);
+      For(i := 1, i < n, i := i + 2)
+      [
+        DestructiveInsert(next,1,If(op = "+", parts[1]+parts[2], parts[1]*parts[2]));
+        DestructiveDelete(parts,1);
+        DestructiveDelete(parts,1);
+      ];
+      If(parts != {}, DestructiveInsert(next,1,Head(parts)));
+      parts := DestructiveReverse(next);
+    ];
+    Head(parts);
+  ];
+];
+
+10 # MultiIsTreeNode(_x + _y) <-- True;
+10 # MultiIsTreeNode(_x - _y) <-- True;
+10 # MultiIsTreeNode(_x * _y) <-- True;
+10 # MultiIsTreeNode(- _x) <-- True;
+10 # MultiIsTreeNode(+ _x) <-- True;
+20 # MultiIsTreeNode(_x) <-- False;
 
 LocalSymbols(x,y,z,vars,gcd,a,a)  [
   20 #  MakeMultiNomial(_x / (_y / _z),vars_IsList)
@@ -115,12 +264,17 @@ LocalSymbols(x,n,vars)  [
         result;
       ];
 
-  15 #  MakeMultiNomial(_x ^ _n,vars_IsList)_(Not(IsInteger(n)) And IsInteger(Simplify(n))) <--
-        MakeMultiNomial( x ^  Simplify(n),vars);
+  15 #  MakeMultiNomial(_x ^ _n,vars_IsList)_(Not(IsInteger(n)) And IsInteger(Together(n))) <--
+        MakeMultiNomial( x ^  Together(n),vars);
+
+  // a negative power is a quotient, also for a variable; only after the
+  // constants, which are one coefficient
+  27 #  MakeMultiNomial(_x ^ n_IsNegativeInteger,vars_IsList) <--
+        MakeMultiNomial(1/x^(-n),vars);
 
   50 #  MakeMultiNomial(_x ^ (_n),vars_IsList)_(Contains(vars,x)) <--
         [
-          Set(n,Simplify(n));
+          Set(n,Together(n));
           If(IsInteger(n),
             MultiSingleFactor(vars,x,n),
             MultiSingleFactor(vars,x^n,1)
@@ -129,20 +283,41 @@ LocalSymbols(x,n,vars)  [
 ];
 
 
+/* Quotients of MultiNomials. The quotients made by MakeMultiNomial have no
+   common factor, so x+y/z = (x*z+y)/z hasn't either. Otherwise, with rational
+   coefficients, the common factors are cancelled, and sums get the least
+   common multiple of the denominators. With other coefficients, such as
+   square roots, finding the gcd can take very long. */
 x_IsMulti + (y_IsMulti/z_IsMulti) <-- ((x*z+y)/z);
 (y_IsMulti/z_IsMulti) + x_IsMulti <-- ((x*z+y)/z);
-(y_IsMulti/z_IsMulti) + (x_IsMulti/w_IsMulti) <-- ((y*w+x*z)/(z*w));
-(y_IsMulti/z_IsMulti) - (x_IsMulti/w_IsMulti) <-- ((y*w-x*z)/(z*w));
-(y_IsMulti/z_IsMulti) * (x_IsMulti/w_IsMulti) <-- ((y*x)/(z*w));
-(y_IsMulti/z_IsMulti) / (x_IsMulti/w_IsMulti) <-- ((y*w)/(z*x));
+(y_IsMulti/z_IsMulti) + (x_IsMulti/w_IsMulti) <-- MultiAddQuotients(y,z,x,w);
+(y_IsMulti/z_IsMulti) - (x_IsMulti/w_IsMulti) <-- MultiAddQuotients(y,z,-x,w);
+(y_IsMulti/z_IsMulti) * (x_IsMulti/w_IsMulti) <-- MultiCancel((y*x)/(z*w));
+(y_IsMulti/z_IsMulti) / (x_IsMulti/w_IsMulti) <-- MultiCancel((y*w)/(z*x));
 x_IsMulti - (y_IsMulti/z_IsMulti) <-- ((x*z-y)/z);
 (y_IsMulti/z_IsMulti) - x_IsMulti <-- ((y-x*z)/z);
-(a_IsMulti/(c_IsMulti/b_IsMulti))    <-- ((a*b)/c);
-((a_IsMulti/c_IsMulti)/b_IsMulti)    <-- (a/(b*c));
-((a_IsMulti/b_IsMulti) * c_IsMulti)  <-- ((a*c)/b);
-(a_IsMulti * (c_IsMulti/b_IsMulti))  <-- ((a*c)/b);
+(a_IsMulti/(c_IsMulti/b_IsMulti))    <-- MultiCancel((a*b)/c);
+((a_IsMulti/c_IsMulti)/b_IsMulti)    <-- MultiCancel(a/(b*c));
+((a_IsMulti/b_IsMulti) * c_IsMulti)  <-- MultiCancel((a*c)/b);
+(a_IsMulti * (c_IsMulti/b_IsMulti))  <-- MultiCancel((a*c)/b);
 - ((a_IsMulti)/(b_IsMulti))         <-- (-a)/b;
 
+10 # MultiCancel(x_IsMulti/y_IsMulti)_(MultiIsRational(x) And MultiIsRational(y)) <-- MultiRemoveGcd(x/y);
+20 # MultiCancel(_q) <-- q;
+
+// y/z+x/w over the least common multiple of z and w
+LocalSymbols(y,z,x,w,g,zz,ww) [
+  10 # MultiAddQuotients(_y,_z,_x,_w)_(MultiIsRational(y) And MultiIsRational(z) And MultiIsRational(x) And MultiIsRational(w)) <--
+  [
+    Local(g,zz,ww);
+    g:=MultiGcd(z,w);
+    // MultiDivide changes its first argument, but z and w aren't used again
+    zz:=MultiDivide(z,{g})[1][1];
+    ww:=MultiDivide(w,{g})[1][1];
+    MultiRemoveGcd((y*ww+x*zz)/(zz*ww*g));
+  ];
+  20 # MultiAddQuotients(_y,_z,_x,_w) <-- (y*w+x*z)/(z*w);
+];
 
 MultiNomialMultiply(
      MultiNomial(_vars,_terms1)/MultiNomial(_vars,_terms2),

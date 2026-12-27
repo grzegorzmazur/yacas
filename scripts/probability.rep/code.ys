@@ -42,7 +42,7 @@
 
 10 # PDF(ContinuousUniformDistribution(_a,_b),x)_(a<b) <-- If(x<a Or x>b,0,1/(b-a));
 
-10 # PDF( DiscreteDistribution( dom_IsList, prob_IsList), _x)_( Length(dom)=Length(prob) And Simplify(Add(prob))=1) <--
+10 # PDF( DiscreteDistribution( dom_IsList, prob_IsList), _x)_( Length(dom)=Length(prob) And Together(Add(prob))=1) <--
     [
       Local(i);
       i:=Find(dom,x);
@@ -92,7 +92,7 @@
 
 10 # Expectation(BinomialDistribution(_p,_n)) <-- n*p;
 
-10 # Expectation( DiscreteDistribution( dom_IsList, prob_IsList))_( Length(dom)=Length(prob) And Simplify(Sum(prob))=1) <-- [
+10 # Expectation( DiscreteDistribution( dom_IsList, prob_IsList))_( Length(dom)=Length(prob) And Together(Sum(prob))=1) <-- [
     Local(i);
     Sum @ {i,1,Length(dom),dom[i]*prob[i]};
 ];

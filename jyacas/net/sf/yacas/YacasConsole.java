@@ -8,19 +8,20 @@ import java.net.URISyntaxException;
 
 public class YacasConsole extends Thread
 {
+    // one reader for all lines: a reader reads ahead, so a new one for each
+    // line would lose the rest of what has been read
+    static BufferedReader input = null;
+
+    // the next line, or null at the end of the input
     static String readLine(InputStream stream) {
-        InputStreamReader reader = new InputStreamReader(stream);
-        StringBuilder line = new StringBuilder();
         try {
-            int c = reader.read();
-            while (c != '\n') {
-                line.append((char) c);
-                c = reader.read();
-            }
-        } catch (Exception e) {
+            if (input == null)
+                input = new BufferedReader(new InputStreamReader(stream, "UTF-8"));
+            return input.readLine();
+        } catch (IOException e) {
             System.out.println(e.toString());
+            return null;
         }
-        return line.toString();
     }
 
   static boolean quitting = false;
@@ -73,7 +74,15 @@ public class YacasConsole extends Thread
     }
     int scriptsToRun = i;
 
-    Writer out = new OutputStreamWriter(System.out, "UTF-8");
+    final Writer out = new OutputStreamWriter(System.out, "UTF-8");
+    // the writer buffers the output: write it out also when Exit() ends the
+    // program
+    Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+        try {
+            out.flush();
+        } catch (IOException e) {
+        }
+    }));
     CYacas yacas = new CYacas(out);
     yacas.env.iCurrentInput = new CachedStdFileInput(yacas.env.iInputStatus);
 
@@ -106,6 +115,7 @@ public class YacasConsole extends Thread
     if (expression != null)
     {
         String result = yacas.Evaluate(expression);
+        out.flush();
         return;
     }
     if (scriptsToRun < argv.length)
@@ -113,6 +123,7 @@ public class YacasConsole extends Thread
       for (;scriptsToRun<argv.length;scriptsToRun++)
       {
           yacas.Evaluate("Load(\""+argv[scriptsToRun]+"\");");
+          out.flush();
       }
       return;
     }
@@ -145,7 +156,12 @@ public class YacasConsole extends Thread
 
         String rs = "True";
 
-        if (input.trim().equals("quit")) {
+        if (input == null) {
+            // the end of the input
+            out.write("\n");
+            out.flush();
+            break;
+        } else if (input.trim().equals("quit")) {
             quitting = true;
         } else if (input.trim().startsWith("?")) {
             String key = input.trim().substring(1);

@@ -4,6 +4,7 @@ import java.io.Writer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import static net.sf.yacas.LispError.Check;
 
@@ -24,7 +25,7 @@ final class LispEnvironment
     iFalse = LispAtom.New(this,"False");
 
     Protect(iTrue.String());
-    Protect(iTrue.String());
+    Protect(iFalse.String());
 
     iEndOfFile    = LispAtom.New(this,"EndOfFile");
     iEndStatement = LispAtom.New(this,";");
@@ -64,6 +65,37 @@ final class LispEnvironment
     iPrecision = aPrecision;    // precision in decimal digits
   }
   private int iPrecision = 10;
+
+  /// true while an expression is evaluated by N, but not by NonN inside of it
+  boolean NumericMode()
+  {
+    return iNumericMode;
+  }
+  void SetNumericMode(boolean aNumericMode)
+  {
+    iNumericMode = aNumericMode;
+  }
+  private boolean iNumericMode = false;
+
+  // the expressions which give the values of the constants of numeric mode
+  private final Map<String, LispPtr> iNumericConstants = new HashMap<>();
+
+  /// In numeric mode, unless there is a variable with this name, the value of
+  /// aName is that of aExpression at the current precision. The expression is
+  /// evaluated each time, so it should keep its value itself.
+  void SetNumericConstant(String aName, LispPtr aExpression)
+  {
+    iNumericConstants.put(aName, new LispPtr(aExpression));
+  }
+
+  private void GetNumericConstant(String aName, LispPtr aResult) throws Exception
+  {
+    LispPtr expression = iNumericConstants.get(aName);
+    if (expression != null)
+    {
+      iEvaluator.Eval(this, aResult, expression);
+    }
+  }
 
   LispHashTable iHashTable = new LispHashTable();
   LispObject iTrue;
@@ -141,7 +173,7 @@ final class LispEnvironment
     iGlobals.put(aVariable, global);
     if (aGlobalLazyVariable)
     {
-      global.SetEvalBeforeReturn(true);
+      global.iLazy = true;
     }
   }
 
@@ -157,16 +189,25 @@ final class LispEnvironment
     LispGlobalVariable l = iGlobals.get(aVariable);
     if (l != null)
     {
-      if (l.iEvalBeforeReturn)
+      if (l.iLazy && (iNumericMode || !l.iEvaluated))
       {
         iEvaluator.Eval(this, aResult, l.iValue);
-        l.iValue.Set(aResult.Get());
-        l.iEvalBeforeReturn = false;
+        // A numeric result depends on the precision, and must not replace
+        // the exact one.
+        if (!iNumericMode)
+        {
+          l.iValue.Set(aResult.Get());
+          l.iEvaluated = true;
+        }
       }
       else
       {
         aResult.Set(l.iValue.Get());
       }
+    }
+    else if (iNumericMode)
+    {
+      GetNumericConstant(aVariable, aResult);
     }
   }
 

@@ -232,7 +232,13 @@ PollardCombineLists(_left,_right) <--
 
 // This is so Factor(Sin(x)) doesn't return FWatom(Sin(x))
 //Factor(_p) <-- FW(Factors(p));
-10 # Factor(p_CanBeUni) <-- FW(Factors(p));
+10 # Factor(p_CanBeUni) <--
+[
+  Local(factors);
+  factors:=Factors(p);
+  // Factors can't handle more than one variable, and only integers
+  If(IsList(factors), FW(factors), If(IsConstant(p), p, UnList({Atom("Factor"),p})));
+];
 
 
 /* FW: pass FW the result of Factors, and it will show it in the

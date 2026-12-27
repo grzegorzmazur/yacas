@@ -12,30 +12,22 @@
 
 
 /// Value of a Lisp global variable.
-/// The only special feature of this class is the attribute
-/// #iEvalBeforeReturn, which defaults to #false. If this
-/// attribute is set to #true, the value in #iValue needs to be
+/// If the variable is lazy, the value in #iValue may have to be
 /// evaluated to get the value of the Lisp variable.
 /// \sa LispEnvironment::GetVariable()
 
 class LispGlobalVariable {
 public:
-    LispGlobalVariable(LispPtr& aValue): iValue(aValue), iEvalBeforeReturn(false) {}
-
-    void SetEvalBeforeReturn(bool aEval);
+    explicit LispGlobalVariable(const LispPtr& aValue): iValue(aValue) {}
 
     LispPtr iValue;
-    bool iEvalBeforeReturn;
+    // The variable is evaluated when it is used: once in exact mode, and each
+    // time in numeric mode, where the result isn't kept.
+    bool iLazy = false;
+    bool iEvaluated = false; // iValue is the result of the exact evaluation
 };
 
 typedef std::unordered_map<LispStringSmartPtr, LispGlobalVariable, std::hash<const LispString*> > LispGlobal;
-
-
-inline
-void LispGlobalVariable::SetEvalBeforeReturn(bool aEval)
-{
-    iEvalBeforeReturn = aEval;
-}
 
 #endif
 

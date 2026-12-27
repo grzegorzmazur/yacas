@@ -314,6 +314,44 @@ Verify( RoundTo(N(Erf(Sqrt(0.8)),20),19), // verified with Maple
 RoundTo(.79409678926793169113034892342, 19)
 );
 
+// all numbers have a value, also between the two series (values from mpmath)
+NumericEqual(N(Erf(1.5),20), 0.96610514647531072707, 18);
+NumericEqual(N(Erf(2),20), 0.99532226501895273416, 18);
+NumericEqual(N(Erf(3.5),20), 0.99999925690162765859, 18);
+NumericEqual(N(Erf(6),20), 0.99999999999999997848, 18);
+NumericEqual(N(Erf(-3),20), -0.99997790950300141456, 18);
+NumericEqual(N(Re(Erf(2*I)),20), 0, 17);
+NumericEqual(N(Im(Erf(2*I)),20), 18.564802414575552599, 17);
+NumericEqual(N(Re(Erf(1+I)),20), 1.3161512816979476449, 17);
+NumericEqual(N(Im(Erf(1+I)),20), 0.19045346923783468628, 17);
+NumericEqual(N(Re(Erf(4+I)),20), 1.00000001509629525, 17);
+NumericEqual(N(Im(Erf(4+I)),20), 0.000000037940329690890710501, 17);
+NumericEqual(N(Re(Erf(3+3*I)),20), 0.86782649757545114215, 17);
+NumericEqual(N(Im(Erf(3+3*I)),20), -0.012152181790312256514, 17);
+NumericEqual(N(Re(Erf(8+8*I)),20), 1.0498517541570318476, 17);
+NumericEqual(N(Im(Erf(8+8*I)),20), 0.0011870025535653592863, 17);
+Verify([Local(x); x:=1/2; IsNumber(N(Erf(x)));], True);
+Verify(N(Erf(a)), Erf(a));
+Verify(Erf(2), Hold(Erf(2)));
+Verify(Erf(-Infinity), -1);
+
+// Erfc isn't calculated as 1-Erf(x) when almost all digits would be lost
+NumericEqual(N(Erfc(1.5),20)*10^1, 0.33894853524689272933, 18);
+NumericEqual(N(Erfc(3),20)*10^4, 0.22090496998585441373, 18);
+NumericEqual(N(Erfc(5),20)*10^11, 0.15374597944280348502, 18);
+NumericEqual(N(Erfc(10),20)*10^44, 0.2088487583762544757, 18);
+NumericEqual(N(Erfc(30),20)*10^392, 0.25646562037561116, 18);
+NumericEqual(N(Re(Erfc(6+2*I)),20)*10^15, 0.76466264866152424002, 17);
+NumericEqual(N(Im(Erfc(6+2*I)),20)*10^15, 0.816444869943385355, 17);
+NumericEqual(N(Erfc(-3),20), 1.9999779095030014146, 18);
+NumericEqual(N(Erfc(1/2),20), 0.47950012218695346232, 18);
+Verify({Erfc(0),Erfc(Infinity),Erfc(-Infinity),Erfc(Undefined)}, {1,0,2,Undefined});
+// It isn't replaced by 1-Erf(x), so that it is accurate when it gets a number later
+Verify(Erfc(2), Hold(Erfc(2)));
+Verify(N(Erfc(a)), Hold(Erfc(a)));
+Verify(N({Erfc(0),Erfc(Infinity)}), {1,0});
+NumericEqual(N(Exp(x^2)*Erfc(x) Where x==5), 0.1107046377, 9);
+
 If(Interpreter() = "yacas",
     Verify( RoundTo(N(Erf(50*I+20)/10^910,22),19), // verified with Maple
     RoundTo(1.09317119002909585408+I*0.00475463306931818955275, 19)
@@ -326,11 +364,11 @@ If(Interpreter() = "yacas",
 // testing GammaConstNum against Maple
 Testing("Gamma constant");
 Builtin'Precision'Set(40);
-NumericEqual(Internal'gamma()+0, 0.5772156649015328606065120900824024310422,Builtin'Precision'Get());
+NumericEqual(Internal'EulerGamma()+0, 0.5772156649015328606065120900824024310422,Builtin'Precision'Get());
 Builtin'Precision'Set(20);
-Verify(gamma,Atom("gamma"));
-NumericEqual(RoundTo(Internal'gamma()+0,19), 0.5772156649015328606,19);
-NumericEqual(RoundTo(N(1/2+gamma+Pi), 19), 4.2188083184913260991,19);
+Verify(EulerGamma,Atom("EulerGamma"));
+NumericEqual(RoundTo(Internal'EulerGamma()+0,19), 0.5772156649015328606,19);
+NumericEqual(RoundTo(N(1/2+EulerGamma+Pi), 19), 4.2188083184913260991,19);
 
 // From GSL 1.0
 //NumericEqual( N(PolyLog(2,-0.001),20), -0.00099975011104865108, 20 );

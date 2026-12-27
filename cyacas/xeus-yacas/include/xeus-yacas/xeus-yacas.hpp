@@ -14,7 +14,7 @@ public:
     YacasInterpreter(const std::string& scripts_path);
     virtual ~YacasInterpreter() = default;
 
-private:
+protected:
     void configure_impl() override;
 
     void execute_request_impl(send_reply_callback cb,
@@ -23,6 +23,9 @@ private:
                               xeus::execute_request_config config,
                               nl::json user_expressions) override;
 
+    CYacas& yacas() { return *m_yacas; }
+
+private:
     nl::json complete_request_impl(const std::string& code,
                                    int cursor_pos) override;
 

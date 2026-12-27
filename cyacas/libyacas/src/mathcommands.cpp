@@ -3,6 +3,7 @@
 #include "yacas/arggetter.h"
 #include "yacas/arrayclass.h"
 #include "yacas/associationclass.h"
+#include "yacas/delayedclass.h"
 #include "yacas/errors.h"
 #include "yacas/infixparser.h"
 #include "yacas/lispatom.h"
@@ -1083,16 +1084,74 @@ void LispRetract(LispEnvironment& aEnvironment, int aStackTop)
     InternalTrue(aEnvironment, RESULT);
 }
 
+namespace {
+    // The precision, in decimal digits, given by the argument aArgNr with the
+    // value aValue
+    int GetPrecision(const LispPtr& aValue,
+                     int aArgNr,
+                     LispEnvironment& aEnvironment,
+                     int aStackTop)
+    {
+        CheckArg(aValue, aArgNr, aEnvironment, aStackTop);
+        CheckArg(aValue->String(), aArgNr, aEnvironment, aStackTop);
+
+        const int digits = InternalAsciiToInt(*aValue->String());
+        CheckArg(digits > 0 && digits <= ANumberMaxPrecision,
+                 aArgNr,
+                 aEnvironment,
+                 aStackTop);
+        return digits;
+    }
+}
+
 void YacasBuiltinPrecisionSet(LispEnvironment& aEnvironment, int aStackTop)
 {
-    LispPtr index(ARGUMENT(1));
-    CheckArg(index, 1, aEnvironment, aStackTop);
-    CheckArg(index->String(), 1, aEnvironment, aStackTop);
-
-    int ind = InternalAsciiToInt(*index->String());
-    CheckArg(ind > 0 && ind <= ANumberMaxPrecision, 1, aEnvironment, aStackTop);
-    aEnvironment.SetPrecision(ind);
+    aEnvironment.SetPrecision(
+        GetPrecision(ARGUMENT(1), 1, aEnvironment, aStackTop));
     InternalTrue(aEnvironment, RESULT);
+}
+
+void YacasBuiltinNumericConstant(LispEnvironment& aEnvironment, int aStackTop)
+{
+    const LispString* name = ARGUMENT(1)->String();
+    CheckArg(name, 1, aEnvironment, aStackTop);
+    aEnvironment.SetNumericConstant(name, ARGUMENT(2));
+    InternalTrue(aEnvironment, RESULT);
+}
+
+void YacasBuiltinEvalNumeric(LispEnvironment& aEnvironment, int aStackTop)
+{
+    LispPtr digits;
+    InternalEval(aEnvironment, digits, ARGUMENT(2));
+
+    const LispLocalPrecision precision(
+        aEnvironment, GetPrecision(digits, 2, aEnvironment, aStackTop));
+    const LispLocalNumericMode mode(aEnvironment, true);
+    InternalEval(aEnvironment, RESULT, ARGUMENT(1));
+}
+
+void YacasNonN(LispEnvironment& aEnvironment, int aStackTop)
+{
+    const LispLocalNumericMode mode(aEnvironment, false);
+    InternalEval(aEnvironment, RESULT, ARGUMENT(1));
+}
+
+void YacasInNumericMode(LispEnvironment& aEnvironment, int aStackTop)
+{
+    InternalBoolean(aEnvironment, RESULT, aEnvironment.NumericMode());
+}
+
+void YacasBuiltinDelay(LispEnvironment& aEnvironment, int aStackTop)
+{
+    RESULT =
+        LispGenericClass::New(new DelayedClass(aEnvironment, ARGUMENT(1)));
+}
+
+void YacasBuiltinForce(LispEnvironment& aEnvironment, int aStackTop)
+{
+    LispPtr value;
+    DelayedClass::Force(aEnvironment, value, ARGUMENT(1));
+    RESULT = value;
 }
 
 void LispDefaultDirectory(LispEnvironment& aEnvironment, int aStackTop)

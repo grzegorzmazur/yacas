@@ -22,7 +22,7 @@
 
 5 # PolyGamma(0, Infinity) <-- Infinity;
 /// PolyGamma(0,x) is Gamma'(x)/Gamma(x), and PolyGamma(m,x) its m-th derivative
-10 # PolyGamma(0, n_IsPositiveInteger) <-- HarmonicNumber(n-1) - gamma;
+10 # PolyGamma(0, n_IsPositiveInteger) <-- HarmonicNumber(n-1) - EulerGamma;
 10 # PolyGamma(m_IsPositiveInteger, n_IsPositiveInteger) <--
   (-1)^(m+1)*m! *(Zeta(m+1) - HarmonicNumber(n-1, m+1));
 
@@ -194,59 +194,95 @@ HoldArg("ApproxInfSum",expr);
 /////////////////////////////////////////////////
 
 10 # Erf(0)		<-- 0;
-//10 # Erfc(0)		<-- 1;
 10 # Erf(Infinity)	<-- 1;
+10 # Erf(-Infinity)	<-- -1;
 10 # Erf(Undefined) <-- Undefined;
-//10 # Erfc(Infinity)	<-- 0;
 10 # Erf(x_IsNumber)_(x<0)	<-- -Erf(-x);
-//40 # Erf(x_IsNumber)_(Abs(x) <= 1 )  <-- N(2/Sqrt(Pi)*ApproxInfSum((-1)^k*x^(2*k+1)/((2*k+1)*k!),0,x));
 
-LocalSymbols(k)
+40 # Erf(_x)_(InNumericMode() And IsNumber(N(Eval(Re(x)))) And IsNumber(N(Eval(Im(x))))) <--
 [
-	40 # Erf(_x)_(InNumericMode() And (IsNumber(x) Or IsComplex(x)) And Abs(x) <= 1) <-- 
-[
-  Local(prec);
-  prec := Builtin'Precision'Get(); // N(...) modifies the precision
-  2 / MathSqrt(Internal'Pi()) * x 
-	* SumTaylorNum(x^2, 1, {{k}, -(2*k-1)/(2*k+1)/k},
-	// the number of terms n must satisfy n*Ln(n/Exp(1))>10^prec 
-//	Hold({{k}, [Echo(k); k;]}) @
-		N(1+87/32*Exp(LambertW(prec*421/497)), 20)
+	x := N(Eval(x));
+	// the smallest term of the asymptotic series is about Exp(-Abs(x)^2)
+	If(Re(x)^2+Im(x)^2 > 1+Builtin'Precision'Get()*3295/1431, // Ln(10)
+		If(Re(x) != 0, Sign(Re(x)), 0) - Erf'Asymptotic(x, 0, 1),
+		Erf'Taylor(x)
 	);
-
 ];
 
+// 2*x/Sqrt(Pi) * (1 - x^2/3 + x^4/(5*2!) - x^6/(7*3!) + ...)
+LocalSymbols(k)
+[
+	Erf'Taylor(_x) <--
+	[
+		Local(prec, extra, m, result);
+		prec := Builtin'Precision'Get();
+		m := Max(1, N(Re(x)^2+Im(x)^2, 10));
+		// For Abs(x)>1 digits are lost: the largest term is about Exp(Abs(x)^2),
+		// and SumTaylorNum multiplies by powers of x^2 up to the square root of
+		// the number of terms, which is about 3*m+3*prec.
+		extra := If(m > 1, 3+Ceil(N((m+Sqrt(3*m+3*prec)*Internal'LnNum(m))*1431/3295, 10)), 0);
+		Builtin'Precision'Set(prec+extra);
+		result := 2 / MathSqrt(Internal'Pi()) * x
+			* SumTaylorNum(x^2, 1, {{k}, -(2*k-1)/(2*k+1)/k},
+			// the number of terms n must satisfy n*Ln(n/(m*Exp(1)))>(prec+extra)*Ln(10)
+				N(1+87/32*m*Exp(LambertW((prec+extra)*421/497/m)), 20)
+			);
+		Builtin'Precision'Set(prec);
+		If(extra > 0, RoundTo(result, prec), result);
+	];
 ];	// LocalSymbols(k)
 
-// asymptotic expansion, can be used only for low enough precision or large enough |x| (see predicates). Also works for complex x.
-LocalSymbols(n'max, k)
+// Erf(x) = Sign(Re(x)) - Exp(-x^2)/(x*Sqrt(Pi)) * (1 - 1/(2*x^2) + 1*3/(2*x^2)^2 - 1*3*5/(2*x^2)^3 + ...)
+// This is the second part times Exp(shift). Its error is relative to Max(scale, its size).
+Erf'Asymptotic(_x, _shift, _scale) <--
 [
+	Local(im, eps, factor, term, sum, k);
+	factor := -1/(2*x^2);
+	im := 2*Re(x)*Im(x);
+	term := Exp(shift-Re(x)^2+Im(x)^2) * ((Cos(im)-I*Sin(im))/x/MathSqrt(Internal'Pi()));
+	sum := term;
+	eps := 10^(-Builtin'Precision'Get()-1)*Max(scale, Abs(Re(term)), Abs(Im(term)));
+	// Abs(term) would be 0 in jyacas for a small complex term
+	For(k:=1, Max(Abs(Re(term)), Abs(Im(term))) > eps And k < Re(x)^2+Im(x)^2, k++)
+	[
+		term := term*(2*k-1)*factor;
+		sum := sum+term;
+	];
+	sum;
+];
 
-	50 # Erf(_x)_(InNumericMode() And (IsNumber(x) Or IsComplex(x))
-		And (
-			[	// strongest condition: the exp(-x^2) asymptotic is already good
-				n'max := 0;
-				Re(x^2) > Builtin'Precision'Get()*3295/1431+0.121;
-			]
-			Or
-			[	// next condition: the exp(-x^2) helps but we need a few terms of the series too
-				n'max := N(Min((Builtin'Precision'Get()*3295/1431+0.121)/Internal'LnNum(Abs(x)), 2*Internal'LnNum(Abs(x))), 10);
-				2*Abs(x)+Re(x^2) > Builtin'Precision'Get()*3295/1431+0.121;
-			]
-			Or
-			[	// worst case: exp(-x^2) does not help and we need the full series
-	// hack: save a value computed in the predicate to use in the body of rule
-				n'max := N(({{k}, k+Internal'LnNum(k)} @ Builtin'Precision'Get()*3295/1431)/2 - 3/2, 10);
-				Abs(x) > n'max+3/2;
-			]
-		)
-	) <-- If(Re(x)!=0, Sign(Re(x)), 0) - Exp(-x^2)/x/MathSqrt(Internal'Pi())
-	// the series is 1 - 1/2/x^2 + 1*3/2^2/x^4 - 1*3*5/2^3/x^6 + ...
-	* SumTaylorNum(1/x^2, 1, {{k}, -(2*k-1)/2 }, Max(0, Floor(n'max)));
-
-];	// LocalSymbols(n'max, k)
-
-10 # Erfc(_x)		<-- 1 - Erf(x);
+// 1 - Erf(x) has few correct digits if Erf(x) is almost 1
+5 # Erfc(_x)_(InNumericMode() And IsNumber(N(Eval(Re(x)))) And IsNumber(N(Eval(Im(x)))) And N(Eval(Re(x))) > 1) <--
+[
+	Local(prec, r2, n, result);
+	x := N(Eval(x));
+	prec := Builtin'Precision'Get();
+	r2 := Re(x)^2+Im(x)^2;
+	// the result is about 10^(-n)
+	n := Max(0, Floor(N((Re(x)^2-Im(x)^2)*1431/3295, 10+Ceil(Internal'LnNum(r2)))));
+	If(r2 > 1+prec*3295/1431, // Ln(10)
+		[
+			// calculate 10^n times the result
+			Builtin'Precision'Set(prec+5+Ceil(Internal'LnNum(r2)));
+			result := Erf'Asymptotic(x, n*Internal'LnNum(10), 0);
+			// jyacas needs enough digits after the decimal point
+			If(n < 10000, Builtin'Precision'Set(prec+n+5));
+			result := result*Atom(ConcatStrings("1e-", String(n)));
+		],
+		[
+			Builtin'Precision'Set(prec+n+5);
+			result := 1 - Erf(x);
+		]
+	);
+	If(n < 100, result := RoundTo(result, prec+n+1+Ceil(Internal'LnNum(r2)/4)));
+	Builtin'Precision'Set(prec);
+	result;
+];
+10 # Erfc(0)		<-- 1;
+10 # Erfc(Infinity)	<-- 0;
+10 # Erfc(-Infinity)	<-- 2;
+10 # Erfc(Undefined)	<-- Undefined;
+20 # Erfc(_x)_(InNumericMode() And IsNumber(N(Eval(Re(x)))) And IsNumber(N(Eval(Im(x))))) <-- 1 - Erf(x);
 10 # Erfi(_x)		<-- -I*Erf(x*I);
 
 /////////////////////////////////////////////////
@@ -526,7 +562,7 @@ CatalanConstNum2() :=
 
 
 
-10 # Digamma(_n)_(IsPositiveInteger(n)) <-- Sum(m,1,n-1,1/m) - gamma;
+10 # Digamma(_n)_(IsPositiveInteger(n)) <-- Sum(m,1,n-1,1/m) - EulerGamma;
 // needs Erf() that takes complex argument
 /*
 10 # DawsonIntegral(_x) <-- [

@@ -2,7 +2,7 @@
 Verify(Table(Fibonacci(i), i, 1, 10, 1), {1,1,2,3,5,8,13,21,34,55});
 
 TestYacas( Sum(k,1,n,k), n*(n+1)/2 );
-Verify( Simplify(Sum(k,1,n,k^3)), Simplify( (n*(n+1))^2 / 4 ) );
+TestYacas( Sum(k,1,n,k^3), (n*(n+1))^2 / 4 );
 Verify( Sum(k,1,Infinity,1/k^2), Zeta(2) );
 Verify( Sum(k,1,Infinity,1/k), Infinity );
 Verify( Sum(i,1,Infinity,1/i), Infinity );
@@ -13,18 +13,18 @@ Verify( Sum(i, 0, n-1, r^i), (1-r^(n-1+1))/(1-r) );
 
 // New tests for Sum() ->
 Verify( Sum(k,0,n,k), n*(n+1)/2 );
-Verify( Sum(k,1,n,k), (n^2+n)/2 );
+Verify( Sum(k,1,n,k), n*(n+1)/2 );
 TestYacas( Sum(k,0,n,k), Sum(k,1,n,k) );
 
 Verify( Sum(k,0,n,2*k), n*(n+1) );
-Verify( Sum(k,1,n,2*k), n^2+n );
+Verify( Sum(k,1,n,2*k), n*(n+1) );
 TestYacas( Sum(k,0,n,2*k), Sum(k,1,n,2*k) );
 
 // Geometric sums
 Verify( Sum(i, 0, n, r^i), (1-r^(n+1))/(1-r) );
 Verify( Sum(i, 0, n-1, r^i), (1-r^(n-1+1))/(1-r) );
-Verify( Sum(i, 1, n, r^i), (r-r^(n+1))/(1-r) );
-Verify( Sum(i, 1, n-1, r^i), (r-r^n)/(1-r) );
+Verify( Sum(i, 1, n, r^i), (r^(n+1)-r)/(r-1) );
+Verify( Sum(i, 1, n-1, r^i), (r^n-r)/(r-1) );
 Verify( Sum(i, 0, n, i^0), n+1 );
 
 // Sums of powers
@@ -59,7 +59,7 @@ Verify( Sum(i, 1, n, i^2 * z^i), (z*(1+z-((n+1)^2)*(z^n) + (2*(n^2)+2*n-1)*z^(n+
   term := x^k/k!;
   Verify(Sum(k, 0, Infinity, term), Exp(x));
   term := k;
-  Verify(Sum(k, 1, n, term), (n^2+n)/2);
+  Verify(Sum(k, 1, n, term), n*(n+1)/2);
   term := {k, k^2};
   Verify(Sum(k, 1, 3, term), {6, 14});
   term := 7;
@@ -194,10 +194,10 @@ Verify(Taylor(x,4,2) Sqrt(x), (x-4)/4 - (x-4)^2/64 + 2);
 Verify(Taylor(x,0,2) (a+b*x)^3, a^3 + 3*a^2*b*x + 3*a*b^2*x^2);
 
 // Gamma and its derivatives
-TestYacas(Taylor(x,0,2) Gamma(1+x), 1 - gamma*x + (gamma^2+Pi^2/6)*x^2/2);
-TestYacas(Taylor(x,0,3) LnGamma(1+x), -gamma*x + Pi^2*x^2/12 - Zeta(3)*x^3/3);
-TestYacas(Taylor(x,0,1) (x!), 1 - gamma*x);
-TestYacas(Taylor(x,3,1) Gamma(x), 2 + (3-2*gamma)*(x-3));
+TestYacas(Taylor(x,0,2) Gamma(1+x), 1 - EulerGamma*x + (EulerGamma^2+Pi^2/6)*x^2/2);
+TestYacas(Taylor(x,0,3) LnGamma(1+x), -EulerGamma*x + Pi^2*x^2/12 - Zeta(3)*x^3/3);
+TestYacas(Taylor(x,0,1) (x!), 1 - EulerGamma*x);
+TestYacas(Taylor(x,3,1) Gamma(x), 2 + (3-2*EulerGamma)*(x-3));
 Verify(Taylor(x,0,2) Gamma(x), Undefined);
 Verify(Taylor(x,0,2) x*Gamma(x), Undefined);
 
@@ -212,6 +212,9 @@ Verify(Taylor(x,0,1) unknown(x,0), Hold(Taylor(x,0,1) unknown(x,0)));
 // It can if it doesn't
 Verify(Taylor(x,0,1) unknown(x), Hold(unknown(0)+(Deriv(0)unknown(0))*x));
 Verify(Taylor(x,a,1) Zeta(2*x), Hold(Zeta(2*a)+(Deriv(a)Zeta(2*a))*(x-a)));
+
+// The coefficient isn't 0
+TestYacas(Taylor(x,0,1) (1/(x+D(a)Zeta(a))), 1/(D(a)Zeta(a))-x/(D(a)Zeta(a))^2);
 
 // Functions of a+b*x
 TestYacas(Taylor(x,0,1) ArcTan(x+1/a), ArcTan(1/a) + x/(1+1/a^2));

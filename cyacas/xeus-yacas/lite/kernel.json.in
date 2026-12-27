@@ -1,0 +1,5 @@
+{
+    "display_name": "yacas",
+    "argv": ["@CMAKE_INSTALL_PREFIX@/bin/xyacas"],
+    "language": "yacas"
+}
