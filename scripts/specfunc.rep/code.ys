@@ -206,7 +206,7 @@ HoldArg("ApproxInfSum",expr);
 	x := N(Eval(x));
 	// the smallest term of the asymptotic series is about Exp(-Abs(x)^2)
 	If(Re(x)^2+Im(x)^2 > 1+Builtin'Precision'Get()*3295/1431, // Ln(10)
-		Erf'Asymptotic(x),
+		If(Re(x) != 0, Sign(Re(x)), 0) - Erf'Asymptotic(x, 0, 1),
 		Erf'Taylor(x)
 	);
 ];
@@ -234,26 +234,52 @@ LocalSymbols(k)
 	];
 ];	// LocalSymbols(k)
 
-// Sign(Re(x)) - Exp(-x^2)/(x*Sqrt(Pi)) * (1 - 1/(2*x^2) + 1*3/(2*x^2)^2 - 1*3*5/(2*x^2)^3 + ...)
-Erf'Asymptotic(_x) <--
+// Erf(x) = Sign(Re(x)) - Exp(-x^2)/(x*Sqrt(Pi)) * (1 - 1/(2*x^2) + 1*3/(2*x^2)^2 - 1*3*5/(2*x^2)^3 + ...)
+// This is the second part times Exp(shift). Its error is relative to Max(scale, its size).
+Erf'Asymptotic(_x, _shift, _scale) <--
 [
-	Local(prec, eps, factor, term, sum, k);
-	prec := Builtin'Precision'Get();
-	eps := 10^(-prec-1);
+	Local(im, eps, factor, term, sum, k);
 	factor := -1/(2*x^2);
-	term := Exp(-x^2)/x/MathSqrt(Internal'Pi());
+	im := 2*Re(x)*Im(x);
+	term := Exp(shift-Re(x)^2+Im(x)^2) * ((Cos(im)-I*Sin(im))/x/MathSqrt(Internal'Pi()));
 	sum := term;
-	// if Exp(-x^2) is small, few terms are enough
-	eps := eps*Max(1, Abs(Re(term)), Abs(Im(term)));
+	eps := 10^(-Builtin'Precision'Get()-1)*Max(scale, Abs(Re(term)), Abs(Im(term)));
 	// Abs(term) would be 0 in jyacas for a small complex term
 	For(k:=1, Max(Abs(Re(term)), Abs(Im(term))) > eps And k < Re(x)^2+Im(x)^2, k++)
 	[
 		term := term*(2*k-1)*factor;
 		sum := sum+term;
 	];
-	If(Re(x) != 0, Sign(Re(x)), 0) - sum;
+	sum;
 ];
 
+// 1 - Erf(x) has few correct digits if Erf(x) is almost 1
+5 # Erfc(_x)_(InNumericMode() And IsNumber(N(Eval(Re(x)))) And IsNumber(N(Eval(Im(x)))) And N(Eval(Re(x))) > 1) <--
+[
+	Local(prec, r2, n, result);
+	x := N(Eval(x));
+	prec := Builtin'Precision'Get();
+	r2 := Re(x)^2+Im(x)^2;
+	// the result is about 10^(-n)
+	n := Max(0, Floor(N((Re(x)^2-Im(x)^2)*1431/3295, 10+Ceil(Internal'LnNum(r2)))));
+	If(r2 > 1+prec*3295/1431, // Ln(10)
+		[
+			// calculate 10^n times the result
+			Builtin'Precision'Set(prec+5+Ceil(Internal'LnNum(r2)));
+			result := Erf'Asymptotic(x, n*Internal'LnNum(10), 0);
+			// jyacas needs enough digits after the decimal point
+			If(n < 10000, Builtin'Precision'Set(prec+n+5));
+			result := result*Atom(ConcatStrings("1e-", String(n)));
+		],
+		[
+			Builtin'Precision'Set(prec+n+5);
+			result := 1 - Erf(x);
+		]
+	);
+	If(n < 100, result := RoundTo(result, prec+n+1+Ceil(Internal'LnNum(r2)/4)));
+	Builtin'Precision'Set(prec);
+	result;
+];
 10 # Erfc(_x)		<-- 1 - Erf(x);
 10 # Erfi(_x)		<-- -I*Erf(x*I);
 
