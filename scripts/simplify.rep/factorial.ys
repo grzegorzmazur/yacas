@@ -47,35 +47,35 @@ FactorialSimplify(x):=
 /* CommonDivisors takes two parameters x and y as input, determines a common divisor g 
    and then returns {x/g,y/g,g}.
  */
-10 # CommonDivisors(_x^(_n),_x^(_m)) <-- {x^Simplify(n-m),1,x^m};
-10 # CommonDivisors(_x^(_n),_x)  <-- {x^Simplify(n-1),1,x};
-10 # CommonDivisors(_x,_x^(_m)) <-- {x^Simplify(1-m),1,x^m};
+10 # CommonDivisors(_x^(_n),_x^(_m)) <-- {x^Together(n-m),1,x^m};
+10 # CommonDivisors(_x^(_n),_x)  <-- {x^Together(n-1),1,x};
+10 # CommonDivisors(_x,_x^(_m)) <-- {x^Together(1-m),1,x^m};
 10 # CommonDivisors((_x) !,_x) <-- {(x-1)!,1,x};
 10 # CommonDivisors(_x,_x) <-- {1,1,x};
 10 # CommonDivisors(- _x,_x) <-- {-1,1,x};
 10 # CommonDivisors(_x,- _x) <-- {1,-1,x};
 10 # CommonDivisors((_x),(_x)!) <-- {1,(x-1)!,x};
-10 # CommonDivisors((_x)!, (_y)!)_IsInteger(Simplify(x-y))  <-- CommonFact(Simplify(x-y),y);
+10 # CommonDivisors((_x)!, (_y)!)_IsInteger(Together(x-y))  <-- CommonFact(Together(x-y),y);
 
 
-10 # CommonDivisors((_x)! ^ _m, (_y)! ^ _m)_IsInteger(Simplify(x-y))  <-- CommonFact(Simplify(x-y),y)^m;
+10 # CommonDivisors((_x)! ^ _m, (_y)! ^ _m)_IsInteger(Together(x-y))  <-- CommonFact(Together(x-y),y)^m;
 
 // i is the index of the products; LocalSymbols keeps it apart from a user's
 // variable of the same name
 LocalSymbols(i)
 [
   10 # CommonFact(dist_IsNegativeInteger,_y)
-     <-- {1,Product(i,1,-dist,Simplify(y+i+dist)),Simplify(y+dist)!};
+     <-- {1,Product(i,1,-dist,Together(y+i+dist)),Together(y+dist)!};
   11 # CommonFact(_dist,_y)
-     <-- {Product(i,1,dist,Simplify(y+i)),1,Simplify(y)!};
+     <-- {Product(i,1,dist,Together(y+i)),1,Together(y)!};
 ];
 60000 # CommonDivisors(_x,_y) <-- {x,y,1};
 
-10 # CommonFactors((_x)!,_y)_(Simplify(y-x) = 1) <-- {y!,1};
-10 # CommonFactors((_x)!,_y)_(Simplify((-y)-x) = 1) <-- {(-y)!,-1};
+10 # CommonFactors((_x)!,_y)_(Together(y-x) = 1) <-- {y!,1};
+10 # CommonFactors((_x)!,_y)_(Together((-y)-x) = 1) <-- {(-y)!,-1};
 
-10 # CommonFactors(_x^_n,_x^_m) <-- {x^Simplify(n+m),1};
-10 # CommonFactors(_x^_n,_x) <-- {x^Simplify(n+1),1};
+10 # CommonFactors(_x^_n,_x^_m) <-- {x^Together(n+m),1};
+10 # CommonFactors(_x^_n,_x) <-- {x^Together(n+1),1};
 
 60000 # CommonFactors(_x,_y) <-- {x,y};
 

@@ -300,8 +300,8 @@ LocalSymbols(expr,ans,diff)
 Function ("TestYacas", {expr, ans})
 [
 	Local(diff);
-	diff := Simplify(Eval(expr)-Eval(ans));
-		If (Simplify(diff)=0, True,
+	diff := Together(Eval(expr)-Eval(ans));
+		If (diff=0, True,
 			[
 			  WriteString("******************");
 			  NewLine();

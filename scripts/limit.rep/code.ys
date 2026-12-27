@@ -120,7 +120,7 @@ Protect(Sign);
 410 # Lim(_var, _tar, _dir, _x * _y)_
 (((Lim(var, tar, dir, x) = 0) And IsInfinity(Lim(var, tar, dir, y)))
   Or (IsInfinity(Lim(var, tar, dir, x)) And (Lim(var, tar, dir, y) = 0)))
-<-- Lim(var, tar, dir, Simplify(ApplyPure("D", {var, y})/ApplyPure("D", {var, 1/x})));
+<-- Lim(var, tar, dir, Together(ApplyPure("D", {var, y})/ApplyPure("D", {var, 1/x})));
 
 /*  Default rule  */
 420 # Lim(_var, _tar, _dir, _x * _y) <-- [
