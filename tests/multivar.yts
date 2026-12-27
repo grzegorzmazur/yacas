@@ -68,6 +68,23 @@ TestYacas(Together(Sin(x)/x+2/3+Exp(y)/(Pi/a)), (3*Sin(x)*Pi+3*x*Exp(y)*a+2*x*Pi
 // the numerator is 0
 Verify(NormalForm(MM(((x+1)^2-x^2-2*x-1)/(1-x))),0);
 
+NextTest("Test Groebner");
+
+Verify(Groebner({x,0}),{x});
+Verify(Groebner({0,x}),{x});
+Verify(Groebner({0,0}),{0});
+Verify(Groebner({}),{});
+Verify(Groebner({(x+1)^2-x^2-2*x-1,x-y}),{x-y});
+Verify(Groebner({(x+1)^2-x^2,x-y}),{2*x+1,x-y,y+1/2});
+[
+  // the list of the caller isn't changed
+  Local(polynomials);
+  polynomials:={x*(y-1),y*(x-1)};
+  Groebner(polynomials);
+  MultiDivide(x,polynomials);
+  Verify(polynomials,{x*(y-1),y*(x-1)});
+];
+
 NextTest("Multiplication by one term");
 
 // MultiNomialMultiply goes over the factor with fewer terms, and multiplies by
@@ -85,20 +102,3 @@ TestYacas(NormalForm(MultiMonomialMultiply(MM(x*y+y^2+1,{x,y}),{1,2},2/3)),2/3*(
 ];
 Verify(MultiMinExponents({3,1,2},{2,5,2}),{2,1,2});
 Verify(NormalForm(MultiPrimitivePart(MM(4*x^3*y+6*x*y^2,{x,y}))),2*x^2+3*y);
-
-NextTest("Test Groebner");
-
-Verify(Groebner({x,0}),{x});
-Verify(Groebner({0,x}),{x});
-Verify(Groebner({0,0}),{0});
-Verify(Groebner({}),{});
-Verify(Groebner({(x+1)^2-x^2-2*x-1,x-y}),{x-y});
-Verify(Groebner({(x+1)^2-x^2,x-y}),{2*x+1,x-y,y+1/2});
-[
-  // the list of the caller isn't changed
-  Local(polynomials);
-  polynomials:={x*(y-1),y*(x-1)};
-  Groebner(polynomials);
-  MultiDivide(x,polynomials);
-  Verify(polynomials,{x*(y-1),y*(x-1)});
-];
