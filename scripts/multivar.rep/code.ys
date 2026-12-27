@@ -359,10 +359,35 @@ LocalSymbols(f,g,vars,i,d,v2,res) [
       [
         // that variable first
         v2:=Concat({vars[i]},Delete(vars,i));
-        res:=MultiGcdInFirst(MakeMultiNomial(NormalForm(f),v2),MakeMultiNomial(NormalForm(g),v2));
-        MakeMultiNomial(NormalForm(res),vars);
+        res:=MultiGcdInFirst(MultiReorderVars(f,v2),MultiReorderVars(g,v2));
+        MultiReorderVars(res,vars);
       ]));
   ];
+];
+
+/* p with its variables in the order newvars, which has the same variables.
+   NormalForm and MakeMultiNomial would make a quotient of a polynomial with
+   rational coefficients, such as 2/3*x+y. */
+LocalSymbols(p,newvars,old,perm,result,e,j,v) [
+  MultiReorderVars(p_IsMulti,newvars_IsList) <--
+  [
+    Local(old,perm,result,v);
+    old:=MultiVars(p);
+    perm:={};
+    ForEach(v,newvars) DestructiveInsert(perm,1,Find(old,v));
+    perm:=DestructiveReverse(perm);
+    result:=MakeMultiNomial(0,newvars);
+    ScanMultiNomial("MultiReorderScan",p);
+    result;
+  ];
+  MultiReorderScan(_coefs,_fact)_(fact != 0) <--
+  [
+    Local(e,j);
+    e:={};
+    ForEach(j,perm) DestructiveInsert(e,1,coefs[j]);
+    result:=result+CreateTerm(newvars,{DestructiveReverse(e),fact});
+  ];
+  UnFence("MultiReorderScan",2);
 ];
 
 // the gcd, with polynomials in the other variables as coefficients of the first
