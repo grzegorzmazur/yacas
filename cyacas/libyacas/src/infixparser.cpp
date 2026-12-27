@@ -11,6 +11,7 @@
 
 #include <cassert>
 #include <string>
+#include <string_view>
 
 void ParsedObject::Fail()
 {
@@ -118,11 +119,11 @@ void ParsedObject::InsertAtom(const LispString* aString)
 }
 
 bool ParsedObject::BeginsWithOperator(const LispOperators& aOperators,
-                                      const std::string& aToken) const
+                                      std::string_view aToken) const
 {
     for (std::size_t len = aToken.size(); len > 0; --len)
-        if (aOperators.find(iParser.iEnvironment.HashTable().LookUp(
-                aToken.substr(0, len))) != aOperators.end())
+        if (aOperators.contains(iParser.iEnvironment.HashTable().LookUp(
+                std::string(aToken.substr(0, len)))))
             return true;
 
     return false;
@@ -143,37 +144,32 @@ void ParsedObject::SplitOperators(bool aAfterOperand)
     const LispOperators& infix = iParser.iInfixOperators;
     const LispOperators& postfix = iParser.iPostfixOperators;
 
-    const auto isOneOf = [](const LispOperators& aOperators,
-                            const LispString* aToken) {
-        return aOperators.find(aToken) != aOperators.end();
-    };
+    const LispString* const token = iLookAhead;
 
-    if (iLookAhead->empty() || !IsSymbolic((*iLookAhead)[0]))
+    if (token->empty() || !IsSymbolic((*token)[0]))
         return;
 
-    if (isOneOf(aAfterOperand ? infix : prefix, iLookAhead))
+    if ((aAfterOperand ? infix : prefix).contains(token))
         return;
 
     // -- is the postfix operator in a-- and a symbol in {++, --}, but not an
     // operator in a--b and --b
-    if ((isOneOf(postfix, iLookAhead) || isOneOf(infix, iLookAhead)) &&
+    if ((postfix.contains(token) || infix.contains(token)) &&
         !OperandFollows(aAfterOperand))
         return;
 
-    const std::string token = *iLookAhead;
-
-    for (std::size_t len = token.size() - 1; len > 0; --len) {
+    for (std::size_t len = token->size() - 1; len > 0; --len) {
         const LispString* op =
-            iParser.iEnvironment.HashTable().LookUp(token.substr(0, len));
-        const std::string rest = token.substr(len);
+            iParser.iEnvironment.HashTable().LookUp(token->substr(0, len));
+        const std::string rest = token->substr(len);
 
         const bool found =
             aAfterOperand
-                ? (isOneOf(infix, op) && BeginsWithOperator(prefix, rest)) ||
-                      (isOneOf(postfix, op) &&
+                ? (infix.contains(op) && BeginsWithOperator(prefix, rest)) ||
+                      (postfix.contains(op) &&
                        (BeginsWithOperator(infix, rest) ||
                         BeginsWithOperator(postfix, rest)))
-                : isOneOf(prefix, op) && BeginsWithOperator(prefix, rest);
+                : prefix.contains(op) && BeginsWithOperator(prefix, rest);
 
         if (found) {
             iLookAhead = op;
@@ -189,8 +185,7 @@ void ParsedObject::ReadPostfixOperators()
     for (;;) {
         SplitOperators(true);
 
-        if (iParser.iPostfixOperators.find(iLookAhead) ==
-            iParser.iPostfixOperators.end())
+        if (!iParser.iPostfixOperators.contains(iLookAhead))
             return;
 
         InsertAtom(iLookAhead);

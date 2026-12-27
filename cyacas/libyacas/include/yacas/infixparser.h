@@ -10,6 +10,7 @@
 #include "lispoperator.h"
 
 #include <ostream>
+#include <string_view>
 #include <unordered_map>
 
 class InfixParser final: public LispParser
@@ -62,7 +63,7 @@ private:
     /// Does an operand begin immediately after the token?
     bool OperandFollows(bool aAfterOperand) const;
     bool BeginsWithOperator(const LispOperators& aOperators,
-                            const std::string& aToken) const;
+                            std::string_view aToken) const;
 
 private:
     void GetOtherSide(int aNrArgsToCombine, int depth);
