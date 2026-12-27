@@ -344,9 +344,12 @@ NumericEqual(N(Re(Erfc(6+2*I)),20)*10^15, 0.76466264866152424002, 17);
 NumericEqual(N(Im(Erfc(6+2*I)),20)*10^15, 0.816444869943385355, 17);
 NumericEqual(N(Erfc(-3),20), 1.9999779095030014146, 18);
 NumericEqual(N(Erfc(1/2),20), 0.47950012218695346232, 18);
-Verify(Erfc(2), 1-Erf(2));
-Verify(Erfc(Infinity), 0);
-Verify(N(Erfc(a)), 1-Erf(a));
+Verify({Erfc(0),Erfc(Infinity),Erfc(-Infinity),Erfc(Undefined)}, {1,0,2,Undefined});
+// It isn't replaced by 1-Erf(x), so that it is accurate when it gets a number later
+Verify(Erfc(2), Hold(Erfc(2)));
+Verify(N(Erfc(a)), Hold(Erfc(a)));
+Verify(N({Erfc(0),Erfc(Infinity)}), {1,0});
+NumericEqual(N(Exp(x^2)*Erfc(x) Where x==5), 0.1107046377, 9);
 
 If(Interpreter() = "yacas",
     Verify( RoundTo(N(Erf(50*I+20)/10^910,22),19), // verified with Maple

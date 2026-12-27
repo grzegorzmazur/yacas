@@ -194,11 +194,9 @@ HoldArg("ApproxInfSum",expr);
 /////////////////////////////////////////////////
 
 10 # Erf(0)		<-- 0;
-//10 # Erfc(0)		<-- 1;
 10 # Erf(Infinity)	<-- 1;
 10 # Erf(-Infinity)	<-- -1;
 10 # Erf(Undefined) <-- Undefined;
-//10 # Erfc(Infinity)	<-- 0;
 10 # Erf(x_IsNumber)_(x<0)	<-- -Erf(-x);
 
 40 # Erf(_x)_(InNumericMode() And IsNumber(N(Eval(Re(x)))) And IsNumber(N(Eval(Im(x))))) <--
@@ -280,7 +278,11 @@ Erf'Asymptotic(_x, _shift, _scale) <--
 	Builtin'Precision'Set(prec);
 	result;
 ];
-10 # Erfc(_x)		<-- 1 - Erf(x);
+10 # Erfc(0)		<-- 1;
+10 # Erfc(Infinity)	<-- 0;
+10 # Erfc(-Infinity)	<-- 2;
+10 # Erfc(Undefined)	<-- Undefined;
+20 # Erfc(_x)_(InNumericMode() And IsNumber(N(Eval(Re(x)))) And IsNumber(N(Eval(Im(x))))) <-- 1 - Erf(x);
 10 # Erfi(_x)		<-- -I*Erf(x*I);
 
 /////////////////////////////////////////////////
