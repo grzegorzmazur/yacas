@@ -48,6 +48,48 @@ Verify( Sum(i, 1, n, i*z^i), z*(1-(n+1)*z^n + n*z^(n+1))/(1-z)^2 );
 Verify( Sum(i, 1, n, i^2 * z^i), (z*(1+z-((n+1)^2)*(z^n) + (2*(n^2)+2*n-1)*z^(n+1) - (n^2)*z^(n+2))/(1-z)^3) );
 // <- New tests for Sum()
 
+// Powers with an exponent which is linear in the variable
+Verify( Sum(k,1,n,r^(2*k)), (r^(2*(n+1))-r^2)/(r^2-1) );
+Verify( Sum(k,m,n,r^k), (r^(n+1)-r^m)/(r-1) );
+Verify( Sum(k,1,n,2^(-k)), 1-2^(-n) );
+Verify( Sum(k,1,n,(-1)^(2*k)), n );
+Verify( Sum(i,1,j-1,p^(j-i)), (p^j-p)/(p-1) );
+
+Verify( Sum(k,0,n,c), c*(n+1) );
+Verify( Sum(k,1,n,k-1), n*(n+1)/2-n );
+Verify( Sum(k,0,n,x^k-k), (1-x^(n+1))/(1-x)-n*(n+1)/2 );
+Verify( Sum(k,1,n,-k), -n*(n+1)/2 );
+Verify( Sum(k,1,Infinity,1/k-1/(k+1)), Hold(Sum(k,1,Infinity,1/k-1/(k+1))) );
+
+// Undefined, because the rules had a variable p, too
+Verify( Sum(j,1,n,p^j), (p^(n+1)-p)/(p-1) );
+Verify( Sum(j,2,n,sub^j), (sub^(n+1)-sub^2)/(sub-1) );
+
+// A sum in the summand (#252)
+[
+  Local(sum);
+  sum := Sum(j, 1, n, Sum(i, 1, j-1, p^(j-i)));
+  Verify(sum, ((p^(n+1)-p)/(p-1)-p*n)/(p-1));
+  Verify(Eval(Subst(n,5) Subst(p,3) sum), Sum(j, 1, 5, Sum(i, 1, j-1, 3^(j-i))));
+];
+Verify( Sum(k,1,n,Sum(i,1,k,h(i,k))), Hold(Sum(k,1,n,Sum(i,1,k,h(i,k)))) );
+
+// The local variables of the caller don't stay in the sum (#318)
+[
+  Local(f1, f2, f3, k, n);
+  f1(b,x) := Sum(k,1,n,f(b,k,x));
+  Verify(f1(a,{z,y}), Hold(Sum(k,1,n,f(a,k,{z,y}))));
+  Verify(f1(x,b), Hold(Sum(k,1,n,f(x,k,b))));
+  // here k isn't the variable of the sum
+  Verify(f1(a,k), Hold(Sum(k1,1,n,f(a,k1,k))));
+  // Sin(b)*n is a value of the variable e
+  f2(e) := Sum(k,1,n,e);
+  Verify(f2(Sin(b)), Sin(b)*n);
+  // the summand has no value before k has one
+  f3(b) := Sum(k,1,n,If(k>1,k,1));
+  Verify(f3(2), Hold(Sum(k,1,n,If(k>1,k,1))));
+];
+
 // The summand is the value of a variable
 [
   Local(term, other, s1, s2, k);
