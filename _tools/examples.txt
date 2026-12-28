@@ -1,0 +1,31 @@
+# Calculus
+D(x) x^x
+Integrate(x) Ln(x)
+Integrate(x,0,Pi) Sin(x)
+Limit(x,Infinity) (1+2/x)^x
+Taylor(x,0,6) Cos(x)
+Sum(k,1,Infinity,1/k^2)
+# Algebra
+Expand((1+x)^5)
+Factor(x^4-1)
+Simplify(1/(x-1)-1/(x+1))
+Apart(1/(x^2-1))
+Gcd(x^4-1,x^6-1)
+# Equations
+Solve(a*x^2+b*x+c==0,x)
+Solve({x+y==7,x*y==12},{x,y})
+Solve(x^3-6*x^2+11*x-6==0,x)
+Solve(Exp(x)==y,x)
+# Numbers
+1/3+1/7+1/11
+30!
+Factor(2^64+1)
+IsPrime(2^127-1)
+N(Sqrt(2),40)
+NearRational(N(Pi,20),6)
+# Matrices
+A:={{2,1},{1,2}}
+A^10
+Inverse(A)
+EigenValues(A)
+Determinant({{a,b},{c,d}})

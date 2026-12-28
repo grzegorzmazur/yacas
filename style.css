@@ -1,0 +1,172 @@
+@font-face{font-family:Jost;src:url(fonts/jost-latin-ext.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+2C60-2C7F}
+@font-face{font-family:Jost;src:url(fonts/jost-latin.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:"Instrument Sans";src:url(fonts/instrument-sans-latin-ext.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+2C60-2C7F}
+@font-face{font-family:"Instrument Sans";src:url(fonts/instrument-sans-latin.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:"Examples Math";src:url(fonts/stix-two-math.woff2) format("woff2");font-display:swap}
+
+/* the colours of niedoida.org: ink on paper, and vermilion */
+:root{
+  color-scheme:light dark;
+  --paper:light-dark(#fff,#171615);
+  --ink:light-dark(#1c1a19,#f1eee7);
+  --soft:light-dark(#55514d,#bab5ac);
+  --field:light-dark(#f3efe4,#24221f);
+  --full:rgb(0 0 0/.5);   /* how strong the chalk is */
+  --fade:rgb(0 0 0/.12);  /* and behind text */
+  --shell:light-dark(#e2492b,#ef6a4a);
+  --bands:light-dark(#1c1a19,#24221f);
+  --skin:light-dark(#fff,#d6d0c4);
+  --red:light-dark(#cc3517,#ef6a4a);
+  --on-red:light-dark(#fff,#1c1a19);
+  --head:Jost,Futura,"Century Gothic",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-underline-offset:.18em;text-decoration-thickness:1.5px}
+a:hover{text-decoration-thickness:3px}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+h1,h2,h3,p,dl,dd,ul,figure,pre{margin:0;padding:0}
+ul{list-style:none}
+h1,h2{font:600 clamp(32px,4.4vw,50px)/1.05 var(--head);text-wrap:balance}
+h3{font:600 23px/1.2 var(--head)}
+p{text-wrap:pretty}
+code,pre{font-family:var(--mono);font-size:.875em}
+code{overflow-wrap:anywhere}
+pre{overflow-x:auto;font-size:15px;line-height:1.6}
+pre code{font-size:inherit}
+pre b{font-weight:400;opacity:.65}
+math{font-family:"Examples Math",math;font-size:1.45em}
+.band,nav,.hero,.note,footer{padding-inline:max(5vw,16px,calc((100% - 1240px)/2))}
+.band{padding-block:clamp(48px,6vw,88px)}
+.lead{max-width:62ch;margin-top:16px;color:var(--soft)}
+.field{background:var(--field)}
+/* a blackboard: always in the dark colours, with formulas in chalk.  The
+   picture is white on black; its brightness says how much chalk there is */
+.board{color-scheme:dark;--shell:#e2492b;--red:#cc3517;--on-red:#fff;--skin:#e6e0d3;position:relative;isolation:isolate;background:var(--field);color:var(--ink)}
+.chalk::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--ink);mask:url(images/chalk.webp) 50% 0/1200px,linear-gradient(90deg,var(--fade) 40%,var(--full) 62%);mask-composite:intersect;mask-mode:luminance,alpha}
+.red{background:var(--red);color:var(--on-red)}
+.red .lead{color:inherit}
+.button{display:inline-flex;align-items:center;min-height:48px;padding:10px 24px;font:600 18px/1.2 var(--head);text-decoration:none;color:var(--on-red);background:var(--red);border:3px solid var(--red)}
+.button.plain{color:var(--ink);background:var(--field);border-color:var(--ink)}
+.button:hover{text-decoration:underline;text-decoration-thickness:2px}
+
+nav .in{display:flex;gap:26px;overflow-x:auto;scrollbar-width:none}
+nav a{flex:none;display:flex;align-items:center;min-height:56px;font:500 17px/1 var(--head);text-decoration:none}
+nav a:hover{text-decoration:underline;text-decoration-thickness:3px}
+nav .home{font-size:22px;font-weight:600}
+nav .out{margin-left:auto}
+
+/* the logo stands on a line */
+.hero{overflow-x:clip;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:clamp(24px,5vw,80px)}
+.words{align-self:center;padding-block:24px 40px}
+.words h1{font-size:clamp(72px,11vw,148px);line-height:.8;letter-spacing:-.02em;padding-bottom:.16em;margin-left:-.04em}
+.words p{max-width:56ch;margin-top:14px}
+.words .name{font:500 clamp(22px,2.3vw,30px)/1.25 var(--head)}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.hero figure{align-self:end;padding-top:clamp(8px,2vw,24px)}
+.hero svg{display:block;width:min(100%,520px);margin-inline:auto;overflow:visible}
+.shell{fill:var(--shell)}.bands{fill:var(--bands)}.skin{fill:var(--skin)}.edge{fill:none;stroke:var(--ink);stroke-width:6}
+.ground{grid-column:1/-1;margin-inline:-50vw;height:clamp(7px,1.15vw,17px);background:var(--ink)}
+.note{padding-block:18px 26px;font-size:15px}
+.note p{max-width:110ch}
+
+/* examples: what is typed, and the result */
+.tabs{display:flex;flex-wrap:wrap;gap:4px 28px;margin-top:32px}
+.tabs[hidden]{display:none}
+.tabs button{min-height:48px;padding:8px 0;font:500 19px/1.2 var(--head);color:var(--soft);background:none;border:0;border-bottom:3px solid transparent;cursor:pointer}
+.tabs button:hover{color:var(--ink)}
+.tabs [aria-selected=true]{color:var(--ink);border-color:var(--shell)}
+[role=tabpanel] h3{margin-top:32px}
+.session{border-top:3px solid currentColor;margin-top:20px}
+.field .session{border-top-width:1px;margin-top:0}
+.session div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:4px clamp(20px,4vw,64px);align-items:center;min-height:68px;padding-block:8px;border-bottom:1px solid currentColor}
+.session dd{overflow-x:auto;overflow-y:hidden;padding-block:4px}
+.session math{display:block math;width:max-content;margin:0}
+.field .session dd{color:var(--red)}
+.field dt{font-size:1.12em}
+.field math,.field .number{font-size:1.65em}
+.number{font:1.45em/1.3 "Examples Math",serif;overflow-wrap:anywhere}
+
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:44px clamp(28px,5vw,80px);margin-top:28px}
+.level>div{display:grid;grid-template-rows:subgrid;grid-row:span 3;row-gap:0}
+#rules .level>div{grid-row:span 2}
+.two pre{margin-top:16px;padding:16px 0 0;border-top:4px solid var(--ink)}
+.two p+p{margin-top:12px}
+.two h2+*{margin-top:20px}
+.two h3+p{margin-top:8px}
+.red pre{border-top:3px solid currentColor}
+.red pre b{opacity:1}
+.red .session div{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+.after{max-width:75ch;margin-top:32px}
+
+.kinds,.ways{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px clamp(20px,3vw,44px);margin-top:36px}
+.kinds section{border-top:4px solid var(--ink);padding-top:14px}
+.kinds p,.ways dd{margin-top:8px;color:var(--soft)}
+.ways{grid-template-columns:repeat(3,minmax(0,1fr));gap:32px clamp(28px,5vw,80px)}
+.ways dt{font:600 23px/1.2 var(--head)}
+#functions{padding-top:0}
+
+.news li{padding:12px 0;border-top:1px solid var(--ink)}
+.news li:last-child{border-bottom:1px solid var(--ink)}
+.news time{display:block;color:var(--soft);font-size:15px}
+.news a{font:600 20px/1.3 var(--head)}
+.news span{color:var(--soft)}
+
+/* the other pages */
+.title{padding-block:clamp(32px,4vw,56px)}
+.when{margin-bottom:8px}
+.text{padding-block:clamp(28px,3.5vw,48px) clamp(48px,6vw,88px)}
+.text>*{max-width:70ch}
+.text>*+*{margin-top:16px}
+.text>h2{font-size:clamp(26px,3vw,34px);margin-top:44px}
+.text>h3{margin-top:32px}
+.text>:first-child{margin-top:0}
+.text>ul:not(.news){list-style:disc;padding-left:1.3em}
+.text li>ul{list-style:circle;padding-left:1.3em}
+.text>ul:not(.news) li+li{margin-top:6px}
+.text .highlighter-rouge>*,.text>pre{padding:14px 18px;background:var(--field)}
+.text .highlighter-rouge pre{overflow-x:auto}
+.text>table,.text>.gallery{max-width:none}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:36px clamp(20px,3vw,44px);align-items:start}
+.gallery img{display:block;width:100%;max-height:560px;object-fit:contain;object-position:left top}
+.gallery figcaption{margin-top:10px;color:var(--soft)}
+.alert{padding:12px 18px;border:3px solid var(--shell)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;vertical-align:top;padding:12px 24px 12px 0}
+th:last-child,td:last-child{padding-right:0}
+th{font:600 18px/1.3 var(--head);border-bottom:4px solid currentColor}
+td{border-bottom:1px solid currentColor}
+td:first-child{font-weight:600}
+.text>table+*{margin-top:24px}
+
+footer{padding-block:clamp(32px,4vw,56px)}
+footer p{max-width:75ch}
+footer ul{display:flex;flex-wrap:wrap;gap:0 28px;margin-top:16px}
+footer li a{display:inline-flex;align-items:center;min-height:44px}
+
+@media(max-width:1000px){
+  .kinds{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:800px){
+  nav .out{margin-left:0}
+  .chalk::before{mask-image:url(images/chalk.webp),linear-gradient(var(--fade),var(--fade));mask-size:1000px,auto}
+  .hero::before{mask-image:url(images/chalk.webp),linear-gradient(var(--fade) 45%,var(--full) 60%)}
+  .hero,.two{grid-template-columns:minmax(0,1fr)}
+  .words{padding-bottom:16px}
+  .hero svg{width:min(78vw,420px)}
+  .ways{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:600px){
+  body{font-size:16px}
+  pre{font-size:13px}
+  .kinds,.ways{grid-template-columns:minmax(0,1fr)}
+  .session div,.red .session div{grid-template-columns:minmax(0,1fr);padding-block:12px}
+  math,.number{font-size:1.3em}
+  thead{display:none}
+  table{border-top:4px solid currentColor}
+  tr{display:block;padding:12px 0;border-bottom:1px solid currentColor}
+  td{display:block;padding:2px 0;border:0}
+  .versions td:nth-child(2)::before{content:"Version "}
+}

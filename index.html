@@ -1,0 +1,132 @@
+---
+layout: default
+---
+<header class="hero board chalk">
+  <div class="words">
+    <h1>yacas</h1>
+    <p class="name">Yet Another Computer Algebra System</p>
+    <p>Yacas calculates with formulas and exact numbers. It differentiates, integrates, factors and solves, and you can teach it rules of your own. Free software for Linux, macOS, Windows and the browser.</p>
+    <div class="acts">
+      <a class="button" href="{{ site.online }}">Open yacas online</a>
+      <a class="button plain" href="/getting_started/downloads/">Download {{ site.version }}</a>
+    </div>
+  </div>
+  <figure>{% include logo.svg %}</figure>
+  <div class="ground"></div>
+</header>
+<div class="note board"><p>The logo is a real calculation. Its nine balls carry the nine real spherical harmonics with <i>l</i> ≤ 2, from formulas which yacas derived. Red is positive, white is negative, and the stripes are contours.</p></div>
+
+<section class="band field" id="examples">
+  <h2>Ask, and get the exact answer</h2>
+  <p class="lead">Type a line as it stands here. The results are those of version {{ site.version }}, typeset like in its graphical interface and in Jupyter.</p>
+  {% include examples.html %}
+</section>
+
+<section class="band" id="rules">
+  <h2>Teach it your own rules</h2>
+  <div class="two level">
+    <div>
+      <p>Yacas knows nothing about a function called <code>ln</code>. Three rules are enough to make it expand logarithms. Here <code>_a</code> stands for any expression.</p>
+      <pre>
+<b>In&gt;</b> 10 # ln(_a * _b) &lt;-- ln(a) + ln(b);
+<b>In&gt;</b> 10 # ln(_a / _b) &lt;-- ln(a) - ln(b);
+<b>In&gt;</b> 10 # ln(_a ^ _n) &lt;-- n * ln(a);
+<b>In&gt;</b> ln(a^2*b/c)
+<b>Out&gt;</b> 2*ln(a)+ln(b)-ln(c)</pre>
+    </div>
+    <div>
+      <p>A rule can have a condition, and the number before <code>#</code> says which rule is tried first. Where no rule fits, the expression stays as it is.</p>
+      <pre>
+<b>In&gt;</b> 10 # fact(0) &lt;-- 1;
+<b>In&gt;</b> 20 # fact(n_IsPositiveInteger) &lt;-- n * fact(n-1);
+<b>In&gt;</b> fact(25)
+<b>Out&gt;</b> 15511210043330985984000000
+<b>In&gt;</b> fact(k)
+<b>Out&gt;</b> fact(k)</pre>
+    </div>
+  </div>
+  <p class="after">Most of the mathematics in yacas is written in this language too, in <a href="{{ site.source_code }}/tree/master/scripts">scripts</a> which you can read, change and extend. The manual explains <a href="{{ site.manual }}/programming_in_yacas/index.html">how to program in it</a>.</p>
+</section>
+
+<section class="band" id="functions">
+  <h2>What yacas can do</h2>
+  <div class="kinds">
+    <section><h3><a href="{{ site.manual }}/reference_manual/calc.html">Calculus</a></h3>
+      <p>Derivatives, integrals, limits, Taylor series, sums and products. Gradients, curls and Jacobian matrices.</p></section>
+    <section><h3><a href="{{ site.manual }}/reference_manual/univariate-polynomials.html">Polynomials</a></h3>
+      <p>Expanding, factoring, partial fractions, greatest common divisors, Gröbner bases and the classical orthogonal polynomials.</p></section>
+    <section><h3><a href="{{ site.manual }}/reference_manual/solvers.html">Equations</a></h3>
+      <p>Equations and systems, solved exactly or with Newton’s method, and simple <a href="{{ site.manual }}/reference_manual/ode.html">differential equations</a>.</p></section>
+    <section><h3><a href="{{ site.manual }}/reference_manual/linear-algebra.html">Linear algebra</a></h3>
+      <p>Matrices with symbols or numbers: determinants, inverses, eigenvalues, LU and Cholesky decompositions.</p></section>
+    <section><h3><a href="{{ site.manual }}/reference_manual/number-theory.html">Numbers</a></h3>
+      <p>Integers and fractions of any size, and decimals with as many digits as you ask for. Primes, divisors and factors.</p></section>
+    <section><h3><a href="{{ site.manual }}/reference_manual/special.html">Special functions</a></h3>
+      <p>Gamma, zeta and Lambert’s W functions, Bernoulli and Euler numbers, and the common <a href="{{ site.manual }}/reference_manual/probability-and-statistics.html">probability distributions</a>.</p></section>
+    <section><h3><a href="{{ site.manual }}/reference_manual/graphs.html">Graphs</a> and <a href="{{ site.manual }}/reference_manual/logic.html">logic</a></h3>
+      <p>Directed and undirected graphs with searches and adjacency matrices, and a theorem prover for propositional logic.</p></section>
+    <section><h3><a href="{{ site.manual }}/reference_manual/plot.html">Plots</a> and <a href="{{ site.manual }}/reference_manual/io.html">output</a></h3>
+      <p>Curves and surfaces. Results as TeX, OpenMath or C code, to use them in other programs.</p></section>
+  </div>
+</section>
+
+<section class="band field" id="use">
+  <h2>Use it where you work</h2>
+  <dl class="ways">
+    <div><dt><a href="{{ site.online }}">In the browser</a></dt><dd>Yacas online runs on your own computer, inside the page. There is nothing to install.</dd></div>
+    <div><dt><a href="/getting_started/downloads/">In a terminal</a></dt><dd>The console works by itself, in scripts, and from other programs through standard input and output.</dd></div>
+    <div><dt><a href="/getting_started/screenshots/">In a window</a></dt><dd>The graphical interface is a notebook with typeset formulas, plots and graphs.</dd></div>
+    <div><dt><a href="/getting_started/screenshots/">In Jupyter</a></dt><dd>The yacas kernel gives you yacas in the notebooks you already use.</dd></div>
+    <div><dt><a href="https://cran.r-project.org/package=Ryacas">In R</a></dt><dd>The package Ryacas, by Mikkel Meyer Andersen, Søren Højsgaard and others, has yacas built in.</dd></div>
+    <div><dt><a href="{{ site.source_code }}">In C++ and Java</a></dt><dd>The engine is a C++ library, and there is a second one written in Java.</dd></div>
+  </dl>
+</section>
+
+<section class="band red" id="next">
+  <h2>In the next version</h2>
+  <p class="lead">This is already in the <a href="/getting_started/downloads/#development-version">development version</a>.</p>
+  <div class="two level">
+    <div><h3>Many more integrals</h3>
+      <p>Yacas now integrates with the more than 8,000 rules of <a href="https://rulebasedintegration.org">Rubi</a>. Version {{ site.version }} could do none of these.</p>
+      {% include next.html %}
+    </div>
+    <div><h3>C and C++ functions with derivatives</h3>
+      <p>One command writes a function which computes an expression and its derivatives, and computes shared parts only once.</p>
+      <pre>
+<b>In&gt;</b> WriteCFunction("f", {x,y},
+       Exp(-x^2)*Sin(x*y), {{ "{{" }}"order",1}})
+void f(double x, double y, double* out)
+{
+    const double t1 = exp( - pow(x, 2));
+    const double t2 = x * y;
+    const double t3 = sin(t2);
+    const double t4 = cos(t2);
+    out[0] = t1 * t3;
+    out[1] = t3 * t1 * (  - 2. * x)  + t1 * t4 * y;
+    out[2] = t1 * t4 * x;
+}</pre>
+    </div>
+    <div><h3>Sequences without an end</h3>
+      <p>The elements of a stream are computed when they are needed, so it can be defined by itself.</p>
+      <pre>
+<b>In&gt;</b> fib := Stream(0, Stream(1,
+       StreamMap("+", fib, StreamTail(fib))));
+<b>In&gt;</b> StreamTake(fib, 15)
+<b>Out&gt;</b> {0,1,1,2,3,5,8,13,21,34,55,89,144,233,377}</pre>
+    </div>
+    <div><h3>And a lot of repairs</h3>
+      <p>Limits, sums, systems of equations, distributions and simplification do more and make fewer mistakes. The <a href="{{ site.source_code }}/issues?q=is%3Aissue+state%3Aclosed">closed issues</a> have the details.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="news">
+  <div class="two">
+    <div><h2>News</h2>
+      {% assign latest = site.posts | slice: 0, 4 %}{% include news.html posts=latest %}
+      <p class="after"><a href="/blog/">All news</a></p></div>
+    <div><h2>Take part</h2>
+      <p>Ask and discuss in the <a href="https://groups.google.com/g/yacas">forum</a>. Report what goes wrong in the <a href="{{ site.source_code }}/issues">issue tracker</a>: a wrong result is always a bug worth reporting.</p>
+      <p>New rules and functions are welcome, and most need only the yacas language. The <a href="{{ site.source_code }}">source code</a> is on GitHub.</p></div>
+  </div>
+</section>

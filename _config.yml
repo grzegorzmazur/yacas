@@ -1,105 +1,22 @@
-title: Yacas
-slogan: Computer calculations made easy
-description: Yacas is an easy to use, general purpose Computer Algebra System, a program for symbolic manipulation of mathematical expressions.
-credits: '<p>Created with &hearts; by <a href="https://github.com/grzegorzmazur">Grzegorz Mazur</a> with <a href="http://jekyllrb.com/" target="_blank">Jekyll</a> based on <a href="http://phlow.github.io/feeling-responsive/">Feeling Responsive</a>.</p>'
-author: grzegorzmazur
-
-baseurl:
-
-# Without it GitHub puts http:// in front of the style sheets and scripts, and
-# browsers don't load these for the pages which are opened with https://
+title: yacas
+description: Yacas is a computer algebra system, a program for calculations with formulas and exact numbers, and a language for writing your own rules. Free software for Linux, macOS, Windows and the browser.
 url: https://www.yacas.org
-
-# This is for the editing function in _/includes/improve_content
-# Leave it empty if your site is not on GitHub/GitHub Pages
-improve_content: https://github.com/grzegorzmazur/yacas/settings/gh-pages
-
-# This URL points directly to the images directory making
-# things easier to link to images in posts and templates. It needs a slash at the end.
-#
-# Example: <img src="{{ site.urlimg }}{{ post.image.title }}" />
-# Markdown-Example for posts ![Image Text]({{ site.urlimg }}image.jpg)
-#
-urlimg: /images/
-
-logo: logo-small-white.png
-
-plugins: [jekyll-paginate]
-
-# Paginates all X entries
-paginate: 5
-
-
-# Pagination path › Important for blog page in /blog/ to work
-paginate_path: "blog/page:num"
-
-
-# Theme works best with Kramdown (using the table of contents function)
-markdown: kramdown
+version: 1.9.1
+manual: https://yacas.readthedocs.io/en/latest
+source_code: https://github.com/grzegorzmazur/yacas
+online: /yacas_online/yacas_online.html
 permalink: /:categories/:title/
-highlight: pygments
-excerpt_separator: "<!--more-->"
-include: [ "_static", "_sources" ]
-# Exclude these files from your production _site
-exclude:
-    - .sass-cache
-    - Gemfile
-    - Gemfile.lock
-
-
-# The language setting is used in /includes/header.html for html-settings
-language: "en"
-
-
-# Used › default.html front-matter and comress.html
-# Options › http://jch.penibelst.de
-compress_html:
-  clippings: all
-  comments: ["<!-- ", " -->"]
-  endings: all
-  profile: false
-  ignore:
-    envs: [development]
-
+markdown: kramdown
 defaults:
-  -
-    scope:
+  - scope:
       path: ""
-      type: "pages"
+      type: pages
     values:
-      show_meta: false
-      comments: false
-      author: grzegorzmazur
-  -
-    scope:
+      layout: page
+  - scope:
       path: ""
-      type: "posts"
+      type: posts
     values:
-      show_meta: true
-      comments: false
-      author: grzegorzmazur
-
-
-sass:
-    sass_dir: _sass
-    style: :compressed
-
-
-#og_image:
-og_locale: en_EN
-og_type: website
-og_title: Yacas – Yet Another Computer Algebra System"
-og_description: Yacas is an easy to use, general purpose Computer Algebra System, a program for symbolic manipulation of mathematical expressions.
-# og_url:
-# og_site_name:
-
-#disqus_shortname:
-
-#google_author:
-google_site_verification: HXvGrayCEzgFGINJcmEvOdGWHlwr7wMdeIsWX81_FCM
-#bing_webmastertools_id:
-#alexa_verify_id:
-
-google_analytics_tracking_id: UA-68673768-2
-
-favicon-32x32: 'favicon-32x32.png'
+      news: true
+exclude:
+  - README.md

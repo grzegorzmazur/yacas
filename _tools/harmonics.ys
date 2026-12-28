@@ -1,0 +1,10 @@
+/* The nine real spherical harmonics with l <= 2, as polynomials of x, y and z
+   on the unit sphere, without their constant factors: Rodrigues' formula for
+   the polar part, and the real and imaginary parts of (x+i*y)^m. */
+polar(l,m) := Simplify((D(z,l+m) (z^2-1)^l)/(2^l*l!));
+10 # re(0) <-- 1;
+10 # im(0) <-- 0;
+20 # re(_m) <-- x*re(m-1) - y*im(m-1);
+20 # im(_m) <-- x*im(m-1) + y*re(m-1);
+Y(l,m) := If(m<0, im(-m), re(m))*polar(l,Abs(m));
+Write({Y(1,-1),Y(1,0),Y(1,1), Y(2,2),Y(2,1),Y(2,0),Y(2,-1),Y(2,-2), Y(0,0)});
