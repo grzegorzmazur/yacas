@@ -72,8 +72,10 @@ Rule("Degree",1,0, IsUniVar(expr))
   );
 ];
 
-10 # Degree(_poly)      <-- Degree(MakeUni(poly));
-10 # Degree(_poly,_var) <-- Degree(MakeUni(poly,var));
+// only for polynomials, as for LeadingCoef: MakeUni leaves anything else
+// unevaluated, and Degree of that wrapped it in MakeUni again, without end
+10 # Degree(poly_CanBeUni)            <-- Degree(MakeUni(poly));
+10 # Degree(poly_CanBeUni(var),_var) <-- Degree(MakeUni(poly,var));
 
 
 

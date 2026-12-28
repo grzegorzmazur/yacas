@@ -72,5 +72,17 @@ Verify(MakeUni(a + b + x - c, x), UniVariate(x, 0, {a+b-c, 1}));
 Verify(MakeUni((y+1)^(-2) + x, x), UniVariate(x, 0, {y+1})^(-2) + UniVariate(x, 1, {1}));
 Verify(CanBeUni(x, -(1 + x) - (x^2 - 3)), True);
 
+NextTest("Degree of expressions that aren't polynomials");
+
+// they stay unevaluated, as with LeadingCoef (Degree used to run without end)
+Verify(Type(Degree(Sqrt(x), x)), "Degree");
+Verify(Type(Degree(Sin(x), x)), "Degree");
+Verify(Type(Degree(1/x, x)), "Degree");
+Verify(Type(Degree(x^y, x)), "Degree");
+Verify(Type(Degree(x^2 + Sin(x), x)), "Degree");
+Verify(Type(Degree(Sqrt(x))), "Degree");
+Verify(Degree(Sin(y)*x^2, x), 2);
+Verify(Degree(x^2*y^3, y), 3);
+
 // We need more polynomial tests
 
