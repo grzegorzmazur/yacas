@@ -227,3 +227,46 @@ Verify({1, 2, x} ^ {4, y, 2}, {1, 2^y, x^2});
 Verify({} + {}, {});
 Verify({{1, x}, {y, 2}} + {{1, 1}, {y, 3}}, {{2, x+1}, {2*y, 5}});
 Verify({list1, list2, expr, result} + {1, 1, 1, 1}, {list1+1, list2+1, expr+1, result+1});
+
+// functions which apply a function accept it from a variable, or as the value
+// of an expression (#816)
+[
+  Local(xxapply, xxall, xxf, xxlist);
+
+  xxapply(f) := {
+    Apply(f, {0}), MapSingle(f, {0, 1}), Map(f, {{0, 1}}), Select(f, {0, 1}),
+    Substitute(foo(0, 1), f, Lambda({x}, 7)),
+    Substitute(foo(0, 1), "IsNumber", f),
+    BFS(Graph({0 -> 1}), f), BFS(Graph({0 -> 1}), 1, f),
+    DFS(Graph({0 -> 1}), f), DFS(Graph({0 -> 1}), 1, f)
+  };
+  xxall := {
+    True, {True, False}, {True, False}, {0}, foo(7, 1), foo(True, False),
+    {True, False}, {False}, {True, False}, {False}
+  };
+  Verify(xxapply("IsZero"), xxall);
+  Verify(xxapply(IsZero), xxall);
+  Verify(xxapply(Lambda({x}, IsZero(x))), xxall);
+  // the parameter of xxapply is evaluated, so the list has to be protected
+  Verify(xxapply(Hold({{x}, IsZero(x)})), xxall);
+
+  xxlist := {"IsZero", 0};
+  xxf(k) := `Lambda({x}, x > @k);
+  HoldArg("xxf", k);
+  Verify(Select(xxlist[1], {0, 1}), {0});
+  Verify(Select(xxf(0), {0, 1}), {1});
+  Verify(Map(xxf(0), {{0, 1}}), {False, True});
+  Verify(Substitute(foo(0, 1), "IsNumber", xxf(0)), foo(False, True));
+
+  // the body of a list {args,body} isn't evaluated before it is applied
+  Verify(Select({{x}, IsZero(x)}, {0, 1}), {0});
+  Verify(Map({{x}, IsZero(x)}, {{0, 1}}), {True, False});
+  Verify(Substitute(foo(0, 1), {{x}, IsZero(x)}, {{x}, IsZero(x)}), foo(True, 1));
+
+  xxf := "+";
+  Verify(GenMatrix(xxf, 1, 2), {{2, 3}});
+  Verify(GenMatrix(Max, 1, 2), {{1, 2}});
+  Verify(GenMatrix({{i, j}, If(IsNumber(i), i-j, 0)}, 1, 2), {{0, -1}});
+  Retract("xxapply", 1);
+  Retract("xxf", 1);
+];
