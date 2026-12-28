@@ -1,23 +1,38 @@
----
-layout: compress
----
-<!doctype html>
-<html class="no-js" lang="{% if site.language == nil %}en{% else %}{{ site.language }}{% endif %}">
+<!DOCTYPE html>
+<html lang="en">
 <head>
-	{% include _head.html %}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% if page.title %}{{ page.title }} – yacas{% else %}yacas – Yet Another Computer Algebra System{% endif %}</title>
+<meta name="description" content="{{ page.description | default: page.teaser | default: site.description | strip_html | strip | escape }}">
+<meta name="google-site-verification" content="HXvGrayCEzgFGINJcmEvOdGWHlwr7wMdeIsWX81_FCM">
+<link rel="canonical" href="{{ page.url | replace: 'index.html', '' | absolute_url }}">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
 </head>
-<body id="top-of-page" class="{{ layout.format }}">
-	{% unless page.skip_boilerplate %}
-	{% include _navigation.html %}
-	{% endunless %}
-
-	{% include _masthead.html %}
-	{{ content }}
-
-	{% unless page.skip_boilerplate %}
-	{% include _footer.html %}
-	{% endunless %}
-
-	{% include _footer_scripts.html %}
+<body>
+<nav class="board" aria-label="Main"><div class="in">
+  <a class="home" href="/">yacas</a>
+  <a href="/#examples">Examples</a>
+  <a href="/getting_started/">Getting started</a>
+  <a href="/getting_started/downloads/">Download</a>
+  <a href="/blog/">News</a>
+  <a class="out" href="{{ site.online }}">Yacas online</a>
+  <a href="{{ site.manual }}/">Manual</a>
+  <a href="{{ site.source_code }}">GitHub</a>
+</div></nav>
+<main>
+{{ content }}
+</main>
+<footer class="board chalk"><div class="in">
+  <p>Yacas was started by Ayal Pinkus in 1998 and is maintained by Grzegorz Mazur, with the help of <a href="{{ site.manual }}/credits.html">many contributors</a>. It is free software under the <a href="{{ site.source_code }}/blob/master/COPYING">GNU LGPL</a>, version 2.1 or later.</p>
+  <ul>
+    <li><a href="/getting_started/faq/">Questions and answers</a></li>
+    <li><a href="/getting_started/screenshots/">Screenshots</a></li>
+    <li><a href="/getting_started/contact/">Contact</a></li>
+    <li><a href="{{ site.source_code }}/issues">Report a bug</a></li>
+  </ul>
+</div></footer>
+<script src="/site.js"></script>
 </body>
 </html>

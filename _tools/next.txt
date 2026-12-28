@@ -1,0 +1,3 @@
+Integrate(x) 1/(1+Sqrt(x))
+Integrate(x) 1/(x^2+a^2)
+Integrate(x) Sqrt(1+x^2)
