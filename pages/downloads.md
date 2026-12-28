@@ -1,42 +1,69 @@
 ---
-title: Download yacas 1.9.1
-description: Yacas for Debian, Ubuntu, Windows, macOS and Java, and its source code.
-teaser: The current version was released in July 2020. Not every system has a package of it, so the table says which version you get.
+title: Download yacas 26.12.0
+description: Yacas for Windows, macOS, Ubuntu and Java, and its source code.
+teaser: The current version was released in December 2026.
 permalink: /getting_started/downloads/
 ---
 To try yacas without installing it, open [yacas online]({{ site.online }}).
 
-| System | Version | Get it | What is in it |
-|---|---|---|---|
-| Debian 13 or newer | 1.9.1 | `sudo apt install yacas` | console |
-| Ubuntu 18.04 and 20.04 | 1.9.2 | [package archive](#ubuntu) | console, graphical interface, Jupyter kernel |
-| Windows 7 or newer, 64-bit | 1.8.0 | [.zip]({{ site.source_code }}/releases/download/v1.8.0/yacas-1.8.0-win64.zip), 74 MB | console, graphical interface |
-| macOS | 1.6.1 | [.pkg]({{ site.source_code }}/releases/download/v1.6.1/yacas-1.6.1-macOS.pkg), 37 MB | console, graphical interface |
-| Any system with Java | 1.9.1 | [.jar]({{ site.source_code }}/releases/download/v1.9.1/yacas-1.9.1.jar), 0.5 MB | console |
-| Source code | 1.9.1 | [.tar.gz]({{ site.source_code }}/archive/v1.9.1.tar.gz) or [.zip]({{ site.source_code }}/archive/v1.9.1.zip) | everything |
+| System | Console and Jupyter kernel | Graphical interface |
+|---|---|---|
+| Windows 10 or newer, 64-bit | [.zip]({{ site.source_code }}/releases/download/v{{ site.version }}/yacas-{{ site.version }}-win64.zip) | [.zip]({{ site.source_code }}/releases/download/v{{ site.version }}/yacas-gui-{{ site.version }}-win64.zip) |
+| macOS 13.3 or newer, Apple and Intel processors | [.pkg]({{ site.source_code }}/releases/download/v{{ site.version }}/yacas-{{ site.version }}-macos.pkg) | [.dmg]({{ site.source_code }}/releases/download/v{{ site.version }}/yacas-gui-{{ site.version }}-macos.dmg) |
+| Ubuntu 24.04, 26.04 and 26.10 | [see below](#ubuntu) | [see below](#ubuntu) |
+| Any system with Java 11 | [.jar]({{ site.source_code }}/releases/download/v{{ site.version }}/yacas-{{ site.version }}.jar), only the console | |
+| Source code | [.tar.gz]({{ site.source_code }}/releases/download/v{{ site.version }}/yacas-{{ site.version }}.tar.gz) | in the same archive |
 {: .versions}
 
-On Windows, unpack the archive and start `yacas-gui.exe` or `yacas.exe` in the folder `bin`. The Java version starts with
+The [release page]({{ site.source_code }}/releases/tag/v{{ site.version }}) has all the files and their checksums. The graphical interface can [lose a notebook when it saves it]({{ site.source_code }}/issues/356), so don't rely on it for keeping your work yet.
+
+## Windows
+
+Unpack the archive anywhere and start `yacas.exe` in the folder `bin`, or `yacas-gui.exe` for the graphical interface. For Jupyter, open a command prompt in the folder of yacas and run
 
 ```
-java -jar yacas-1.9.1.jar
+bin\xeus-yacas.exe install
+```
+
+Windows may warn that it doesn't know the publisher, because the programs aren't signed. Choose "More info" and "Run anyway".
+
+## macOS
+
+The packages aren't signed by Apple, so macOS refuses to open them with a click. Install the console and the Jupyter kernel in the Terminal:
+
+```
+sudo installer -pkg ~/Downloads/yacas-{{ site.version }}-macos.pkg -target /
+```
+
+Then `yacas` starts the console, and Jupyter offers yacas for new notebooks. For the graphical interface, drag `yacas-gui` from the disk image to Applications and run
+
+```
+xattr -dr com.apple.quarantine /Applications/yacas-gui.app
 ```
 
 ## Ubuntu
 
-The package archive has packages for Ubuntu 18.04 and 20.04 only. On other versions, build the [development version](#development-version) or take the Java version. The packages of Ubuntu itself, up to 24.10, have the much older yacas 1.3.6.
+This gets the packages for your version of Ubuntu and installs the console, the Jupyter kernel and the manual, instead of the older yacas of Ubuntu if you have it:
 
 ```
-sudo add-apt-repository ppa:teoretyk/yacas
-sudo apt-get update
-sudo apt-get install yacas-console
+. /etc/os-release
+for package in common_:all doc_:all console_:amd64 kernel_:amd64; do
+    wget "{{ site.source_code }}/releases/download/v{{ site.version }}/yacas-${package%:*}{{ site.version }}-1.ubuntu$VERSION_ID.1_${package#*:}.deb"
+done
+sudo apt install ./yacas-*_{{ site.version }}-1.ubuntu*.deb
 ```
 
-Install `yacas-gui` for the graphical interface, `yacas-kernel` for Jupyter, and `yacas-dev` to use the library in your own programs.
+For the graphical interface get `yacas-gui`, and to use the library in your own programs `yacas-dev`, from the [release page]({{ site.source_code }}/releases/tag/v{{ site.version }}). On Debian, `sudo apt install yacas` installs the console of 1.9.1.
+
+## Java
+
+```
+java -jar yacas-{{ site.version }}.jar
+```
 
 ## Development version
 
-It has everything described under [In the next version](/#next). To build the console, you need Git, CMake and a compiler for C++23.
+To build the console, you need Git, CMake and a compiler for C++23.
 
 ```
 git clone {{ site.source_code }}.git
@@ -57,6 +84,7 @@ The release pages have all files, and the news says what changed.
 
 | Version | Released | Files | News |
 |---|---|---|---|
+| 1.9.1 | July 2020 | [release page]({{ site.source_code }}/releases/tag/v1.9.1) | [what changed](/release_1.9.1/) |
 | 1.8.0 | October 2019 | [release page]({{ site.source_code }}/releases/tag/v1.8.0) | [what changed](/release_1.8.0/) |
 | 1.7.0 | June 2019 | [release page]({{ site.source_code }}/releases/tag/v1.7.0) | [what changed](/release_1.7.0/) |
 | 1.6.1 | November 2016 | [release page]({{ site.source_code }}/releases/tag/v1.6.1) | [what changed](/release_1.6.1/) |

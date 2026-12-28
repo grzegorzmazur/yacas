@@ -1,7 +1,7 @@
 title: yacas
 description: Yacas is a computer algebra system, a program for calculations with formulas and exact numbers, and a language for writing your own rules. Free software for Linux, macOS, Windows and the browser.
 url: https://www.yacas.org
-version: 1.9.1
+version: 26.12.0
 manual: https://yacas.readthedocs.io/en/latest
 source_code: https://github.com/grzegorzmazur/yacas
 online: /yacas_online/yacas_online.html
