@@ -96,6 +96,7 @@ private:
                          LispPtr& aArguments,
                          bool aNested);
     bool Unquote(LispPtr& aResult, LispPtr& aTerm, bool aNested);
+    void CheckHasValue(const LispString& aFunction) const;
 
     LispEnvironment& iEnvironment;
     const Kind iKind;

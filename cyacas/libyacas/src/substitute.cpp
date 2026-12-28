@@ -146,6 +146,14 @@ bool TemplateExpander::IsParameter(const LispString* aName) const
     return iKind == Macro && aName && iEnvironment.IsInCurrentFrame(aName);
 }
 
+// Whether this is the head of @a. With two arguments, it is the infix operator,
+// which applies a function.
+static bool IsUnquote(const LispPtr& aHead)
+{
+    const LispString* op = aHead->String();
+    return op && *op == "@" && !!aHead->Nixed() && !aHead->Nixed()->Nixed();
+}
+
 const LispPtr* TemplateExpander::NewName(const LispString* aName) const
 {
     for (const auto& l : iLocals)
@@ -174,7 +182,7 @@ void TemplateExpander::ExpandTerm(LispPtr& aResult, LispPtr& aTerm, bool aNested
     LispPtr newHead;
 
     if (const LispString* op = head->String()) {
-        if (*op == "@" && Unquote(aResult, head->Nixed(), aNested))
+        if (IsUnquote(head) && Unquote(aResult, head->Nixed(), aNested))
             return;
         if (*op == "`")
             aNested = true;
@@ -205,10 +213,6 @@ void TemplateExpander::ExpandArguments(LispPtr& aResult,
 // expansion.
 bool TemplateExpander::Unquote(LispPtr& aResult, LispPtr& aTerm, bool aNested)
 {
-    // with two arguments it is the infix operator, which applies a function
-    if (!aTerm || !!aTerm->Nixed())
-        return false;
-
     LispPtr* call = aTerm->SubList();
     if (call && !*call)
         call = nullptr;
@@ -234,8 +238,25 @@ bool TemplateExpander::Unquote(LispPtr& aResult, LispPtr& aTerm, bool aNested)
         return true;
     }
 
+    // @(@x) leaves @x for a macro or backquote in the expansion
+    if (name->String() && !IsUnquote(name))
+        CheckHasValue(*name->String());
+
     LispPtr function;
     iEnvironment.iEvaluator->Eval(iEnvironment, function, name);
     ExpandArguments(aResult, function, name->Nixed(), aNested);
     return true;
+}
+
+// Without a value there is nothing to replace. This is a mistake like @(a+b),
+// @Sin(x), or @n!, which is read as @(n!).
+void TemplateExpander::CheckHasValue(const LispString& aFunction) const
+{
+    LispPtr value;
+    iEnvironment.GetVariable(&aFunction, value);
+    if (!value)
+        throw LispErrGeneric("In @f(x), f is replaced by its value, but " +
+                             aFunction +
+                             " has no value.\nTo use the value of a variable "
+                             "in an expression, write (@x).");
 }

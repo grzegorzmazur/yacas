@@ -46,5 +46,31 @@ Verify(SquareFreeFactorize((x-1)^3*(x+2)^3*(x+1)^2*(x-2)^2*(x+3),x), {{x+3,1}, {
 Verify(SquareFreeFactorize((x^2+1)*(x^2-1)^4*(x^3+3*x)^5,x), {{x^2+1,1}, {x^2-1,4}, {x^3+3*x,5}});
 Verify(SquareFreeFactorize(4*x^4 + 4*x^3 - 3*x^2 - 4*x - 1, x), {{x^2-1,1},{2*x+1,2}});
 
+NextTest("Large polynomials");
+
+// MakeUni of a sum adds the coefficients of its terms in linear time (the
+// sum is short enough for the smallest stacks: IsFreeOf recurses through it)
+[
+  Local(e);
+  e := Add(Table(k*x^k, k, 0, 150, 1));
+  Verify(MakeUni(e, x), UniVariate(x, 1, Table(k, k, 1, 150, 1)));
+  Verify(Degree(e, x), 150);
+  Verify(Coef(e, x, 75), 75);
+  Verify(LeadingCoef(e, x), 150);
+  Verify(Coef(Expand(e - 75*x^75), x, {74, 75, 76}), {74, 0, 76});
+  Verify(CanBeUni(x, e), True);
+  Verify(CanBeUni(x, e + Sin(x)), False);
+];
+
+// a product starts at its first power, without zeros before it
+Verify(MakeUni(5*x^3000, x), UniVariate(x, 3000, {5}));
+Verify(MakeUni(5*x^7*x^3, x), UniVariate(x, 10, {5}));
+
+// differences and sums without the variable, as before
+Verify(MakeUni(a - x + b*x^2 - (c - x), x), UniVariate(x, 0, {a-c, 0, b}));
+Verify(MakeUni(a + b + x - c, x), UniVariate(x, 0, {a+b-c, 1}));
+Verify(MakeUni((y+1)^(-2) + x, x), UniVariate(x, 0, {y+1})^(-2) + UniVariate(x, 1, {1}));
+Verify(CanBeUni(x, -(1 + x) - (x^2 - 3)), True);
+
 // We need more polynomial tests
 

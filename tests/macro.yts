@@ -252,3 +252,36 @@
   Verify(foolisted(1,2,3),{1,{2,3}});
   Retract("foolisted",2);
 ];
+
+// applying @ to an expression is an error, if the function has no value (#806)
+[
+  Local(a,b,n,l,x,f);
+  {a,b,n,l,x}:={1,2,5,{7,8},3};
+  Verify(TrapError(`(@(a+b)),"error"),"error");
+  Verify(TrapError(`(@n!),"error"),"error");
+  Verify(TrapError(`(@l[1]),"error"),"error");
+  Verify(TrapError(`(@Abs(x)),"error"),"error");
+  Verify(TrapError(MacroExpand(`(@(a+b))),"error"),"error");
+  Verify(`{(@a)+(@b),(@n)!,(@l)[1],Abs(@x),@x+1},{3,120,7,3,4});
+  // a declared variable without a value
+  Verify(TrapError(`(@f(x)),"error"),"error");
+  f:=Abs;
+  Verify(`(@f(-3)),3);
+
+  Macro(foo,{x}) @(x+1);
+  Verify(TrapError(foo(3),"error"),"error");
+  // the value can be the name of the parameter
+  Macro(foo,{f}) Hold(@f(1));
+  Verify(`(foo(f)),Hold(f(1)));
+  Verify(foo(Sin),Hold(Sin(1)));
+  Retract(foo,1);
+];
+
+// @(@x) leaves @x in the expansion, for a macro that is defined there (#806)
+[
+  Macro(foo,{name,k}) Macro(@name,{z}) (@(@z))+(@k);
+  foo("foobar",10);
+  Verify(foobar(5),15);
+  Retract(foo,2);
+  Retract("foobar",1);
+];
