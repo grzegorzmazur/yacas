@@ -891,10 +891,10 @@ Eigenproblem
    :param matrix: a square matrix
    :param eigenvalues: list of eigenvalues as returned by {EigenValues}
 
-   {EigenVectors} returns a list of the eigenvectors of a matrix.  It
-   uses the eigenvalues and the matrix to set up n equations with  n
-   unknowns for each eigenvalue, and then calls {Solve} to determine
-   the values of each vector.
+   ``EigenVectors`` returns a list of eigenvectors of a matrix, in the order of the
+   eigenvalues. For each eigenvalue ``x`` they are a basis of the solutions of
+   :math:`(A-x)*v=0`. If an eigenvalue is there more than once, there can be fewer
+   eigenvectors than eigenvalues.
 
    :Example:
 
@@ -905,7 +905,11 @@ Eigenproblem
       In> e:=EigenValues(M)
       Out> {3,-1};
       In> EigenVectors(M,e)
-      Out> {{-ki2/ -1,ki2},{-ki2,ki2}};
+      Out> {{1,1},{-1,1}};
+      In> M:={{6,2,-2},{2,6,-2},{-2,-2,6}};
+      Out> {{6,2,-2},{2,6,-2},{-2,-2,6}};
+      In> EigenVectors(M,EigenValues(M))
+      Out> {{-1,1,0},{1,0,1},{-1,-1,1}};
 
 
    .. seealso:: :func:`EigenValues`, :func:`CharacteristicEquation`
