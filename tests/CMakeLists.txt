@@ -75,7 +75,8 @@ set (YACAS_CYACAS_TESTS
   rubilanguage.yts
   rubimatch.yts
   rubipolynomial.yts
-  rubirules.yts)
+  rubirules.yts
+  tracestack.yts)
 
 
 # the test runner: tests/test-yacas <yacas command> <test directory> <test>...

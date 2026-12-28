@@ -1,0 +1,48 @@
+// TraceStack shows the last frames of the stack when the evaluation depth or
+// the stack runs out (only cyacas has the stack guard)
+NextTest("TraceStack");
+
+// whether the string s contains the string t
+TraceStack'Contains(s, t) :=
+[
+  Local(n, i, found);
+  n := Length(t);
+  found := False;
+  For(i := 1, i + n - 1 <= Length(s), i++)
+    If(StringMid'Get(i, n, s) = t, found := True);
+  found;
+];
+
+Function("TraceStack'Loop", {x}) TraceStack'Loop(x);
+
+// the last frames when the depth or the stack runs out
+[
+  Local(s);
+  s := ToString() TrapError(TraceStack(TraceStack'Loop(1)), True);
+  Verify(TraceStack'Contains(s, "frames before"), True);
+  Verify(TraceStack'Contains(s, "TraceStack'Loop"), True);
+];
+
+// a recursion with an argument that is held, so that each frame shows it
+// whole
+Function("TraceStack'Deep", {e}) Eval(UnList({Atom("TraceStack'Deep"), e}));
+HoldArg("TraceStack'Deep", e);
+
+// also when the stack runs out, with a placeholder for an expression nested
+// too deeply to print; at this MaxEvalDepth the stack runs out first, unless
+// it is unlimited
+[
+  Local(x, i, s, err);
+  x := a;
+  For(i := 0, i < 20000, i++) x := UnList({Atom("f"), x});
+  MaxEvalDepth(1000000);
+  s := ToString()
+    TrapError(TraceStack(Eval(UnList({Atom("TraceStack'Deep"), x}))),
+              err := GetCoreError());
+  MaxEvalDepth(10000);
+  Verify(TraceStack'Contains(s, "frames before"), True);
+  Verify(TraceStack'Contains(s, "TraceStack'Deep"), True);
+  If(TraceStack'Contains(err, "Stack space exhausted"),
+     Verify(TraceStack'Contains(s, "nested too deeply to print"), True),
+     Verify(TraceStack'Contains(err, "Max evaluation stack depth"), True));
+];
