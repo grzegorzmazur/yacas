@@ -1,0 +1,57 @@
+# temporary: why does the GUI hang on GitHub's Intel Macs?
+name: GUI on Intel
+on: push
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-26-intel]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-macOS-gui
+          path: packages
+          run-id: 52393449605
+          github-token: ${{ github.token }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: 'pip install --only-binary :all: websocket-client'
+      - run: |
+          system_profiler SPDisplaysDataType
+          hdiutil attach packages/yacas-gui-*-macos.dmg -mountpoint "$RUNNER_TEMP/dmg" > /dev/null
+          cp -R "$RUNNER_TEMP/dmg/yacas-gui.app" /Applications
+          app=/Applications/yacas-gui.app/Contents/MacOS/yacas-gui
+          echo "::group::where it hangs"
+          QTWEBENGINE_DISABLE_SANDBOX=1 QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu "$app" &
+          sleep 45
+          sample $! 3 -mayDie -file sample.txt > /dev/null || true
+          sed -n '/Call graph/,/Total number/p' sample.txt | head -90
+          kill -9 $!
+          echo "::endgroup::"
+          try () {
+              echo "== $*"
+              env "$@" python - <<'EOF' || true
+          import subprocess, sys
+          try:
+              p = subprocess.run([sys.executable, "cyacas/packaging/test_gui.py",
+                                  "/Applications/yacas-gui.app/Contents/MacOS/yacas-gui", "gui.png"],
+                                 timeout=170)
+              print("status", p.returncode)
+          except subprocess.TimeoutExpired:
+              print("status: hangs")
+          EOF
+              pkill -9 yacas-gui || true
+          }
+          try A=1
+          try QT_QUICK_BACKEND=software
+          try QSG_RHI_BACKEND=opengl
+          try QT_QPA_PLATFORM=offscreen
+          try "QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu-compositing"

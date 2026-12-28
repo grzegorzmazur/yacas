@@ -35,7 +35,9 @@ class Page:
             if process.poll() is not None:
                 sys.exit(f"the program ended with status {process.returncode}")
             try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json/list") as f:
+                with urllib.request.urlopen(
+                    f"http://127.0.0.1:{PORT}/json/list", timeout=10
+                ) as f:
                     pages = [p for p in json.load(f) if "yacas_gui.html" in p["url"]]
                 if pages:
                     break
