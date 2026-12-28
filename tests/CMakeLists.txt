@@ -109,6 +109,10 @@ if (ENABLE_CYACAS_CONSOLE)
         # reading standard input through the console (StdUserInput, #413)
         add_test (NAME cyacas-stdin COMMAND sh -c "printf 'Echo({1, Read()});\\nx+y;\\n' | '$<TARGET_FILE:yacas>' -pc --rootdir '${PROJECT_SOURCE_DIR}/scripts'")
         set_tests_properties (cyacas-stdin PROPERTIES PASS_REGULAR_EXPRESSION "1 x\\+y")
+
+        # without the scripts yacas says so and doesn't start (#353)
+        add_test (NAME cyacas-no-scripts COMMAND yacas -pc --rootdir "${CMAKE_CURRENT_SOURCE_DIR}/no-such-directory")
+        set_tests_properties (cyacas-no-scripts PROPERTIES PASS_REGULAR_EXPRESSION "can't find the yacas library" TIMEOUT 60)
     endif ()
 endif ()
 
