@@ -2632,9 +2632,9 @@ programming::
   Error on line 1 in file [CommandLine]
   Line error occurred on:
   >>>
-  Stack space exhausted.
-  The expression is nested too deeply, or the
-    recursion is too deep.
+  Max evaluation stack depth reached.
+  Please use MaxEvalDepth to increase the
+    stack size as needed.
 
 This error message means that we have created an infinite
 recursion. It is easy to see that the last rule is at fault: it never
