@@ -1,4 +1,4 @@
-/* CForm, CppForm: convert Yacas objects to C/C++ code. */
+/* CForm, CppForm, FortranForm: convert Yacas objects to C/C++ and Fortran code. */
 
 /* version 0.5 */
 
@@ -11,6 +11,7 @@
 	0.4.1 Support False, True
   0.4.2 Changed it so that integers are not coerced to floats any more automatically (one can coerce integers to floats manually nowadays by adding a decimal point to the string representation, eg. 1. instead of 1).
   0.5 Added CppForm. Ratios of integers and integers too large for C are written as floating-point numbers. Added Conditional, Not, and Max and Min of two arguments. Fixes for small numbers and Mod.
+  0.6 Added FortranForm.
 */
 
 /* To do:
@@ -23,6 +24,8 @@ RuleBase("CForm",{expression});
 RuleBase("CForm",{expression, precedence});
 RuleBase("CppForm",{expression});
 RuleBase("CppForm",{expression, precedence});
+RuleBase("FortranForm",{expression});
+RuleBase("FortranForm",{expression, precedence});
 
 Function ("CFormBracketIf", {predicate, string})
 [
@@ -38,17 +41,20 @@ CFormMaxPrec() := 60000;	 /* This precedence will never be bracketed. It is equa
 
 100 # CForm(_x) <-- CForm(x, CFormMaxPrec());
 100 # CppForm(_x) <-- CppForm(x, CFormMaxPrec());
+100 # FortranForm(_x) <-- FortranForm(x, CFormMaxPrec());
 
-/* The rules for all expressions are shared by CForm and CppForm: they are
-   those of CForm'Write(form, expression, precedence), where form is "CForm" or
-   "CppForm". They write the subexpressions with CForm'Sub, that is with CForm
-   or CppForm, so that rules added to these two, for the functions of the user,
-   also apply inside other expressions. */
+/* The rules for all expressions are shared by CForm, CppForm and FortranForm:
+   they are those of CForm'Write(form, expression, precedence), where form is
+   "CForm", "CppForm" or "FortranForm". They write the subexpressions with
+   CForm'Sub, that is with CForm, CppForm or FortranForm, so that rules added to
+   these, for the functions of the user, also apply inside other expressions. */
 60000 # CForm(_x, _p) <-- CForm'Write("CForm", x, p);
 60000 # CppForm(_x, _p) <-- CForm'Write("CppForm", x, p);
+60000 # FortranForm(_x, _p) <-- CForm'Write("FortranForm", x, p);
 
 10 # CForm'Sub("CForm", _x, _p) <-- CForm(x, p);
 10 # CForm'Sub("CppForm", _x, _p) <-- CppForm(x, p);
+10 # CForm'Sub("FortranForm", _x, _p) <-- FortranForm(x, p);
 
 /* Replace numbers and variables -- never bracketed except explicitly */
 /* an integer constant which doesn't fit in 64 bits is an error in C */
@@ -87,6 +93,12 @@ LocalSymbols(cformRegularOps, cformRegularOpNames) [
   CFormRegularOps() := cformRegularOps;
   CFormRegularOpNames() := cformRegularOpNames;
 ]; // LocalSymbols(cformRegularOps, cformRegularOpNames)
+
+/* how a binary operation is written */
+10 # CForm'OpString("FortranForm", "!=") <-- " /= ";
+10 # CForm'OpString("FortranForm", "And") <-- " .and. ";
+10 # CForm'OpString("FortranForm", "Or") <-- " .or. ";
+20 # CForm'OpString(_f, _op) <-- CFormRegularOps()[op];
 
 	/* unary addition */
 100 # CForm'Write(_f, + _y, _p) <-- CFormBracketIf(p<OpPrecedence("+"), ConcatStrings(" + ", CForm'Sub(f, y, OpRightPrecedence("+")) ) );
@@ -152,6 +164,10 @@ LocalSymbols(cformMathFunctions, cformMathFunctions2) [
 10 # CForm'FunctionName(_f, "factorial") <-- "factorial";	/* not in the library */
 20 # CForm'FunctionName("CppForm", "fabs") <-- "std::abs";
 30 # CForm'FunctionName("CppForm", _name) <-- ConcatStrings("std::", name);
+30 # CForm'FunctionName("FortranForm", "fabs") <-- "abs";
+30 # CForm'FunctionName("FortranForm", "ceil") <-- "ceiling";
+30 # CForm'FunctionName("FortranForm", "fmax") <-- "max";
+30 # CForm'FunctionName("FortranForm", "fmin") <-- "min";
 40 # CForm'FunctionName(_f, _name) <-- name;
 
 /* Precedence of 120 because we'd like to process some special functions like pow() first */
@@ -163,12 +179,12 @@ LocalSymbols(cformMathFunctions, cformMathFunctions2) [
   Local(op, l, right);
   op := Type(expr);
   l := Listify(expr);
-  right := {ConcatStrings(CFormRegularOps()[op], CForm'Sub(f, l[3], OpRightPrecedence(op)))};
+  right := {ConcatStrings(CForm'OpString(f, op), CForm'Sub(f, l[3], OpRightPrecedence(op)))};
   While (CForm'IsRegularOp(l[2]) And Not OpLeftPrecedence(op) < OpPrecedence(Type(l[2])))
   [
     l := Listify(l[2]);
     op := String(l[1]);
-    DestructiveInsert(right, 1, ConcatStrings(CFormRegularOps()[op], CForm'Sub(f, l[3], OpRightPrecedence(op))));
+    DestructiveInsert(right, 1, ConcatStrings(CForm'OpString(f, op), CForm'Sub(f, l[3], OpRightPrecedence(op))));
   ];
   DestructiveInsert(right, 1, CForm'Sub(f, l[2], OpLeftPrecedence(op)));
   CFormBracketIf(p<OpPrecedence(Type(expr)), Apply("ConcatStrings", right));
@@ -283,6 +299,97 @@ CForm'Statement(_f, _x) <-- CForm'Sub(f, x, CFormMaxPrec()) : ";" : NlIndented()
 	: CForm'Statement(f, body) : CUndent();
 
 
+
+/* What is different in Fortran, in the free form of Fortran 90. asinh, acosh and
+   atanh are from Fortran 2008.
+
+   Integers are written as double precision constants, since sqrt(2), max(1, x) and
+   1/2 aren't what they are in Yacas. They stay integers in the form
+   "FortranInteger", which is used for exponents, indices, the arguments of mod and
+   integer arguments of unknown functions. */
+
+CForm'IsFortran(_f) <-- (f = "FortranForm" Or f = "FortranInteger");
+10 # CForm'Sub("FortranInteger", _x, _p) <-- CForm'Write("FortranInteger", x, p);
+5 # CForm'OpString("FortranInteger", _op) <-- CForm'OpString("FortranForm", op);
+5 # CForm'FunctionName("FortranInteger", _name) <-- CForm'FunctionName("FortranForm", name);
+
+/* Two operators can't follow each other, so negative numbers are bracketed. */
+50 # CForm'Write(f_CForm'IsFortran, x_IsNumber, _p)_(x < 0) <--
+     CFormBracketIf(p != CFormMaxPrec(), ConcatStrings("-", CForm'Write(f, -x, CFormMaxPrec())));
+60 # CForm'Write("FortranInteger", x_IsInteger, _p) <-- String(x);
+70 # CForm'Write(f_CForm'IsFortran, x_IsInteger, _p) <-- ConcatStrings(String(x), ".0d0");
+80 # CForm'Write(f_CForm'IsFortran, x_IsNumber, _p) <-- CForm'Double(String(x));
+
+/* 0.5 is 0.5d0, and 0.5e-3 is 0.5d-3 */
+CForm'Double(_s) <--
+[
+  Local(i, result, exponent);
+  result := "";
+  exponent := False;
+  For (i:=1, i<=Length(s), i++)
+    If (s[i] = "e" Or s[i] = "E",
+      [ result := result:"d"; exponent := True; ],
+      result := result:s[i]);
+  If (exponent, result, result:"d0");
+];
+
+50 # CForm'Write(f_CForm'IsFortran, False, _p) <-- ".false.";
+50 # CForm'Write(f_CForm'IsFortran, True, _p) <-- ".true.";
+
+50 # CForm'Write(f_CForm'IsFortran, - _y, _p) <--
+     CFormBracketIf(p != CFormMaxPrec(), ConcatStrings("-", CForm'Sub(f, y, OpRightPrecedence("-"))));
+50 # CForm'Write(f_CForm'IsFortran, x_IsInteger / y_IsInteger, _p) <--
+     CFormBracketIf(p<OpPrecedence("/"), ConcatStrings(CForm'Sub("FortranForm", x, OpLeftPrecedence("/")), " / ",
+       CForm'Sub("FortranForm", y, OpRightPrecedence("/"))));
+
+/* ** is evaluated from right to left. The operands are bracketed unless they are
+   variables, numbers or functions with (...). */
+50 # CForm'Write(f_CForm'IsFortran, _x ^ _y, _p) <--
+     CFormBracketIf(p<OpPrecedence("^"), ConcatStrings(CForm'Operand(f, x), "**",
+       If(IsInteger(y), CForm'Operand("FortranInteger", y), CForm'Operand(f, y))));
+
+10 # CForm'Operand(_f, x_IsNumber) <-- CForm'Sub(f, x, 0);
+20 # CForm'Operand(_f, _x)_(IsAtom(x) Or
+      Not (Contains({"^", "-", "+", "/"}, Type(x)) Or CForm'IsRegularOp(x)))
+      <-- CForm'Sub(f, x, CFormMaxPrec());
+30 # CForm'Operand(_f, _x) <-- ConcatStrings("(", CForm'Sub(f, x, CFormMaxPrec()), ")");
+
+50 # CForm'Write(f_CForm'IsFortran, Not (_x < _y), _p) <--
+     CFormBracketIf(p<OpPrecedence(">="), ConcatStrings(CForm'Sub(f, x, OpLeftPrecedence(">=")), " >= ",
+       CForm'Sub(f, y, OpRightPrecedence(">="))));
+50 # CForm'Write(f_CForm'IsFortran, Not (_x == _y), _p) <--
+     CFormBracketIf(p<OpPrecedence("!="), ConcatStrings(CForm'Sub(f, x, OpLeftPrecedence("!=")), " /= ",
+       CForm'Sub(f, y, OpRightPrecedence("!="))));
+60 # CForm'Write(f_CForm'IsFortran, Not _x, _p) <--
+     ConcatStrings(".not. (", CForm'Sub(f, x, CFormMaxPrec()), ")");
+50 # CForm'Write(f_CForm'IsFortran, Conditional(_c, _x, _y), _p) <--
+     ConcatStrings("merge(", CForm'Args(f, {x, y, c}), ")");
+50 # CForm'Write(f_CForm'IsFortran, Mod(_x, _y), _p) <--
+     ConcatStrings("mod(", CForm'Args("FortranInteger", {x, y}), ")");
+
+/* a[i][j] is a(i, j) */
+50 # CForm'Write(f_CForm'IsFortran, Nth(_x, _i), _p) <--
+[
+  Local(indices);
+  indices := {i};
+  While (Type(x) = "Nth") [ indices := Listify(x)[3]:indices; x := Listify(x)[2]; ];
+  ConcatStrings(CForm'Sub(f, x, CFormMaxPrec()), "(", CForm'Args("FortranInteger", indices), ")");
+];
+
+50 # CForm'Write(f_CForm'IsFortran, Complex(_x, _y), _p) <--
+     ConcatStrings("cmplx(", CForm'Args("FortranForm", {x, y}), ", kind(1.0d0))");
+
+/* only expressions and assignments can be written */
+50 # CForm'Write(f_CForm'IsFortran, x_IsFunction, _p)_Contains({"Prog", "For", "While", "if", "else"}, Type(x)) <--
+     Check(False, ConcatStrings("FortranForm: can't convert ", Type(x)));
+
+/* unknown functions */
+190 # CForm'Write(f_CForm'IsFortran, x_IsFunction, _p) <--
+     ConcatStrings(Type(x), "(", CForm'FortranArgs(Tail(Listify(x))), ")");
+10 # CForm'FortranArgs({}) <-- "";
+20 # CForm'FortranArgs(_args) <--
+     ConcatStrings(CForm'Sub(If(IsInteger(Head(args)), "FortranInteger", "FortranForm"), Head(args), CFormMaxPrec()),
+       If(Tail(args) = {}, "", ", "), CForm'FortranArgs(Tail(args)));
 
 //////////////////////////////////////////////////
 /// IsCFormable
