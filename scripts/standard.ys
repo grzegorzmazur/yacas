@@ -87,43 +87,24 @@ Function("Force",{object}) Builtin'Force(object);
 
 Function("IsDelayed",{object}) If(IsGeneric(object),GenericTypeName(object) = "Delayed",False);
 
-// aNumberBody, prevVerbose and result are local symbols, so that the argument of
-// V can use variables with these names
-LocalSymbols(Verbose,aNumberBody,prevVerbose,result) [
+LocalSymbols(Verbose) [
   Set(Verbose,False);
-  Function("V",{aNumberBody})
+  Macro("V",{expr})
   [
-    Local(prevVerbose,result);
-    Set(prevVerbose,Verbose);
+    Local(previous,result);
+    Set(previous,Verbose);
     Set(Verbose,True);
-    Set(result,Eval(aNumberBody));
-    Set(Verbose,prevVerbose);
+    Set(result,@expr);
+    Set(Verbose,previous);
     result;
   ];
-  HoldArg("V",aNumberBody);
-  UnFence("V",1);
   Function("InVerboseMode",{}) Verbose;
 
-]; // LocalSymbols(Verbose,...)
+]; // LocalSymbols(Verbose)
 
-// aVar is a local symbol, so that the caller's variable can have that name
-LocalSymbols(aVar)
-[
-Function("++",{aVar})
-[
-   MacroSet(aVar,MathAdd(Eval(aVar),1));
-];
-UnFence("++",1);
-HoldArg("++",aVar);
+Macro("++",{variable}) Set(@variable,MathAdd(@variable,1));
 
-
-Function("--",{aVar})
-[
-   MacroSet(aVar,MathSubtract(Eval(aVar),1));
-];
-UnFence("--",1);
-HoldArg("--",aVar);
-];
+Macro("--",{variable}) Set(@variable,MathSubtract(@variable,1));
 
 
 Function("TableForm",{list})

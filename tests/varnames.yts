@@ -6,10 +6,10 @@
 // Each expression in the table is evaluated once for each of the names, with
 // this name in place of xx0, as a local variable of the caller with the value 3.
 //
-// If this test fails for a function, use LocalSymbols for its parameters,
-// pattern variables and local variables. For a new function which evaluates
-// expressions of the caller, add an expression to the table and the names it
-// uses to the list. The variables of the test itself start with xx.
+// If this test fails for a function, write it as a Macro, or use LocalSymbols for
+// its parameters, pattern variables and local variables. For a new function which
+// evaluates expressions of the caller, add an expression to the table and the
+// names it uses to the list. The variables of the test itself start with xx.
 
 [
   Local(xxnames, xxtable, xxvalue, xxfailures);
@@ -18,24 +18,25 @@
     Catalan, EulerGamma, GoldenRatio, Pi, gamma,
     A, a, a'item, aCount, aFunc, aindex, aLeft, aLeftAssign, alist, all,
     all'values, ans, aNumberBody, applyargs, applyoper, arg, arg'list, arglist,
-    args, aRight, aRightAssign, arity, as, aVar, b, body, c, change, cols,
-    compare, count'from, count'to, cx, cy, d, data, delta, depth, diff, dig,
-    digits, dummy, else, errorString, ex, exact'digits, exp, expr, expr1,
-    expr2, expression, f, f1, f2, factor, fc, filter, first, foreachtail, frst,
-    func, func'list, g, graph, h, head, i, identity, ifthen, ii, ileft,
-    increment, index, initial'tries, int'part, iright, item, j, k, last,
-    last'power, left, length, list, lists, lst, m, mapsingleitem,
-    mapsingleresult, message, mid, n, n'terms, name, new'name,
+    args, aRight, aRightAssign, arity, array, as, aVar, b, body, by, c, change,
+    cols, compare, count'from, count'to, countfrom, countto, cx, cy, d, data,
+    delta, depth, diff, dig, digits, dummy, elements, else, errorString, ex,
+    exact'digits, exp, expr, expr1, expr2, expression, f, f1, f2, factor, fc,
+    filter, first, foreachtail, from, frst, func, func'list, g, graph, h, head,
+    i, identity, ifthen, ii, ileft, increment, index, initial'tries, int'part,
+    iright, item, j, k, last, last'power, left, length, list, lists, lst, m,
+    mapsingleitem, mapsingleresult, message, mid, n, n'terms, name, new'name,
     next'term'factor, nFactors, nr, nth'term'func, numeric'result, old,
     old'name, oldPrec, oldresult, op, oper, option, options, options'hash,
     options'list, order, orig, otherwise, output, p, pat, patterns, pbody,
     pfrom, pi, pleft, points, post, pp, prec, prec0, precision, pred,
-    predicate, prev'digits, prev'Numeric, prevVerbose, pto, pvar, Q, q, r,
-    range, res, rest, result, rfail, right, rows, rows'tmp, S, s, scnd,
+    predicate, prev'digits, prev'Numeric, previous, prevVerbose, pto, pvar, Q,
+    q, r, range, res, rest, result, rfail, right, rows, rows'tmp, S, s, scnd,
     setlistindex, setlistresult, setlistterm, start, step, string, sum,
     sumbody, sumfrom, sumi, sumsum, sumto, sumvar, t, tail, temp, term,
-    term'tmp, then, tl, tmplist, todo, tr, u, unity, v, val, value, var, vars,
-    vertices, x, x'init, x'power, x0, x1, xdelta, xrange, y, ydelta, yrange
+    term'tmp, then, tl, tmplist, to, todo, tr, u, unity, v, val, value, var,
+    variable, vars, vertices, x, x'init, x'power, x0, x1, xdelta, xrange, y,
+    ydelta, yrange
   });
 
   xxtable := Hold({
