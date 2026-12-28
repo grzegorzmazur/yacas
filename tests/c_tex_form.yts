@@ -172,3 +172,21 @@ Verify(
 IsCFormable([i:=0;While(i<10)[i++; a:=a+i; {};];])
 , False
 );
+
+Testing("FortranForm");
+Verify(FortranForm(x^2/3), "x**2 / 3.0d0");
+Verify(FortranForm(Sqrt(x)+x^(2/3)), "sqrt(x) + x**(2.0d0 / 3.0d0)");
+Verify(FortranForm(Sqrt(2)*Abs(x)), "sqrt(2.0d0) * abs(x)");
+Verify(FortranForm(0.5e-3*x), "0.5d-3 * x");
+Verify(FortranForm(1.5), "1.5d0");
+Verify(FortranForm(x^(-2)), "x**( -2) ");
+Verify(FortranForm((a^b)^c), "(a**b)**c");
+Verify(FortranForm(-x^2), "-x**2");
+Verify(FortranForm(Exp(-x)), "exp(-x)");
+Verify(FortranForm(Hold(a[i+1][2]+b[j])), "a(i + 1, 2) + b(j)");
+Verify(FortranForm(Hold(Mod(n,3))), "mod(n, 3)");
+Verify(FortranForm(Conditional(x<0 And y>1,-x,Max(x,1))), "merge(-x, max(x, 1.0d0), x < 0.0d0 .and. 1.0d0 < y)");
+Verify(FortranForm(f(x,2)), "f(x, 2)");
+Verify(FortranForm(2+3*I), "cmplx(2.0d0, 3.0d0, kind(1.0d0))");
+Verify(FortranForm(Hold(y:=x+1)), "y = x + 1.0d0");
+Verify(TrapError(FortranForm(Hold(While(x<1) x:=2)), "error"), "error");

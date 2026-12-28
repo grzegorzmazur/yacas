@@ -180,6 +180,28 @@ files, which simply read a specified file.
 
    .. seealso:: :func:`CForm`, :func:`WriteCppFunction`
 
+.. function:: FortranForm(expr)
+
+   export expression to Fortran code
+
+   :param expr: expression to be exported
+
+   :func:`FortranForm` returns a string with the Fortran expression for ``expr``, in
+   the free form of Fortran 90. Numbers are double precision constants. Integers
+   stay integers as exponents, indices, arguments of ``Mod`` and direct arguments of
+   functions which yacas doesn't know. ``ArcSinh``, ``ArcCosh`` and ``ArcTanh`` need
+   Fortran 2008. Assignments can be exported, but not loops and other control
+   structures.
+
+   :Example:
+
+   ::
+
+      In> FortranForm(Sqrt(x)+x^(2/3))
+      Out> "sqrt(x) + x**(2.0d0 / 3.0d0)";
+
+   .. seealso:: :func:`CForm`
+
 .. function:: IsCFormable(expr)
               IsCFormable(expr, funclist)
 
