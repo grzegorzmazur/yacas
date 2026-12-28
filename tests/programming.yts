@@ -210,6 +210,60 @@ SetGlobalLazyVariable(regressLazy, Hold([Clear(regressLazy); 5;]));
 Verify(regressLazy, 5);
 Verify(IsBound(regressLazy), False);
 
+Testing("Nested TrapError");
+
+// TrapError in the error handler of another TrapError has nothing to do with
+// the error handled there
+
+xxfail(m) := Check(False, m);
+// whether the message of the error being handled contains s
+xxhas(s) :=
+[
+  Local(m, i, found);
+  m := GetCoreError();
+  found := False;
+  For(i := 1, i <= Length(m)-Length(s)+1, i++)
+    If(StringMid'Get(i, Length(s), m) = s, found := True);
+  found;
+];
+
+Verify(TrapError(xxfail("first"), TrapError(3, 2)), 3);
+Verify(TrapError(xxfail("first"), TrapError(xxfail("second"), 2)), 2);
+Verify(TrapError(xxfail("first"), TrapError(TrapError(1, 2), 3)), 1);
+Verify(TrapError(TrapError(xxfail("first"), xxfail("second")), 3), 3);
+Verify(TrapError(TrapError(xxfail("first"), 2), 3), 2);
+
+// GetCoreError() describes the error handled by the innermost handler
+Verify(TrapError(xxfail("first"), {xxhas("first"), xxhas("second")}),
+       {True, False});
+Verify(TrapError(xxfail("first"),
+         TrapError(xxfail("second"), {xxhas("first"), xxhas("second")})),
+       {False, True});
+Verify(TrapError(xxfail("first"),
+         TrapError({xxhas("first"), xxhas("second")}, "error")),
+       {True, False});
+// and it is still there after another TrapError
+Verify(TrapError(xxfail("first"), [TrapError(3, 2); xxhas("first");]), True);
+Verify(TrapError(xxfail("first"),
+         [TrapError(xxfail("second"), 2); {xxhas("first"), xxhas("second")};]),
+       {True, False});
+Verify(TrapError(xxfail("first"),
+         [
+           TrapError(TrapError(xxfail("second"), xxfail("third")), 2);
+           {xxhas("first"), xxhas("second"), xxhas("third")};
+         ]),
+       {True, False, False});
+Verify(TrapError(xxhas("first"), "error"), False);
+
+Retract("xxfail", 1);
+Retract("xxhas", 1);
+
+// library functions which use TrapError
+Verify(TrapError(Check(False,"error"), Taylor(x,0,4)Sin(x)/x),
+       1-x^2/6+x^4/120);
+Verify(TrapError(Check(False,"error"), Integrate(x)Sqrt(1+x^2)),
+       Integrate(x)Sqrt(1+x^2));
+
 Testing("TrapError and the evaluation depth");
 // a caught error doesn't use up a part of MaxEvalDepth
 [

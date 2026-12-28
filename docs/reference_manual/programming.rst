@@ -1757,6 +1757,20 @@ This chapter contains commands useful for reporting errors to the user.
    and GetCoreError can be used in combination to write a custom error
    handler.
 
+   The error handler can use TrapError itself, or call functions that
+   use it. The inner TrapError evaluates its {errorHandler} only if an
+   error occurs in its own {expression}. GetCoreError describes the
+   error handled by the innermost error handler, and the inner
+   TrapError, when it has finished, leaves the error handled by the
+   outer one as it was.
+
+   :Example:
+
+      In> TrapError(Check(False,"bad value"), "failed")
+      Out> "failed"
+      In> TrapError(Check(False,"bad value"), TrapError(3, "failed"))
+      Out> 3
+
 
    .. seealso:: :func:`Assert`
 

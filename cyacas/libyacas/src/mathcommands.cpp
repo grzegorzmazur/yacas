@@ -1372,12 +1372,25 @@ void LispCheck(LispEnvironment& aEnvironment, int aStackTop)
     RESULT = pred;
 }
 
+static void SetErrorOutput(LispEnvironment& aEnvironment,
+                           const std::string& aMessages)
+{
+    aEnvironment.iErrorOutput.clear();
+    aEnvironment.iErrorOutput.str("");
+    aEnvironment.iErrorOutput << aMessages;
+}
+
 void LispTrapError(LispEnvironment& aEnvironment, int aStackTop)
 {
     InputStatus inputStatus = aEnvironment.iInputStatus;
 
+    // not empty in the error handler of another TrapError: the message of the
+    // error handled there, which has to stay
+    const std::string outer = aEnvironment.iErrorOutput.str();
+
     try {
         InternalEval(aEnvironment, RESULT, ARGUMENT(1));
+        return;
     } catch (const LispError& error) {
         // the message names the place of the error, so restore the input
         // status of a Load(), FromString() etc. ended by the error only now
@@ -1385,11 +1398,23 @@ void LispTrapError(LispEnvironment& aEnvironment, int aStackTop)
         aEnvironment.iInputStatus.RestoreFrom(inputStatus);
     }
 
-    if (!aEnvironment.iErrorOutput.str().empty()) {
+    // GetCoreError() in the handler gives the message of this error only
+    SetErrorOutput(aEnvironment,
+                   aEnvironment.iErrorOutput.str().substr(outer.size()));
+
+    try {
         InternalEval(aEnvironment, RESULT, ARGUMENT(2));
-        aEnvironment.iErrorOutput.clear();
-        aEnvironment.iErrorOutput.str("");
+    } catch (const LispError&) {
+        // an error in the handler is reported together with those before it
+        SetErrorOutput(aEnvironment, outer + aEnvironment.iErrorOutput.str());
+        throw;
+    } catch (...) {
+        // no error, but a RubiTimeout or the like
+        SetErrorOutput(aEnvironment, outer);
+        throw;
     }
+
+    SetErrorOutput(aEnvironment, outer);
 }
 
 void LispGetCoreError(LispEnvironment& aEnvironment, int aStackTop)

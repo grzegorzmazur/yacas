@@ -1893,8 +1893,8 @@ Result Builtins::possibleZeroQ(const LispPtr& u)
         break;
     }
     // yacas's Simplify, when the numbers can't tell. Should it fail, u is
-    // not known to be zero; the message it left is dropped, since TrapError
-    // takes any message for an error of what it evaluates
+    // not known to be zero; the message it left is dropped, since nothing
+    // failed for the user
     const std::string messages = env_.iErrorOutput.str();
     try {
         LispPtr y, r;
