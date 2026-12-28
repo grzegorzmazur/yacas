@@ -184,6 +184,20 @@
   Retract(foo,2);
 ];
 
+// a function in a variable declared by the macro, called in a nested backquote
+// (#804)
+[
+  Macro(foo,{x}) [Local(f); f:=Abs; `(@f(@x));];
+  Verify(foo(-4),4);
+  Verify(`[Local(f); f:=Abs; `(@f(-3)+@f(@f(-5)));],8);
+  // next to a function with the same name
+  Function("foobar",{x}) x+1;
+  Macro(foo,{x}) [Local(foobar); foobar:=Abs; `(foobar(@foobar(@x)));];
+  Verify(foo(-4),5);
+  Retract(foo,1);
+  Retract("foobar",1);
+];
+
 // MacroExpand: the expansion of a macro or a backquote, not evaluated (#792)
 [
   Local(v);

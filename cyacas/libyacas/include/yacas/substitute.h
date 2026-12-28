@@ -88,6 +88,8 @@ private:
     void FindLocals(LispPtr& aTerm);
     void RenameLocals();
     bool IsParameter(const LispString* aName) const;
+    /// The new name of a variable declared in the template, or nullptr
+    const LispPtr* NewName(const LispString* aName) const;
     void ExpandTerm(LispPtr& aResult, LispPtr& aTerm, bool aNested);
     void ExpandArguments(LispPtr& aResult,
                          LispPtr& aHead,
