@@ -30,6 +30,7 @@ the usage of the functions that are useful when doing calculations.
    logic
    linear-algebra
    univariate-polynomials
+   multivariate-polynomials
    lists
    streams
    graphs
