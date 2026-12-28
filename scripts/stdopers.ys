@@ -52,6 +52,7 @@ Bodied("Integrate",60000);
 Bodied("NIntegrate",60000);
 Bodied("RubiIntegrate",60000);
 Bodied("RubiSteps",60000);
+Bodied("RubiShowSteps",60000);
 
 Bodied("Limit",60000);
 

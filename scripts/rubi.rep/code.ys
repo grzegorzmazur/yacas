@@ -18,7 +18,12 @@
  * RubiSteps(x) f gives the steps of the same integration, also when it
  * fails: {{rule, integrand}, ...} in the order the rules applied, rule being
  * the rule's name (its file and line in Rubi's sources) and integrand what it
- * applied to, in yacas's form but not evaluated.
+ * applied to, in yacas's form but not evaluated, with Rubi's inert
+ * trigonometric functions (sin, csc, ... in the rules) made active again.
+ *
+ * RubiShowSteps(x) f prints those steps, numbered, each integrand with its
+ * rule's file and line under it, and gives the antiderivative as
+ * RubiIntegrate does (#457).
  *
  * The rules (rubi.rep/rules.ys, written by utils/rubi/rubi_convert.py) are
  * declared with the engine the first time either function runs, and read
@@ -27,10 +32,11 @@
  */
 
 // local names unlike any in an integrand: the result is evaluated here
-LocalSymbols(x, f, log, limit, r, y, steps, step, file, found, a, e, names) [
+LocalSymbols(x, f, log, limit, r, y, steps, step, file, found, a, e, names, run, i, n, width, name, colon) [
 
 10 # (RubiIntegrate(_x)(_f)) <-- Rubi'Integrate(x, f);
 10 # (RubiSteps(_x)(_f)) <-- Rubi'Steps(x, f);
+10 # (RubiShowSteps(_x)(_f)) <-- Rubi'ShowSteps(x, f);
 
 // whether this yacas has the Rubi engine's builtins: cyacas has, jyacas
 // (which reads the same scripts) has not (#444)
@@ -77,10 +83,14 @@ Function("Rubi'Run", {x, f, log})
   {r, steps};
 ];
 
-Function("Rubi'Integrate", {x, f})
+// whether x can be the variable of integration
+Function("Rubi'IsVariable", {x}) IsAtom(x) And Not(IsNumber(x)) And Not(IsString(x));
+
+// the antiderivative from r, the first part of Rubi'Run's result: Integrate(x)
+// f unevaluated when the rules gave none
+Function("Rubi'Result", {x, f, r})
 [
-  Local(r, y);
-  r := If(IsAtom(x) And Not(IsNumber(x)) And Not(IsString(x)), Rubi'Run(x, f, False)[1], {});
+  Local(y);
   If(r = {},
     `Hold(Integrate(@x)(@f)),
     [
@@ -89,15 +99,53 @@ Function("Rubi'Integrate", {x, f})
     ]);
 ];
 
-Function("Rubi'Steps", {x, f})
+// the steps of Rubi'Run's log as {{rule, integrand}, ...}, the integrands in
+// yacas's form with the inert trigonometric functions made active
+Function("Rubi'StepList", {log})
 [
   Local(steps);
   steps := {};
-  If(IsAtom(x) And Not(IsNumber(x)) And Not(IsString(x)),
-  [
-    ForEach(step, Rubi'Run(x, f, True)[2]) DestructiveAppend(steps, {step[1], FromRubiForm(step[2][1])});
-  ]);
+  ForEach(step, log)
+    DestructiveAppend(steps, {step[1], FromRubiForm(RubiEvaluate(UnList({ActivateTrig, step[2][1]})))});
   steps;
+];
+
+Function("Rubi'Integrate", {x, f})
+  Rubi'Result(x, f, If(Rubi'IsVariable(x), Rubi'Run(x, f, False)[1], {}));
+
+Function("Rubi'Steps", {x, f})
+  If(Rubi'IsVariable(x), Rubi'StepList(Rubi'Run(x, f, True)[2]), {});
+
+// a rule's name "file:line" as "file, line line"; other names as they are
+Function("Rubi'RuleText", {name})
+[
+  Local(colon);
+  colon := Length(name);
+  While(colon > 0 And StringMid'Get(colon, 1, name) != ":") colon--;
+  If(colon = 0,
+    name,
+    ConcatStrings(StringMid'Get(1, colon - 1, name), ", line ", StringMid'Get(colon + 1, Length(name) - colon, name)));
+];
+
+Function("Rubi'ShowSteps", {x, f})
+[
+  Local(run, steps, i, width);
+  run := If(Rubi'IsVariable(x), Rubi'Run(x, f, True), {{}, {}});
+  steps := Rubi'StepList(run[2]);
+  width := Length(String(Length(steps)));
+  i := 0;
+  ForEach(step, steps)
+  [
+    i++;
+    Space(width - Length(String(i)));
+    WriteString(ConcatStrings(String(i), ". "));
+    Write(step[2]);
+    NewLine();
+    Space(width + 2);
+    WriteString(Rubi'RuleText(step[1]));
+    NewLine();
+  ];
+  Rubi'Result(x, f, run[1]);
 ];
 
 ]; // LocalSymbols

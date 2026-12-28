@@ -23,6 +23,13 @@ Maintainer
 
 Grzegorz Mazur             *teoretyk "AT" gmail "DOT" com*
 
+Rubi
+====
+
+Albert D. Rich
+    Wrote Rubi, the rule-based integrator (https://rulebasedintegration.org/). Its rules and test suite are
+    the base of ``Integrate`` (MIT license; the sources are in ``third_party/rubi``).
+
 Contributors
 ============
 
