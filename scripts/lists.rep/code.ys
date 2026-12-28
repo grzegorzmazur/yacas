@@ -444,6 +444,7 @@ LocalSymbols(func,lists,mapsingleresult,mapsingleitem)
   Function("Map",{func,lists})
   [
     Local(mapsingleresult,mapsingleitem);
+    func:=Internal'EvalFunction(func);
     mapsingleresult:={};
     lists:=Transpose(lists);
     ForEach(mapsingleitem,lists)

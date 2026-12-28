@@ -145,6 +145,16 @@ LocalSymbols(applyoper,applyargs,args,body)
 UnFence("Apply",2);
 ];
 
+// The value of func, a function given as an argument that was held. So it can be
+// a variable, or an expression whose value is a function. A list {args,body} is
+// left as it is: evaluating it would evaluate the body before the function is
+// applied.
+LocalSymbols(func)
+[
+Function("Internal'EvalFunction",{func}) If(IsList(func),func,Eval(func));
+UnFence("Internal'EvalFunction",1);
+];
+
 
 TemplateFunction("Until",{predicate,body})
 [
