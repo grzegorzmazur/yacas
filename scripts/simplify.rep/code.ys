@@ -47,8 +47,24 @@ Simplify'Decide("<=",_d) <-- (d <= 0);
 Simplify'Smaller(_e) <--
 [
   Local(r);
+  e := Simplify'Exponents(e);
   r := MultiSimp(e);
   If(Simplify'LeafCount(r) <= Simplify'LeafCount(e), r, e);
+];
+
+// For MultiSimp, powers which aren't positive integers are like variables. Simplify
+// their exponents first.
+Simplify'Exponents(_e) <--
+[
+  Local(power,simple);
+  ForEach(power,MultiExpressionList(e))
+    If(Type(power) = "Exp" Or (Type(power) = "^" And IsFunction(power[2])),
+    [
+      simple := If(Type(power) = "Exp", Exp(Simplify(power[1])), power[1]^Simplify(power[2]));
+      If(Simplify'LeafCount(simple) < Simplify'LeafCount(power),
+        e := Eval(Subst(power,simple) e));
+    ]);
+  e;
 ];
 
 // the number of atoms in the expression tree, function names included; a loop,

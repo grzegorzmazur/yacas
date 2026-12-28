@@ -161,3 +161,12 @@ Verify(Together({x/2+x/3, (x^2-1)/(x-1)}), {5*x/6, x+1});
 Verify(Together(1/x+1 < 2), (x+1)/x < 2);
 Verify(Together(5), 5);
 Verify(Together(x), x);
+
+// The exponents are simplified, too (#11)
+Verify(Simplify(2^(x-1+1)), 2^x);
+Verify(Simplify(a^((x^2-1)/(x-1))), a^(x+1));
+Verify(Simplify(Exp(x*(x+1)-x^2-x)), 1);
+Verify(Simplify(Exp((x^2-1)/(x-1))/Exp(x+1)), 1);
+Verify(Simplify(y*a^((x^2-1)/(x-1))+y*a^(x+1)), 2*y*a^(x+1));
+// not if that isn't smaller
+Verify(Simplify(Exp(-x^2/2)), Exp(-x^2/2));
