@@ -33,8 +33,20 @@ Function("ExpandUniVariate",{var,first,coefs})
 
 RuleBase("UniVariate",{var,first,coefs});
 
+// all the leading zeros are dropped at once: one at a time, the list was
+// evaluated again for each of them, in quadratic time, and as deep a recursion
+LocalSymbols(zeros)
 Rule("UniVariate",3,10,Length(coefs)>0 And coefs[1]=0)
-  UniVariate(var,first+1,Tail(coefs));
+[
+  Local(zeros);
+  zeros := 0;
+  While(coefs != {} And Head(coefs) = 0)
+  [
+    coefs := Tail(coefs);
+    zeros++;
+  ];
+  UniVariate(var,first+zeros,coefs);
+];
 Rule("UniVariate",3,1000,IsComplex(var) Or IsList(var))
     ExpandUniVariate(var,first,coefs);
 
@@ -241,11 +253,21 @@ ShiftUniVar(UniVariate(_var,_first,_coefs),_fact,_shift)
 200 # UniVariate(_var,_f1,_c1) * UniVariate(_var,_f2,_c2) <--
 [
   Local(i,j,n,shifted,result);
-  Set(result,MakeUni(0,var));
-//Echo("c1 = ",var,f1,c1);
-//Echo("c2 = ",var,f2,c2);
   Set(n,Length(c1));
-  For(i:=1,i<=n,i++)
+  // The sum starts with the first product. Added to the zero univariate,
+  // which starts at the power 1, it was filled with zeros up to its first
+  // power and those were dropped again: a term c*x^k took time quadratic in k.
+  // The sum is the same where the product starts at a power of at least 0.
+  If(n > 0 And IsInteger(f1+f2) And f1+f2 >= 0 And c2 != {},
+  [
+    Set(result,ShiftUniVar(UniVariate(var,f2,c2),MathNth(c1,1),f1));
+    Set(i,2);
+  ],
+  [
+    Set(result,MakeUni(0,var));
+    Set(i,1);
+  ]);
+  For(i:=i,i<=n,i++)
   [
 //Echo("before = ",result);
 //Echo("parms = ",var,c1,c2,f1,f2,f1+i-1);
@@ -352,12 +374,110 @@ LocalSymbols(a,b,var,expression)
   20 # MakeUni(expression_IsFreeOf(var),_var)
        <-- UniVariate(var,0,{expression});
   30 # MakeUni(_var,_var) <-- UniVariate(var,1,{1});
-  30 # MakeUni(_a + _b,_var) <-- MakeUni(a,var) + MakeUni(b,var);
-  30 # MakeUni(_a - _b,_var) <-- MakeUni(a,var) - MakeUni(b,var);
+  30 # MakeUni(_a + _b,_var) <-- MakeUni'Sum(a,True,b,var);
+  30 # MakeUni(_a - _b,_var) <-- MakeUni'Sum(a,False,b,var);
   30 # MakeUni(   - _b,_var) <--                - MakeUni(b,var);
   30 # MakeUni(_a * _b,_var) <-- MakeUni(a,var) * MakeUni(b,var);
   1 # MakeUni(_a ^ n_IsInteger,_var) <-- MakeUni(a,var) ^ n;
   30 # MakeUni(_a / (b_IsFreeOf(var)),_var) <-- MakeUni(a,var) * (1/b);
+];
+
+/* MakeUni of a + b or a - b (plus says which), as MakeUni(a,var) + MakeUni(b,var)
+   would give it, but without recursion along the chain of + and - on the left
+   side, and in linear time: adding the univariates one after the other copies
+   the list of coefficients each time. The operands on the right side of the
+   chain are converted with MakeUni, and the coefficients of a long chain added,
+   in the same order, in an array. As in the rules, the chain stops at a sum
+   without var, which is one coefficient. */
+LocalSymbols(a,plus,b,var,node,op,items,item,free,first,terms,t,result)
+[
+  MakeUni'Sum(_a,_plus,_b,_var) <--
+  [
+    Local(node,op,items,item,free,first,terms,t,result);
+    // the right operands of the chain, with their signs and nodes, from the
+    // bottom up; the top isn't free of var (or MakeUni wouldn't come here)
+    items := {{0,plus,b}};
+    node := a;
+    op := Type(node);
+    While((op = "+" Or op = "-") And Length(node) = 2)
+    [
+      DestructiveInsert(items,1,{node,op = "+",node[2]});
+      node := node[1];
+      op := Type(node);
+    ];
+
+    // the chain starts with its first term, or with the longest sum without
+    // var that it starts with
+    free := IsFreeOf(var,node);
+    first := node;
+    terms := {};
+    ForEach(item,items)
+      If(free And IsFreeOf(var,item[3]),
+        first := item[1],
+      [
+        free := False;
+        DestructiveInsert(terms,1,{item[2],MakeUni(item[3],var)});
+      ]);
+    terms := DestructiveReverse(terms);
+
+    result := MakeUni(first,var);
+    If(Length(terms) > 4 And MakeUni'AreUni(result,terms,var),
+      MakeUni'AddUni(result,terms,var),
+    [
+      ForEach(t,terms) result := If(t[1],result + t[2],result - t[2]);
+      result;
+    ]);
+  ];
+];
+
+/* Adds the univariates in terms ({plus, univariate} each) to u, all of them in
+   var, in an array, as adding them one after the other gives it */
+LocalSymbols(u,terms,var,t,v,lo,hi,size,arr,p,c,result)
+[
+  // whether u and the univariates of terms are univariates in var
+  MakeUni'AreUni(_u,_terms,_var) <--
+  [
+    Local(t,result);
+    result := MakeUni'IsUniIn(u,var);
+    ForEach(t,terms) result := result And MakeUni'IsUniIn(t[2],var);
+    result;
+  ];
+
+  // a univariate in var, with an integer first power
+  MakeUni'IsUniIn(_u,_var) <--
+    IsUniVar(u) And u[1] = var And IsInteger(u[2]) And IsList(u[3]);
+
+  MakeUni'AddUni(_u,_terms,_var) <--
+  [
+    Local(t,v,lo,hi,size,arr,p,c,result);
+    // the span of the sum, as adding the univariates gives it
+    lo := u[2];
+    hi := u[2] + Length(u[3]) - 1;
+    ForEach(t,terms)
+    [
+      v := t[2];
+      lo := Min(lo,v[2]);
+      hi := Max(hi,v[2] + Length(v[3]) - 1);
+    ];
+    size := hi - lo + 1;
+    result := {};
+    If(size > 0,
+    [
+      arr := Array'Create(size,0);
+      p := u[2] - lo + 1;
+      ForEach(c,u[3]) [ Array'Set(arr,p,c); p++; ];
+      ForEach(t,terms)
+      [
+        v := t[2];
+        p := v[2] - lo + 1;
+        If(t[1],
+          ForEach(c,v[3]) [ Array'Set(arr,p,Array'Get(arr,p) + c); p++; ],
+          ForEach(c,v[3]) [ Array'Set(arr,p,Array'Get(arr,p) - c); p++; ]);
+      ];
+      For(p := size, p >= 1, p--) DestructiveInsert(result,1,Array'Get(arr,p));
+    ]);
+    UniVariate(var,lo,result);
+  ];
 ];
 
 
@@ -663,8 +783,8 @@ Function("CanBeUni",{expression}) CanBeUni(UniVarList(expression),expression);
 35 # CanBeUni(_var,expression_IsFreeOf(var)) <-- True;
 
 /* Other patterns supported. */
-40 # CanBeUni(_var,_x + _y) <-- CanBeUni(var,x) And CanBeUni(var,y);
-40 # CanBeUni(_var,_x - _y) <-- CanBeUni(var,x) And CanBeUni(var,y);
+40 # CanBeUni(_var,_x + _y) <-- CanBeUni'Terms(var,{x,y});
+40 # CanBeUni(_var,_x - _y) <-- CanBeUni'Terms(var,{x,y});
 40 # CanBeUni(_var,   + _y) <-- CanBeUni(var,y);
 40 # CanBeUni(_var,   - _y) <-- CanBeUni(var,y);
 40 # CanBeUni(_var,_x * _y) <-- CanBeUni(var,x) And CanBeUni(var,y);
@@ -675,6 +795,32 @@ Function("CanBeUni",{expression}) CanBeUni(UniVarList(expression),expression);
 50 # CanBeUni(_var,UniVariate(_var,_first,_coefs)) <-- True;
 1000 # CanBeUni(_var,_f)_(Not(IsFreeOf(var,f))) <-- False;
 1001 # CanBeUni(_var,_f) <-- True;
+
+/* Whether each of the terms of a sum can be a univariate. The terms, and the
+   terms of those that are sums or differences, are taken from a stack: the
+   rules recursed as deeply as a long chain of + and -, and tested each node
+   of it with IsFreeOf, which took quadratic time. */
+LocalSymbols(var,stack,t,op,ok)
+[
+  CanBeUni'Terms(_var,_stack) <--
+  [
+    Local(t,op,ok);
+    ok := True;
+    While(ok And stack != {})
+    [
+      t := Head(stack);
+      stack := Tail(stack);
+      op := Type(t);
+      If((op = "+" Or op = "-") And Length(t) <= 2,
+      [
+        If(Length(t) = 2, DestructiveInsert(stack,1,t[2]));
+        DestructiveInsert(stack,1,t[1]);
+      ],
+        ok := CanBeUni(var,t));
+    ];
+    ok;
+  ];
+];
 
 10 # Content(UniVariate(_var,_first,_coefs))_(Apply(And, IsRational /@ coefs)) <--  Sign(LeadingCoef(UniVariate(var, first, coefs))) * Gcd(coefs);
 
