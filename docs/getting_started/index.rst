@@ -150,3 +150,81 @@ definitions. JupyterLite doesn't pass interrupts to the kernel.
 
 It needs Chrome or Edge 137, Firefox 153, Safari 27, or iOS or iPadOS 27, or
 newer, because the kernel uses JavaScript Promise Integration.
+
+.. _command-line:
+
+============
+Command line
+============
+
+The yacas console is started as
+
+.. code-block:: bash
+
+   yacas [OPTION]... [FILE]... [-- ARGUMENT...]
+
+Without a ``FILE`` and the option ``-i`` it reads commands from the console, or
+from the standard input. Every ``FILE`` is a script; they are executed in turn,
+and yacas exits. The arguments which follow ``--`` are for the scripts, which get
+them with :func:`CommandLineArguments`:
+
+.. code-block:: bash
+
+   yacas script.ys -- 12 x^2
+
+Options with one letter can be combined, for example ``yacas -pc``.
+
+``-b``
+   Don't print the banner.
+
+``-c``
+   Don't print the prompts ``In>`` and ``Out>``.
+
+``-p``
+   Plain console, without line editing and history. For using yacas from another
+   program, or with input from a file.
+
+``-f``
+   Read all of the standard input and execute it as one command.
+
+``-i COMMAND``
+   Execute ``COMMAND`` and exit. The result isn't printed; use for example
+   ``yacas -i "Echo(1+1)"``. Options for it, like ``--rootdir``, have to come
+   first.
+
+``--execute COMMAND``
+   Execute ``COMMAND`` before reading from the console.
+
+``--rootdir DIRECTORY``
+   The directory of the yacas library, for example the directory ``scripts`` of
+   the source code. More than one can be given, separated by colons, or by
+   semicolons on Windows.
+
+``--init FILE``
+   Load ``FILE`` at the start instead of ``yacasinit.ys``.
+
+``--read-eval-print EXPRESSION``
+   Evaluate ``EXPRESSION`` to read and execute commands, instead of ``REP()``. If
+   it is empty, the program does it itself.
+
+``--patchload``
+   Load every ``FILE`` with :func:`PatchLoad` instead of :func:`Load`.
+
+``--texmacs``
+   Write the results for TeXmacs.
+
+``-d``
+   Print the directory of the yacas library and exit.
+
+``-v``, ``--version``
+   Print the version and exit.
+
+``-h``, ``--help``
+   Print a summary of the options and exit.
+
+At the start yacas loads the file ``.yacasrc`` from the home directory, if there is
+one, or ``yacas\yacasrc`` from the application data directory on Windows.
+
+In the console, ``quit`` or ``Exit()`` ends yacas, ``restart`` starts it again
+without the definitions made before, and ``?name`` shows the description of a
+function in the manual.
