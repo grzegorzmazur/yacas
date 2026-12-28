@@ -532,11 +532,12 @@ LocalSymbols(func,m,n,i,j,result)
 Function("GenMatrix",{func,m,n})
 [
   Local(i,j,result);
+  func:=Internal'EvalFunction(func);
   result:=ZeroMatrix(m,n);
 
   For(i:=1,i<=m,i++)
     For(j:=1,j<=n,j++)
-          result[i][j]:=ApplyPure(func,{i,j});
+          result[i][j]:=Apply(func,{i,j});
 
   result;
 ];
@@ -636,7 +637,7 @@ LocalSymbols(x,i,n,m,aux,dim,result)
 //Echo("GETTING ",x);
 //Echo(Length(Select(IsList,x)));
 //Echo("END");
-      If(Length(x)>0 And Length(Select(IsList,x))=Length(x),
+      If(Length(x)>0 And Length(Select("IsList",x))=Length(x),
       [
         n:=Length(x);
 	dim:=MapSingle(Dimensions,x);

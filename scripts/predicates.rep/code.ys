@@ -11,7 +11,7 @@ Function("IsScalar",{x}) Not(IsList(x));
 // test for a vector
 Function("IsVector",{x})
    If(IsList(x),
-   Length(Select(IsList,x))=0,
+   Length(Select("IsList",x))=0,
    False);
 
 // test for a vector w/ element test p, which can use variables of the caller
@@ -44,7 +44,7 @@ If(IsList(x) And Length(x)>0,
 [
    Local(n);
    n:=Length(x);
-   If(Length(Select(IsVector,x))=n,
+   If(Length(Select("IsVector",x))=n,
    MapSingle(Length,x)=Length(x[1])+ZeroVector(n),
    False);
 ],

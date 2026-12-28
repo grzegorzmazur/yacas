@@ -76,6 +76,7 @@ LocalSymbols(graph, start, func, g, all, vertices, A, S, v, r) [
     DFS(g_IsGraph, _start, _func) <-- [
         Local(vertices, A, S, v, r);
 
+        func := Internal'EvalFunction(func);
         A := AdjacencyList(g);
 
         Check(Association'Get(A, start) != Undefined, "DFS: start vertex does not exist");
@@ -103,6 +104,7 @@ LocalSymbols(graph, start, func, g, all, vertices, A, S, v, r) [
     DFS(g_IsGraph, _func)_(Vertices(g) != {}) <-- [
         Local(all, vertices, A, S, v, r);
 
+        func := Internal'EvalFunction(func);
         A := AdjacencyList(g);
 
         r := {};
@@ -173,6 +175,7 @@ LocalSymbols(graph, start, func, g, all, vertices, A, Q, v, r) [
     BFS(g_IsGraph, _start, _func) <-- [
         Local(vertices, A, Q, v, r);
 
+        func := Internal'EvalFunction(func);
         A := AdjacencyList(g);
 
         Check(Association'Get(A, start) != Undefined, "BFS: start vertex does not exist");
@@ -200,6 +203,7 @@ LocalSymbols(graph, start, func, g, all, vertices, A, Q, v, r) [
     BFS(g_IsGraph, _func)_(Vertices(g) != {}) <-- [
         Local(all, vertices, A, Q, v, r);
 
+        func := Internal'EvalFunction(func);
         A := AdjacencyList(g);
 
         r := {};

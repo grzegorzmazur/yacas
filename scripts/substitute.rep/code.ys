@@ -7,6 +7,8 @@ LocalSymbols(body,predicate,change)
 [
 Function("Substitute",{body,predicate,change})
 [
+  predicate:=Internal'EvalFunction(predicate);
+  change:=Internal'EvalFunction(change);
   Substitute(body);
 ];
 HoldArg("Substitute",predicate);
@@ -60,6 +62,7 @@ LocalSymbols(predicate,list,result,item)
   Function("Select",{predicate,list})
   [
     Local(result);
+    predicate:=Internal'EvalFunction(predicate);
     result:={};
     ForEach(item,list)
     [
