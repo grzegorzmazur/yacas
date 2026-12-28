@@ -45,7 +45,40 @@ Verify(D(x) D(x) Sin(x),-Sin(x));
 
 Testing("Limits");
 Verify( Limit(x,0,Right) Ln(x)*Sin(x), 0 );
-KnownFailure( Limit(k,Infinity) ((k-phi)/k)^(k+1/2) = Exp(-phi) );
+Verify( Limit(k,Infinity) ((k-phi)/k)^(k+1/2), Exp(-phi) );
+
+// Didn't end (#12, #246)
+Verify( Limit(x,0,Right) Sqrt(1-Cos(x)^2)/x, 1 );
+Verify( Limit(x,0,Left) Sqrt(1-Cos(x)^2)/x, -1 );
+Verify( Limit(x,0) Sqrt(1-Cos(x)^2)/x, Undefined );
+Verify( Limit(n,Infinity) Sqrt(n)/Sqrt(Sqrt(n)!), 0 );
+Verify( Limit(n,Infinity) Sqrt(n)/Sqrt(4^Sqrt(n)), 0 );
+Verify( Limit(n,Infinity) Sqrt(4^n)/n, Infinity );
+Verify( Limit(x,Infinity) x!/x^x, 0 );
+Verify( Limit(n,Infinity) (2*n)!/(n!)^2, Infinity );
+Verify( Limit(x,Infinity) (Exp(Sqrt(x))+x!)/(x+1), Infinity );
+
+// Symbolic coefficients (#282)
+Verify( Limit(k,Infinity) (a+b*k)/k, b );
+Verify( Limit(x,Infinity) (a*x+b)/(c*x+d), a/c );
+Verify( Limit(x,Infinity) (a*x+b)/(c*x^2+d), 0 );
+Verify( Limit(x,Infinity) a*x, a*Infinity );
+Verify( Limit(k,Infinity) (s11+s12*k)/Sqrt((w^2+s11)*(w^2+s11+k^2*s22+2*k*s12)),
+        s12/Sqrt((w^2+s11)*s22) );
+
+// Algebraic functions and logarithms
+Verify( Limit(x,-Infinity) Sqrt(x^2+1)/x, -1 );
+Verify( Limit(x,Infinity) Sqrt(x^2+x)-x, 1/2 );
+Verify( Limit(x,Infinity) ((x+1)^2-(x-1)^2)/x, 4 );
+Verify( Limit(x,Infinity) (x*Ln(x)+Ln(x^2+1)^2)/(x*Ln(5*x)), 1 );
+Verify( Limit(x,Infinity) Ln(2*Pi*x)/2-x, -Infinity );
+Verify( Limit(x,Infinity) x/Pi, Infinity );
+
+// Poles
+Verify( Limit(x,0,Right) 1/(x*Sqrt(x)), Infinity );
+Verify( Limit(x,2,Left) 1/(x^2-4), -Infinity );
+Verify( Limit(x,0,Right) (1-Cos(x))*(Exp(x)-1)/(x*Sqrt(x)), 0 );
+Verify( Limit(x,0) a/x^2, a*Infinity );
 
 Verify(Limit(x,Infinity)(1/x * Sin(x)), 0);
 Verify(Limit(x,Infinity)Sin(x)/x, 0);

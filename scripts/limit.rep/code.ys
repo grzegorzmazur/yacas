@@ -2,16 +2,48 @@
 /*  Limit operator rule base  */
 /*                            */
 
+LocalSymbols(var, value, expr)
+[
+  Lim'Replace(_var, _value, _expr) <-- Eval(Subst(var, value) expr);
+];
+
+/* Whether a limit is infinite: a*Infinity is, too, but IsInfinity doesn't know it.
+   PolyGamma(0,0)*Infinity isn't, since PolyGamma(0,0) isn't a number. */
+10 # Lim'IsInfinite(lim_IsInfinity) <-- True;
+20 # Lim'IsInfinite(_lim)_(Contains({"*", "/", "-"}, Type(lim)) And Not IsFreeOf(Infinity, lim)) <--
+[
+  Local(factor);
+  factor := Lim'Replace(Infinity, 1, lim);
+  VarList(factor) != {} Or IsNumber(N(Eval(factor)));
+];
+30 # Lim'IsInfinite(_lim) <-- False;
+
+/* Infinity/Pi isn't simplified */
+Lim'TimesInfinity(_c) <-- If(IsNumber(N(Eval(c))), Sign(N(Eval(c))), c)*Infinity;
+
 /* Special case: constant */
 100 # Lim(_var, _tar, _dir, p_IsFreeOf(var)) <-- p;
 
 /* Special case: limits of polynomials as x approaches infinity */
 100 # Lim(_var, _tar, _dir, _p)_(CanBeUni(var, p) And Degree(p, var) > 0 And IsConstant(LeadingCoef(p,var)) And IsInfinity(tar))
-    <-- LeadingCoef(p,var) * Sign(tar)^Degree(p,var) * Infinity;
+    <-- Lim'TimesInfinity(LeadingCoef(p,var) * Sign(tar)^Degree(p,var));
 
-/* Special case: rational functions */
-110 # Lim(_var, _tar, _dir, _p)_(IsRationalFunction(p, var) And IsInfinity(tar)) <--
-    Lim(var, tar, dir, Div(Numer(p), Denom(p)));
+LocalSymbols(Lim'algebraic) [
+/* Symbolic constant factors: with them, IsInfinity doesn't recognize infinities */
+105 # Lim(_var, _tar, _dir, _p)_(Lim'Constant(var, p) != 1)
+    <-- Lim'Constant(var, p) * Lim(var, tar, dir, Lim'WithoutConstant(var, p));
+
+/* Special case: rational and algebraic functions as x approaches infinity */
+110 # Lim(_var, _tar, _dir, _p)_(IsInfinity(tar) And (Lim'algebraic := Lim'Algebraic(var, tar, p)) != Failed)
+    <-- Lim'algebraic;
+];
+
+/* With the variable u in place of Sqrt(x) the derivatives stay simple */
+LocalSymbols(u)
+[
+115 # Lim(_var, Infinity, _dir, _p)_(Not IsFreeOf(Sqrt(var), p))
+    <-- Lim(u, Infinity, dir, Lim'Replace(var, u^2, Subst(Sqrt(var), u) p));
+];
 
 /* Special case: make use of the logarithm properties */
 120 # Lim(_var, _tar, _dir, Ln(_a) + Ln(_b)) <-- Lim(var, tar, dir, Ln(a*b));
@@ -23,7 +55,7 @@
 200 # Lim(_var, _tar, _dir, _x ^ _y)_
 ( [
     Local(lx,ly); lx := Lim(var, tar, dir, x); ly := Lim(var, tar, dir, y);
-    (((lx = 0) And (ly = 0)) Or ((lx = 1) And IsInfinity(ly)) Or (IsInfinity(lx) And (ly = 0)));
+    (((lx = 0) And (ly = 0)) Or ((lx = 1) And Lim'IsInfinite(ly)) Or (Lim'IsInfinite(lx) And (ly = 0)));
 ] )
 <-- Exp(Lim(var, tar, dir, y * Ln(x)));
 
@@ -40,13 +72,13 @@
     Local(lx,ly,infx,infy);
      lx := Lim(var, tar, dir, x);
      ly := Lim(var, tar, dir, y);
-     infx := (IsInfinity(lx) Or ((Re(lx) = 0) And IsInfinity(Im(lx))));
-     infy := (IsInfinity(ly) Or ((Re(ly) = 0) And IsInfinity(Im(ly))));
+     infx := (Lim'IsInfinite(lx) Or ((Re(lx) = 0) And IsInfinity(Im(lx))));
+     infy := (Lim'IsInfinite(ly) Or ((Re(ly) = 0) And IsInfinity(Im(ly))));
     (((lx = 0) And (ly = 0)) Or
      (infx And infy)
      );
 ] )
-<-- Lim(var, tar, dir, ApplyPure("D", {var, x})/ApplyPure("D", {var, y}));
+<-- Lim'Indeterminate(var, tar, dir, x, y);
 
 /*  Special limit #6: null denominator  */
 /*  Probably there are still some problems.  */
@@ -72,6 +104,15 @@ Sign(_var, _tar, _dir, _exp, _n)
 ];
 
 Protect(Sign);
+
+/*  The leading terms give the sign, too  */
+LocalSymbols(res)
+[
+  305 # Lim(_var, _tar, _dir, _x / _y)_
+  (Not IsInfinity(tar) And (Lim(var, tar, dir, y) = 0) And
+   (res := Lim'Leading(var, tar, dir, x/y)) != Failed)
+  <-- res;
+];
 
 /*  To avoid infinite recursion (with 1/Exp(-x) for instance)  */
 310 # Lim(_var, _tar, _dir, _x / _y)_
@@ -118,8 +159,8 @@ Protect(Sign);
 
 /*  Special limit #7:  0 * Infinity  */
 410 # Lim(_var, _tar, _dir, _x * _y)_
-(((Lim(var, tar, dir, x) = 0) And IsInfinity(Lim(var, tar, dir, y)))
-  Or (IsInfinity(Lim(var, tar, dir, x)) And (Lim(var, tar, dir, y) = 0)))
+(((Lim(var, tar, dir, x) = 0) And Lim'IsInfinite(Lim(var, tar, dir, y)))
+  Or (Lim'IsInfinite(Lim(var, tar, dir, x)) And (Lim(var, tar, dir, y) = 0)))
 <-- Lim(var, tar, dir, Together(ApplyPure("D", {var, y})/ApplyPure("D", {var, 1/x})));
 
 /*  Default rule  */
@@ -206,6 +247,214 @@ UnFence("LimitArgs",1); /* Allow LimitArgs to have access to the local variables
 
 701 # Lim(_var, _tar, _dir, _exp)
 <-- Eval(ApplyPure("Subst", {var, tar, exp}));
+
+
+/*  x/y, if both are 0 or infinite there  */
+LocalSymbols(res)
+[
+  10 # Lim'Indeterminate(_var, _tar, _dir, _x, _y)_
+  (Not IsInfinity(tar) And (res := Lim'Leading(var, tar, dir, x/y)) != Failed)
+  <-- res;
+
+  /*  Compare the logarithms if there are exponentials, since derivatives don't make
+      them simpler: Sqrt(4^Sqrt(n))  */
+  20 # Lim'Indeterminate(_var, _tar, _dir, _x, _y)_((res := Lim'ByLogarithms(var, tar, dir, x, y)) != Failed)
+  <-- res;
+];
+
+/*  The derivatives of a sum of exponentials don't become simpler, either  */
+LocalSymbols(res)
+[
+  25 # Lim'Indeterminate(_var, _tar, _dir, _x + _z, _y)_
+  (Lim'HasExponential(var, x+z) And Lim(var, tar, dir, x) = Infinity And Lim(var, tar, dir, z) = Infinity And
+   (res := Lim(var, tar, dir, x/y) + Lim(var, tar, dir, z/y)) != Undefined)
+  <-- res;
+];
+
+/*  L'Hospital's rule  */
+30 # Lim'Indeterminate(_var, _tar, _dir, _x, _y) <--
+[
+  Local(res);
+  res := Lim(var, tar, dir, ApplyPure("D", {var, x})/ApplyPure("D", {var, y}));
+  /* If both are positive, an infinity can't have another sign, as in n*Infinity  */
+  If(Type(res) = "*" And Not IsFreeOf(Infinity, res) And
+      Lim(var, tar, dir, x) = Infinity And Lim(var, tar, dir, y) = Infinity,
+    Infinity,
+    res);
+];
+
+
+/*  Leading terms
+
+    Lim'Lead(t, f) is {c, p, q} if f/(c*t^p*Ln(1/t)^q) goes to 1 for t going to 0 from
+    the right, where c, p and q don't depend on t, and Failed if they can't be found.
+    Products, quotients and constant powers can always be calculated, sums if the
+    leading terms don't cancel, and logarithms if the argument doesn't go to 1. All
+    other functions need a power series.
+
+    It is assumed that symbolic constants aren't 0, and positive under roots.  */
+
+10 # Lim'Lead(_t, f_IsFreeOf(t)) <-- If(IsFreeOf({Infinity, Undefined}, f) And Not Taylor'LPS'IsZero(f), {f, 0, 0}, Failed);
+20 # Lim'Lead(_t, _t) <-- {1, 1, 0};
+30 # Lim'Lead(_t, - _f) <-- Lim'LeadProduct({-1, 0, 0}, Lim'Lead(t, f));
+30 # Lim'Lead(_t, _f * _g) <-- Lim'LeadProduct(Lim'Lead(t, f), Lim'Lead(t, g));
+30 # Lim'Lead(_t, _f / _g) <-- Lim'LeadQuotient(Lim'Lead(t, f), Lim'Lead(t, g));
+30 # Lim'Lead(_t, _f + _g) <-- Lim'LeadSum(t, f+g, Lim'Lead(t, f), Lim'Lead(t, g));
+30 # Lim'Lead(_t, _f - _g) <-- Lim'LeadSum(t, f-g, Lim'Lead(t, f), Lim'LeadProduct({-1, 0, 0}, Lim'Lead(t, g)));
+30 # Lim'Lead(_t, Sqrt(_f)) <-- Lim'LeadPower(Lim'Lead(t, f), 1/2);
+30 # Lim'Lead(_t, _f ^ n_IsFreeOf(t)) <-- Lim'LeadPower(Lim'Lead(t, f), n);
+30 # Lim'Lead(_t, Ln(_f)) <-- Lim'LeadLn(t, f, Lim'Lead(t, f));
+40 # Lim'Lead(_t, _f) <-- Lim'LeadSeries(t, f);
+
+10 # Lim'LeadProduct(_f, _g)_(f = Failed Or g = Failed) <-- Failed;
+20 # Lim'LeadProduct(_f, _g) <-- {f[1]*g[1], f[2]+g[2], f[3]+g[3]};
+10 # Lim'LeadQuotient(_f, _g)_(f = Failed Or g = Failed) <-- Failed;
+20 # Lim'LeadQuotient(_f, _g) <-- {f[1]/g[1], f[2]-g[2], f[3]-g[3]};
+
+/*  Roots of negative numbers depend on the terms which follow  */
+Lim'MaybePositive(_c) <-- (Not IsNegativeNumber(N(Eval(c))) And IsFreeOf(I, c) And Type(N(Eval(c))) != "Complex");
+
+10 # Lim'LeadPower(Failed, _n) <-- Failed;
+20 # Lim'LeadPower(_f, _n)_(IsInteger(n) Or Lim'MaybePositive(f[1])) <-- {f[1]^n, f[2]*n, f[3]*n};
+30 # Lim'LeadPower(_f, _n) <-- Failed;
+
+/*  Negative if f dominates, positive if g does, 0 for the same order  */
+10 # Lim'LeadCompare(_f, _g)_(f[2] = g[2] And f[3] = g[3]) <-- 0;
+20 # Lim'LeadCompare(_f, _g)_(f[2] = g[2]) <-- N(Eval(g[3]-f[3]));
+30 # Lim'LeadCompare(_f, _g) <-- N(Eval(f[2]-g[2]));
+
+LocalSymbols(order)
+[
+  10 # Lim'LeadSum(_t, _sum, _f, _g)_(f = Failed Or g = Failed) <-- Lim'LeadSeries(t, sum);
+  20 # Lim'LeadSum(_t, _sum, _f, _g)_(IsNumber(order := Lim'LeadCompare(f, g)) And Not IsZero(order))
+     <-- If(order < 0, f, g);
+  30 # Lim'LeadSum(_t, _sum, _f, _g)_(IsNumber(order) And Not Taylor'LPS'IsZero(f[1]+g[1]))
+     <-- {f[1]+g[1], f[2], f[3]};
+  40 # Lim'LeadSum(_t, _sum, _f, _g) <-- Lim'LeadSeries(t, sum);
+];
+
+10 # Lim'LeadLn(_t, _f, Failed) <-- Lim'LeadSeries(t, Ln(f));
+20 # Lim'LeadLn(_t, _f, _lead)_(IsNumber(N(Eval(lead[2]))) And Not IsZero(N(Eval(lead[2]))) And Lim'MaybePositive(lead[1]))
+   <-- {-lead[2], 0, 1};
+30 # Lim'LeadLn(_t, _f, _lead)_(lead[2] = 0 And lead[3] = 0 And Lim'MaybePositive(lead[1]) And
+      Not Taylor'LPS'IsZero(Ln(lead[1]))) <-- {Ln(lead[1]), 0, 0};
+40 # Lim'LeadLn(_t, _f, _lead) <-- Lim'LeadSeries(t, Ln(f));
+
+Lim'LeadSeries(_t, _f) <--
+[
+  Local(series, order, last, c);
+  c := TrapError(
+  [
+    series := Taylor'LPS'Construct(t, f);
+    order := Taylor'LPS'GetOrder(series)[1];
+    last := order+10;
+    c := 0;
+    While(Not Taylor'LPS'ClearErrors() And IsInteger(order) And order <= last And Taylor'LPS'IsZero(c))
+    [
+      c := Taylor'LPS'Coeffs(series, order, order)[1];
+      order++;
+    ];
+    c;
+  ], Failed);
+  If(Taylor'LPS'ClearErrors() Or c = Failed Or Not IsInteger(order) Or Taylor'LPS'IsZero(c),
+    Failed,
+    {c, order-1, 0});
+];
+
+/*  The limit for t going to 0 from the right  */
+10 # Lim'LeadingLimit(Failed) <-- Failed;
+20 # Lim'LeadingLimit({_c, _p, _q})_(Not IsNumber(N(Eval(p))) Or Not IsNumber(N(Eval(q)))) <-- Failed;
+30 # Lim'LeadingLimit({_c, _p, _q})_(p = 0 And q = 0) <-- c;
+40 # Lim'LeadingLimit({_c, _p, _q}) <--
+   If(N(Eval(p)) > 0 Or (p = 0 And N(Eval(q)) < 0), 0, Lim'TimesInfinity(c));
+
+/*  The limit at a finite point, or Failed  */
+Lim'Leading(_var, _tar, _dir, _p) <--
+    Lim'LeadingLimit(Lim'Lead(var, Lim'Replace(var, If(dir = Left, tar-var, tar+var), p)));
+
+/*  The limit of an algebraic function of var and logarithms at Infinity or -Infinity,
+    or Failed. In Sqrt(n+1)-Sqrt(n) the leading terms cancel, for example.  */
+Lim'Algebraic(_var, _tar, _p) <--
+[
+  Local(res);
+  res := Failed;
+  If(Lim'IsAlgebraic(var, p),
+  [
+    p := Lim'Replace(var, Sign(tar)/var, p);
+    res := Lim'LeadingLimit(Lim'Lead(var, p));
+  ]);
+  res;
+];
+
+10 # Lim'IsAlgebraic(_var, p_IsAtom) <-- True;
+10 # Lim'IsAlgebraic(_var, p_IsFreeOf(var)) <-- True;
+20 # Lim'IsAlgebraic(_var, _p)_(Contains({"+", "-", "*", "/", "Sqrt", "Ln"}, Type(p)))
+   <-- Lim'IsAlgebraic(var, p[1]) And (Length(p) = 1 Or Lim'IsAlgebraic(var, p[2]));
+20 # Lim'IsAlgebraic(_var, _p ^ n_IsRationalOrNumber) <-- Lim'IsAlgebraic(var, p);
+30 # Lim'IsAlgebraic(_var, _p) <-- False;
+
+/*  The product of the factors which are free of var and aren't numbers  */
+10 # Lim'Constant(_var, p_IsConstant) <-- 1;
+10 # Lim'Constant(_var, p_IsList) <-- 1;
+20 # Lim'Constant(_var, p_IsFreeOf(var)) <-- p;
+30 # Lim'Constant(_var, _p * _q) <-- Lim'Constant(var, p)*Lim'Constant(var, q);
+30 # Lim'Constant(_var, _p / _q) <-- Lim'Constant(var, p)/Lim'Constant(var, q);
+30 # Lim'Constant(_var, - _p) <-- Lim'Constant(var, p);
+40 # Lim'Constant(_var, _p) <-- 1;
+/*  and the rest  */
+10 # Lim'WithoutConstant(_var, p_IsConstant) <-- p;
+20 # Lim'WithoutConstant(_var, p_IsFreeOf(var)) <-- 1;
+30 # Lim'WithoutConstant(_var, _p * _q) <-- Lim'WithoutConstant(var, p)*Lim'WithoutConstant(var, q);
+30 # Lim'WithoutConstant(_var, _p / _q) <-- Lim'WithoutConstant(var, p)/Lim'WithoutConstant(var, q);
+30 # Lim'WithoutConstant(_var, - _p) <-- -Lim'WithoutConstant(var, p);
+40 # Lim'WithoutConstant(_var, _p) <-- p;
+
+/*  Exp(Limit(Ln(x)-Ln(y))) for x and y going to Infinity, or Failed  */
+Lim'ByLogarithms(_var, _tar, _dir, _x, _y) <--
+[
+  Local(lx, ly, res);
+  res := Failed;
+  If((Lim'HasExponential(var, x) Or Lim'HasExponential(var, y)) And
+      Lim(var, tar, dir, x) = Infinity And Lim(var, tar, dir, y) = Infinity,
+  [
+    lx := Lim'Ln(var, x);
+    ly := Lim'Ln(var, y);
+    If(lx != Failed And ly != Failed,
+    [
+      res := Lim(var, tar, dir, Simplify(lx-ly));
+      res := If(res = Infinity, Infinity,
+             If(res = -Infinity, 0,
+             If(IsFreeOf({Undefined, Infinity}, res), Exp(res), Failed)));
+    ]);
+  ]);
+  res;
+];
+
+10 # Lim'HasExponential(_var, p_IsFreeOf(var)) <-- False;
+20 # Lim'HasExponential(_var, p_IsAtom) <-- False;
+30 # Lim'HasExponential(_var, _p ^ _n)_(Not IsFreeOf(var, n)) <-- True;
+30 # Lim'HasExponential(_var, Exp(_p)) <-- True;
+30 # Lim'HasExponential(_var, (_p)!) <-- True;
+40 # Lim'HasExponential(_var, _p) <-- Lim'HasExponential(var, Tail(Listify(p)));
+35 # Lim'HasExponential(_var, p_IsList) <-- p != {} And (Lim'HasExponential(var, Head(p)) Or Lim'HasExponential(var, Tail(p)));
+
+/*  Ln(p) without the exponentials of p, for p going to Infinity; Failed if some stay  */
+10 # Lim'Ln(_var, p_IsFreeOf(var)) <-- Ln(p);
+20 # Lim'Ln(_var, _p * _q) <-- Lim'LnSum(Lim'Ln(var, p), Lim'Ln(var, q), 1);
+20 # Lim'Ln(_var, _p / _q) <-- Lim'LnSum(Lim'Ln(var, p), Lim'Ln(var, q), -1);
+20 # Lim'Ln(_var, _p ^ _q) <-- Lim'LnSum(0, Lim'Ln(var, p), q);
+20 # Lim'Ln(_var, Sqrt(_p)) <-- Lim'LnSum(0, Lim'Ln(var, p), 1/2);
+20 # Lim'Ln(_var, Exp(_p)) <-- p;
+/*  Stirling's formula  */
+20 # Lim'Ln(_var, (_p)!) <--
+[
+  Local(ln);
+  ln := Lim'Ln(var, p);
+  If(ln = Failed, Failed, p*ln-p+(Ln(2*Pi)+ln)/2);
+];
+30 # Lim'Ln(_var, _p) <-- If(Lim'HasExponential(var, p), Failed, Ln(p));
+10 # Lim'LnSum(_p, _q, _n)_(p = Failed Or q = Failed) <-- Failed;
+20 # Lim'LnSum(_p, _q, _n) <-- p+n*q;
 
 
 /*  Limit without direction  */

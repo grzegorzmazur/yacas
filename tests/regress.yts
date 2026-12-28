@@ -381,11 +381,11 @@ Verify(FloatIsInt(0.3e20), True);
 /* Regression on bug reports from docs/bugs.txt */
 
 /* Bug #1 */
-/* Can't test: 'Limit(x,0)D(x,2)Sin(x)/x' never terminates */
+Verify(Limit(x,0) D(x,2) Sin(x)/x, -1/3);
 
 /* Bug #2 */
-KnownFailure((Limit(x,Infinity) x^n/Ln(x)) = Infinity);
-KnownFailure((Limit(x,0,Right) x^(Ln(a)/(1+Ln(x)))) = a);
+Verify(Limit(x,Infinity) x^n/Ln(x), Infinity);
+Verify(Limit(x,0,Right) x^(Ln(a)/(1+Ln(x))), a);
 Verify((Limit(x,0) (x+1)^(Ln(a)/x)), a);
 /* Note paren's around bodied operators like Limit, D, Integrate;
    otherwise it's parsed as Limit (... = ...) */
