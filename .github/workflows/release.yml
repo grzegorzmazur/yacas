@@ -329,8 +329,8 @@ jobs:
         include:
           - system: macOS
             os: macos-26
-          # not macos-26-intel: every program with a window waits there forever
-          # for the icon service of macOS
+          # not macos-26-intel: the icon service of macOS doesn't answer there,
+          # and the program waits for it forever
           - system: macOS
             os: macos-15-intel
           - system: Windows
