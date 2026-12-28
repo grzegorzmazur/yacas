@@ -258,3 +258,20 @@ Verify(u*u < 0, False);
 Verify(-2*Pi < 0, True);
 Verify(-Pi/Sqrt(2) < 0, True);
 Verify(-Pi - Sqrt(2) < 0, True);
+
+NextTest("IsConstant of deeply nested expressions");
+
+// the arguments are tested level by level: a variable near the top is found
+// without walking down the whole expression, and there is no recursion
+[
+  Local(h, c, k);
+  // building h tests h*x and h+k, whose rules call IsConstant
+  Verify(TrapError([h := 0; For(k := 0, k <= 2000, k++) h := h*x + k; True;],
+                   GetCoreError()), True);
+  Verify(IsConstant(h), False);
+  c := 0;
+  For(k := 1, k <= 300, k++) c := c*Pi + k;
+  Verify(IsConstant(c), True);
+  Verify(IsConstant(c + x), False);
+  Verify(IsConstant({c, 1}), True);
+];
