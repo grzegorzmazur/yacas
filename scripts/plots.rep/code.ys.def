@@ -1,4 +1,7 @@
 ListToHash
+Option'value
+Option'name
+Plot'range
 sign'change
 WriteDataItem
 Plot'unit

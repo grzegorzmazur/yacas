@@ -68,31 +68,30 @@ LocalSymbols(knownRNGEngines, knownRNGDists) [
 /// RNG object API
 //////////////////////////////////////////////////
 
+// the seed can be a variable or an expression, which is evaluated where the local variables of the caller are visible, so the variables of RngCreate have to be local symbols
+LocalSymbols(seed, a'seed, key, value, options)
+[
 Function() RngCreate();
 Function() RngCreate(seed, ...);
 HoldArg("RngCreate", seed);	// this is needed to prevent evaluation of = and also to prevent substitution of variables, e.g. if "seed" is defined
-//UnFence("RngCreate", 0);
-//UnFence("RngCreate", 1);
-Function() RngSeed(r, seed);
-//UnFence("RngSeed", 2);
-/// accessor for RNG objects
-Function() Rng(r);
-//UnFence("Rng", 1);
-
+UnFence("RngCreate", 1);
 
 RngCreate() <-- RngCreate(0);
 
-10 # RngCreate(a'seed_IsInteger) <-- (RngCreate @ {Atom("seed") == a'seed});
+10 # RngCreate(a'seed_IsInteger) <-- ("RngCreate" @ {Atom("seed") == a'seed});
 
 // a single option given: convert explicitly to a list
-20 # RngCreate(_key == _value) <-- (RngCreate @ {{key == value}});
-20 # RngCreate(_key = _value) <-- (RngCreate @ {{key == value}});
+20 # RngCreate(_key == _value) <-- ("RngCreate" @ {{key == value}});
+20 # RngCreate(_key = _value) <-- ("RngCreate" @ {{key == value}});
 
 // expect a list of options
 30 # RngCreate(options_IsList) <--
 [
-	options := ListToHash @ {options};
+	options := "ListToHash" @ {options};
 	// check options and assign defaults
+	options["seed"] := Option'value(options["seed"]);
+	options["engine"] := Option'name(options["engine"], KnownRNGEngines());
+	options["dist"] := Option'name(options["dist"], KnownRNGDists());
 	If(
 		options["seed"] = Empty Or options["seed"] <= 0,
 		options["seed"] := 76544321	// some default seed out of the blue sky
@@ -114,6 +113,16 @@ RngCreate() <-- RngCreate(0);
 		KnownRNGEngines()[options["engine"] ] @ { options["seed"] }
 	};
 ];
+
+// a variable or an expression for the seed
+40 # RngCreate(_a'seed)_(IsInteger(Eval(a'seed))) <-- ("RngCreate" @ {Eval(a'seed)});
+];
+
+Function() RngSeed(r, seed);
+//UnFence("RngSeed", 2);
+/// accessor for RNG objects
+Function() Rng(r);
+//UnFence("Rng", 1);
 
 /// accessor function: will call SomeDist(r) and update r
 Rng(_r) <--
@@ -223,7 +232,7 @@ RNGEngine'L'Ecuyer(a'seed_IsInteger) <--
 [
 	// use LCG'2 as auxiliary RNG to fill the seeds
 	Local(rng'aux, result);
-	rng'aux := (RngCreate @ {a'seed});
+	rng'aux := ("RngCreate" @ {a'seed});
 	// this will be the state vector
 	result:=ZeroVector(6);
 	// fill the state object with random numbers
