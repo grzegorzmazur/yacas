@@ -54,9 +54,10 @@ Function() Plot2D(func, range, options, ...);
 			range := range[2];
 		]
 	);
+	range := Plot'range(range);
 	If(
-		Type(range) = ":",	// simple range
-		range := N(Eval({range[1], range[2]}))
+		options'hash["yrange"] != Empty,
+		options'hash["yrange"] := Plot'range(options'hash["yrange"])
 	);
 	// set default option values
 	If(
@@ -71,9 +72,15 @@ Function() Plot2D(func, range, options, ...);
 		options'hash["precision"] = Empty,
 		options'hash["precision"] := 0.0001
 	);
+	options'hash["output"] := Option'name(options'hash["output"], Plot2D'outputs());
 	If(
 		options'hash["output"] = Empty Or IsString(options'hash["output"]) And Plot2D'outputs()[options'hash["output"]] = Empty,
 		options'hash["output"] := Plot2D'outputs()["default"]
+	);
+	// a name in quotes can't be told from a variable, but an expression is evaluated
+	If(
+		options'hash["filename"] != Empty And Not IsString(options'hash["filename"]),
+		options'hash["filename"] := Eval(options'hash["filename"])
 	);
 	// a "filename" parameter is required when using data file
 	If(
@@ -81,20 +88,22 @@ Function() Plot2D(func, range, options, ...);
 		options'hash["filename"] := "output.data"
 	);
 	// we will divide each subinterval in 4 parts, so divide number of points by 4 now
-	// the options can be unevaluated expressions
-	options'hash["points"] := N(Eval(Div(Eval(options'hash["points"])+3, 4)));
-	options'hash["depth"] := N(Eval(options'hash["depth"]));
-	options'hash["precision"] := N(Eval(options'hash["precision"]));
+	// the options can be variables or unevaluated expressions
+	options'hash["points"] := N(Eval(Div(Option'value(options'hash["points"])+3, 4)));
+	options'hash["depth"] := N(Option'value(options'hash["depth"]));
+	options'hash["precision"] := N(Option'value(options'hash["precision"]));
 	// store range in options
 	options'hash["xrange"] := {range[1], range[2]};
 	// compute the separation between grid points
 	delta := N(Eval( (range[2] - range[1]) / (options'hash["points"]) ));
 	// check that the input parameters are valid (all numbers)
-	Check(IsNumber(range[1]) And IsNumber(range[2]) And IsNumber(options'hash["points"]) And IsNumber(options'hash["precision"]),
+	Check(IsNumber(range[1]) And IsNumber(range[2]) And IsNumber(options'hash["points"]) And IsNumber(options'hash["depth"]) And IsNumber(options'hash["precision"]),
 		"Plot2D: Error: plotting range '"
 		:(ToString()Write(range))
 		:"' and/or the number of points '"
 		:(ToString()Write(options'hash["points"]))
+		:"' and/or depth '"
+		:(ToString()Write(options'hash["depth"]))
 		:"' and/or precision '"
 		:(ToString()Write(options'hash["precision"]))
 		:"' is not numeric"

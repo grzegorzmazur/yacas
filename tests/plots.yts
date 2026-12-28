@@ -62,3 +62,42 @@ NFunction("f1", "f", {x});
 Verify(f1(0), Undefined);
 NumericEqual(RoundTo(f1(3),Builtin'Precision'Get()), 0.6666666667,Builtin'Precision'Get());
 
+
+// options and ranges given by a variable or an expression (#818)
+[
+  Local(xxplot, xxplot3, xxref, xxref3, xxrange, data);
+
+  // a name of an output isn't a variable
+  data := "abc";
+  xxref := Plot2D(x^2, 0:2, output=data, points=8, depth=0);
+  Verify(Length(xxref[1]), 9);
+
+  xxplot(n, o) := {
+    Plot2D(x^2, 0:2, output=data, points=n, depth=0),
+    Plot2D(x^2, 0:2, output=data, points=2*n-8, depth=n-8),
+    Plot2D(x^2, 0:n/4, output=o, points=8, depth=0),
+    Plot2D(x^2, x=0:n/4, output=data, points=8, depth=0, yrange=0:n)
+  };
+  Verify(xxplot(8, "data"), {xxref, xxref, xxref, xxref});
+  Verify(xxplot(8, Hold(data)), {xxref, xxref, xxref, xxref});
+
+  xxrange := 0:2;
+  Verify(Plot2D(x^2, xxrange, output=data, points=8, depth=0), xxref);
+  Verify(Plot2D(x^2, x=xxrange, output=data, points=8, depth=0), xxref);
+  Verify(Plot2D(x^2, Eval(xxrange), output=data, points=8, depth=0), xxref);
+
+  xxref3 := Plot3DS(x*y, 0:2, 0:1, output=data, points=2, depth=0);
+  xxplot3(n, d, r) := {
+    Plot3DS(x*y, 0:n, 0:1, output=data, points=n, depth=d),
+    Plot3DS(x*y, r, y=0:n/2, output=data, xpoints=n, ypoints=2*n-2, depth=d, zrange=0:n)
+  };
+  Verify(xxplot3(2, 0, 0:2), {xxref3, xxref3});
+
+  // no number: an error, and not an endless recursion
+  Verify(TrapError(Plot2D(x^2, 0:2, output=data, depth=xxundefined), "error"), "error");
+  Verify(TrapError(Plot3DS(x*y, 0:2, 0:1, output=data, depth=xxundefined), "error"), "error");
+
+  Verify(ListToHash({a=b, c="d", e=3, f=False}), {{"f", False}, {"e", 3}, {"c", "d"}, {"a", "b"}});
+  Retract("xxplot", 2);
+  Retract("xxplot3", 3);
+];

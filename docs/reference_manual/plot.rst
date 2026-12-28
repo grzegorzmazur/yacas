@@ -43,8 +43,9 @@ Plotting
    are: "points", "precision", "depth", "output", "filename", "yrange". Option
    values  are either numbers or special unevaluated atoms such as {data}.  If
    you need to use the names of these atoms  in your script, strings can be
-   used. Several option/value pairs may be specified (the function {Plot2D} has
-   a variable number of arguments).
+   used. Numbers, ranges and the output can also be given by a variable or an
+   expression, for example {points=2*n}. Several option/value pairs may be
+   specified (the function {Plot2D} has a variable number of arguments).
 
    * {yrange}: the range of ordinates to use for plotting, e.g.
      {yrange=0:20}. If no range is specified, the default is usually
@@ -120,7 +121,9 @@ Plotting
    "points", "xpoints", "ypoints", "precision", "depth", "output", "filename",
    "xrange", "yrange", "zrange". Option values  are either numbers or special
    unevaluated atoms such as {data}.  If you need to use the names of these
-   atoms  in your script, strings can be used (e.g. {output="data"}). Several
+   atoms  in your script, strings can be used (e.g. {output="data"}). Numbers,
+   ranges and the output can also be given by a variable or an expression, for
+   example {points=2*n}. Several
    option/value pairs may be specified (the function {Plot3DS} has a variable
    number of arguments).
 
