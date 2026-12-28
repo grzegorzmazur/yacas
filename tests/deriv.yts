@@ -110,3 +110,15 @@ Verify(IsNumber(N((D(x) Zeta(x)) Where x==3)), False);
 // Known derivatives are calculated first
 Verify((D(x) x^2) Where x==3, 6);
 Verify((D(x) 5) Where x==3, 0);
+
+// lists of variables, which can also be the value of a variable (#315)
+[
+  Local(vl, el);
+  vl := {x,y};
+  el := {9*x^8, x*y};
+  Verify(Deriv(vl) x+c, {1,0});
+  Verify(Deriv(vl) el, {{72*x^7,0},{y,x}});
+  Verify(Deriv(vl,2) x^2+5*y^2, {2,10});
+  Verify(MapSingle(Lambda({node},Deriv({x,y}) node),{9*x^8,0}), {{72*x^7,0},{0,0}});
+  Verify(Deriv({}) x, {});
+];

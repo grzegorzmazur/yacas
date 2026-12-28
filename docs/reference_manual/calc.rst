@@ -63,7 +63,33 @@ integration, calculating limits etc.
       Out> Deriv(0)Pi^2/6;
 
 
-   .. seealso:: :func:`Integrate`, :func:`Taylor`, :func:`Diverge`, :func:`Curl`
+   .. seealso:: :func:`Deriv`, :func:`Integrate`, :func:`Taylor`, :func:`Diverge`, :func:`Curl`
+
+.. function:: bodied Deriv(expression, variable[,n=1])
+
+   derivative, for use in programs
+
+   :param variable: variable, or a list of variables
+   :param expression: expression to take derivatives of, or a list
+   :param n: order
+
+   :func:`Deriv` is like :func:`D`, but it evaluates ``variable``, which can so be
+   the value of another variable. With a list of variables, the result is the list
+   of the derivatives with respect to each of them. If ``expression`` is a list,
+   too, there is such a list for each of its elements.
+
+   :Example:
+
+   ::
+
+      In> vars := {x,y}
+      Out> {x,y};
+      In> Deriv(vars) Sin(x*y)
+      Out> {y*Cos(x*y),x*Cos(x*y)};
+      In> Deriv(vars) {x^2,x*y,Sin(y)}
+      Out> {{2*x,0},{y,x},{0,Cos(y)}};
+
+   .. seealso:: :func:`D`, :func:`JacobianMatrix`
 
 .. function:: Curl(vector, basis)
 

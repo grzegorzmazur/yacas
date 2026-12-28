@@ -41,6 +41,30 @@ UnFence("D",2);
 UnFence("D",3);
 ];
 
+// A list of variables gives the list of the derivatives, and with a list of
+// functions one row for each function (the Jacobian matrix). Unlike D, Deriv
+// evaluates the variables, so they can be the value of a variable.
+0 # (Deriv(var_IsList)_func) <-- Deriv'List(var,1,func);
+0 # (Deriv(var_IsList,_n)_func) <-- Deriv'List(var,n,func);
+
+LocalSymbols(vars,var,n,funcs,func,result)
+[
+  10 # Deriv'List(_vars,_n,funcs_IsList) <--
+  [
+    Local(func,result);
+    result := {};
+    ForEach(func,funcs) DestructiveAppend(result,Deriv'List(vars,n,func));
+    result;
+  ];
+  20 # Deriv'List(_vars,_n,_func) <--
+  [
+    Local(var,result);
+    result := {};
+    ForEach(var,vars) DestructiveAppend(result,Deriv(var,n) func);
+    result;
+  ];
+];
+
 5 # (Deriv(_var,1)_func) <-- Deriv(var)func;
 5 # (Deriv(_var,0)_func) <-- func;
 10 # (Deriv(_var,n_IsPositiveInteger)_func) <-- Deriv(var)Deriv(var,n-1)func;
@@ -50,7 +74,7 @@ UnFence("D",3);
 // If the variable of an unknown derivative, e.g. Deriv(x)Zeta(x+2), is set to a
 // constant, this is Deriv(0)(Pi^2/6). Its value isn't 0, but not known.
 // (IsConstant alone is slow.)
-0 # (Deriv(_var)_func)_(IsNumber(var) Or IsFunction(var) And IsConstant(var)
+0 # (Deriv(_var)_func)_(IsNumber(var) Or IsFunction(var) And Not IsList(var) And IsConstant(var)
                         Or var=Pi Or var=Infinity Or var=Undefined) <--
   UnList({Atom("Deriv"),var,func});
 
