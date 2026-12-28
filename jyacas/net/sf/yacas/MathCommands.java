@@ -1834,12 +1834,15 @@ class MathCommands
     @Override
     public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
     {
+      final int evalDepth = aEnvironment.iEvalDepth;
       try
       {
         aEnvironment.iEvaluator.Eval(aEnvironment, RESULT(aEnvironment, aStackTop), ARGUMENT(aEnvironment, aStackTop, 1));
       }
       catch (Exception e)
       {
+        // the evaluations ended by the error didn't decrease it
+        aEnvironment.iEvalDepth = evalDepth;
         aEnvironment.iError = e.toString();
         aEnvironment.iEvaluator.Eval(aEnvironment, RESULT(aEnvironment, aStackTop), ARGUMENT(aEnvironment, aStackTop, 2));
         aEnvironment.iError = null;
