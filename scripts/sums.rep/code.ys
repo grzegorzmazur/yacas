@@ -395,6 +395,21 @@ Function("Subfactorial",{n})
     b;
 ];
 
+// Sum(k,1,n,k^m*z^k) for an integer m>0. The sum of all terms after the n-th one is
+// z^(n+1)*p(n)/(1-z)^(m+1), where p(n) is a polynomial in z. Its coefficients are
+// those of (1-z)^(m+1)*Sum(i,0,Infinity,(n+1+i)^m*z^i). For n=0 it's the sum of all
+// terms, and the coefficients are the Eulerian numbers.
+Sum'PolylogTail(_m,_n,_z) <--
+[
+  Local(i,j,result);
+  result := 0;
+  For(i:=0,i<=m,i++)
+    result := result + z^i*Expand(Add(Table((-1)^j*Bin(m+1,j)*(n+1+i-j)^m,j,0,i,1)));
+  result;
+];
+Sum'Polylog(_m,_n,_z) <--
+    z*(Sum'PolylogTail(m,0,z)-z^n*Sum'PolylogTail(m,n,z))/(1-z)^(m+1);
+
 // Attempt to Sum series
 
 LocalSymbols(c,d,expr,from,to,summand,sum,predicate,k,n,r,var,x,p,sub,z) [
@@ -503,6 +518,7 @@ SumFunc(_k,1,_n,r_IsFreeOf(k)/_k,r*HarmonicNumber(n));
 SumFunc(_k, 1, _n, _k   * (z_IsFreeOf(k)^_k), z*( 1 - (n+1)*z^n + n*z^(n+1))/((1 - z)^2));
 SumFunc(_k, 1, _n, _k^1 * (z_IsFreeOf(k)^_k), z*( 1 - (n+1)*z^n + n*z^(n+1))/((1 - z)^2));
 SumFunc(_k, 1, _n, _k^2 * (z_IsFreeOf(k)^_k), z*( 1 + z - (n+1)^2 * (z^n) + (2*n^2 + 2*n - 1)*z^(n+1) - n^2 * z^(n+2))/(1-z)^3);
+SumFunc(_k, 1, _n, _k^_m * (z_IsFreeOf(k)^_k), Sum'Polylog(m, n, z), IsInteger(m) And m > 2 And Not IsInfinity(n));
 
 
 // Infinite Series

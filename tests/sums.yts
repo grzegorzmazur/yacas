@@ -46,6 +46,12 @@ Verify( Sum(i, 1, n, a/i), a*HarmonicNumber(n) );
 Verify( Sum(i, 0, n, z^i), (1-z^(n+1))/(1-z) ); // Geometric
 Verify( Sum(i, 1, n, i*z^i), z*(1-(n+1)*z^n + n*z^(n+1))/(1-z)^2 );
 Verify( Sum(i, 1, n, i^2 * z^i), (z*(1+z-((n+1)^2)*(z^n) + (2*(n^2)+2*n-1)*z^(n+1) - (n^2)*z^(n+2))/(1-z)^3) );
+Verify( Sum(i, 1, n, i^3 * z^i),
+        z*(4*z+z^2-z^n*(n^3+3*n^2+3*n+z*((-3)*n^3-6*n^2+4)+z^2*(3*n^3+3*n^2-3*n+1)-z^3*n^3+1)+1)/(1-z)^4 );
+Verify( Eval(Subst(n,6) Sum(i, 1, n, i^3 * 2^i)), Sum(i, 1, 6, i^3 * 2^i) );
+Verify( Eval(Subst(n,6) Sum(i, 1, n, i^5 * 2^i)), Sum(i, 1, 6, i^5 * 2^i) );
+TestYacas( Eval(Subst(n,4) Sum(i, 1, n, i^4 * z^i)), Sum(i, 1, 4, i^4 * z^i) );
+TestYacas( Eval(Subst(n,4) Sum(i, 3, n, i^3 * z^i)), Sum(i, 3, 4, i^3 * z^i) );
 // <- New tests for Sum()
 
 // Powers with an exponent which is linear in the variable
