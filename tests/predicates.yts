@@ -275,3 +275,34 @@ NextTest("IsConstant of deeply nested expressions");
   Verify(IsConstant(c + x), False);
   Verify(IsConstant({c, 1}), True);
 ];
+
+NextTest("IsFreeOf");
+
+Verify(IsFreeOf(x, Sin(x)), False);
+Verify(IsFreeOf(y, Sin(x)), True);
+Verify(IsFreeOf({x, y}, Sin(x)), False);
+Verify(IsFreeOf({x, y}, Sin(z)), True);
+Verify(IsFreeOf({}, x), True);
+Verify(IsFreeOf({{x}, {}}, y*x), False);
+Verify(IsFreeOf(Sin(x), 2*Sin(x)), False);
+Verify(IsFreeOf(Sin(x), Sin(y)), True);
+Verify(IsFreeOf(x, {1, {y, {x}}}), False);
+Verify(IsFreeOf(x, x), False);
+Verify(IsFreeOf(x, "x"), True);
+// the operators of functions are not searched
+Verify(IsFreeOf(f, f(y)), True);
+// with other than two arguments it stays as it is, as before (patterns such as
+// num_IsFreeOf(var) evaluate IsFreeOf(var))
+Verify(IsFreeOf(x), Hold(IsFreeOf(x)));
+Verify(IsFreeOf(x, y, z), Hold(IsFreeOf(x, y, z)));
+
+// any depth, without recursion
+[
+  Local(e, i);
+  e := a;
+  For(i := 0, i < 20000, i++) e := UnList({Atom("f"), e});
+  Verify(IsFreeOf(a, e), False);
+  Verify(IsFreeOf(b, e), True);
+  Verify(IsFreeOf(f(a), e), False);
+  Verify(IsFreeOf(f(b), e), True);
+];

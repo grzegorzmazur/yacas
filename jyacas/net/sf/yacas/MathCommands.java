@@ -270,6 +270,9 @@ class MathCommands
          "IsList",
          new YacasEvaluator(new LispIsList(),1, YacasEvaluator.Fixed|YacasEvaluator.Function));
     aEnvironment.CoreCommands().put(
+         "IsFreeOf",
+         new YacasEvaluator(new LispIsFreeOf(),1, YacasEvaluator.Variable|YacasEvaluator.Function));
+    aEnvironment.CoreCommands().put(
          "IsString",
          new YacasEvaluator(new LispIsString(),1, YacasEvaluator.Fixed|YacasEvaluator.Function));
     aEnvironment.CoreCommands().put(
@@ -2355,6 +2358,90 @@ class MathCommands
       LispPtr result = new LispPtr();
       result.Set(ARGUMENT(aEnvironment, aStackTop, 1).Get());
       LispStandard.InternalBoolean(aEnvironment,RESULT(aEnvironment, aStackTop),LispStandard.InternalIsList(result));
+    }
+  }
+
+  // IsFreeOf(var, expr): whether no subexpression of expr is var, or, if var
+  // is a list, any of its elements (and of the lists in it). The elements of
+  // lists and the arguments of functions are searched, not the operators,
+  // level by level and without recursion: expressions may be nested
+  // arbitrarily deeply, and var is often near the top. A list is never
+  // compared with var.
+  class LispIsFreeOf extends YacasEvalCaller
+  {
+    @Override
+    public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
+    {
+      // The arguments, evaluated. With other than two, IsFreeOf stays as it
+      // is, as a function without rules for that many arguments does: a
+      // pattern such as num_IsFreeOf(var) evaluates IsFreeOf(var).
+      java.util.ArrayList<LispPtr> args = new java.util.ArrayList<LispPtr>();
+      AddArguments(ARGUMENT(aEnvironment, aStackTop, 1), args);
+      if (args.size() != 2)
+      {
+        LispPtr head = new LispPtr();
+        // the result is still the expression's head, the atom IsFreeOf
+        head.Set(RESULT(aEnvironment, aStackTop).Get().Copy(false));
+        head.Get().Next().Set(ARGUMENT(aEnvironment, aStackTop, 1).Get().SubList().Get().Next().Get());
+        RESULT(aEnvironment, aStackTop).Set(LispSubList.New(head.Get()));
+        return;
+      }
+
+      java.util.ArrayList<LispPtr> vars = new java.util.ArrayList<LispPtr>();
+      java.util.ArrayList<LispPtr> pending = new java.util.ArrayList<LispPtr>();
+      pending.add(args.get(0));
+      while (!pending.isEmpty())
+      {
+        LispPtr v = pending.remove(pending.size() - 1);
+        if (LispStandard.InternalIsList(v))
+          AddArguments(v, pending);
+        else
+          vars.add(v);
+      }
+
+      boolean free = true;
+      java.util.ArrayList<LispPtr> queue = new java.util.ArrayList<LispPtr>();
+      if (!vars.isEmpty())
+        queue.add(args.get(1));
+      for (int i = 0; free && i < queue.size(); i++)
+      {
+        LispPtr t = queue.get(i);
+        if (!LispStandard.InternalIsList(t))
+        {
+          for (LispPtr v : vars)
+          {
+            if (LispStandard.InternalEquals(aEnvironment, t, v))
+            {
+              free = false;
+              break;
+            }
+          }
+        }
+        if (free)
+          AddArguments(t, queue);
+      }
+      LispStandard.InternalBoolean(aEnvironment,RESULT(aEnvironment, aStackTop), free);
+    }
+
+    LispPtr Copy(LispPtr aPtr)
+    {
+      LispPtr copy = new LispPtr();
+      copy.Set(aPtr.Get());
+      return copy;
+    }
+
+    // the elements of a list, or the arguments of a function
+    void AddArguments(LispPtr aPtr, java.util.ArrayList<LispPtr> aList) throws Exception
+    {
+      LispPtr subList = aPtr.Get().SubList();
+      if (subList == null || subList.Get() == null)
+        return;
+      LispPtr iter = subList.Get().Next();
+      while (iter.Get() != null)
+      {
+        aList.add(Copy(iter));
+        iter = iter.Get().Next();
+      }
     }
   }
 

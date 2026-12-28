@@ -27,6 +27,7 @@
 #include <sstream>
 #include <stdlib.h>
 #include <string>
+#include <vector>
 
 #ifdef _WIN32
 #    include <windows.h>
@@ -1023,6 +1024,69 @@ void LispIsList(LispEnvironment& aEnvironment, int aStackTop)
 {
     LispPtr result(ARGUMENT(1));
     InternalBoolean(aEnvironment, RESULT, InternalIsList(aEnvironment, result));
+}
+
+// IsFreeOf(var, expr): whether no subexpression of expr is var, or, if var is
+// a list, any of its elements (and of the lists in it). The elements of lists
+// and the arguments of functions are searched, not the operators, level by
+// level and without recursion: expressions may be nested arbitrarily deeply,
+// and var is often near the top. A list is never compared with var.
+void LispIsFreeOf(LispEnvironment& aEnvironment, int aStackTop)
+{
+    // The arguments, evaluated. With other than two, IsFreeOf stays as it is,
+    // as a function without rules for that many arguments does: a pattern
+    // such as num_IsFreeOf(var) evaluates IsFreeOf(var).
+    LispPtr* args = ARGUMENT(1)->SubList();
+    std::size_t nr = 0;
+    for (LispIterator iter(*args); (++iter).getObj();)
+        ++nr;
+    if (nr != 2) {
+        // the result is still the expression's head, the atom IsFreeOf
+        LispPtr head(RESULT->Copy());
+        head->Nixed() = (*args)->Nixed();
+        RESULT = LispSubList::New(head);
+        return;
+    }
+    const LispPtr var = (*args)->Nixed();
+    const LispPtr expr = var->Nixed();
+
+    std::vector<LispPtr> vars;
+    std::vector<LispPtr> pending{var};
+    while (!pending.empty()) {
+        const LispPtr v = pending.back();
+        pending.pop_back();
+        if (InternalIsList(aEnvironment, v)) {
+            LispIterator iter(*v->SubList());
+            while ((++iter).getObj())
+                pending.push_back(*iter);
+        } else {
+            vars.push_back(v);
+        }
+    }
+
+    bool free = true;
+    std::vector<LispPtr> queue;
+    if (!vars.empty())
+        queue.push_back(expr);
+    for (std::size_t i = 0; free && i < queue.size(); ++i) {
+        const LispPtr t = queue[i];
+        if (!InternalIsList(aEnvironment, t)) {
+            for (const LispPtr& v : vars) {
+                if (InternalEquals(aEnvironment, t, v)) {
+                    free = false;
+                    break;
+                }
+            }
+        }
+        LispPtr* subList = t->SubList();
+        if (free && subList && !!*subList) {
+            LispIterator iter(*subList);
+            while ((++iter).getObj())
+                queue.push_back(*iter);
+        }
+    }
+
+    InternalBoolean(aEnvironment, RESULT, free);
 }
 
 void LispIsString(LispEnvironment& aEnvironment, int aStackTop)
