@@ -42,7 +42,8 @@ change. Operations on lists have better support in the current system.
 .. function:: Length(list)
               Length(string)
 
-   The length of a list or string
+   The length of a list or string. For a function it is the number of its
+   arguments. ``Length`` of a variable which has no value stays unevaluated.
 
    :Example:
 
@@ -52,6 +53,8 @@ change. Operations on lists have better support in the current system.
       Out> 3;
       In> Length("abcdef");
       Out> 6;
+      In> Length(a);
+      Out> Length(a);
 
    .. seealso:: :func:`Head`, :func:`Tail`, :func:`Nth`, :func:`Count`
 

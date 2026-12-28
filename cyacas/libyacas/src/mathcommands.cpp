@@ -284,8 +284,19 @@ void LispLength(LispEnvironment& aEnvironment, int aStackTop)
     } else if (AssociationClass* assoc =
                    dynamic_cast<AssociationClass*>(ARGUMENT(1)->Generic())) {
         size = assoc->Size();
-    } else
-        CheckArg(false, 1, aEnvironment, aStackTop);
+    } else {
+        // Length(5) is an error, but the value of the variable a can be known
+        // later, so Length(a) stays as it is
+        const bool variable =
+            ARGUMENT(1)->String() && !ARGUMENT(1)->Number(0);
+        CheckArg(variable, 1, aEnvironment, aStackTop);
+
+        // the result is still the expression's head, the atom Length
+        LispPtr head(RESULT->Copy());
+        head->Nixed() = ARGUMENT(1)->Copy();
+        RESULT = LispSubList::New(head);
+        return;
+    }
 
     RESULT = LispAtom::New(aEnvironment, std::to_string(size));
 }

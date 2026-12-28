@@ -270,3 +270,13 @@ Verify({list1, list2, expr, result} + {1, 1, 1, 1}, {list1+1, list2+1, expr+1, r
   Retract("xxapply", 1);
   Retract("xxf", 1);
 ];
+
+// the length of a variable without a value isn't known (#317)
+Verify(Length(a), Hold(Length(a)));
+[
+  Local(l, b);
+  l := Length(b);
+  b := {1,2,3};
+  Verify(Eval(l), 3);
+  Verify(TrapError(Length(5), "error"), "error");
+];

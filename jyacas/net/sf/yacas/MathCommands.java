@@ -1509,11 +1509,21 @@ class MathCommands
         if (gen.TypeName().equals("\"Array\"")) {
           int size=((ArrayClass)gen).Size();
           RESULT(aEnvironment, aStackTop).Set(LispAtom.New(aEnvironment,""+size));
+          return;
         } else if (gen.TypeName().equals("\"Association\"")) {
           int size=((AssociationClass)gen).Size();
           RESULT(aEnvironment, aStackTop).Set(LispAtom.New(aEnvironment,""+size));
+          return;
         }
-    //  CHK_ISLIST_CORE(aEnvironment,aStackTop,ARGUMENT(aEnvironment, aStackTop, 1),1);
+      // Length(5) is an error, but the value of the variable a can be known
+      // later, so Length(a) stays as it is
+      LispError.CHK_ARG_CORE(aEnvironment, aStackTop,
+          string != null && !LispStandard.IsNumber(string, true), 1);
+      LispPtr head = new LispPtr();
+      // the result is still the expression's head, the atom Length
+      head.Set(RESULT(aEnvironment, aStackTop).Get().Copy(false));
+      head.Get().Next().Set(ARGUMENT(aEnvironment, aStackTop, 1).Get().Copy(false));
+      RESULT(aEnvironment, aStackTop).Set(LispSubList.New(head.Get()));
     }
   }
 
