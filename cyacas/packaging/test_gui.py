@@ -55,17 +55,26 @@ class Page:
         while True:
             message = json.loads(self.socket.recv())
             if message.get("id") == self.id:
+                if "error" in message:
+                    raise RuntimeError(message["error"])
                 return message["result"]
 
     def js(self, code):
         result = self.call("Runtime.evaluate", expression=code, returnByValue=True)
         if "exceptionDetails" in result:
-            return None
+            raise RuntimeError(result["exceptionDetails"])
         return result["result"].get("value")
+
+    def is_true(self, condition):
+        try:
+            return self.js(f"Boolean({condition})")
+        except RuntimeError:
+            # the page is still loading
+            return False
 
     def wait_for(self, condition):
         end = time.monotonic() + TIMEOUT
-        while not self.js(f"Boolean({condition})"):
+        while not self.is_true(condition):
             if time.monotonic() > end:
                 self.picture()
                 sys.exit(f"timeout: {condition}")
