@@ -146,15 +146,19 @@ bool TemplateExpander::IsParameter(const LispString* aName) const
     return iKind == Macro && aName && iEnvironment.IsInCurrentFrame(aName);
 }
 
+const LispPtr* TemplateExpander::NewName(const LispString* aName) const
+{
+    for (const auto& l : iLocals)
+        if (l.first == aName)
+            return &l.second;
+    return nullptr;
+}
+
 void TemplateExpander::ExpandTerm(LispPtr& aResult, LispPtr& aTerm, bool aNested)
 {
     if (const LispString* name = aTerm->String()) {
-        for (const auto& l : iLocals)
-            if (l.first == name) {
-                aResult = l.second->Copy();
-                return;
-            }
-        aResult = aTerm->Copy();
+        const LispPtr* newName = NewName(name);
+        aResult = newName ? (*newName)->Copy() : aTerm->Copy();
         return;
     }
 
@@ -211,8 +215,19 @@ bool TemplateExpander::Unquote(LispPtr& aResult, LispPtr& aTerm, bool aNested)
 
     LispPtr& name = call ? *call : aTerm;
 
-    if (aNested && !IsParameter(name->String()))
-        return false;
+    if (aNested && !IsParameter(name->String())) {
+        const LispPtr* newName = call ? NewName(name->String()) : nullptr;
+        if (!newName)
+            return false;
+
+        // left for the nested backquote, but in @f(x), unlike in f(x), f is a
+        // variable of the template
+        LispPtr function((*newName)->Copy());
+        LispPtr unquote(LispAtom::New(iEnvironment, "@"));
+        ExpandArguments(unquote->Nixed(), function, name->Nixed(), aNested);
+        aResult = LispSubList::New(unquote);
+        return true;
+    }
 
     if (!call) {
         iEnvironment.iEvaluator->Eval(iEnvironment, aResult, name);
