@@ -337,10 +337,52 @@ void DeclarePath(const char* ptr2)
                   << "\n";
 }
 
+// The directories of the scripts: root_dir, taken apart at the separators
+static std::vector<std::string> ScriptDirectories()
+{
+#ifdef _WIN32
+    const char separator = ';';
+#else
+    const char separator = ':';
+#endif
+
+    std::vector<std::string> directories;
+    std::istringstream is(root_dir);
+    for (std::string dir; std::getline(is, dir, separator);)
+        directories.push_back(dir);
+
+    return directories;
+}
+
+// Without the library nothing works, not even 2+2, so it's better to say what
+// is wrong than to start (#353). Load() searches in the same places.
+static void CheckScriptsFound()
+{
+    std::vector<std::string> directories = ScriptDirectories();
+    for (std::string& dir : directories)
+        if (dir.empty() || dir.back() != PATH_SEPARATOR)
+            dir += PATH_SEPARATOR;
+
+    if (!InternalFindFile(init_script, directories).empty())
+        return;
+
+    std::cerr << "yacas: can't find the yacas library (" << init_script
+              << "). Searched in:\n";
+    for (const std::string& dir : directories)
+        std::cerr << "    " << dir << "\n";
+    std::cerr << "If yacas has been built but not installed, install it, or "
+                 "give the directory\n'scripts' of the source code with the "
+                 "option --rootdir.\n";
+
+    std::exit(EXIT_FAILURE);
+}
+
 void LoadYacas(std::ostream& os)
 {
     if (engine)
         return;
+
+    CheckScriptsFound();
 
     busy = true;
 
@@ -354,27 +396,8 @@ void LoadYacas(std::ostream& os)
 #undef CORE_KERNEL_FUNCTION
 
     {
-        /* Split up root_dir in pieces separated by colons, and run
-           DefaultDirectory on each of them. */
-        const char *ptr1, *ptr2;
-        ptr1 = ptr2 = root_dir.c_str();
-        while (*ptr1 != '\0') {
-#ifndef _WIN32
-            while (*ptr1 != '\0' && *ptr1 != ':')
-                ptr1++;
-            if (*ptr1 == ':') {
-#else
-            while (*ptr1 != '\0' && *ptr1 != ';')
-                ptr1++;
-            if (*ptr1 == ';') {
-#endif
-                const std::string path(ptr2, ptr1);
-                DeclarePath(path.c_str());
-                ptr1++;
-                ptr2 = ptr1;
-            }
-        }
-        DeclarePath(ptr2);
+        for (const std::string& dir : ScriptDirectories())
+            DeclarePath(dir.c_str());
 
         std::ostringstream os;
         os << "Load(\"" << init_script << "\");";
