@@ -6,28 +6,14 @@
  * an interface for a different platform.
  */
 
-// Usage :
-//   1) yacas
-//      just runs yacas in interactive command line mode.
-//   2) yacas <file>
-//      executes file <file> and exits
-//   3) yacas <options>
-//      where options is of the form -<opt>. <opt> can be any
-//      of the combinations of:
-//      - d return the directory of the default scripts.
-//      - v print the version number
-//      - f : treats stdin as one file, and executes the first
-//            read statement only.
-//      - p : plain mode. No fancy readline functionality.
-//      - c : inhibits printing the prompt to the console
-//      - b : inhibits printing the banner
-//   4)
-//  -i <command> : execute <command>
+// The options are listed in print_help(), man/yacas.1.rst and
+// docs/getting_started/index.rst.
 //
 // Example: 'yacas -pc' will use minimal command line interaction,
 //          showing no prompts, and with no readline functionality.
 //
 
+#include <algorithm>
 #include <csignal>
 #include <cstdlib>
 #include <cstring>
@@ -110,6 +96,9 @@ const char* read_eval_print = "REP()";
 static bool readmode = false;
 
 const char* execute_commnd = nullptr;
+
+// What follows "--", for CommandLineArguments()
+static std::vector<std::string> script_arguments;
 
 static bool busy = true;
 static bool restart = false;
@@ -276,6 +265,18 @@ void LispIsPromptShown(LispEnvironment& aEnvironment, int aStackTop)
   // *global* in yacasmain.cpp, so it's not possible to put
   // this function in mathcommands.cpp
     InternalBoolean(aEnvironment, RESULT, show_prompt);
+}
+
+static void LispCommandLineArguments(LispEnvironment& aEnvironment,
+                                     int aStackTop)
+{
+    LispPtr head(aEnvironment.iList->Copy());
+    LispIterator tail(head);
+    for (const std::string& arg : script_arguments) {
+        tail.getObj()->Nixed() = LispAtom::New(aEnvironment, stringify(arg));
+        ++tail;
+    }
+    RESULT = LispSubList::New(head);
 }
 
 void my_exit()
@@ -499,13 +500,70 @@ void runconsole(const std::string& inprompt, const std::string& outprompt)
     }
 }
 
+static void print_help()
+{
+    std::cout
+        << "Usage: yacas [OPTION]... [FILE]... [-- ARGUMENT...]\n"
+           "Computer algebra system. Without FILE and -i, reads commands from "
+           "the console.\n"
+           "\n"
+           "FILE is a script, which is executed. The ARGUMENTs are passed to "
+           "the scripts,\n"
+           "which get them with CommandLineArguments().\n"
+           "\n"
+           "Options with one letter can be combined, e.g. -pc.\n"
+           "\n"
+           "  -b                      don't print the banner\n"
+           "  -c                      don't print the prompts\n"
+           "  -p                      plain console, without line editing and "
+           "history\n"
+           "  -f                      read all of the standard input and "
+           "execute it as one\n"
+           "                          command\n"
+           "  -i COMMAND              execute COMMAND and exit; its result is "
+           "printed only\n"
+           "                          with e.g. Echo(). Options for it, like "
+           "--rootdir,\n"
+           "                          have to come first\n"
+           "  --execute COMMAND       execute COMMAND before reading from the "
+           "console\n"
+           "  --rootdir DIRECTORY     directory of the yacas library; more "
+           "than one can be\n"
+           "                          given, separated by "
+#ifdef _WIN32
+           "semicolons"
+#else
+           "colons"
+#endif
+           "\n"
+           "  --init FILE             load FILE at the start instead of "
+           "yacasinit.ys\n"
+           "  --read-eval-print EXPR  evaluate EXPR to read commands, instead "
+           "of REP()\n"
+           "  --patchload             load each FILE with PatchLoad() instead "
+           "of Load()\n"
+           "  --texmacs               output for TeXmacs\n"
+           "  -d                      print the directory of the yacas library "
+           "and exit\n"
+           "  -v, --version           print the version and exit\n"
+           "  -h, --help              print this help and exit\n"
+           "\n"
+           "Manual: https://yacas.readthedocs.io/\n";
+}
+
 int parse_options(int argc, char** argv)
 {
     int fileind = 1;
     if (argc > 1) {
 
         for (; fileind < argc && argv[fileind][0] == '-'; ++fileind) {
-            if (!std::strcmp(argv[fileind], "--texmacs")) {
+            if (!std::strcmp(argv[fileind], "--help")) {
+                print_help();
+                std::exit(EXIT_SUCCESS);
+            } else if (!std::strcmp(argv[fileind], "--version")) {
+                std::cout << YACAS_VERSION << "\n";
+                std::exit(EXIT_SUCCESS);
+            } else if (!std::strcmp(argv[fileind], "--texmacs")) {
                 use_texmacs_out = true;
                 use_plain = true;
                 read_eval_print = nullptr;
@@ -554,7 +612,15 @@ int parse_options(int argc, char** argv)
                         exit_after_files = true;
                     }
                 }
+            } else if (!std::strncmp(argv[fileind], "--", 2)) {
+                std::cerr << "yacas: unknown option " << argv[fileind]
+                          << "\nTry 'yacas --help'.\n";
+                std::exit(EXIT_FAILURE);
             } else {
+                if (std::strchr(argv[fileind], 'h')) {
+                    print_help();
+                    std::exit(EXIT_SUCCESS);
+                }
                 if (std::strchr(argv[fileind], 'f')) {
                     use_stdin = true;
                 }
@@ -654,6 +720,17 @@ int main(int argc, char** argv)
 
     doc_dir = root_dir + "/share/yacas/documentation/singlehtml";
     root_dir += "/share/yacas/scripts";
+
+    // "--" ends the options and files; the rest is for the scripts. An option's
+    // value can't be "--".
+    char** const separator =
+        std::find_if(argv + 1, argv + argc, [](const char* arg) {
+            return !std::strcmp(arg, "--");
+        });
+    if (separator != argv + argc) {
+        script_arguments.assign(separator + 1, argv + argc);
+        argc = static_cast<int>(separator - argv);
+    }
 
     int fileind = parse_options(argc, argv);
 

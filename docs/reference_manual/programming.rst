@@ -2313,6 +2313,29 @@ bodied functions and infix operators are declared in the same file.
    suppress the prompt, and :data:`True` otherwise.
 
 
+.. function:: CommandLineArguments()
+
+   arguments of a script on the command line
+
+   Returns the list of the arguments which follow ``--`` on the command line of
+   the yacas console, as strings. After
+
+   .. code-block:: bash
+
+      yacas script.ys -- 12 x^2
+
+   it is ``{"12","x^2"}``. ``FromString`` makes an expression of an argument.
+
+   :Example:
+
+   ::
+
+      ForEach(arg, CommandLineArguments())
+        Echo(Factor(Eval(FromString(ConcatStrings(arg, ";")) Read())));
+
+   .. seealso:: :ref:`command-line`
+
+
 .. function:: GetTime(expr)
 
    measure the time taken by an evaluation
