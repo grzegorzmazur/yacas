@@ -14,3 +14,6 @@ ExponentialDistribution(l_IsRationalOrNumber)_(l<0) <-- Undefined;
 NormalDistribution( _m , s2_IsRationalOrNumber)_(s2<=0) <-- Undefined;
 ChiSquareDistribution(m_IsRationalOrNumber)_(m<=0) <-- Undefined;
 tDistribution(m_IsRationalOrNumber)_(Not IsPositiveInteger(m)) <-- Undefined;
+GammaDistribution(_a, _b)_
+	(If(IsRationalOrNumber(a),a<=0,False) Or If(IsRationalOrNumber(b),b<=0,False))
+	<-- Undefined;

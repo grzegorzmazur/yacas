@@ -8,4 +8,5 @@ ExponentialDistribution
 NormalDistribution
 ChiSquareDistribution
 tDistribution
+GammaDistribution
 }

@@ -10,7 +10,7 @@
    -- NormalDistrobution(a,s)
    -- ContinuousUniformDistribution(a,b)
    -- tDistribution(m)
-   -- GammaDistribution(m)
+   -- GammaDistribution(a,b)
    -- ChiSquareDistribution(m)
 
   DiscreteDistribution(domain,probabilities) represent arbitrary
@@ -40,7 +40,7 @@
 
 10 # PDF(NormalDistribution(_a,_s),_x) <-- Exp(-(x-a)^2/(2*s))/Sqrt(2*Pi*s);
 
-10 # PDF(ContinuousUniformDistribution(_a,_b),x)_(a<b) <-- If(x<a Or x>b,0,1/(b-a));
+10 # PDF(ContinuousUniformDistribution(_a,_b),x_IsNumber) <-- If(x<a Or x>b,0,1/(b-a));
 
 10 # PDF( DiscreteDistribution( dom_IsList, prob_IsList), _x)_( Length(dom)=Length(prob) And Together(Add(prob))=1) <--
     [
@@ -51,7 +51,10 @@
 10 # PDF( ChiSquareDistribution( _m),x_IsRationalOrNumber)_(x<=0) <-- 0;
 20 # PDF( ChiSquareDistribution( _m),_x) <-- x^(m/2-1)*Exp(-x/2)/2^(m/2)/Gamma(m/2);
 
-10 # PDF(tDistribution(_m),x) <-- Gamma((m+1)/2)*(1+x^2/m)^(-(m+1)/2)/Gamma(m/2)/Sqrt(Pi*m);
+10 # PDF( GammaDistribution( _a, _b),x_IsRationalOrNumber)_(x<=0) <-- 0;
+20 # PDF( GammaDistribution( _a, _b),_x) <-- x^(a-1)*Exp(-x/b)/(b^a*Gamma(a));
+
+10 # PDF(tDistribution(_m),_x) <-- Gamma((m+1)/2)*(1+x^2/m)^(-(m+1)/2)/Gamma(m/2)/Sqrt(Pi*m);
 
 /* Evaluates Cumulative probability function CDF(x)=Pr(X<x) */
 
@@ -76,7 +79,40 @@
     Sum @ {i,0,x-1,PDF(PoissonDistribution(l),i)};
 ];
 
-10 # CDF( ChiSquareDistribution(_m), _x) <-- IncompleteGamma(x/2,m/2)/Gamma(x/2);
+10 # CDF( ChiSquareDistribution(_m), x_IsRationalOrNumber)_(x<=0) <-- 0;
+20 # CDF( ChiSquareDistribution(_m), _x) <-- IncompleteGamma(x/2,m/2)/Gamma(m/2);
+
+10 # CDF( GammaDistribution(_a,_b), x_IsRationalOrNumber)_(x<=0) <-- 0;
+20 # CDF( GammaDistribution(_a,_b), _x) <-- IncompleteGamma(x/b,a)/Gamma(a);
+
+// Abramowitz and Stegun, 26.7.3 and 26.7.4
+10 # CDF( tDistribution(m_IsOdd), _x) <--
+[
+  Local(c,k,term,sum);
+  c := m/(m+x^2);
+  term := 1;
+  sum := If(m=1,0,1);
+  For(k:=1,k<=(m-3)/2,k++)
+  [
+    term := term*2*k/(2*k+1);
+    sum := sum+term*c^k;
+  ];
+  1/2+(ArcTan(x/Sqrt(m))+x*Sqrt(m)/(m+x^2)*sum)/Pi;
+];
+10 # CDF( tDistribution(m_IsEven), _x) <--
+[
+  Local(c,k,term,sum);
+  c := m/(m+x^2);
+  term := 1;
+  sum := 1;
+  For(k:=1,k<=(m-2)/2,k++)
+  [
+    term := term*(2*k-1)/(2*k);
+    sum := sum+term*c^k;
+  ];
+  1/2+x/(2*Sqrt(m+x^2))*sum;
+];
+
 10 # CDF( DiscreteDistribution( dom_IsList, prob_IsList), _x)   <--
       [
          Local(i,cdf,y);
@@ -91,6 +127,8 @@
 10 # Expectation(BernoulliDistribution(_p)) <-- 1-p;
 
 10 # Expectation(BinomialDistribution(_p,_n)) <-- n*p;
+
+10 # Expectation(GammaDistribution(_a,_b)) <-- a*b;
 
 10 # Expectation( DiscreteDistribution( dom_IsList, prob_IsList))_( Length(dom)=Length(prob) And Together(Sum(prob))=1) <-- [
     Local(i);
