@@ -55,24 +55,27 @@ HoldArg("CharacteristicEquation",var);
     Roots(CharacteristicEquation(matrix,xx));
 ];
 
-EigenVectors(_matrix,_eigenvalues) <--
+// A basis of the eigenvectors for each eigenvalue: the solutions of
+// (matrix-e*Identity(n))*v == 0 where one of the variables which can be chosen is 1,
+// and the others are 0
+EigenVectors(matrix_IsMatrix,_eigenvalues) <--
 [
-  Local(result,n);
-/*  eigenvalues:=N(Eval(eigenvalues));  */
-  n:=Length(eigenvalues);
+  Local(result,n,e,aug,pivots,i,v);
+  Check(IsSquareMatrix(matrix), "EigenVectors: Argument must be a square matrix");
+  n:=Length(matrix);
   result:={};
-  ForEach(e,eigenvalues)
+  ForEach(e,RemoveDuplicates(eigenvalues))
   [
-    Local(possible);
-/* Echo({"1...",result}); */
-    possible:=OldSolve(matrix*MakeVector(k,n)==e*MakeVector(k,n),MakeVector(k,n))[1];
-/* Echo({"2..."}); */
-/* Echo({"2..."}); */
-
-    If(Not(IsZeroVector(possible)),
-      DestructiveAppend(result,possible)
-      );
-/* Echo({"3..."}); */
+    aug:={};
+    ForEach(i,1 .. n)
+      DestructiveAppend(aug,Append(matrix[i]-e*BaseVector(i,n),0));
+    pivots:=Internal'GaussElimination(aug,n);
+    ForEach(i,1 .. n)
+      If(Not Contains(pivots,i),
+      [
+        v:=Internal'BackSubstitution(aug,pivots,BaseVector(i,n));
+        DestructiveAppend(result,MapSingle("Simplify",v));
+      ]);
   ];
   result;
 ];
