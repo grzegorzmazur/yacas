@@ -39,7 +39,7 @@ HoldArg("TraceStack'Deep", e);
   s := ToString()
     TrapError(TraceStack(Eval(UnList({Atom("TraceStack'Deep"), x}))),
               err := GetCoreError());
-  MaxEvalDepth(1000000);
+  MaxEvalDepth(10000);
   Verify(TraceStack'Contains(s, "frames before"), True);
   Verify(TraceStack'Contains(s, "TraceStack'Deep"), True);
   If(TraceStack'Contains(err, "Stack space exhausted"),
