@@ -1,4 +1,5 @@
-// The Rubi integrator's driver, RubiIntegrate and RubiSteps (issue #435),
+// The Rubi integrator's driver, RubiIntegrate, RubiSteps and RubiShowSteps
+// (issues #435, #457),
 // on the rules of section 1.1.1 (linear binomials), the sum rule of 1.4.1 and
 // Rubi's utility functions
 
@@ -8,6 +9,15 @@ Function("RubiDriver'Show", {e})
   Local(s);
   s := ToString() Write(e);
   While(Length(s) > 0 And StringMid'Get(1, 1, s) = " ") s := StringMid'Get(2, Length(s) - 1, s);
+  s;
+];
+
+// lines joined, each ended with a newline
+Function("RubiDriver'Lines", {lines})
+[
+  Local(s);
+  s := "";
+  ForEach(line, lines) s := ConcatStrings(s, line, Nl());
   s;
 ];
 
@@ -62,6 +72,32 @@ Verify(RubiSteps(x) Sin(x), {});
 Verify(RubiDriver'Show(RubiSteps(x) x^2 + Sin(x)),
        "{{\"1.4.1 Algebraic function simplification:78\",x^2+Sin(x)}}");
 Verify(RubiSteps(2) x, {});
+// Rubi's inert trigonometric functions made active: csc(Pi/2+x) is Sec(x)
+Verify(RubiDefineRules("RubiRule[0, \"t\", Int[Power[csc[Pattern[u, Blank[]]], 3], Pattern[x, Blank[Symbol]]], RubiDriver'T[u]]"), 1);
+Verify(RubiDriver'Show(RubiSteps(x) csc(Pi/2 + x)^3), "{{\"t\",Sec(x)^3}}");
+
+Testing("RubiShowSteps");
+Verify(ToString() RubiShowSteps(x) 1/((a + b*x)*(c + d*x)),
+       RubiDriver'Lines({"1. 1/(a+b*x)/(c+d*x)", "   1.1.1.2 (a+b x)^m (c+d x)^n, line 108",
+                         "2. 1/(a+b*x)", "   1.1.1.1 (a+b x)^m, line 153",
+                         "3. 1/(c+d*x)", "   1.1.1.1 (a+b x)^m, line 153"}));
+// it gives the antiderivative
+Verify(ToString() [RubiDriver'r := RubiShowSteps(x) 3/x;], RubiDriver'Lines({"1. 3/x", "   1.1.1.1 (a+b x)^m, line 109"}));
+Verify(RubiDriver'Show(RubiDriver'r), "3*Ln(x)");
+// no steps, and Integrate unevaluated, when the rules give nothing
+Verify(ToString() [RubiDriver'r := RubiShowSteps(x) Sin(x);], "");
+Verify(RubiDriver'Show(RubiDriver'r), "Integrate(x)Sin(x)");
+Verify(ToString() RubiShowSteps(2) x, "");
+// a rule whose name has no line; with ten steps or more, the numbers are
+// aligned (RubiDriver'N(0) is a constant: 1.1.1.1:201)
+Verify(RubiDefineRules("RubiRule[0, \"n\", Int[RubiDriver'N[Pattern[n, Blank[]]], Pattern[x, Blank[Symbol]]], Condition[Int[RubiDriver'N[Plus[n, -1]], x], Greater[n, 0]]]"), 1);
+Verify(ToString() RubiShowSteps(x) RubiDriver'N(1),
+       RubiDriver'Lines({"1. RubiDriver'N(1)", "   n", "2. RubiDriver'N(0)", "   1.1.1.1 (a+b x)^m, line 201"}));
+RubiDriver'r := ToString() RubiShowSteps(x) RubiDriver'N(9);
+RubiDriver'a := RubiDriver'Lines({" 1. RubiDriver'N(9)", "    n", " 2. RubiDriver'N(8)"});
+Verify(StringMid'Get(1, Length(RubiDriver'a), RubiDriver'r), RubiDriver'a);
+RubiDriver'a := RubiDriver'Lines({"10. RubiDriver'N(0)", "    1.1.1.1 (a+b x)^m, line 201"});
+Verify(StringMid'Get(Length(RubiDriver'r) - Length(RubiDriver'a) + 1, Length(RubiDriver'a), RubiDriver'r), RubiDriver'a);
 
 Testing("RubiIntegrate step limit");
 Rubi'StepLimit := 2;
