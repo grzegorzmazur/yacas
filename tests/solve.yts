@@ -140,6 +140,12 @@ VerifySolve(Solve({(x*y)/2-3*a == 0, x^2/4-(3*a)/2 == 0, 45-(3*x+(3*y)/2) == 0},
 
 VerifySolve(Solve({(-2)*(1-x)-400*x*(y-x^2), 200*(y-x^2)}, {x, y}), {{x==1,y==1}});
 
+// The last equation is y1/l+y2/l-1 == 0, with l in it twice (#281)
+Verify(Solve({l-y1/p1==0,l-y2/p2==0,p1+p2==1}, {p1, p2, l}), {{p1==y1/l,p2==y2/l,l==y1+y2}});
+Verify(Solve({l-y1/p1==0,l-y2/p2==0,p1+p2-1==0}, {p1, p2, l}), {{p1==y1/l,p2==y2/l,l==y2+y1}});
+// a+Sin(x) was solved as a==Sin(x)
+Verify(Solve({Sin(x)+a,y-x}, {x, y}), {{x==-ArcSin(a),y==-ArcSin(a)}});
+
 VerifySolve(Solve(Sqrt(x) == 1, x),  { x == 1 });
 VerifySolve(Solve(Sqrt(x) == -1, x), { });
 VerifySolve(Solve(Sqrt(x) == I, x),  { x == -1 });
