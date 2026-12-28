@@ -378,32 +378,33 @@ UnFence("VarListAll",2);
 
 
 
+
+Macro("Table",{body,var,countfrom,countto,step})
+[
+  Local(result,from,to,by,nr,i);
+  Set(from,@countfrom);
+  Set(to,@countto);
+  Set(by,@step);
+  nr:=(to-from)/by;
+  Set(result,{});
+  Set(i,0);
+  Local(@var);
+  While(i<=nr)
+  [
+    Set(@var,from+i*by);
+    DestructiveInsert(result,1,@body);
+    Set(i,MathAdd(i,1));
+  ];
+  DestructiveReverse(result);
+];
+
+
+
 /* Juan: TemplateFunction (as defined in the file "deffunc")
  * also makes the arguments to the function local symbols.
  * Use HoldArgNr to specify the index of a variable to hold
  * (since they are defined as local symbols).
  */
-
-TemplateFunction("Table",{body,var,count'from,count'to,step})
-  LocalSymbols(result,nr,ii)
-  [
-    MacroLocal(var);
-    result:={};
-    nr := (count'to - count'from) / step;
-    ii := 0;
-    While( ii <= nr )
-      [
-       MacroSet( var, count'from + ii * step );
-       DestructiveInsert( result,1,Eval(body) );
-       Set(ii,MathAdd(ii,1));
-      ];
-    DestructiveReverse(result);
-  ];
-HoldArgNr("Table",5,1); /* body */
-HoldArgNr("Table",5,2); /* var */
-UnFence("Table",5);
-
-
 
 // local symbols, so that func can use variables with these names
 LocalSymbols(mapsingleresult,mapsingleitem) TemplateFunction("MapSingle",{func,list})

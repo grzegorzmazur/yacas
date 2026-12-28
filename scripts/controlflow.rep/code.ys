@@ -1,130 +1,59 @@
 
-/* Defining a For function */
-TemplateFunction("For",{start,predicate,increment,body})
+/* The loops are macros: the body and the other expressions given by the caller
+ * are inserted into the loop, and evaluated where the caller's variables are
+ * visible. The variables which a macro declares with Local() are renamed when
+ * it is expanded, so they can't hide variables of the caller.
+ */
+
+Macro("For",{start,predicate,increment,body})
 [
-  Eval(start);
-  While (Equals(Eval(predicate),True))
+  @start;
+  While(Equals(@predicate,True))
   [
-    Eval(body);
-    Eval(increment);
+    @body;
+    @increment;
   ];
 ];
-UnFence("For",4);
-HoldArgNr("For",4,1);
-HoldArgNr("For",4,2);
-HoldArgNr("For",4,3);
-HoldArgNr("For",4,4);
 
-
-/* 
- * This was an experiment to try to get to using a new ForEach that works the
- * same on lists and arrays. For some odd reason all sorts of places in the scripts
- * break if we use this version of ForEach. We need to look into this still! I want
- * a ForEach that works on lists as well as arrays.
-
-Macro()(ForEachRest(i,L,B));
-
-LocalSymbols(foreachtail)
+// item is only declared after list has been evaluated: ForEach(x,x) is possible
+Macro("ForEach",{item,list,body})
 [
-  10 # ForEachRest(_i,L_IsFunction,_B) <-- 
-  [
-    Local(foreachtail);
-    Local(@i);
-    Set(foreachtail,@L);
-    While(Not(Equals(foreachtail,{})))
+  Local(tail);
+  Set(tail,@list);
+  If(And(IsGeneric(tail),Equals(GenericTypeName(tail),"Array")),
+    ForEachInArray(@item,tail,@body),
     [
-      Set(@i,Head(foreachtail));
-      @B;
-      Set(foreachtail,Tail(foreachtail));
-    ];
-  ];
-];
-
-LocalSymbols(index,nr)
-[
-  20 # ForEachRest(_i,_A,_B)_(   And(
-            Equals(IsGeneric(A),True),
-            Equals(GenericTypeName(A),"Array")
-            )) <-- 
-  [
-    Local(index,nr);
-    Local(@i);
-    Set(index,1);
-    Set(nr,Length(@A));
-    While(index<=nr)
-    [
-      Set(@i,(@A)[index]);
-      @B;
-      Set(index,MathAdd(index,1));
-    ];
-  ];
-];
-
-Macro()(ForEach(i,L)(B));
-
-LocalSymbols(itm,lst,bd)
-[
-  (ForEach(_i,_L)(_B)) <-- 
-  [
-    Local(itm,lst,bd);
-//CurrentFile(),CurrentLine(),,Hold(@B)
-//Echo(CurrentFile(),CurrentLine());
-// Echo("ForEach(",Hold(@i),", ",Hold(@L),", ) ");
-    itm:=Hold(@i);
-    lst:= (@L);
-    bd:=Hold(@B);
-//Echo("1...",itm);
-    `ForEachRest(@itm,@lst,@bd);
-  ];
-];
-*/
-
-LocalSymbols(i,nr)
-[
-  TemplateFunction("ForEachInArray",{item,list,body})
-  [
-    Local(i,nr);
-    MacroLocal(item);
-    Set(i,1);
-    Set(nr,Length(list));
-    While(i<=nr)
-    [
-      MacroSet(item,list[i]);
-      Eval(body);
-      Set(i,MathAdd(i,1));
-    ];
-  ];
-];
-
-UnFence("ForEachInArray",3);
-HoldArgNr("ForEachInArray",3,1);
-HoldArgNr("ForEachInArray",3,3);
-
-
-/*TODO remove? Not yet. If the code above can be made to work we can do away with this version. */
-// foreachtail is a local symbol, so that body can use a variable of that name
-LocalSymbols(foreachtail) TemplateFunction("ForEach",{item,list,body})
-[
-  If(And(Equals(IsGeneric(list),True),
-         Equals(GenericTypeName(list),"Array")
-         ),
-    `ForEachInArray(@item,list,@body),
-    [
-      Local(foreachtail);
-      MacroLocal(item);
-      Set(foreachtail,list);
-      While(Not(Equals(foreachtail,{})))
+      Local(@item);
+      While(Not(Equals(tail,{})))
       [
-        MacroSet(item,Head(foreachtail));
-        Eval(body);
-        Set(foreachtail,Tail(foreachtail));
+        Set(@item,Head(tail));
+        @body;
+        Set(tail,Tail(tail));
       ];
     ]);
 ];
-UnFence("ForEach",3);
-HoldArgNr("ForEach",3,1);
-HoldArgNr("ForEach",3,3);
-/* */
+
+Macro("ForEachInArray",{item,array,body})
+[
+  Local(elements,i,nr);
+  Set(elements,@array);
+  Set(i,1);
+  Set(nr,Length(elements));
+  Local(@item);
+  While(i<=nr)
+  [
+    Set(@item,elements[i]);
+    @body;
+    Set(i,MathAdd(i,1));
+  ];
+];
+
+Macro("Until",{predicate,body})
+[
+  @body;
+  While(Equals(@predicate,False)) @body;
+  True;
+];
 
 /* Lambda was introduced as a form of pure function that can be passed on to the function Apply as a first argument.
  * The original method, passing it in as a list, had the disadvantage that the list was evaluated, which caused the 
@@ -154,20 +83,6 @@ LocalSymbols(func)
 Function("Internal'EvalFunction",{func}) If(IsList(func),func,Eval(func));
 UnFence("Internal'EvalFunction",1);
 ];
-
-
-TemplateFunction("Until",{predicate,body})
-[
-  Eval(body);
-  While (Equals(Eval(predicate),False))
-  [
-    Eval(body);
-  ];
-  True;
-];
-UnFence("Until",2);
-HoldArgNr("Until",2,1);
-HoldArgNr("Until",2,2);
 
 /* Conditional(predicate, x, y) is x if the predicate is True and y if it is
  * False. Unlike If(), it stays as it is while the predicate is neither, so it
