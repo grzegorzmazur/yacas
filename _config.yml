@@ -6,6 +6,10 @@ author: grzegorzmazur
 
 baseurl:
 
+# Without it GitHub puts http:// in front of the style sheets and scripts, and
+# browsers don't load these for the pages which are opened with https://
+url: https://www.yacas.org
+
 # This is for the editing function in _/includes/improve_content
 # Leave it empty if your site is not on GitHub/GitHub Pages
 improve_content: https://github.com/grzegorzmazur/yacas/settings/gh-pages
