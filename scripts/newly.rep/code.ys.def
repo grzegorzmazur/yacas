@@ -2,7 +2,6 @@ Nl
 NewLine
 Space
 UniqueConstant
-IsFreeOf
 IsZeroVector
 WithValue
 CharacteristicEquation
