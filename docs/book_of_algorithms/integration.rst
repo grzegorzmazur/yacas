@@ -8,6 +8,70 @@ two calling conventions::
     Integrate(variable) expression
     Integrate(variable, from, to) expression
 
+:func:`Integrate` first tries Rubi, the rule-based integrator described in the
+next section. If Rubi finds no antiderivative, or yacas has no Rubi engine (the
+Java version), it uses yacas's own integration algorithm, described after that.
+A definite integral is computed from the antiderivative.
+
+Rubi
+----
+
+Rubi, by Albert D. Rich (https://rulebasedintegration.org/), integrates with a
+large set of rules: about 7,300 for ``Int``, the integral, and several hundred
+for utility functions. Each rule rewrites an integral of a certain form,
+under conditions, as an expression in simpler integrals, and the rules are
+tried in the order Rubi loads them. The rules are written for Mathematica.
+yacas uses them as they are: a converter translates Rubi's sources
+mechanically, and an engine in C++ evaluates them with Mathematica's semantics
+where Rubi depends on them.
+
+The parts, and where they are in yacas's repository:
+
+``third_party/rubi``
+    Rubi 4.17.3's sources, copied unchanged.
+
+``utils/rubi``
+    The converter, written in Python, and the test harness. Its
+    ``README.rst`` says how to regenerate the rules after a change, how to
+    run the harness on Rubi's test suite, and how to export the order of
+    the rules from Mathematica with the Wolfram Engine.
+
+``scripts/rubi.rep/rules``
+    The rules the converter wrote: one file for each of Rubi's rule files,
+    plus the utility functions, in Mathematica's FullForm. They are
+    committed, so building yacas doesn't need the converter. A rule file
+    is read the first time an integrand needs it.
+
+``cyacas/libyacas/src/rubi*.cpp``
+    The engine. Its headers, ``cyacas/libyacas/include/yacas/rubi*.h``,
+    describe each part:
+
+    - an expression form like Mathematica's, with sums and products of
+      any number of terms and powers with rational exponents
+      (``rubiform``);
+    - canonical evaluation, like Mathematica's automatic simplification
+      (``rubicanonical``);
+    - pattern matching with optional arguments, sums and products matched
+      in any order and grouping, repeated variables and conditions
+      (``rubimatch``);
+    - evaluation of the rules' right-hand sides, with ``With``, ``Module``,
+      ``Block`` and the rest of the language the utility functions use
+      (``rubieval``);
+    - the store of rules, step counting and limits (``rubirules``);
+    - the Mathematica built-in functions Rubi calls: polynomial arithmetic,
+      factoring, partial fractions, simplification, zero tests and more
+      (``rubibuiltins``, ``rubipolynomial``, ``rubimpoly``,
+      ``rubinumeric``).
+
+``scripts/rubi.rep/code.ys``
+    The driver: :func:`RubiIntegrate`, :func:`RubiSteps` and
+    :func:`RubiShowSteps`. It converts the integrand into the engine's
+    form, evaluates the integral with the engine and converts the result
+    back.
+
+Yacas's own integration algorithm
+---------------------------------
+
 :func:`Integrate` can have its own set of rules for specific integrals, which
 might return a correct answer immediately. Alternatively, it calls the function
 :func:`AntiDeriv`, to see if the anti-derivative can be determined for the
@@ -16,9 +80,6 @@ the output.
 
 If the integration algorithm cannot perform the integral, the
 expression is returned unsimplified.
-
-The integration algorithm
--------------------------
 
 General structure
 ^^^^^^^^^^^^^^^^^

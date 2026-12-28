@@ -3,7 +3,8 @@ Rubi converter
 **************
 
 Tools that turn the vendored Rubi sources (``third_party/rubi``) into yacas
-code, and test the result. Work in progress, tracked in issue #421.
+code, and test the result. Rubi is yacas's default integrator (issue #445); the
+chapter "Integration" of the book of algorithms gives an overview.
 Python 3, standard library only, except for the harness's numeric check.
 
 ``vendor_rubi.py UPSTREAM``

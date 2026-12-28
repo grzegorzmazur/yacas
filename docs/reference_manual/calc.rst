@@ -211,11 +211,104 @@ integration, calculating limits etc.
       Out> 2*x-2*x*Ln(x)+x*Ln(x)^2;
       In> Integrate(x) Sqrt(1-x^2)
       Out> (Sqrt(1-x^2)*x+ArcSin(x))/2;
+      In> Integrate(x) Sin(Exp(x))
+      Out> SinIntegral(Exp(x));
       In> Integrate(x) Exp(Sin(x))
       Out> Integrate(x)Exp(Sin(x));
 
 
-   .. seealso:: :func:`D`, :func:`UniqueConstant`
+   .. seealso:: :func:`D`, :func:`UniqueConstant`, :func:`RubiIntegrate`, :func:`RubiSteps`,
+                :func:`RubiShowSteps`
+
+.. function:: bodied RubiIntegrate(expr, var)
+
+   antiderivative found by Rubi alone
+
+   :param expr: expression to integrate
+   :param var: atom, variable to integrate over
+
+   This function integrates ``expr`` with respect to ``var`` with Rubi's
+   rules alone: unlike :func:`Integrate`, it doesn't fall back on yacas's
+   own integrator. Rubi applies one rule after another, each rewriting an
+   integral as an expression in simpler integrals, until none is left. The
+   rules are those of Rubi 4.17.3, converted from Rubi's Mathematica
+   sources (in ``third_party/rubi`` in yacas's repository).
+
+   The integral is returned unevaluated when no rule applies to it, when
+   the result still holds an integral, or when more than ``Rubi'StepLimit``
+   rules have applied (10000 when ``Rubi'StepLimit`` isn't set to a
+   positive integer). No constant of integration is added.
+
+   This function, :func:`RubiSteps` and :func:`RubiShowSteps` need Rubi's
+   engine, which is part of the C++ version of yacas (the console, the
+   graphical user interface and the Jupyter kernel) but not of the Java
+   version.
+
+   :Example:
+
+   ::
+
+      In> RubiIntegrate(x) x*Exp(x)
+      Out> Exp(x)*x-Exp(x);
+      In> RubiIntegrate(x) 1/((a+b*x)*(c+d*x))
+      Out> Ln(a+b*x)/(b*c-a*d)-Ln(c+d*x)/(b*c-a*d);
+      In> RubiIntegrate(x) Exp(Sin(x))
+      Out> Integrate(x)Exp(Sin(x));
+
+   .. seealso:: :func:`Integrate`, :func:`RubiSteps`, :func:`RubiShowSteps`
+
+.. function:: bodied RubiSteps(expr, var)
+
+   rules Rubi applies to integrate an expression
+
+   :param expr: expression to integrate
+   :param var: atom, variable to integrate over
+
+   This function gives the steps :func:`RubiIntegrate` takes to integrate
+   ``expr`` with respect to ``var``, also when it finds no antiderivative:
+   a list with an entry ``{rule, integrand}`` for each rule that applied,
+   in the order they applied. ``rule`` is a string with the name of the
+   file of Rubi's rules the rule is in and its line there, as in
+   ``"1.1.1.1 (a+b x)^m:153"``, and ``integrand`` is the integrand the rule
+   applied to, not evaluated. The steps are counted as Rubi counts them,
+   so their number can be compared with the step counts of Rubi's test
+   suite.
+
+   :Example:
+
+   ::
+
+      In> RubiSteps(x) 1/((a+b*x)*(c+d*x))
+      Out> {{"1.1.1.2 (a+b x)^m (c+d x)^n:108",1/(a+b*x)/(c+d*x)},
+            {"1.1.1.1 (a+b x)^m:153",1/(a+b*x)},{"1.1.1.1 (a+b x)^m:153",1/(c+d*x)}};
+      In> RubiSteps(x) Exp(Sin(x))
+      Out> {};
+
+   .. seealso:: :func:`RubiShowSteps`, :func:`RubiIntegrate`
+
+.. function:: bodied RubiShowSteps(expr, var)
+
+   print the rules Rubi applies to integrate an expression
+
+   :param expr: expression to integrate
+   :param var: atom, variable to integrate over
+
+   This function prints the steps of :func:`RubiSteps`, numbered, each
+   integrand with the file and line of its rule under it, and returns the
+   antiderivative as :func:`RubiIntegrate` does.
+
+   :Example:
+
+   ::
+
+      In> RubiShowSteps(x) Sec(x)^3
+      1. Sec(x)^3
+         4.5.1.1 (a+b sec)^n, line 29
+      2. Sec(x)
+         4.5.1.1 (a+b sec)^n, line 43
+      Out> ArcTanh(Sin(x))/2+Tan(x)/(2*Cos(x));
+
+   .. seealso:: :func:`RubiSteps`, :func:`RubiIntegrate`
 
 .. function:: bodied Limit(expr, var, val)
 
