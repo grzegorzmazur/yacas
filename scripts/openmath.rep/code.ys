@@ -167,6 +167,13 @@ LocalSymbols(omindent) [
      OMEcho("</OMA>");
      ];
 
+// minus is only for two arguments
+9 # OMFormFunction(- _x)
+     <--
+     [
+     OMEcho("<OMS cd=\"arith1\" name=\"unary_minus\"/>");
+     OMFormExpression(x);
+     ];
 11 # OMFormFunction(function_IsFunction)
      <--
      [
@@ -374,6 +381,10 @@ FromString(str:" EndOfFile")
   // This is a void expression, of the form "<OMOBJ/>".
   Empty;
 ];
+// Some programs leave out <OMOBJ>.
+15 # MatchOMOBJ(XmlTag(_name,_attributes,_type))_(type != "Close" And
+      Contains({"OMI","OMF","OMV","OMS","OMSTR","OMA","OMBIND"},name))
+      <-- ReadOMOBJ(OMToken());
 20 # MatchOMOBJ(_rest) <-- Check(False,ToString()Echo("encodingError:not an OMOBJ :",rest));
 
 10 # ReadOMOBJ(XmlTag("OMOBJ",_attributes,"Close")) <--
@@ -455,7 +466,10 @@ FromString(str:" EndOfFile")
     DestructiveAppend(result,new);
   ];
   MatchClose(XmlTag("OMA",{},"Close"));
-  OMApplyReverseMapping(UnList(result));
+  // The application of a symbol which Yacas doesn't have stays as it is
+  If(result != {} And Type(result[1]) = "OMS",
+     UnList(OMA:result),
+     OMApplyReverseMapping(UnList(result)));
 ];
 
 10 # ReadOMOBJ(XmlTag("OMBIND",{},"Open")) <--
@@ -579,13 +593,14 @@ HoldArgNr("OMPathSelect", 2, 2);
      OMCheck(False,OMError({"moreerrors", "encodingError"}, ToString()Echo("missing \"cd\" or \"name\" attribute: ",attributes))),
      [
      Local(cdTable, yacasform);
+     yacasform := Empty;
      cdTable := OMSymbolReverse()[ omcd ];
      If(cdTable != Empty, yacasform := cdTable[ omname ]);
      // We can not optimize here by checking first whether the CD is "yacas"
      // and avoiding the table lookup then, because for some symbols the
      // OM name have to be different from the Yacas name (e.g. "/@").
      If(yacasform = Empty,
-        If(cd = "yacas", Atom(omname), OMS(omcd, omname)),
+        If(omcd = "yacas", Atom(omname), OMS(omcd, omname)),
         If(IsString(yacasform), Atom(yacasform), yacasform));
      ]
     );

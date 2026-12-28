@@ -30,3 +30,28 @@ OMTest1(LnGamma(x)*Digamma(x)+Zeta(x)*Erf(x)-BesselJ(1,x));
 OMTest1(2+3);
 OMTest1(2*a+3*Sin(Cos(a*x+b)));
 
+// The unary minus (#305)
+Verify(ToString() OMForm(-x), "<OMOBJ>" : Nl() : "  <OMA>" : Nl() :
+    "    <OMS cd=\"arith1\" name=\"unary_minus\"/>" : Nl() : "    <OMV name=\"x\"/>" : Nl() :
+    "  </OMA>" : Nl() : "</OMOBJ>" : Nl());
+OMTest1(-Pi);
+OMTest1(-Sqrt(2));
+OMTest1(a-b);
+OMTest1(a-(-b*c));
+
+// Symbols which Yacas doesn't have (#301)
+Verify(FromString("<OMOBJ><OMS cd=\"foo\" name=\"bar\"/></OMOBJ> ")OMRead(), Hold(OMS("foo","bar")));
+OMTest1(OMS("foo","bar"));
+Verify(FromString("<OMOBJ><OMA><OMS cd=\"foo\" name=\"bar\"/><OMI>1</OMI><OMV name=\"x\"/></OMA></OMOBJ> ")OMRead(),
+    Hold(OMA(OMS("foo","bar"),1,x)));
+OMTest1(OMA(OMS("foo","bar"),1,x));
+OMTest1(2+OMA(OMS("arith1","bar"),Sin(x)));
+
+// Functions of the user were OMS("yacas","f")(x)
+OMTest1(f(x)+g(1,y));
+
+// Without <OMOBJ> (#303)
+Verify(FromString("<OMI>9</OMI> ")OMRead(), 9);
+Verify(FromString("<OMV name=\"x\"/> ")OMRead(), x);
+Verify(FromString("<OMA><OMS cd=\"arith1\" name=\"plus\"/><OMI>1</OMI><OMV name=\"x\"/></OMA> ")OMRead(), Hold(1+x));
+Verify(Type(FromString("</OMI> ")OMRead()), "OMError");
