@@ -240,7 +240,7 @@ jobs:
         with:
           python-version: '3.13'
 
-      - run: 'pip install --only-binary :all: jupyter_client'
+      - run: 'pip install --only-binary :all: jupyter_client==8.10.0'
 
       - name: Test (macOS)
         if: runner.os == 'macOS'
@@ -301,7 +301,7 @@ jobs:
       # both architectures
       - name: Install dependencies
         run: |
-          pip install aqtinstall==3.3.0
+          pip install --only-binary :all: aqtinstall==3.3.0
           python -m aqt install-qt ${{ matrix.qt }} "$QT_VERSION" ${{ matrix.architecture }} \
               --outputdir "$RUNNER_TEMP/qt" --modules qtwebengine qtwebchannel qtpositioning
           if [[ $RUNNER_OS == macOS ]]; then brew install ninja; fi
@@ -322,14 +322,17 @@ jobs:
     needs: gui
     name: ${{ matrix.system }}, GUI, test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
           - system: macOS
             os: macos-26
+          # not macos-26-intel: every program with a window waits there forever
+          # for the icon service of macOS
           - system: macOS
-            os: macos-26-intel
+            os: macos-15-intel
           - system: Windows
             os: windows-2022
           - system: Windows
@@ -346,7 +349,7 @@ jobs:
         with:
           python-version: '3.13'
 
-      - run: 'pip install --only-binary :all: websocket-client'
+      - run: 'pip install --only-binary :all: websocket-client==1.9.2'
 
       - name: Test (macOS)
         if: runner.os == 'macOS'

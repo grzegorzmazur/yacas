@@ -37,7 +37,8 @@ mkdir "$work_dir"
 
 # windows paths with forward slashes, which every program understands
 path () {
-    if command -v cygpath > /dev/null; then cygpath -m "$1"; else echo "$1"; fi
+    local path=$1
+    if command -v cygpath > /dev/null; then cygpath -m "$path"; else echo "$path"; fi
 }
 
 get_vcpkg () {

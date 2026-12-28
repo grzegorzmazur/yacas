@@ -22,17 +22,23 @@ xeus_sha256=193db80de173dd5e5f215a5dd5941f4e5d8316a1babb64e808e98607d8fe3558
 xeus_zmq_version=4.1.2
 xeus_zmq_sha256=ba83e494e25fa01484a9e74ced1922036199d28ec5443565fafca08b561874a5
 
+# sha256 <file>
 sha256 () {
-    if command -v sha256sum > /dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d ' ' -f 1
+    local file=$1
+    if command -v sha256sum > /dev/null; then
+        sha256sum "$file"
+    else
+        shasum -a 256 "$file"
+    fi | cut -d ' ' -f 1
 }
 
 # download <name> <version> <sha256> <directory>
 download () {
-    local file=$4/$1.tar.gz
-    curl --silent --show-error --fail --location --retry 3 \
-        --output "$file" "https://github.com/jupyter-xeus/$1/archive/refs/tags/$2.tar.gz"
-    if [[ $(sha256 "$file") != "$3" ]]; then
-        echo "$1-$2.tar.gz has the wrong checksum" >&2
+    local name=$1 version=$2 checksum=$3 file=$4/$1.tar.gz
+    curl --silent --show-error --fail --location --proto '=https' --retry 3 \
+        --output "$file" "https://github.com/jupyter-xeus/$name/archive/refs/tags/$version.tar.gz"
+    if [[ $(sha256 "$file") != "$checksum" ]]; then
+        echo "$name-$version.tar.gz has the wrong checksum" >&2
         exit 1
     fi
 }
