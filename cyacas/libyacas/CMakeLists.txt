@@ -1,3 +1,8 @@
+# without the zero in front of the month, which would make it octal in C++
+math (EXPR YACAS_VERSION_MAJOR "${PROJECT_VERSION_MAJOR}")
+math (EXPR YACAS_VERSION_MINOR "${PROJECT_VERSION_MINOR}")
+math (EXPR YACAS_VERSION_MICRO "${PROJECT_VERSION_PATCH}")
+
 configure_file (
   "config/yacas/yacas_version.h.in"
   "${CMAKE_CURRENT_BINARY_DIR}/config/yacas/yacas_version.h"

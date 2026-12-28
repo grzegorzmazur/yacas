@@ -17,11 +17,13 @@ Installation from sources
 Getting sources
 ---------------
 
-Version 1.9.2 can be downloaded from
-`<https://github.com/grzegorzmazur/yacas/archive/v1.9.2.zip>`_ or
-`<https://github.com/grzegorzmazur/yacas/archive/v1.9.2.tar.gz>`_,
-while the current development version is accessible from
-`<https://github.com/grzegorzmazur/yacas/archive/develop.zip>`_.
+The sources of the released versions are at
+`<https://github.com/grzegorzmazur/yacas/releases>`_, while the current
+development version is accessible from
+`<https://github.com/grzegorzmazur/yacas/archive/master.zip>`_.
+
+Versions are numbered by date: 26.12.0 is the first release of December 2026,
+26.12.1 the second. The version before 26.12.0 was 1.9.1.
 
 Compilation
 -----------

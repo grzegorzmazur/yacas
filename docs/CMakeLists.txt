@@ -33,6 +33,8 @@ add_custom_target(yacas_docs ALL
         -q -b singlehtml
         -c "${BINARY_BUILD_DIR}"
         -d "${SPHINX_CACHE_DIR}"
+        -D version=${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+        -D release=${PROJECT_VERSION}
         "${CMAKE_CURRENT_SOURCE_DIR}"
         "${SPHINX_SINGLEHTML_DIR}"
     COMMENT "Building HTML documentation with Sphinx")

@@ -1,3 +1,5 @@
+set (YACAS_VERSION ${PROJECT_VERSION})
+
 configure_file (
     "${CMAKE_CURRENT_SOURCE_DIR}/CVersion.java.in"
     "${CMAKE_CURRENT_BINARY_DIR}/CVersion.java"

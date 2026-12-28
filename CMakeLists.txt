@@ -1,6 +1,7 @@
 cmake_minimum_required (VERSION 3.10)
 
-foreach (p CMP0048 CMP0054 CMP0071 CMP0135)
+# CMP0096 keeps the zero in front of the month in the version
+foreach (p CMP0048 CMP0054 CMP0071 CMP0096 CMP0135)
     if (POLICY ${p})
         cmake_policy(SET ${p} NEW)
     endif ()
@@ -33,7 +34,9 @@ if (ENABLE_JYACAS)
     set (LANGUAGES ${LANGUAGES} Java)
 endif ()
 
-project (yacas VERSION 1.9.2 LANGUAGES ${LANGUAGES})
+# yy.mm.s: year and month of the release, with two digits each, and its number in
+# that month, from 0. The other builds and the manual read it from this line.
+project (yacas VERSION 26.12.0 LANGUAGES ${LANGUAGES})
 
 set (CMAKE_CXX_STANDARD 23)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
