@@ -209,3 +209,18 @@ Verify(RegressAddedMacro("a"), string);
 SetGlobalLazyVariable(regressLazy, Hold([Clear(regressLazy); 5;]));
 Verify(regressLazy, 5);
 Verify(IsBound(regressLazy), False);
+
+Testing("TrapError and the evaluation depth");
+// a caught error doesn't use up a part of MaxEvalDepth
+[
+  Local(i,n);
+  n := 0;
+  For(i:=0, i<3000, i++) n := n + TrapError(Check(False,"error"), 1);
+  Verify(n, 3000);
+];
+// the error that the depth is reached can be caught
+xxdeep(_n) <-- 1+xxdeep(n+1);
+Verify(TrapError(xxdeep(1), "caught"), "caught");
+Verify(TrapError(TrapError(xxdeep(1), Check(False,"error")), "outer"), "outer");
+Verify(TrapError(xxdeep(1), "caught again"), "caught again");
+Retract("xxdeep",1);

@@ -73,7 +73,7 @@ set (JYACAS_SRCS
     net/sf/yacas/SubstBehaviourBase.java
     net/sf/yacas/SubstBehaviour.java
     net/sf/yacas/LocalSymbolBehaviour.java
-    net/sf/yacas/BackQuoteBehaviour.java
+    net/sf/yacas/TemplateExpander.java
     net/sf/yacas/YacasException.java)
 
 add_jar (jyacas ${JYACAS_SRCS} ENTRY_POINT net/sf/yacas/YacasConsole VERSION ${YACAS_VERSION} OUTPUT_NAME yacas)

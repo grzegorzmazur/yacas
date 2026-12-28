@@ -1834,12 +1834,15 @@ class MathCommands
     @Override
     public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
     {
+      final int evalDepth = aEnvironment.iEvalDepth;
       try
       {
         aEnvironment.iEvaluator.Eval(aEnvironment, RESULT(aEnvironment, aStackTop), ARGUMENT(aEnvironment, aStackTop, 1));
       }
       catch (Exception e)
       {
+        // the evaluations ended by the error didn't decrease it
+        aEnvironment.iEvalDepth = evalDepth;
         aEnvironment.iError = e.toString();
         aEnvironment.iEvaluator.Eval(aEnvironment, RESULT(aEnvironment, aStackTop), ARGUMENT(aEnvironment, aStackTop, 2));
         aEnvironment.iError = null;
@@ -4429,10 +4432,12 @@ class MathCommands
     @Override
     public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
     {
-      BackQuoteBehaviour behaviour = new BackQuoteBehaviour(aEnvironment);
-      LispPtr result = new LispPtr();
-      LispStandard.InternalSubstitute(result, ARGUMENT(aEnvironment, aStackTop,  1), behaviour);
-      aEnvironment.iEvaluator.Eval(aEnvironment, RESULT(aEnvironment, aStackTop), result);
+      try (TemplateExpander expander = new TemplateExpander(aEnvironment, TemplateExpander.Kind.BACKQUOTE))
+      {
+        LispPtr result = new LispPtr();
+        expander.Expand(result, ARGUMENT(aEnvironment, aStackTop, 1));
+        aEnvironment.iEvaluator.Eval(aEnvironment, RESULT(aEnvironment, aStackTop), result);
+      }
     }
   }
 
@@ -4451,15 +4456,20 @@ class MathCommands
 
         if (name != null && name.equals("`") && args.Get() != null && args.Get().Next().Get() == null)
         {
-          BackQuoteBehaviour behaviour = new BackQuoteBehaviour(aEnvironment);
-          LispStandard.InternalSubstitute(RESULT(aEnvironment, aStackTop), args, behaviour);
+          try (TemplateExpander expander = new TemplateExpander(aEnvironment, TemplateExpander.Kind.BACKQUOTE))
+          {
+            expander.Expand(RESULT(aEnvironment, aStackTop), args);
+          }
           return;
         }
 
         LispUserFunction function = BasicEvaluator.GetUserFunction(aEnvironment, call);
         if (function instanceof MacroUserFunction)
         {
-          ((MacroUserFunction)function).Expand(RESULT(aEnvironment, aStackTop), aEnvironment, call);
+          try (TemplateExpander expander = new TemplateExpander(aEnvironment, TemplateExpander.Kind.MACRO))
+          {
+            ((MacroUserFunction)function).Expand(RESULT(aEnvironment, aStackTop), aEnvironment, call, expander);
+          }
           return;
         }
       }

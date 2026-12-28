@@ -124,6 +124,10 @@ final class LispEnvironment
   int iEvalDepth = 0;
   int iMaxEvalDepth = 1000;
 
+  /// Number of expanded templates with local variables of their own which are
+  /// being evaluated. See TemplateExpander.
+  int iExpansionDepth = 0;
+
   ArrayList<LispPtr> iStack;
 
   public HashMap<String, YacasEvaluator> CoreCommands()
@@ -252,6 +256,16 @@ final class LispEnvironment
   {
     LispError.LISPASSERT(iLocalsList != null);
     iLocalsList.Add(new LispLocalVariable(aVariable, aValue));
+  }
+
+  /// Whether a variable is declared in the current frame itself, rather than
+  /// in one of the frames that it can see.
+  boolean IsInCurrentFrame(String aVariable)
+  {
+    for (LispLocalVariable t = iLocalsList.iFirst; t != iLocalsList.iLast; t = t.iNext)
+      if (aVariable.equals(t.iVariable))
+        return true;
+    return false;
   }
 
 
