@@ -522,6 +522,8 @@ Solve'System(_eqns, _vars) <-- [
   If (newEq != (lx == rx) And newEq != (0==0),DestructiveAppend(eq,newEq));
   newEq := Solve'NormalForm(lx == rx);
   If (newEq != (lx == rx) And newEq != (0==0),DestructiveAppend(eq,newEq));
+  // in (a-x)/x == 0 the unknown is there twice, in a-x == 0 once
+  If (Type(newEq[1]) = "/" And newEq[2] = 0,DestructiveAppend(eq,Numer(newEq[1]) == 0));
 ];
 20 # Solve'SimpleBackSubstitution'FindAlternativeForms(_equation) <--
 [
@@ -540,7 +542,8 @@ UnFence("Solve'SimpleBackSubstitution'FindAlternativeForms",1);
  If(InVerboseMode(), Echo({"Entering Solve'SimpleBackSubstitution"}));
 
   Local(result,i,j,nrvar,nreq,sub,nrSet,origEq);
-  eq:=FlatCopy(eq);
+  // an equation without a right hand side is e == 0
+  eq:=MapSingle(Lambda({e},If(Type(e) = "==",e,e == 0)),eq);
   origEq:=FlatCopy(eq);
   nrvar:=Length(var);
   result:={FlatCopy(var)};
