@@ -1,0 +1,35 @@
+// TraceStack shows the last frames of the stack when the evaluation depth or
+// the stack runs out (only cyacas has the stack guard)
+NextTest("TraceStack");
+
+// whether the string s contains the string t
+TraceStack'Contains(s, t) :=
+[
+  Local(n, i, found);
+  n := Length(t);
+  found := False;
+  For(i := 1, i + n - 1 <= Length(s), i++)
+    If(StringMid'Get(i, n, s) = t, found := True);
+  found;
+];
+
+Function("TraceStack'Loop", {x}) TraceStack'Loop(x);
+
+// the last frames when the depth or the stack runs out
+[
+  Local(s);
+  s := ToString() TrapError(TraceStack(TraceStack'Loop(1)), True);
+  Verify(TraceStack'Contains(s, "frames before"), True);
+  Verify(TraceStack'Contains(s, "TraceStack'Loop"), True);
+];
+
+// also when the stack runs out below the evaluator, and with a placeholder
+// for an expression nested too deeply to print
+[
+  Local(x, i, s);
+  x := a;
+  For(i := 0, i < 100000, i++) x := UnList({Atom("f"), x});
+  s := ToString() TrapError(TraceStack(Eval(x)), True);
+  Verify(TraceStack'Contains(s, "frames before"), True);
+  Verify(TraceStack'Contains(s, "nested too deeply to print"), True);
+];

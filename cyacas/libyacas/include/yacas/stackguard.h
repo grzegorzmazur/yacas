@@ -34,7 +34,7 @@ namespace stackguard_detail {
         StackReserve& operator=(const StackReserve&) = delete;
 
     private:
-        std::uintptr_t iSavedLimit;
+        std::uintptr_t iSavedLimit = stack_limit;
     };
 }
 
