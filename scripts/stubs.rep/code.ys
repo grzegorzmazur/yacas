@@ -312,8 +312,13 @@ Sqrt(xlist_IsList) <-- MapSingle("Sqrt",xlist);
 
 
 
-RuleBase("Object",{pred,x});
-Rule("Object",2,0,Apply(pred,{x})=True) x;
+// pred can use variables of the caller
+LocalSymbols(pred,x)
+[
+  RuleBase("Object",{pred,x});
+  UnFence("Object",2);
+  Rule("Object",2,0,Apply(pred,{x})=True) x;
+];
 
 10 # Abs(n_IsNumber) <-- MathAbs(n);
 10 # Abs(n_IsPositiveNumber/m_IsPositiveNumber) <-- n/m;

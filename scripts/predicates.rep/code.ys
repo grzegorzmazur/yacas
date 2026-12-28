@@ -14,7 +14,9 @@ Function("IsVector",{x})
    Length(Select(IsList,x))=0,
    False);
 
-// test for a vector w/ element test p
+// test for a vector w/ element test p, which can use variables of the caller
+LocalSymbols(p,x,i,n,result)
+[
 Function("IsVector",{p,x})
 [
    If(IsList(x),
@@ -33,6 +35,9 @@ Function("IsVector",{p,x})
    False);
 ];
 
+];
+UnFence("IsVector",2);
+
 // test for a matrix (dr)
 Function("IsMatrix",{x})
 If(IsList(x) And Length(x)>0,
@@ -46,6 +51,8 @@ If(IsList(x) And Length(x)>0,
 False);
 
 // test for a matrix w/ element test p (dr)
+LocalSymbols(p,x,i,j,m,n,result)
+[
 Function("IsMatrix",{p,x})
 If(IsMatrix(x),
 [
@@ -67,6 +74,9 @@ If(IsMatrix(x),
    result;
 ],
 False);
+
+];
+UnFence("IsMatrix",2);
 
 /* remove? (dr)
 IsSquareMatrix(_x) <--

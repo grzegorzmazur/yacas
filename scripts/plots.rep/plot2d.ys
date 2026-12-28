@@ -16,7 +16,9 @@ Plot2D'<backend> on that data.
 	3) concatenate resulting lists and return
 */
 
-	LocalSymbols(var, func, range, option, options'list, delta, options'hash, c, fc, all'values, dummy)
+	// range and options are evaluated where the local variables of the caller are
+	// visible, so the variables of Plot2D have to be local symbols
+	LocalSymbols(var, func, func'list, range, option, options, options'list, delta, options'hash, c, fc, all'values, dummy)
 [
 
 // declaration of Plot2D with variable number of arguments
@@ -79,8 +81,9 @@ Function() Plot2D(func, range, options, ...);
 		options'hash["filename"] := "output.data"
 	);
 	// we will divide each subinterval in 4 parts, so divide number of points by 4 now
-	options'hash["points"] := N(Eval(Div(options'hash["points"]+3, 4)));
-	// in case it is not a simple number but an unevaluated expression
+	// the options can be unevaluated expressions
+	options'hash["points"] := N(Eval(Div(Eval(options'hash["points"])+3, 4)));
+	options'hash["depth"] := N(Eval(options'hash["depth"]));
 	options'hash["precision"] := N(Eval(options'hash["precision"]));
 	// store range in options
 	options'hash["xrange"] := {range[1], range[2]};
@@ -139,6 +142,9 @@ Function() Plot2D(func, range, options, ...);
 HoldArgNr("Plot2D", 2, 2);
 HoldArgNr("Plot2D", 3, 2);
 HoldArgNr("Plot2D", 3, 3);
+UnFence("Plot2D", 1);
+UnFence("Plot2D", 2);
+UnFence("Plot2D", 3);
 
 /// this is the middle-level plotting routine; it generates the initial
 /// grid, calls the adaptive routine, and gathers data points.

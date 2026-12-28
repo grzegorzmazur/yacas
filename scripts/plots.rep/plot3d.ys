@@ -16,7 +16,9 @@ Plot3DS'<backend> on that data.
     3) concatenate resulting lists and return
 */
 
-    LocalSymbols(var, func, xrange, yrange, option, options'list, xdelta, ydelta, options'hash, cx, cy, fc, all'values, dummy)
+    // ranges and options are evaluated where the local variables of the caller are
+    // visible, so the variables of Plot3DS have to be local symbols
+    LocalSymbols(var, v, func, func'list, xrange, yrange, option, options, options'list, xdelta, ydelta, options'hash, cx, cy, fc, all'values, dummy)
 [
 
 // declaration of Plot3DS with variable number of arguments
@@ -106,11 +108,12 @@ Function() Plot3DS(func, xrange, yrange, options, ...);
         options'hash["output"] = "datafile" And options'hash["filename"] = Empty,
         options'hash["filename"] := "output.data"
     );
+    // the options can be unevaluated expressions
+    options'hash["depth"] := N(Eval(options'hash["depth"]));
     options'hash["used depth"] := options'hash["depth"];
     // we will divide each subsquare in 4 parts, so divide number of points by 2 now
-    options'hash["xpoints"] := N(Eval(Div(options'hash["xpoints"]+1, 2)));
-    options'hash["ypoints"] := N(Eval(Div(options'hash["ypoints"]+1, 2)));
-    // in case it is not a simple number but an unevaluated expression
+    options'hash["xpoints"] := N(Eval(Div(Eval(options'hash["xpoints"])+1, 2)));
+    options'hash["ypoints"] := N(Eval(Div(Eval(options'hash["ypoints"])+1, 2)));
     options'hash["precision"] := N(Eval(options'hash["precision"]));
     // store range in options
     options'hash["xrange"] := {xrange[1], xrange[2]};
@@ -190,6 +193,9 @@ HoldArgNr("Plot3DS", 3, 3);
 HoldArgNr("Plot3DS", 4, 2);
 HoldArgNr("Plot3DS", 4, 3);
 HoldArgNr("Plot3DS", 4, 4);
+UnFence("Plot3DS", 1);
+UnFence("Plot3DS", 3);
+UnFence("Plot3DS", 4);
 
 /// this is the middle-level plotting routine; it generates the initial
 /// grid, calls the adaptive routine, and gathers data points.

@@ -37,6 +37,10 @@ AG'Mean(a, b, eps) :=
 
 /// nth'term'func and next'term'func must be functions applicable to one argument.
 
+/// The functions given by the user are called where the local variables of the caller are visible, so all variables here and below are local symbols: otherwise they would hide variables of the same name used in these functions.
+LocalSymbols(x, nth'term'func, next'term'factor, n'terms, sum, k, term, delta, rows, cols, rows'tmp, last'power, i, j, x'power, term'tmp)
+[
+
 /// interface
 SumTaylorNum0(_x, _nth'term'func, _n'terms) <-- SumTaylorNum0(x, nth'term'func, {}, n'terms);
 
@@ -169,6 +173,15 @@ SumTaylorNum1(x, nth'term'func, next'term'factor, n'terms) :=
 //HoldArgNr(SumTaylorNum, 4, 2);
 //HoldArgNr(SumTaylorNum, 4, 3);
 
+];	// LocalSymbols()
+
+UnFence("SumTaylorNum", 3);
+UnFence("SumTaylorNum", 4);
+UnFence("SumTaylorNum0", 3);
+UnFence("SumTaylorNum0", 4);
+UnFence("SumTaylorNum1", 3);
+UnFence("SumTaylorNum1", 4);
+
 /* 
 Examples:
 In> SumTaylorNum(1,{{k}, 1/k!},{{k}, 1/k}, 10 )
@@ -242,6 +255,9 @@ Common'digits(x,y) :=
 	); 	// this many decimal digits in common
 ];
 
+LocalSymbols(func, x0, x'init, prec0, order, x1, prec, exact'digits, int'part, initial'tries)
+[
+
 ///interface
 NewtonNum(_func, _x0) <-- NewtonNum(func, x0, 5);	// default prec0
 NewtonNum(_func, _x0, _prec0) <-- NewtonNum(func, x0, prec0, 2);
@@ -301,6 +317,12 @@ NewtonNum(_func, _x'init, _prec0, _order) <--
 	x1;
 ];
 
+];	// LocalSymbols()
+
+UnFence("NewtonNum", 2);
+UnFence("NewtonNum", 3);
+UnFence("NewtonNum", 4);
+
 /*
 example: logarithm function using cubically convergent Newton iteration for
 Exp(x/2)-a*Exp(-x/2)=0:
@@ -320,6 +342,8 @@ LN(x_IsNumber)_(x>1 ) <--
 //////////////////////////////////////////////////
 
 /// generalized integer Power function using the classic binary method.
+LocalSymbols(x, n, func, unity, result)
+[
 5 # IntPowerNum(_x, 0, _func, _unity) <-- unity;
 10 # IntPowerNum(_x, n_IsInteger, _func, _unity) <--
 [
@@ -341,6 +365,8 @@ LN(x_IsNumber)_(x>1 ) <--
 	];
 	result;
 ];
+];
+UnFence("IntPowerNum", 4);
 
 //////////////////////////////////////////////////
 /// Numerical method: binary splitting technique for simple series
@@ -349,6 +375,9 @@ LN(x_IsNumber)_(x>1 ) <--
 /// Binary splitting for series of the form
 /// S(m,n) = Sum(k,m,n, a(k)/b(k)*(p(0)*...*p(k))/(q(0)*...*q(k)))
 
+
+LocalSymbols(m, n, a, b, p, q)
+[
 
 /// High-level interface routine
 BinSplitNum(m,n,a,b,p,q) := BinSplitFinal(BinSplitData(m,n,a,b,p,q));
@@ -376,4 +405,9 @@ BinSplitCombine({_P1, _Q1, _B1, _T1}, {_P2, _Q2, _B2, _T2}) <-- {P1*P2, Q1*Q2, B
 [
 	BinSplitCombine(BinSplitData(m,(m+n)>>1, a,b,p,q), BinSplitData(1+((m+n)>>1),n, a,b,p,q));
 ];
+
+];	// LocalSymbols()
+
+UnFence("BinSplitNum", 6);
+UnFence("BinSplitData", 6);
 

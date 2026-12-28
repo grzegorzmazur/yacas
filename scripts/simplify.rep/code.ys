@@ -102,9 +102,14 @@ UnFence("DoFlatten",1);
 20 # DoFlatten(_doflattenx) <-- { doflattenx };
 
 
+// op can use variables of the caller
+LocalSymbols(list,op,identity)
+[
 10 # UnFlatten({},_op,_identity) <-- identity;
 20 # UnFlatten(list_IsList,_op,_identity) <--
      Apply(op,{Head(list),UnFlatten(Tail(list),op,identity)});
+];
+UnFence("UnFlatten",3);
 
 
 RuleBase("SimpAdd",{x,y});

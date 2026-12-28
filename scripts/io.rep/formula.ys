@@ -422,6 +422,9 @@ Function("PrettyForm",{ff})
 HoldArg("PrettyForm",ff);
 */
 
+// f is evaluated where the local variables of the caller are visible
+LocalSymbols(f,result)
+[
 EvalFormula(f):=
 [
   Local(result);
@@ -430,6 +433,8 @@ EvalFormula(f):=
   True;
 ];
 HoldArg("EvalFormula",f);
+];
+UnFence("EvalFormula",1);
 
 /*
 {x,y,width,height,oper,args,base}

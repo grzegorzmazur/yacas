@@ -67,7 +67,9 @@ AdjacencyMatrix(g_IsGraph) <-- [
     A;
 ];
 
-LocalSymbols(graph, start, func) [
+// func is called where the local variables of the caller are visible, so all
+// variables of DFS and BFS are local symbols
+LocalSymbols(graph, start, func, g, all, vertices, A, S, v, r) [
     RuleBase("DFS", {graph, start, func});
     RuleBase("DFS", {graph, func});
 
@@ -129,6 +131,8 @@ LocalSymbols(graph, start, func) [
     ];
 
     HoldArg("DFS", func);
+    UnFence("DFS", 2);
+    UnFence("DFS", 3);
 ];
 
 100 # IsDAG(g_IsGraph)_(Edges(g) = {}) <-- True;
@@ -162,7 +166,7 @@ LocalSymbols(graph, start, func) [
     IsDAG(Graph(R));
 ];
 
-LocalSymbols(graph, start, func) [
+LocalSymbols(graph, start, func, g, all, vertices, A, Q, v, r) [
     RuleBase("BFS", {graph, start, func});
     RuleBase("BFS", {graph, func});
 
@@ -224,6 +228,8 @@ LocalSymbols(graph, start, func) [
     ];
 
     HoldArg("BFS", func);
+    UnFence("BFS", 2);
+    UnFence("BFS", 3);
 ];
 
 TopologicalSort(g_IsGraph) <-- [

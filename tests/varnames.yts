@@ -1,6 +1,7 @@
 // Library functions which evaluate expressions of the caller, like the body of
 // a loop or a function to be applied, have variables of their own. These must
-// not hide variables of the same name in the caller's expressions (#630).
+// not hide variables of the same name in the caller's expressions (#630), and the
+// functions have to see the local variables of the caller (#814).
 //
 // Each expression in the table is evaluated once for each of the names, with
 // this name in place of xx0, as a local variable of the caller with the value 3.
@@ -15,20 +16,26 @@
 
   xxnames := Hold({
     Catalan, EulerGamma, GoldenRatio, Pi, gamma,
-    a, a'item, aCount, aFunc, aLeft, aLeftAssign, aNumberBody, aRight,
-    aRightAssign, aVar, aindex, alist, ans, applyargs, applyoper, arg,
-    arg'list, arglist, args, arity, as, b, body, change, count'from,
-    count'to, d, diff, dig, digits, else, errorString, ex, exp, expr, expr1,
-    expr2, expression, f, f1, f2, factor, foreachtail, frst, func, h, head, i,
-    ifthen, ii, increment, index, item, j, k, left, list, lists, lst, m,
-    mapsingleitem, mapsingleresult, message, n, nFactors, name, new'name,
-    nr, numeric'result, old, old'name, oldPrec, oldresult, op, oper, orig,
-    otherwise, p, pat, patterns, pbody, pfrom, pi, post, pp, prec,
-    precision, predicate, prev'Numeric, prev'digits, prevVerbose, pto, pvar,
-    q, r, res, rest, result, rfail, right, s, scnd, setlistindex,
-    setlistresult, setlistterm, start, step, string, sumbody, sumfrom, sumi,
-    sumsum, sumto, sumvar, t, tail, then, tl, tr, u, v, val, value, var,
-    vars, x, y
+    A, a, a'item, aCount, aFunc, aindex, aLeft, aLeftAssign, alist, all,
+    all'values, ans, aNumberBody, applyargs, applyoper, arg, arg'list, arglist,
+    args, aRight, aRightAssign, arity, as, aVar, b, body, c, change, cols,
+    compare, count'from, count'to, cx, cy, d, data, delta, depth, diff, dig,
+    digits, dummy, else, errorString, ex, exact'digits, exp, expr, expr1,
+    expr2, expression, f, f1, f2, factor, fc, filter, first, foreachtail, frst,
+    func, func'list, g, graph, h, head, i, identity, ifthen, ii, ileft,
+    increment, index, initial'tries, int'part, iright, item, j, k, last,
+    last'power, left, length, list, lists, lst, m, mapsingleitem,
+    mapsingleresult, message, mid, n, n'terms, name, new'name,
+    next'term'factor, nFactors, nr, nth'term'func, numeric'result, old,
+    old'name, oldPrec, oldresult, op, oper, option, options, options'hash,
+    options'list, order, orig, otherwise, output, p, pat, patterns, pbody,
+    pfrom, pi, pleft, points, post, pp, prec, prec0, precision, pred,
+    predicate, prev'digits, prev'Numeric, prevVerbose, pto, pvar, Q, q, r,
+    range, res, rest, result, rfail, right, rows, rows'tmp, S, s, scnd,
+    setlistindex, setlistresult, setlistterm, start, step, string, sum,
+    sumbody, sumfrom, sumi, sumsum, sumto, sumvar, t, tail, temp, term,
+    term'tmp, then, tl, tmplist, todo, tr, u, unity, v, val, value, var, vars,
+    vertices, x, x'init, x'power, x0, x1, xdelta, xrange, y, ydelta, yrange
   });
 
   xxtable := Hold({
@@ -59,6 +66,35 @@
     {Select(Lambda({xx1}, xx1 > xx0), {1, 2, 3, 4, 5}), {4, 5}},
     {Table(xx1 + xx0, xx1, 1, 2, 1), {4, 5}},
     {GenMatrix(Lambda({xx1, xx2}, xx1 + xx2 + xx0), 2, 2), {{5, 6}, {6, 7}}},
+
+    // sorting, searching and testing with a function
+    {HeapSort({1, 5, 3, 2, 4}, Lambda({xx1, xx2}, xx1*xx0 > xx2*xx0)), {5, 4, 3, 2, 1}},
+    {HeapSort({1, 3, 2}, Lambda({xx1, xx2}, xx1*xx0 > xx2*xx0)), {3, 2, 1}},
+    {BubbleSort({1, 3, 2}, Lambda({xx1, xx2}, xx1*xx0 > xx2*xx0)), {3, 2, 1}},
+    {FindPredicate({1, 5}, Lambda({xx1}, xx1 > xx0)), 2},
+    {IsVector(Lambda({xx1}, xx1 > xx0), {4, 5}), True},
+    {IsMatrix(Lambda({xx1}, xx1 > xx0), {{4, 5}}), True},
+    {VarList(2*xx1 + 5*xx2, Lambda({xx3}, IsNumber(xx3) And xx3 > xx0)), {5}},
+    {UnFlatten({xx1, xx2}, Lambda({xx3, xx4}, {xx3, xx4, xx0}), 0), {xx1, {xx2, 0, 3}, 3}},
+    {Object(Lambda({xx1}, xx1 > xx0), 5), 5},
+    {BFS(Graph({xx1 -> xx2}), Lambda({xx3}, {xx3, xx0})), {{xx1, 3}, {xx2, 3}}},
+    {BFS(Graph({xx1 -> xx2}), xx1, Lambda({xx3}, {xx3, xx0})), {{xx1, 3}, {xx2, 3}}},
+    {DFS(Graph({xx1 -> xx2}), Lambda({xx3}, {xx3, xx0})), {{xx1, 3}, {xx2, 3}}},
+    {DFS(Graph({xx1 -> xx2}), xx1, Lambda({xx3}, {xx3, xx0})), {{xx1, 3}, {xx2, 3}}},
+
+    // numerical methods
+    {SumTaylorNum(1, Lambda({xx1}, xx0), 2), 9},
+    {SumTaylorNum(1, Lambda({xx1}, xx0), Lambda({xx1}, xx0 - 2), 2), 9},
+    {SumTaylorNum(1, Lambda({xx1}, xx0), Lambda({xx1}, xx0 - 2), 6), 21},
+    {NewtonNum(Lambda({xx1}, (xx1 + (xx0 + 1)/xx1)/2), 2.1) = 2, True},
+    {IntPowerNum(2, 3, Lambda({xx1, xx2}, xx0*xx1*xx2), 1), 72},
+    {BinSplitNum(0, 2, Lambda({xx1}, xx0), Lambda({xx1}, 1), Lambda({xx1}, 1), Lambda({xx1}, 1)), 9},
+
+    // assignment, output and plots
+    {[Local(xx1); GlobalPush(xx0 + 1); GlobalPop(xx0); xx0;], 4},
+    {[Local(xx1); ToString() EvalFormula(xx1 := xx0 + 1); xx1;], 4},
+    {Plot2D(xx1, 0:xx0, output=data, points=xx0 + 1, depth=xx0 - 3)[1][5][2] = 3, True},
+    {Plot3DS(xx1, 0:xx0, 0:xx0, output=data, points=xx0 - 2, depth=xx0 - 3)[1][4][3] = 3, True},
 
     // substitution
     {WithValue(xx1, 2, xx1 + xx0), 5},
