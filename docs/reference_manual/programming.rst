@@ -577,6 +577,14 @@ and ``*/`` may delimit a multi-line comment.
    replaced, not the return value of the function (see example); so at
    the second stage of evaluation, a new function may be called.
 
+   In "{@f(x)}", {f} must have a value, otherwise it is an error. To use
+   the value of a variable in an expression, write the {@} in front of
+   the variable, in parentheses: {(@x)+1} instead of {@(x+1)}, and
+   {(@n)!} instead of {@n!}, which is read as {@(n!)}.
+
+   {@(@x)} leaves {@x} in the new expression. A macro which defines
+   another macro needs this for the parameters of the other one.
+
    Variables which the backquoted expression itself declares with
    :func:`Local` are renamed, so they do not hide variables with the
    same name in the values of the {@var} (see example). The new names
