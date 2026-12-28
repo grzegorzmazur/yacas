@@ -46,6 +46,7 @@ set (YACAS_TESTS
   plots.yts
   poly.yts
   predicates.yts
+  probability.yts
   products.yts
   programming.yts
   radsimp.yts

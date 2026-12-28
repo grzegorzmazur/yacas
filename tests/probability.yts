@@ -1,0 +1,43 @@
+// PDF, CDF and Expectation of the distributions
+
+Testing("tDistribution");
+TestYacas(PDF(tDistribution(1),y), 1/(Pi*(y^2+1)));
+NumericEqual(N(PDF(tDistribution(5),3/2),10), 0.1245173446, 9);
+Verify(CDF(tDistribution(1),x), 1/2+ArcTan(x)/Pi);
+Verify(CDF(tDistribution(2),x), 1/2+x/(2*Sqrt(x^2+2)));
+Verify(CDF(tDistribution(4),0), 1/2);
+Verify(CDF(tDistribution(n),x), Hold(CDF(tDistribution(n),x)));
+Verify(CDF(tDistribution(-1),x), CDF(Undefined,x));
+
+Testing("GammaDistribution");
+Verify(PDF(GammaDistribution(a,b),x), x^(a-1)*Exp(-x/b)/(b^a*Gamma(a)));
+Verify(PDF(GammaDistribution(3,2),-1), 0);
+Verify(PDF(GammaDistribution(3,2),4), Exp(-2));
+Verify(CDF(GammaDistribution(a,b),x), IncompleteGamma(x/b,a)/Gamma(a));
+Verify(CDF(GammaDistribution(3,2),0), 0);
+Verify(Expectation(GammaDistribution(a,b)), a*b);
+Verify(GammaDistribution(0,1), Undefined);
+Verify(GammaDistribution(a,-1), Undefined);
+// the same distribution
+Verify(PDF(GammaDistribution(5/2,2),3), PDF(ChiSquareDistribution(5),3));
+Verify(CDF(GammaDistribution(5/2,2),3), CDF(ChiSquareDistribution(5),3));
+
+Testing("ChiSquareDistribution");
+// the denominator was Gamma(x/2)
+Verify(CDF(ChiSquareDistribution(m),x), IncompleteGamma(x/2,m/2)/Gamma(m/2));
+
+Testing("IncompleteGamma");
+Verify(IncompleteGamma(x,a), Hold(IncompleteGamma(x,a)));
+Verify(IncompleteGamma(0,2), 0);
+Verify(IncompleteGamma(Infinity,3), 2);
+NumericEqual(IncompleteGamma(3,2), 0.8008517265, 9);
+// didn't end
+NumericEqual(IncompleteGamma(4,3/2), 0.8454501130, 9);
+// was 0.5395702247e30
+NumericEqual(IncompleteGamma(20,30)/10^29, 1.929114865, 9);
+// small values had fewer digits
+NumericEqual(IncompleteGamma(0.554,7.25)*10^3, 1.17344049, 6);
+
+Testing("ContinuousUniformDistribution");
+Verify(PDF(ContinuousUniformDistribution(1,3),2), 1/2);
+Verify(PDF(ContinuousUniformDistribution(1,3),4), 0);

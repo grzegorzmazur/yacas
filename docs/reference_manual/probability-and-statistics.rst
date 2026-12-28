@@ -53,6 +53,20 @@ negative variance.
 
 .. function:: ExponentialDistribution(l)
 
+.. function:: GammaDistribution(a, b)
+
+   gamma distribution
+
+   :param a: shape
+   :param b: scale
+
+   The `gamma distribution`_ with the density
+   :math:`\frac{x^{a-1} e^{-x/b}}{b^a \Gamma(a)}` for ``x > 0`` and the mean
+   ``a*b``. Numerical values of ``a`` and ``b`` must be positive.
+   ``ChiSquareDistribution(m)`` is ``GammaDistribution(m/2, 2)``.
+
+.. _`gamma distribution`: https://en.wikipedia.org/wiki/Gamma_distribution
+
 .. function:: GeometricDistribution(p)
 
 .. function:: NormalDistribution(m, s2)
@@ -72,6 +86,16 @@ Functions
 .. function:: CDF(dist,x)
 
    cumulative density function
+
+   For :func:`tDistribution` it is known if the number of degrees of freedom is a
+   given positive integer.
+
+   :Example:
+
+   ::
+
+      In> CDF(tDistribution(2), x)
+      Out> x/(2*Sqrt(x^2+2))+1/2
 
    .. seealso:: :func:`PDF`
 

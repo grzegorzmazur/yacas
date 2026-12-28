@@ -1,61 +1,53 @@
-/* IncompleteGamma function \int\limits_{0}^xt^{a-1}e^{-t}dt
+/* The lower incomplete gamma function: the integral of t^(a-1)*Exp(-t) from 0 to x.
 
-   Calculation is based on series
-   IncompleteGamma(x,a)=x^a*Sum(k,0,infinity,(-1)^k*x^k/k!/(a+k)
-   (see D.S.Kouznetsov. Special functions. Vysshaia Shkola, Moscow, 1965)
-   for small x, and on asymptotic expansion
-   IncompleteGamma(x,a)=Gamma(x)-x^(a-1)*Exp(-x)*(1+(a-1)/z+(a-1)(a-2)/z^2+...)
-   (see O.E.Barndorf-Nielsen & D.R.Cox. Asymptotic techniques for Use 
-   in Statistics.. Russian translation is also available)
-   for large x.
+   For x>0 it is calculated as
+   x^a*Exp(-x)*Sum(k,0,Infinity,x^k/(a*(a+1)*...*(a+k)))
+   and for x<0 as
+   x^a*Sum(k,0,Infinity,(-x)^k/(k!*(a+k)))
+   For a>0 all terms of these series are positive, so no digits cancel.
 */
 
-IncompleteGamma(_x, _a)_(x<=a+1) <--
-[ 
-   Local(prec,eps);
-   prec:=Builtin'Precision'Get();
-   Builtin'Precision'Set(Ceil(prec+1)); // this is a guess
-   eps:=5*10^(-prec);
+RuleBase("IncompleteGamma",{x,a});
 
-   Local(term,result,k);
-   
-   term:=1/a;
+IncompleteGamma'HasPole(_a) <-- (IsInteger(a) And a<=0);
+
+10 # IncompleteGamma(x_IsRationalOrNumber, a_IsRationalOrNumber)_(x=0 And a>0) <-- 0;
+20 # IncompleteGamma(x_IsRationalOrNumber, a_IsRationalOrNumber)_(x!=0 And Not IncompleteGamma'HasPole(a)) <--
+[
+   Local(prec,eps,term,sum,result,k);
+   prec:=Builtin'Precision'Get();
+   Builtin'Precision'Set(prec+5);
+   eps:=N(10^(-prec-3));
+
+   x:=N(x);
+   a:=N(a);
+   term:=N(1/a);
+   sum:=term;
    k:=0;
-   result:=0;
-   While( Abs(term) >= eps )[
-		  k:=k+1;
-		  result:=result+term;
-		  term:= -x*(a+k-1)*term/k/(a+k);
-   ];
-   result:= N(x^a*result);
+   If(x>0,
+   [
+      While(Abs(term) > eps*Abs(sum) Or a+k<0) [
+         k++;
+         term:=N(term*x/(a+k));
+         sum:=sum+term;
+      ];
+      result:=N(x^a*Exp(-x)*sum);
+   ],
+   [
+      // the factor (-x)^k/k!
+      Local(power);
+      power:=1;
+      While(Abs(term) > eps*Abs(sum) Or a+k<0) [
+         k++;
+         power:=N(power*(-x)/k);
+         term:=N(power/(a+k));
+         sum:=sum+term;
+      ];
+      result:=N(x^a*sum);
+   ]);
+
    Builtin'Precision'Set(prec);
-   // This should not round, only truncate
-   // some outputs will be off by one in the last digit
-   RoundTo(result,prec);
+   // MathMultiply rounds to this precision; x^a can be complex
+   If(IsNumber(result),MathMultiply(result,1.),result);
 ];
-
-
-100 # IncompleteGamma(_x, _a)_(x>a+1) <--
-[ // Asymptotic expansion
-   Local(prec,eps);
-   prec:=Builtin'Precision'Get();
-   Builtin'Precision''Set(Ceil(prec+1)); // this is a guess
-   eps:=5*10^(-prec);
-
-   Local(term,result,k,expr);
-   
-   term:=1;
-   k:=0;
-   result:=0;
-   While( Abs(term) >= eps )[
-		  k:=k+1;
-		  result:=result+term;
-		  term:=term*(a-k)/x;
-		  //Echo({"term is ",term});
-   ];
-  result:=N(Gamma(a)-x^(a-1)*Exp(-x)*result);
-  Builtin'Precision'Set(prec);
-  // This should not round, only truncate
-  // some outputs will be off by one in the last digit
-  RoundTo(result,prec);
-];	
+30 # IncompleteGamma(Infinity, _a) <-- Gamma(a);
