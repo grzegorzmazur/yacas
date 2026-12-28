@@ -354,81 +354,62 @@ Structured programming and control flow
 =======================================
 
 Some functions useful for control flow are already defined in Yacas's
-standard library. Let's look at a possible definition of a looping
-function {ForEach}. We shall here consider a somewhat simple-minded
-definition, while the actual {ForEach} as defined in the standard
-script "controlflow" is a little more sophisticated. ::
+standard library. They are not special: you can write your own. Let's look
+at a loop over the elements of a list, which works like ``ForEach``: ::
 
-  Function("ForEach",{foreachitem,
-    foreachlist,foreachbody})
+  Macro("MyForEach",{item,list,body})
   [
-     Local(foreachi,foreachlen);
-     foreachlen:=Length(foreachlist);
-     foreachi:=0;
-     While (foreachi < foreachlen)
-     [
-       foreachi++;
-       MacroLocal(foreachitem);
-       MacroSet(foreachitem,
-         foreachlist[foreachi]);
-       Eval(foreachbody);
-     ];
+    Local(tail);
+    tail := @list;
+    Local(@item);
+    While(tail != {})
+    [
+      @item := Head(tail);
+      @body;
+      tail := Tail(tail);
+    ];
   ];
-    
-  Bodied("ForEach");
-  UnFence("ForEach",3);
-  HoldArg("ForEach",foreachitem);
-  HoldArg("ForEach",foreachbody);
+  Bodied("MyForEach",60000);
 
 Functions like this should probably be defined in a separate file. You
-can load such a file with the command {Load("file")}. This is an
-example of a macro-like function.  Let's first look at the last few
-lines. There is a {Bodied(...)} call, which states that the syntax for
-the function {ForEach()} is {ForEach(item,{list}) body;} -- that is,
-the last argument to the command {ForEach} should be outside its
-brackets. {UnFence(...)} states that this function can use the local
-variables of the calling function. This is necessary, since the body
-to be evaluated for each item will probably use some local variables
-from that surrounding.
+can load such a file with the command ``Load("file")``. To see it in
+action, you could type: ::
 
-Finally, {HoldArg("function",argument)} specifies that the argument
-"{argument}" should not be evaluated before being bound to that
-variable. This holds for {foreachitem} and {foreachbody}, since
-{foreachitem} specifies a variable to be set to that value, and
-{foreachbody} is the expression that should be evaluated *after*
-that variable is set.
-
-Inside the body of the function definition there are calls to
-{Local(...)}.  {Local()} declares some local variable that will only
-be visible within a block {[ ... ]}. The command {MacroLocal()} works
-almost the same. The difference is that it evaluates its arguments
-before performing the action on it. This is needed in this case,
-because the variable {foreachitem} is bound to a variable to be used
-as the loop iterator, and it is *the variable it is bound to*
-that we want to make local, not {foreachitem} itself. {MacroSet()}
-works similarly: it does the same as {Set()} except that it also first
-evaluates the first argument, thus setting the variable requested by
-the user of this function. The {Macro}... functions in the built-in
-functions generally perform the same action as their non-macro
-versions, apart from evaluating an argument it would otherwise not
-evaluate.
-
-To see the function in action, you could type: ::
-
-  ForEach(i,{1,2,3}) [Write(i); NewLine();];
+  MyForEach(i,{1,2,3}) [Write(i); NewLine();];
 
 This should print 1, 2 and 3, each on a new line.
 
-Note: the variable names "foreach..." have been chosen so they won't
-get confused with normal variables you use. This is a major design
-flaw in this language. Suppose there was a local variable
-{foreachitem}, defined in the calling function, and used in
-{foreachbody}. These two would collide, and the interpreter would use
-only the last defined version. In general, when writing a function
-that calls {Eval()}, it is a good idea to use variable names that can
-not collide with user's variables. This is generally the single
-largest cause of bugs when writing programs in Yacas. This issue
-should be addressed in the future.
+``MyForEach`` is a *macro*. A function would evaluate its arguments first,
+but here ``i`` is the variable to be set, and the body has to be evaluated
+once for each element. The arguments of a macro are not evaluated.
+Instead they are inserted into the body of the macro, in place of ``@item``,
+``@list`` and ``@body``, and the result is evaluated. So the call above is
+evaluated like ::
+
+  [
+    Local(tail);
+    tail := {1,2,3};
+    Local(i);
+    While(tail != {})
+    [
+      i := Head(tail);
+      [Write(i); NewLine();];
+      tail := Tail(tail);
+    ];
+  ];
+
+The variable ``tail`` gets another name when the arguments are inserted, so
+it doesn't matter if the body uses a variable ``tail`` for something else.
+The loop variable is declared with ``Local(@item)``, after the list has been
+evaluated. So ``MyForEach(x,x)`` works, if ``x`` is a list.
+
+The ``Bodied(...)`` call states that the syntax for ``MyForEach`` is
+``MyForEach(item,list) body``. That is, the last argument should be outside
+its brackets. The number is the precedence.
+
+The loops ``For``, ``ForEach`` and ``Until`` in the standard script
+"controlflow" are written this way. More about macros is in
+:ref:`writing-macros`.
 
 ==========================
 Additional syntactic sugar
@@ -598,15 +579,19 @@ This executes a little slower than the above version, because the
 backquote needs to traverse the expression twice, but makes for much
 more readable code.
 
-===============
-Macro expansion
-===============
+.. _writing-macros:
 
-Yacas supports macro expansion (back-quoting). An expression can be
-back-quoted by putting a ``\``` in front of it. Within the back-quoted
-expression, all atoms that have a ``@`` in front of them get replaced
-with the value of that atom (treated as a variable), and then the
-resulting expression is evaluated: ::
+======
+Macros
+======
+
+Backquoting
+-----------
+
+An expression can be back-quoted by putting a backquote character in front
+of it. Within the back-quoted expression, all variables that have a ``@`` in
+front of them are replaced with their value, and then the resulting expression
+is evaluated: ::
 
   In> x:=y
   Out> y
@@ -623,48 +608,292 @@ dynamically, before being declared. This is a particularly powerful
 feature that allows a programmer to write programs that write
 programs.  The idea is borrowed from Lisp.
 
-As the above example shows, there are similarities with the
-``Macro...`` functions, that serve the same purpose for specific
-expressions.  For example, for the above code, one could also have
-called ``MacroSet``::
-
-  In> MacroSet(x,3)
-  Out> True;
-  In> x
-  Out> y;
-  In> y
-  Out> 3;
-
-The difference is that ``MacroSet``, and in general the ``Macro...``
-functions, are faster than their back-quoted counterparts.  This is
-because with back-quoting, first a new expression is built before it
-is evaluated. The advantages of back-quoting are readability and
-flexibility (the number of ``Macro...`` functions is limited, whereas
-back-quoting can be used anywhere).
+There are similarities with the ``Macro...`` functions, like ``MacroSet`` and
+``MacroLocal``, that serve the same purpose for specific functions. For the
+example above, one could also have called ``MacroSet(x,2)``. The ``Macro...``
+functions are faster, because back-quoting first has to build a new
+expression. The advantages of back-quoting are readability and flexibility:
+it can be used anywhere.
 
 When an ``@`` operator is placed in front of a function call, the
-function call is replaced::
+name of the function is replaced::
 
   In> plus:=Add
-  Out> Add;
+  Out> Add
   In> `(@plus(1,2,3))
-  Out> 6;
+  Out> 6
 
-Application of pure functions is also possible by using macro
-expansion::
+This also works with pure functions::
 
-  In> pure:={{a,b},a+b}; 
-  Out> {{a,b},a+b};
-  In> ` @pure(2,3); 
-  Out> 5;
+  In> pure:=Lambda({a,b},a+b)
+  Out> Lambda({a,b},a+b)
+  In> `(@pure(2,3))
+  Out> 5
 
-Pure (nameless) functions are useful for declaring a temporary
-function, that has functionality depending on the current environment
-it is in, or as a way to call driver functions. In the case of drivers
-(interfaces to specific functionality), a variable can be bound to a
-function to be evaluated to perform a specific task. That way several
-drivers can be around, with one bound to the variables holding the
-functions that will be called.
+A variable can be bound to a function that performs a specific task, like
+writing a plot to a file. That way several of these can be around, and the
+variable determines which one is called.
+
+Defining a macro
+----------------
+
+A macro is defined like a function, with ``Macro`` in place of ``Function``.
+Its body is treated like a back-quoted expression, in which the parameters are
+replaced with the arguments of the call. The arguments are not evaluated
+before. This macro does what ``++`` does, but adds any number::
+
+  In> Macro("Increase",{var,by}) @var := @var + @by
+  Out> True
+  In> n:=5
+  Out> 5
+  In> Increase(n,2*n)
+  Out> 15
+  In> n
+  Out> 15
+
+``Increase(n,2*n)`` is evaluated as if you had typed ``n := n + 2*n``. A
+function couldn't do this, because it would only get the numbers 5 and 10.
+
+:func:`MacroExpand` shows the expression that a macro evaluates. If a macro
+doesn't do what you want, this is the first thing to look at::
+
+  In> MacroExpand(Increase(n,2*n))
+  Out> n:=n+2*n
+
+Write ``@`` in front of the parameters
+--------------------------------------
+
+Without the ``@``, a parameter isn't replaced. It is a variable of the caller,
+or just a symbol::
+
+  In> Macro("Twice",{number}) 2*number
+  Out> True
+  In> Twice(21)
+  Out> 2*number
+
+There is no message, because a macro may use the variables of the caller. Here
+it should be ``2*@number``.
+
+The ``@`` belongs in front of the parameter, not of an expression that contains
+it. Use parentheses if something follows: write ``(@x)+1`` instead of
+``@(x+1)``, and ``(@n)!`` instead of ``@n!``, which is read as ``@(n!)``. The
+wrong forms are an error::
+
+  In> Macro("Next",{x}) @(x+1)
+  Out> True
+  In> TrapError(Next(3),"wrong")
+  Out> "wrong"
+  In> Macro("Next",{x}) (@x)+1
+  Out> True
+  In> Next(3)
+  Out> 4
+
+Variables of a macro
+--------------------
+
+Variables that the body of a macro declares with ``Local`` belong to the macro.
+They get a new name each time the macro is expanded, so they can't be confused
+with variables of the caller::
+
+  In> Macro("Exchange",{x,y}) [Local(tmp); tmp:=@x; @x:=@y; @y:=tmp;]
+  Out> True
+  In> MacroExpand(Exchange(tmp,b))
+  Out> [Local($tmp'0);$tmp'0:=tmp;tmp:=b;b:= $tmp'0;]
+  In> tmp:=1
+  Out> 1
+  In> b:=2
+  Out> 2
+  In> Exchange(tmp,b)
+  Out> 1
+  In> {tmp,b}
+  Out> {2,1}
+
+The new names are only used for ``Local``. Other functions also introduce
+variables, for example the loop variable of ``ForEach`` or ``Table`` and the
+parameters of ``Lambda``. This macro should give a list in which each element
+is multiplied by ``factor``, but it fails if ``factor`` contains ``i``::
+
+  In> Macro("Scale",{list,factor}) \
+  In>   Table((@list)[i]*(@factor),i,1,Length(@list),1)
+  Out> True
+  In> i:=10
+  Out> 10
+  In> Scale({1,1,1},i)
+  Out> {1,2,3}
+
+The solution is to declare the variable with ``Local`` as well, so that it is
+renamed everywhere in the body::
+
+  Macro("Scale",{list,factor})
+  [
+    Local(i);
+    Table((@list)[i]*(@factor),i,1,Length(@list),1);
+  ];
+
+Now the ``i`` of the caller is used::
+
+  In> Scale({1,1,1},i)
+  Out> {10,10,10}
+
+If the caller should choose the name of a variable, make it a parameter and
+declare it with ``Local(@var)``.
+
+Arguments are evaluated each time they are used
+-----------------------------------------------
+
+An argument is inserted wherever its parameter is used, and evaluated in each
+of these places. This takes time, and it matters if the argument does something
+more than giving a value::
+
+  In> Macro("Square",{x}) (@x)*(@x)
+  Out> True
+  In> Square([Echo("evaluated"); 3;])
+  evaluated
+  evaluated
+  Out> 9
+
+To evaluate an argument only once, assign it to a local variable. The macro
+``Scale`` above also evaluates its list again for each element. It is better
+written as::
+
+  Macro("Scale",{list,factor})
+  [
+    Local(i,l,f);
+    l:=@list;
+    f:=@factor;
+    Table(l[i]*f,i,1,Length(l),1);
+  ];
+
+Inserted values are evaluated again
+-----------------------------------
+
+In a back-quoted expression, ``@x`` inserts the *value* of ``x``. If this is an
+expression, it is evaluated together with the rest. To keep it as it is, put
+``Hold`` around it::
+
+  In> expr:=Hold(1+2)
+  Out> 1+2
+  In> `IsAtom(@expr)
+  Out> True
+  In> `IsAtom(Hold(@expr))
+  Out> False
+
+The same applies to the arguments of a macro: ``Hold(@x)`` is the argument as
+the caller wrote it. This macro shows an expression and its value::
+
+  In> Macro("Show",{x}) Echo(Hold(@x)," is ",@x)
+  Out> True
+  In> Show(2^10)
+  2^10  is 1024
+  Out> True
+
+Back-quotes in macros
+---------------------
+
+If the body of a macro contains a back-quoted expression, the parameters are
+inserted when the macro is expanded. The other variables with a ``@`` are
+inserted when the back-quoted expression is evaluated, so they can be local
+variables of the macro. This macro assigns a variable whose name it puts
+together::
+
+  Macro("SetPrefixed",{prefix,name,value})
+  [
+    Local(var);
+    var:=Atom(ConcatStrings(@prefix,String(@name)));
+    `(@var:=@value);
+  ];
+
+For example::
+
+  In> SetPrefixed("my",Count,7)
+  Out> 7
+  In> myCount
+  Out> 7
+
+A macro can also define another macro. The parameters of the inner one have to
+survive the expansion of the outer one. To do this, write ``@(@x)``, which
+becomes ``@x``::
+
+  In> Macro("DefineAdder",{name,n}) Macro(@name,{x}) (@(@x))+(@n)
+  Out> True
+  In> DefineAdder("AddTen",10)
+  Out> True
+  In> AddTen(5)
+  Out> 15
+
+Macros with rules
+-----------------
+
+Like a function, a macro can have several rules. Declare it with ``Macro()``
+and add the rules::
+
+  In> Macro() Describe(x)
+  Out> True
+  In> 10 # Describe(x_IsNumber) <-- "a number"
+  Out> True
+  In> 20 # Describe(_x) <-- "something else"
+  Out> True
+  In> Describe(3)
+  Out> "a number"
+  In> Describe(1+2)
+  Out> "something else"
+
+As the last line shows, the predicates get the arguments as they were written,
+without evaluating them.
+
+Macro or function?
+------------------
+
+Use a function if you can. It evaluates its arguments once, and its variables
+can't be confused with those of the caller. A macro is the right choice if
+
+* an argument is a variable that is assigned, like in ``Exchange(x,y)``,
+* an argument is evaluated several times, or perhaps not at all, like the body
+  of a loop,
+* you need the argument as it was written, like in ``Show(x)``.
+
+Apart from these cases, a macro isn't faster than a function.
+
+There is another way to write such functions, which many older functions in the
+library use: :func:`HoldArg` keeps an argument from being evaluated,
+:func:`UnFence` lets the function see the local variables of the caller, and
+:func:`Eval` evaluates the argument. In this case nothing is renamed. If a
+parameter or a local variable has the same name as a variable in the argument,
+the result is wrong, unless :func:`LocalSymbols` is used for all of them.
+This function should evaluate its second argument several times::
+
+  Function("Repeat",{count,body})
+  [
+    Local(k);
+    For(k:=1,k<=count,k++) Eval(body);
+  ];
+  HoldArg("Repeat",body);
+  UnFence("Repeat",2);
+
+It fails if the argument contains ``k``::
+
+  In> k:=0
+  Out> 0
+  In> Repeat(3,k:=k+10)
+  Out> True
+  In> k
+  Out> 0
+
+The argument should have set ``k`` to 30, but it used the ``k`` of the function.
+As a macro, it works without any precautions::
+
+  Macro("RepeatMacro",{count,body})
+  [
+    Local(k);
+    For(k:=1,k<=@count,k++) @body;
+  ];
+
+Now ``k`` is 30 afterwards::
+
+  In> RepeatMacro(3,k:=k+10)
+  Out> True
+  In> k
+  Out> 30
 
 ==========================
 Scope of variable bindings
@@ -677,11 +906,12 @@ make them invisible outside the block. Blocks have the form {[}
 statement1{;} statement2{;} {]} and local variables are declared by
 the {Local()} function.
 
-When entering a block, a new stack frame is pushed for the local
-variables; it means that the code inside a block doesn't see the local
-variables of the *caller* either!  You can tell the interpreter
+When a function is called, a new stack frame is pushed for its parameters
+and local variables; it means that the code of a function doesn't see the
+local variables of the *caller* either!  You can tell the interpreter
 that a function should see local variables of the calling environment;
-to do this, declare UnFence(funcname, arity) on that function.
+to do this, declare UnFence(funcname, arity) on that function. A macro
+always sees them, because it is evaluated in place of its call.
 
 =========================
 Evaluation of expressions
@@ -1772,7 +2002,7 @@ performed using :func:`Eval`, or with backquoting, or by using a core
 function that evaluates its argument. Here is some code that
 illustrates these three possibilities::
 
-    A(_x, _y) <-- [ Local(z); z:=Eval(x); z:=z+y; ]
+    A(_x, _y) <-- [ Local(z); z:=Eval(x)+y; MacroSet(x, z); ];
 
 (using explicit evaluation) or ::
 
@@ -1780,15 +2010,18 @@ illustrates these three possibilities::
 
 (using backquoting) or ::
 
-    A(_x, _y) <-- MacroSet(x, x+y);
+    A(_x, _y) <-- MacroSet(x, Eval(x)+y);
 
 (using a core function :func:`MacroSet` that evaluates its first argument).
 
 However, beware of a clash of names when using explicit evaluations
 (as explained above). In other words, the function :func:`A` as defined
 above will not work correctly if we give it a variable also named
-``x``. The :func:`LocalSymbols` call should be used to get around this
-problem.
+``x``. It also can't change a local variable of the caller, unless it is
+declared with :func:`UnFence`. The simplest solution is to define :func:`A` as
+a macro, which has none of these problems (see :ref:`writing-macros`)::
+
+    Macro("A", {x,y}) @x := @x + @y;
 
 Another caveat is that when we call another function that does not
 evaluate its argument, we need to substitute an explicitly evaluated
@@ -1954,7 +2187,9 @@ the one referred to by {x} (which, in a sense, refers to a global
 
 This problem generally occurs when defining functions that re-evaluate
 one of its arguments, typically functions that perform a loop of some
-sort, evaluating a body at each iteration.
+sort, evaluating a body at each iteration. If such a function is written as a
+macro, it doesn't need {LocalSymbols}: the local variables of a macro are
+renamed automatically, see :ref:`writing-macros`.
 
 ==================
 Debugging in Yacas

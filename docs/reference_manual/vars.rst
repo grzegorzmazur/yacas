@@ -500,15 +500,17 @@ Variables
    unique number. This scheme is used to ensure that a generated
    symbol can not accidentally be entered by a user.  This is useful
    in cases where a guaranteed free variable is needed, for example,
-   in the macro-like functions (:func:`For`, :func:`While` etc.).
+   in functions that evaluate an expression or call a function given by
+   the caller. In a macro it isn't needed for variables declared with
+   :func:`Local`, because these are renamed automatically.
 
    :Example:
 
    ::
 
       In> LocalSymbols(a,b)a+b
-      Out> :math:`a6+ :math:`b6;
+      Out> $a6+ $b6;
       
 
-   .. seealso:: :func:`UniqueConstant`
+   .. seealso:: :func:`UniqueConstant`, :func:`UnFence`, :ref:`writing-macros`
 

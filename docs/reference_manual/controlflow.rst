@@ -469,6 +469,13 @@ Loops
    define a macro easily with this function, instead of having to use
    :func:`DefMacroRuleBase`.
 
+   The arguments of a macro are not evaluated. They are inserted into the
+   body in place of the parameters with a ``@`` in front of them, and the
+   result is evaluated as if it were written in place of the call. So it
+   can use and change the variables of the caller. Variables which the body
+   declares with :func:`Local` are renamed, so they can't be confused with
+   them. :ref:`writing-macros` explains this in detail.
+
    :Example:
 
    The following example defines a looping function ::
@@ -496,7 +503,8 @@ Loops
       Out> 10;
 
 
-   .. seealso:: :func:`Function`, :func:`DefMacroRuleBase`
+   .. seealso:: :func:`Function`, :func:`DefMacroRuleBase`,
+                :func:`MacroExpand`, :func:`Backquoting`
 
 
 

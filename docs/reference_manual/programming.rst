@@ -482,10 +482,14 @@ and ``*/`` may delimit a multi-line comment.
 
    When applied to a user function, the bodies defined for the rules
    for "operator" with given arity can see the local variables from
-   the calling function. This is useful for defining macro-like
-   procedures (looping and such).
+   the calling function. This is useful for functions that evaluate an
+   argument, or call a function given by the caller, like {Select}. The
+   parameters and local variables of such a function hide variables of
+   the caller with the same names, unless they are declared with
+   :func:`LocalSymbols`. A macro doesn't have this problem, and sees the
+   local variables of the caller without {UnFence}.
 
-   The standard library functions {For} and {ForEach} use {UnFence}.
+   .. seealso:: :func:`HoldArg`, :func:`LocalSymbols`, :ref:`writing-macros`
 
 .. function:: HoldArgNr(function, arity, argNum)
 
@@ -644,7 +648,8 @@ and ``*/`` may delimit a multi-line comment.
 
    .. seealso:: :func:`MacroSet`, :func:`MacroLocal`,
                 :func:`MacroRuleBase`, :func:`Hold`, :func:`HoldArg`,
-                :func:`DefMacroRuleBase`
+                :func:`DefMacroRuleBase`, :func:`MacroExpand`,
+                :ref:`writing-macros`
 
 
 
@@ -786,7 +791,7 @@ and ``*/`` may delimit a multi-line comment.
 
    .. seealso:: :func:`RuleBase`, :func:`Backquoting`,
                 :func:`DefMacroRuleBaseListed`, :func:`LocalSymbols`,
-                :func:`MacroExpand`
+                :func:`MacroExpand`, :ref:`writing-macros`
 
 .. function:: MacroExpand(expr)
 
