@@ -1846,9 +1846,17 @@ class MathCommands
       {
         // the evaluations ended by the error didn't decrease it
         aEnvironment.iEvalDepth = evalDepth;
+        // in the error handler of another TrapError: the error handled there
+        final String outerError = aEnvironment.iError;
         aEnvironment.iError = e.toString();
-        aEnvironment.iEvaluator.Eval(aEnvironment, RESULT(aEnvironment, aStackTop), ARGUMENT(aEnvironment, aStackTop, 2));
-        aEnvironment.iError = null;
+        try
+        {
+          aEnvironment.iEvaluator.Eval(aEnvironment, RESULT(aEnvironment, aStackTop), ARGUMENT(aEnvironment, aStackTop, 2));
+        }
+        finally
+        {
+          aEnvironment.iError = outerError;
+        }
       }
     }
   }
