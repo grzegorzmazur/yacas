@@ -65,13 +65,11 @@ Function() Plot3DS(func, xrange, yrange, options, ...);
             yrange := yrange[2];
         ]
     );
+    xrange := Plot'range(xrange);
+    yrange := Plot'range(yrange);
     If(
-        Type(xrange) = ":", // simple range
-        xrange := N(Eval({xrange[1], xrange[2]}))
-    );
-    If(
-        Type(yrange) = ":", // simple range
-        yrange := N(Eval({yrange[1], yrange[2]}))
+        options'hash["zrange"] != Empty,
+        options'hash["zrange"] := Plot'range(options'hash["zrange"])
     );
     // set default option values
     If(
@@ -99,22 +97,28 @@ Function() Plot3DS(func, xrange, yrange, options, ...);
         options'hash["hidden"] = Empty Or Not IsBoolean(options'hash["hidden"]),
         options'hash["hidden"] := True
     );
+    options'hash["output"] := Option'name(options'hash["output"], Plot3DS'outputs());
     If(
         options'hash["output"] = Empty Or IsString(options'hash["output"]) And Plot3DS'outputs()[options'hash["output"]] = Empty,
         options'hash["output"] := Plot3DS'outputs()["default"]
+    );
+    // a name in quotes can't be told from a variable, but an expression is evaluated
+    If(
+        options'hash["filename"] != Empty And Not IsString(options'hash["filename"]),
+        options'hash["filename"] := Eval(options'hash["filename"])
     );
     // a "filename" parameter is required when using data file
     If(
         options'hash["output"] = "datafile" And options'hash["filename"] = Empty,
         options'hash["filename"] := "output.data"
     );
-    // the options can be unevaluated expressions
-    options'hash["depth"] := N(Eval(options'hash["depth"]));
+    // the options can be variables or unevaluated expressions
+    options'hash["depth"] := N(Option'value(options'hash["depth"]));
     options'hash["used depth"] := options'hash["depth"];
     // we will divide each subsquare in 4 parts, so divide number of points by 2 now
-    options'hash["xpoints"] := N(Eval(Div(Eval(options'hash["xpoints"])+1, 2)));
-    options'hash["ypoints"] := N(Eval(Div(Eval(options'hash["ypoints"])+1, 2)));
-    options'hash["precision"] := N(Eval(options'hash["precision"]));
+    options'hash["xpoints"] := N(Eval(Div(Option'value(options'hash["xpoints"])+1, 2)));
+    options'hash["ypoints"] := N(Eval(Div(Option'value(options'hash["ypoints"])+1, 2)));
+    options'hash["precision"] := N(Option'value(options'hash["precision"]));
     // store range in options
     options'hash["xrange"] := {xrange[1], xrange[2]};
     options'hash["yrange"] := {yrange[1], yrange[2]};
@@ -122,11 +126,13 @@ Function() Plot3DS(func, xrange, yrange, options, ...);
     xdelta := N(Eval( (xrange[2] - xrange[1]) / (options'hash["xpoints"]) ) );
     ydelta := N(Eval( (yrange[2] - yrange[1]) / (options'hash["ypoints"]) ) );
     // check that the input parameters are valid (all numbers)
-    Check(IsNumericList({xrange[1], xrange[2], options'hash["xpoints"], options'hash["ypoints"], options'hash["precision"]}),
+    Check(IsNumericList({xrange[1], xrange[2], options'hash["xpoints"], options'hash["ypoints"], options'hash["depth"], options'hash["precision"]}),
         "Plot3DS: Error: plotting ranges '"
         :(ToString()Write(xrange, yrange))
         :"' and/or the number of points '"
         :(ToString()Write(options'hash["xpoints"], options'hash["ypoints"]))
+        :"' and/or depth '"
+        :(ToString()Write(options'hash["depth"]))
         :"' and/or precision '"
         :(ToString()Write(options'hash["precision"]))
         :"' is not numeric"
