@@ -613,9 +613,11 @@ void LispWriteString(LispEnvironment& aEnvironment, int aStackTop)
     for (std::size_t i = 1; i < nr; ++i)
         aEnvironment.CurrentOutput().put((*str)[i]);
 
-    // pass last printed character to the current printer
-    aEnvironment.CurrentPrinter().RememberLastChar(
-        (*str)[nr - 1]); // hacky hacky
+    // pass last printed character to the current printer, unless the string is
+    // empty and nothing was printed
+    if (nr > 1)
+        aEnvironment.CurrentPrinter().RememberLastChar(
+            (*str)[nr - 1]); // hacky hacky
     InternalTrue(aEnvironment, RESULT);
 }
 

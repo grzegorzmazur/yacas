@@ -1041,8 +1041,10 @@ class MathCommands
 
       aEnvironment.iCurrentOutput.write(str);
 
-      // pass last printed character to the current printer
-      aEnvironment.iCurrentPrinter.RememberLastChar(str.charAt(str.length()-1));  // hacky hacky
+      // pass last printed character to the current printer, unless the string is
+      // empty and nothing was printed
+      if (!str.isEmpty())
+        aEnvironment.iCurrentPrinter.RememberLastChar(str.charAt(str.length()-1));  // hacky hacky
 
       LispStandard.InternalTrue(aEnvironment,RESULT(aEnvironment, aStackTop));
     }

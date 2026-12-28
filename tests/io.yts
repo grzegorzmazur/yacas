@@ -8,6 +8,18 @@ Testing("Patching");
 
 Verify(PatchString("2 + 2 = <? Echo(2 + 2); ?>"), "2 + 2 = 4 " : Nl());
 
+Testing("Writing an empty string");
+
+Verify(ToString() WriteString(""), "");
+Verify(ToString() Echo(""), Nl());
+Verify(ToString() Echo("a", "", "b"), "ab" : Nl());
+Verify(ToString() Echo(StringMid'Get(1, 0, "abc")), Nl());
+// it doesn't change whether a space is needed before the next token
+Verify(ToString() [WriteString("("); Write(a); Write(b);], "(a b");
+Verify(ToString() [WriteString("("); Write(a); WriteString(""); Write(b);],
+       "(a b");
+Verify(ToString() [WriteString("("); WriteString(""); Write(a);], "(a");
+
 Testing("Error reporting");
 
 // generate no errors
