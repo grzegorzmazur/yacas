@@ -30,11 +30,14 @@ class MacroUserFunction extends BranchingUserFunction
         tr.Set(null);
     }
 */
-    LispPtr expansion = new LispPtr();
-    if (ExpandCall(expansion, aEnvironment, aArguments))
-      aEnvironment.iEvaluator.Eval(aEnvironment, aResult, expansion);
-    else
-      aResult.Set(expansion.Get());
+    try (TemplateExpander expander = new TemplateExpander(aEnvironment, TemplateExpander.Kind.MACRO))
+    {
+      LispPtr expansion = new LispPtr();
+      if (ExpandCall(expansion, aEnvironment, aArguments, expander))
+        aEnvironment.iEvaluator.Eval(aEnvironment, aResult, expansion);
+      else
+        aResult.Set(expansion.Get());
+    }
 /*TODO fixme
     if (Traced())
     {
@@ -48,15 +51,16 @@ class MacroUserFunction extends BranchingUserFunction
 
   // Expand a call without evaluating the result, which is the body of the
   // first rule that matches with the arguments filled in. If there is no such
-  // rule, the result is the call itself and false is returned.
+  // rule, the result is the call itself and false is returned. aExpander has
+  // to be kept open until the result has been evaluated.
   public boolean Expand(LispPtr aResult, LispEnvironment aEnvironment,
-                        LispPtr aArguments) throws Exception
+                        LispPtr aArguments, TemplateExpander aExpander) throws Exception
   {
-    return ExpandCall(aResult, aEnvironment, aArguments);
+    return ExpandCall(aResult, aEnvironment, aArguments, aExpander);
   }
 
   private boolean ExpandCall(LispPtr aResult, LispEnvironment aEnvironment,
-                             LispPtr aArguments) throws Exception
+                             LispPtr aArguments, TemplateExpander aExpander) throws Exception
   {
     int arity = Arity();
     int i;
@@ -132,8 +136,7 @@ class MacroUserFunction extends BranchingUserFunction
             {
                 st.iSide = 1;
 
-                BackQuoteBehaviour behaviour = new BackQuoteBehaviour(aEnvironment);
-                LispStandard.InternalSubstitute(aResult, thisRule.Body(), behaviour);
+                aExpander.Expand(aResult, thisRule.Body());
                 return true;
             }
 

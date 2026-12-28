@@ -19,9 +19,10 @@ class ListedMacroUserFunction extends MacroUserFunction
     super.Evaluate(aResult, aEnvironment, ListArguments(aEnvironment, aArguments));
   }
   @Override
-  public boolean Expand(LispPtr aResult, LispEnvironment aEnvironment, LispPtr aArguments) throws Exception
+  public boolean Expand(LispPtr aResult, LispEnvironment aEnvironment, LispPtr aArguments,
+                        TemplateExpander aExpander) throws Exception
   {
-    return super.Expand(aResult, aEnvironment, ListArguments(aEnvironment, aArguments));
+    return super.Expand(aResult, aEnvironment, ListArguments(aEnvironment, aArguments), aExpander);
   }
   // Put the arguments that belong to the last parameter into a list.
   private LispPtr ListArguments(LispEnvironment aEnvironment, LispPtr aArguments) throws Exception
