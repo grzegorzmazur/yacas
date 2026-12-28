@@ -148,7 +148,7 @@ bool TemplateExpander::IsParameter(const LispString* aName) const
 
 // Whether this is the head of @a. With two arguments, it is the infix operator,
 // which applies a function.
-static bool IsUnquote(LispPtr& aHead)
+static bool IsUnquote(const LispPtr& aHead)
 {
     const LispString* op = aHead->String();
     return op && *op == "@" && !!aHead->Nixed() && !aHead->Nixed()->Nixed();

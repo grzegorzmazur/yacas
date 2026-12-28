@@ -9,6 +9,7 @@
 #include "yacas/platfileio.h"
 #include "yacas/stackguard.h"
 
+#include <exception>
 #include <regex>
 #include <sstream>
 
@@ -247,6 +248,50 @@ TracedStackEvaluator::~TracedStackEvaluator()
     ResetStack();
 }
 
+namespace {
+    // one line of TraceStack's output: the function, what it does and the
+    // expression
+    void ShowFrame(LispEnvironment& aEnvironment,
+                   const UserStackInformation& aFrame,
+                   std::size_t aIndex)
+    {
+        std::ostream& out = aEnvironment.CurrentOutput();
+        out << aIndex << ": ";
+        aEnvironment.CurrentPrinter().Print(aFrame.iOperator, out, aEnvironment);
+
+        if (aEnvironment.CoreCommands().contains(aFrame.iOperator->String()))
+            out << " (Internal function) ";
+        else if (aFrame.iRulePrecedence < 0)
+            out << " (User function) ";
+        else
+            out << " (Rule # " << aFrame.iRulePrecedence
+                << (aFrame.iSide ? " in body) " : " in pattern) ");
+
+        if (!!aFrame.iExpression) {
+            out << "\n      ";
+            const LispPtr* subList = aFrame.iExpression->SubList();
+            if (aEnvironment.iEvalDepth > aEnvironment.iMaxEvalDepth - 10 ||
+                (!!subList && !!(*subList))) {
+                LispString expr;
+                LispPtr e(aFrame.iExpression);
+                // when the stack has run out, a deeply nested expression
+                // can't be printed even with the reserve
+                bool printed = true;
+                try {
+                    PrintExpression(expr, e, aEnvironment, 60);
+                } catch (const LispErrStackExhausted&) {
+                    printed = false;
+                }
+                if (printed)
+                    out << expr;
+                else
+                    out << "(nested too deeply to print)";
+            }
+        }
+        out << '\n';
+    }
+}
+
 void TracedStackEvaluator::ShowStack(LispEnvironment& aEnvironment,
                                      std::ostream& aOutput)
 {
@@ -259,46 +304,8 @@ void TracedStackEvaluator::ShowStack(LispEnvironment& aEnvironment,
     if (from > 0)
         aEnvironment.CurrentOutput() << "(" << from << " frames before)\n";
 
-    for (std::size_t i = from; i < upto; ++i) {
-        aEnvironment.CurrentOutput() << i << ": ";
-        aEnvironment.CurrentPrinter().Print(
-            objs[i]->iOperator, aEnvironment.CurrentOutput(), aEnvironment);
-
-        int internal;
-        internal =
-            aEnvironment.CoreCommands().find(objs[i]->iOperator->String()) !=
-            aEnvironment.CoreCommands().end();
-        if (internal) {
-            aEnvironment.CurrentOutput() << " (Internal function) ";
-        } else {
-            if (objs[i]->iRulePrecedence >= 0) {
-                aEnvironment.CurrentOutput()
-                    << " (Rule # " << objs[i]->iRulePrecedence;
-                if (objs[i]->iSide)
-                    aEnvironment.CurrentOutput() << " in body) ";
-                else
-                    aEnvironment.CurrentOutput() << " in pattern) ";
-            } else
-                aEnvironment.CurrentOutput() << " (User function) ";
-        }
-        if (!!objs[i]->iExpression) {
-            aEnvironment.CurrentOutput() << "\n      ";
-            if (aEnvironment.iEvalDepth > (aEnvironment.iMaxEvalDepth - 10)) {
-                LispString expr;
-                PrintExpression(expr, objs[i]->iExpression, aEnvironment, 60);
-                aEnvironment.CurrentOutput() << expr;
-            } else {
-                LispPtr* subList = objs[i]->iExpression->SubList();
-                if (!!subList && !!(*subList)) {
-                    LispString expr;
-                    LispPtr out(objs[i]->iExpression);
-                    PrintExpression(expr, out, aEnvironment, 60);
-                    aEnvironment.CurrentOutput() << expr;
-                }
-            }
-        }
-        aEnvironment.CurrentOutput() << '\n';
-    }
+    for (std::size_t i = from; i < upto; ++i)
+        ShowFrame(aEnvironment, *objs[i], i);
 }
 
 void TracedStackEvaluator::Eval(LispEnvironment& aEnvironment,
@@ -310,39 +317,57 @@ void TracedStackEvaluator::Eval(LispEnvironment& aEnvironment,
         throw LispErrMaxRecurseDepthReached();
     }
 
-    // the stack usually runs out before MaxEvalDepth is reached; show it
-    // where that happens
-    try {
-        CheckStack();
-    } catch (const LispErrStackExhausted&) {
-        const stackguard_detail::StackReserve reserve;
-        ShowStack(aEnvironment, aEnvironment.CurrentOutput());
-        throw;
+    // Pops the frame when Eval is left, by an error too. A catch that
+    // rethrows would not do: with Microsoft's compiler a catch runs on top of
+    // the stack of the throw, which is unwound only when the catch ends, so
+    // a rethrow from each of thousands of frames overflows the stack.
+    class Frame {
+    public:
+        explicit Frame(TracedStackEvaluator* aEvaluator) :
+            iEvaluator(aEvaluator)
+        {
+            if (iEvaluator)
+                iEvaluator->PushFrame();
+        }
+        ~Frame()
+        {
+            if (iEvaluator)
+                iEvaluator->PopFrame();
+        }
+
+        Frame(const Frame&) = delete;
+        Frame& operator=(const Frame&) = delete;
+
+    private:
+        TracedStackEvaluator* iEvaluator;
+    };
+
+    const LispPtr* subList = aExpression->SubList();
+    const LispString* str =
+        subList && !!(*subList) ? (*subList)->String() : nullptr;
+    const Frame frame(str ? this : nullptr);
+    if (str) {
+        UserStackInformation& st = StackInformation();
+        st.iOperator = LispAtom::New(aEnvironment, *str);
+        st.iExpression = aExpression;
     }
 
-    LispPtr* subList = aExpression->SubList();
-    const LispString* str = nullptr;
-    if (subList) {
-        LispObject* head = (*subList);
-        if (head) {
-            str = head->String();
-            if (str) {
-                PushFrame();
-                UserStackInformation& st = StackInformation();
-                st.iOperator = LispAtom::New(aEnvironment, *str);
-                st.iExpression = aExpression;
-            }
-        }
-    }
+    // The stack can run out in the evaluator or in what it calls (the
+    // matcher, a comparison, a printer); the innermost frame shows the
+    // stack, once, after the catch, where the stack is unwound to this frame.
+    std::exception_ptr exhausted;
     try {
         BasicEvaluator::Eval(aEnvironment, aResult, aExpression);
-    } catch (...) {
-        if (str)
-            PopFrame();
-        throw;
+    } catch (const LispErrStackExhausted&) {
+        exhausted = std::current_exception();
     }
-    if (str) {
-        PopFrame();
+    if (exhausted) {
+        if (!iStackShown) {
+            iStackShown = true;
+            const stackguard_detail::StackReserve reserve;
+            ShowStack(aEnvironment, aEnvironment.CurrentOutput());
+        }
+        std::rethrow_exception(exhausted);
     }
 }
 

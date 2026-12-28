@@ -101,6 +101,8 @@ private:
   void PopFrame();
 private:
   std::vector<UserStackInformation*> objs;
+  // whether the stack was shown when the stack ran out
+  bool iStackShown = false;
 };
 
 
