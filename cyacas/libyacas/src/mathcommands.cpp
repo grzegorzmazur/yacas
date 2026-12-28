@@ -22,6 +22,7 @@
 #include "yacas/stringio.h"
 #include "yacas/substitute.h"
 
+#include <algorithm>
 #include <cstring>
 #include <limits.h>
 #include <sstream>
@@ -1026,6 +1027,37 @@ void LispIsList(LispEnvironment& aEnvironment, int aStackTop)
     InternalBoolean(aEnvironment, RESULT, InternalIsList(aEnvironment, result));
 }
 
+namespace {
+    // the elements of a list, or the arguments of a function
+    void PushArguments(const LispPtr& aExpression, std::vector<LispPtr>& aList)
+    {
+        LispPtr* subList = aExpression->SubList();
+        if (!subList || !*subList)
+            return;
+        LispIterator iter(*subList);
+        while ((++iter).getObj())
+            aList.push_back(*iter);
+    }
+
+    // what IsFreeOf looks for: var, or the elements of var and of the lists in
+    // it
+    std::vector<LispPtr> FreeOfVariables(const LispEnvironment& aEnvironment,
+                                         const LispPtr& aVar)
+    {
+        std::vector<LispPtr> vars;
+        std::vector<LispPtr> pending{aVar};
+        while (!pending.empty()) {
+            const LispPtr v = pending.back();
+            pending.pop_back();
+            if (InternalIsList(aEnvironment, v))
+                PushArguments(v, pending);
+            else
+                vars.push_back(v);
+        }
+        return vars;
+    }
+}
+
 // IsFreeOf(var, expr): whether no subexpression of expr is var, or, if var is
 // a list, any of its elements (and of the lists in it). The elements of lists
 // and the arguments of functions are searched, not the operators, level by
@@ -1050,40 +1082,26 @@ void LispIsFreeOf(LispEnvironment& aEnvironment, int aStackTop)
     const LispPtr var = (*args)->Nixed();
     const LispPtr expr = var->Nixed();
 
-    std::vector<LispPtr> vars;
-    std::vector<LispPtr> pending{var};
-    while (!pending.empty()) {
-        const LispPtr v = pending.back();
-        pending.pop_back();
-        if (InternalIsList(aEnvironment, v)) {
-            LispIterator iter(*v->SubList());
-            while ((++iter).getObj())
-                pending.push_back(*iter);
-        } else {
-            vars.push_back(v);
-        }
-    }
+    const std::vector<LispPtr> vars = FreeOfVariables(aEnvironment, var);
+    const auto isVar = [&](const LispPtr& aExpression) {
+        return !InternalIsList(aEnvironment, aExpression) &&
+               std::any_of(vars.begin(), vars.end(), [&](const LispPtr& v) {
+                   return InternalEquals(aEnvironment, aExpression, v);
+               });
+    };
 
     bool free = true;
     std::vector<LispPtr> queue;
     if (!vars.empty())
         queue.push_back(expr);
-    for (std::size_t i = 0; free && i < queue.size(); ++i) {
-        const LispPtr t = queue[i];
-        if (!InternalIsList(aEnvironment, t)) {
-            for (const LispPtr& v : vars) {
-                if (InternalEquals(aEnvironment, t, v)) {
-                    free = false;
-                    break;
-                }
-            }
-        }
-        LispPtr* subList = t->SubList();
-        if (free && subList && !!*subList) {
-            LispIterator iter(*subList);
-            while ((++iter).getObj())
-                queue.push_back(*iter);
-        }
+    std::size_t next = 0;
+    while (free && next < queue.size()) {
+        const LispPtr t = queue[next];
+        ++next;
+        if (isVar(t))
+            free = false;
+        else
+            PushArguments(t, queue);
     }
 
     InternalBoolean(aEnvironment, RESULT, free);
