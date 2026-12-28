@@ -108,6 +108,8 @@ The API to sparse trees is:
   {newvalue}.
 
 
+.. _multivariate-implementation:
+
 Implementation of multivariate polynomials
 ------------------------------------------
 
