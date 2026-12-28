@@ -86,6 +86,14 @@ final class TemplateExpander implements AutoCloseable
     return iKind == Kind.MACRO && aName != null && iEnvironment.IsInCurrentFrame(aName);
   }
 
+  // Whether this is the head of @a. With two arguments, it is the infix
+  // operator, which applies a function.
+  private static boolean IsUnquote(LispObject aHead) throws Exception
+  {
+    LispObject argument = aHead.Next().Get();
+    return "@".equals(aHead.String()) && argument != null && argument.Next().Get() == null;
+  }
+
   private void ExpandTerm(LispPtr aResult, LispObject aTerm, boolean aNested) throws Exception
   {
     LispPtr subList = aTerm.SubList();
@@ -106,7 +114,7 @@ final class TemplateExpander implements AutoCloseable
     String op = head.String();
     if (op != null)
     {
-      if (op.equals("@") && Unquote(aResult, head.Next().Get(), nested))
+      if (IsUnquote(head) && Unquote(aResult, head.Next().Get(), nested))
         return;
       if (op.equals("`"))
         nested = true;
@@ -138,10 +146,6 @@ final class TemplateExpander implements AutoCloseable
   // expansion.
   private boolean Unquote(LispPtr aResult, LispObject aTerm, boolean aNested) throws Exception
   {
-    // with two arguments it is the infix operator, which applies a function
-    if (aTerm == null || aTerm.Next().Get() != null)
-      return false;
-
     LispPtr subList = aTerm.SubList();
     boolean isCall = subList != null && subList.Get() != null;
     LispObject name = isCall ? subList.Get() : aTerm;
@@ -160,6 +164,10 @@ final class TemplateExpander implements AutoCloseable
       return true;
     }
 
+    // @(@x) leaves @x for a macro or backquote in the expansion
+    if (isCall && name.String() != null && !IsUnquote(name))
+      CheckHasValue(name.String());
+
     LispPtr value = new LispPtr();
     iEnvironment.iEvaluator.Eval(iEnvironment, value, new LispPtr(name));
 
@@ -168,6 +176,17 @@ final class TemplateExpander implements AutoCloseable
     else
       aResult.Set(value.Get());
     return true;
+  }
+
+  // Without a value there is nothing to replace. This is a mistake like @(a+b),
+  // @Sin(x), or @n!, which is read as @(n!).
+  private void CheckHasValue(String aFunction) throws Exception
+  {
+    LispPtr value = new LispPtr();
+    iEnvironment.GetVariable(aFunction, value);
+    if (value.Get() == null)
+      throw new YacasException("In @f(x), f is replaced by its value, but " + aFunction
+          + " has no value.\nTo use the value of a variable in an expression, write (@x).");
   }
 
   private final LispEnvironment iEnvironment;
