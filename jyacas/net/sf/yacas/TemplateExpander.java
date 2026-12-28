@@ -147,7 +147,18 @@ final class TemplateExpander implements AutoCloseable
     LispObject name = isCall ? subList.Get() : aTerm;
 
     if (aNested && !IsParameter(name.String()))
-      return false;
+    {
+      String newName = isCall ? iLocals.get(name.String()) : null;
+      if (newName == null)
+        return false;
+
+      // left for the nested backquote, but in @f(x), unlike in f(x), f is a
+      // variable of the template
+      LispObject unquote = LispAtom.New(iEnvironment, "@");
+      ExpandArguments(unquote.Next(), LispAtom.New(iEnvironment, newName), name.Next().Get(), aNested);
+      aResult.Set(LispSubList.New(unquote));
+      return true;
+    }
 
     LispPtr value = new LispPtr();
     iEnvironment.iEvaluator.Eval(iEnvironment, value, new LispPtr(name));
