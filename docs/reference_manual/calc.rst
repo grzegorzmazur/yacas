@@ -287,6 +287,9 @@ integration, calculating limits etc.
    is only a part of "body", "var" in its value isn't the variable of the
    sum.
 
+   If "from" or "to" isn't a number, the sum is calculated if there is a known
+   rule for "body" or for its value, and otherwise returned unevaluated.
+
    :Example:
 
    ::
@@ -297,6 +300,8 @@ integration, calculating limits etc.
       Out> i^2;
       In> Sum(i, 1, 3, term);
       Out> 14;
+      In> Sum(j, 1, n, Sum(i, 1, j-1, p^(j-i)));
+      Out> ((p^(n+1)-p)/(p-1)-p*n)/(p-1);
 
 
    .. seealso:: :func:`Product`, :func:`Factorize`

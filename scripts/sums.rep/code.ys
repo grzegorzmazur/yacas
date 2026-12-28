@@ -130,7 +130,7 @@ n1_IsRationalOrNumber *** n2_IsRationalOrNumber <--
 
 // The pattern variables are local symbols, so that they don't hide variables of
 // the same name in the summand.
-LocalSymbols(sumvar,sumfrom,sumto,sumbody)
+LocalSymbols(sumvar,sumfrom,sumto,sumbody,sumvalue,sumevaluated)
 [
 RuleBase("Sum",{sumvar'arg,sumfrom'arg,sumto'arg,sumbody'arg});
 
@@ -158,10 +158,61 @@ LocalSymbols(sumi,sumsum)[
    sumsum;
 ];
 
+// A symbolic sum with a power of r whose exponent is linear in sumvar. The sums
+// SumFunc defines come first.
+500 # Sum(_sumvar,_sumfrom,_sumto,(_sumbody)^(_sumvalue))_
+     (IsFreeOf(sumvar,sumbody) And Not IsInfinity(sumfrom) And Not IsInfinity(sumto)
+      And Sum'IsLinear(sumvar,sumvalue)) <--
+     Sum'Geometric(Eval(sumbody),Coef(sumvalue,sumvar,1),Coef(sumvalue,sumvar,0),sumfrom,sumto);
+
+// No rule is known for the summand as it was given. Its value can have one, and
+// doesn't have the local variables of the caller in it: with
+// f(u):=Sum(k,1,n,g(u,k)), f(z) is Sum(k,1,n,g(z,k)). sumevaluated is the summand
+// which is a value already, so it isn't evaluated again.
+1000 # Sum(_sumvar,_sumfrom,_sumto,_sumbody) <--
+// sumfresh keeps sumvar apart from the same name in the values of variables. Sums
+// in the summand come here, too, so it has to be a new one each time.
+LocalSymbols(sumfresh)
+[
+  Local(sumvalue);
+  If(IsBound(sumevaluated) And sumevaluated=sumbody,
+    sumvalue:=Failed,
+    sumvalue:=TrapError(Eval(Subst(sumvar,sumfresh) sumbody),Failed));
+  If(sumvalue=Failed Or
+      (IsFreeOf(sumvar,sumvalue) And (Subst(sumfresh,sumvar) sumvalue)=sumbody),
+    UnList({Sum,sumvar,sumfrom,sumto,sumbody}),
+    Sum'Value(sumvar,sumfrom,sumto,sumvalue,sumfresh));
+];
+
 UnFence("Sum",4);
 HoldArg("Sum",sumvar'arg);
 HoldArg("Sum",sumbody'arg);
+
+Sum'Value(_sumvar,_sumfrom,_sumto,_sumvalue,_sumfresh) <--
+[
+  Local(sumevaluated,i);
+  i:=0;
+  sumevaluated:=sumvar;
+  // sumvar is in the value of a variable, so the variable of the sum gets a new name
+  While(Not IsFreeOf(sumevaluated,sumvalue))
+  [
+    i++;
+    sumevaluated:=Atom(ConcatStrings(String(sumvar),String(i)));
+  ];
+  Set(sumvar,sumevaluated);
+  Set(sumevaluated,Subst(sumfresh,sumvar) sumvalue);
+  ApplyPure("Sum",{sumvar,sumfrom,sumto,sumevaluated});
 ];
+];
+
+Sum'IsLinear(_var,_expr) <-- (CanBeUni(var,expr) And Degree(expr,var)=1 And IsFreeOf(var,Coef(expr,var,1)));
+
+// r^(a*k+b) for k from m to n
+10 # Sum'Geometric(_r,_a,_b,_m,_n)_(r^a=1) <-- r^b*(n-m+1);
+20 # Sum'Geometric(_r,a_IsNegativeNumber,_b,_m,_n) <--
+     (r^Simplify(a*(m-1)+b)-r^Simplify(a*n+b))/(r^(-a)-1);
+30 # Sum'Geometric(_r,_a,_b,_m,_n) <--
+     (r^Simplify(a*(n+1)+b)-r^Simplify(a*m+b))/(r^a-1);
 
 Function() Add(val, ...);
 
@@ -346,7 +397,7 @@ Function("Subfactorial",{n})
 
 // Attempt to Sum series
 
-LocalSymbols(c,d,expr,from,to,summand,sum,predicate,k,n,r,var,x) [
+LocalSymbols(c,d,expr,from,to,summand,sum,predicate,k,n,r,var,x,p,sub,z) [
 
 Function() SumFunc(k,from,to,summand, sum, predicate );
 Function() SumFunc(k,from,to,summand, sum);
@@ -394,6 +445,12 @@ SumFunc(_k,1,_n,_c + _d,
 SumFunc(_k,1,_n,_c*_expr,Eval(c*UnList({Sum,sumvar'arg,1,n,expr})), IsFreeOf(k,c) );
 SumFunc(_k,1,_n,_expr/_c,Eval(UnList({Sum,sumvar'arg,1,n,expr})/c), IsFreeOf(k,c) );
 
+SumFunc(_k,1,_n,_c - _d,
+  Eval(UnList({Sum,sumvar'arg,1,n,c})) -
+  Eval(UnList({Sum,sumvar'arg,1,n,d})), Not IsInfinity(n)
+);
+SumFunc(_k,1,_n,-_c,-Eval(UnList({Sum,sumvar'arg,1,n,c})));
+
 // ...same for sums starting at 0
 SumFunc(_k,0,_n,_c + _d,
   Eval(UnList({Sum,sumvar'arg,0,n,c})) +
@@ -401,6 +458,11 @@ SumFunc(_k,0,_n,_c + _d,
 );
 SumFunc(_k,0,_n,_c*_expr,Eval(c*UnList({Sum,sumvar'arg,0,n,expr})), IsFreeOf(k,c) );
 SumFunc(_k,0,_n,_expr/_c,Eval(UnList({Sum,sumvar'arg,0,n,expr})/c), IsFreeOf(k,c) );
+SumFunc(_k,0,_n,_c - _d,
+  Eval(UnList({Sum,sumvar'arg,0,n,c})) -
+  Eval(UnList({Sum,sumvar'arg,0,n,d})), Not IsInfinity(n)
+);
+SumFunc(_k,0,_n,-_c,-Eval(UnList({Sum,sumvar'arg,0,n,c})));
 
 
 // this only works when the index=1
@@ -410,6 +472,7 @@ SumFunc(_k,0,_n,_expr/_c,Eval(UnList({Sum,sumvar'arg,0,n,expr})/c), IsFreeOf(k,c
 SumFunc(_k,1,Infinity,1/_k,Infinity);
 
 SumFunc(_k,1,_n,_c,c*n,IsFreeOf(k,c) );
+SumFunc(_k,0,_n,_c,c*(n+1),IsFreeOf(k,c) );
 SumFunc(_k,0,_n,_k, n*(n+1)/2 );
 //SumFunc(_k,1,_n,_k^2, n*(n+1)*(2*n+1)/6 );
 //SumFunc(_k,1,_n,_k^3, (n*(n+1))^2 / 4 );
