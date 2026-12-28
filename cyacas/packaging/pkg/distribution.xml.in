@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<installer-gui-script minSpecVersion="1">
+    <title>Yacas @VERSION@</title>
+    <readme file="readme.html" mime-type="text/html"/>
+    <license file="license.txt" mime-type="text/plain"/>
+    <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+    <volume-check>
+        <allowed-os-versions>
+            <os-version min="@MACOS_VERSION@"/>
+        </allowed-os-versions>
+    </volume-check>
+    <choices-outline>
+        <line choice="yacas"/>
+    </choices-outline>
+    <choice id="yacas" title="yacas (console and Jupyter kernel)">
+        <pkg-ref id="org.yacas.yacas"/>
+    </choice>
+    <pkg-ref id="org.yacas.yacas" version="@VERSION@" onConclusion="none">yacas.pkg</pkg-ref>
+</installer-gui-script>

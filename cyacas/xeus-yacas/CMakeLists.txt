@@ -52,9 +52,29 @@ find_package(Threads REQUIRED)
 
 find_package (Boost REQUIRED)
 
+if (TARGET xeus-zmq)
+    set (XEUS_ZMQ xeus-zmq)
+else ()
+    # the packages have static libraries, see packaging/xeus.sh
+    set (XEUS_ZMQ xeus-zmq-static)
+    find_package (cppzmq REQUIRED)
+endif ()
+
 add_executable(xeus-yacas src/main.cpp ${KERNEL_SOURCES})
 target_include_directories(xeus-yacas PRIVATE include)
 target_compile_definitions(xeus-yacas PRIVATE BOOST_DLL_USE_STD_FS)
-target_link_libraries(xeus-yacas PRIVATE xeus-zmq xtl Threads::Threads Boost::headers ${CMAKE_DL_LIBS} libyacas)
+target_link_libraries(xeus-yacas PRIVATE ${XEUS_ZMQ} xtl Threads::Threads Boost::headers ${CMAKE_DL_LIBS} libyacas)
 
 install (TARGETS xeus-yacas RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT app)
+
+if (NOT WIN32)
+    # Jupyter finds the kernel here if yacas is installed in /usr, /usr/local or
+    # the environment of Jupyter. Everywhere else "xeus-yacas install" is needed,
+    # like in Windows.
+    set (KERNEL_DIR ${CMAKE_INSTALL_DATADIR}/jupyter/kernels/yacas)
+    set (ICONS_DIR ${PROJECT_SOURCE_DIR}/cyacas/yacas-gui/resources/icons/hicolor)
+    configure_file (kernel.json.in kernel.json @ONLY)
+    install (FILES ${CMAKE_CURRENT_BINARY_DIR}/kernel.json DESTINATION ${KERNEL_DIR} COMPONENT app)
+    install (FILES ${ICONS_DIR}/32x32/apps/yacas-gui.png DESTINATION ${KERNEL_DIR} RENAME logo-32x32.png COMPONENT app)
+    install (FILES ${ICONS_DIR}/64x64/apps/yacas-gui.png DESTINATION ${KERNEL_DIR} RENAME logo-64x64.png COMPONENT app)
+endif ()

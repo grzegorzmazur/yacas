@@ -1,0 +1,398 @@
+# Makes the packages of a release, tests them, and puts them into a draft of the
+# release on GitHub.
+#
+# To release: set the version in CMakeLists.txt and cyacas/packaging/deb/changelog,
+# start this workflow by hand on master, and publish the draft, which makes the
+# tag. Then run "Web site" for www.yacas.org and yacas online.
+#
+# In pull requests which change the packages it only makes and tests them.
+name: Release
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'cyacas/packaging/**'
+      - 'cyacas/xeus-yacas/CMakeLists.txt'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # the source code, which all the packages are built from, the manual, and
+  # yacas for Java
+  source:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version
+        id: version
+        run: |
+          version=$(sed -n 's/^project (yacas VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          [[ $version =~ ^[0-9]{2}\.(0[1-9]|1[0-2])\.[0-9]+$ ]] || { echo "::error::$version isn't yy.mm.s"; exit 1; }
+          grep -q "^yacas ($version-1)" cyacas/packaging/deb/changelog || { echo "::error::$version isn't in deb/changelog"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Source code
+        run: |
+          mkdir out
+          git archive --prefix="yacas-${{ steps.version.outputs.version }}/" \
+              --output="out/yacas-${{ steps.version.outputs.version }}.tar.gz" HEAD
+
+      - name: Manual
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-sphinx python3-sphinx-rtd-theme python3-sphinxcontrib.bibtex
+          /usr/bin/python3 -m sphinx -q -b singlehtml docs manual
+          rm -rf manual/.doctrees manual/.buildinfo
+
+      - name: yacas for Java
+        run: |
+          # works with Java 11 and newer
+          JAVA_HOME=$JAVA_HOME_11_X64 ant jar
+          jar=dist/lib/yacas-${{ steps.version.outputs.version }}.jar
+          java -jar "$jar" -i 'Echo(Version(), D(x) Sin(x)^2)' | tee log.txt
+          grep -qF '${{ steps.version.outputs.version }} 2*Cos(x)*Sin(x)' log.txt
+          cp "$jar" out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-source
+          path: out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: manual
+          path: manual
+
+  ubuntu:
+    needs: source
+    name: Ubuntu ${{ matrix.version }}
+    runs-on: ubuntu-24.04
+    container: ubuntu:${{ matrix.version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # the two latest LTS versions and the newest version
+        version: ['24.04', '26.04', '26.10']
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-source
+
+      - name: Build
+        env:
+          # the tests run with the installed packages
+          DEB_BUILD_OPTIONS: nocheck noautodbgsym parallel=4
+        run: |
+          tar -xzf yacas-${{ needs.source.outputs.version }}.tar.gz --strip-components=3 \
+              yacas-${{ needs.source.outputs.version }}/cyacas/packaging/deb/build.sh
+          deb/build.sh yacas-${{ needs.source.outputs.version }}.tar.gz out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-ubuntu-${{ matrix.version }}
+          path: out/*.deb
+
+      # for the package archive at launchpad.net
+      - uses: actions/upload-artifact@v7
+        with:
+          name: source-package-ubuntu-${{ matrix.version }}
+          path: |
+            out/*
+            !out/*.deb
+
+  ubuntu-test:
+    needs: [source, ubuntu]
+    name: Ubuntu ${{ matrix.version }}, test
+    runs-on: ubuntu-24.04
+    container: ubuntu:${{ matrix.version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['24.04', '26.04', '26.10']
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-ubuntu-${{ matrix.version }}
+          path: packages
+
+      - name: Update from the package of Ubuntu
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends yacas yacas-doc
+          apt-get install -y --no-install-recommends ./packages/*.deb
+
+      - name: Test
+        run: |
+          apt-get install -y --no-install-recommends python3-jupyter-client python3-websocket gnuplot-nox fonts-dejavu-core
+          # Jupyter finds the kernel without any further steps
+          python3 -m jupyter_client.kernelspecapp list | grep yacas
+          cyacas/packaging/test.sh /usr ${{ needs.source.outputs.version }}
+
+      - name: Test the GUI
+        run: QT_QPA_PLATFORM=offscreen python3 cyacas/packaging/test_gui.py /usr/bin/yacas-gui gui.png
+
+      - name: Test the library
+        run: |
+          apt-get install -y --no-install-recommends g++
+          cat > test.cpp <<'EOF'
+          #include <iostream>
+          #include "yacas/yacas.h"
+          int main()
+          {
+              CYacas yacas(std::cout);
+              yacas.Evaluate("DefaultDirectory(\"/usr/share/yacas/scripts/\");");
+              yacas.Evaluate("Load(\"yacasinit.ys\");");
+              yacas.Evaluate("D(x) Sin(x)");
+              std::cout << yacas.Result() << "\n";
+          }
+          EOF
+          g++ -std=c++23 -fno-lto test.cpp -o program -lyacas -lyacas_mp
+          ./program | grep -F 'Cos(x)'
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: picture-ubuntu-${{ matrix.version }}
+          path: gui.png
+
+  # the console and the Jupyter kernel for macOS and Windows
+  programs:
+    needs: source
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: macOS
+            os: macos-15
+          - system: Windows
+            os: windows-2022
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-source
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: manual
+          path: manual
+
+      - name: Install dependencies
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Build
+        run: |
+          tar -xzf yacas-${{ needs.source.outputs.version }}.tar.gz
+          yacas-${{ needs.source.outputs.version }}/cyacas/packaging/build.sh programs manual out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.system }}
+          path: out
+
+  programs-test:
+    needs: [source, programs]
+    name: ${{ matrix.system }}, test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: macOS
+            os: macos-15
+          - system: macOS
+            os: macos-26
+          - system: macOS
+            os: macos-26-intel
+          - system: Windows
+            os: windows-2022
+          - system: Windows
+            os: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-${{ matrix.system }}
+          path: packages
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - run: 'pip install --only-binary :all: jupyter_client'
+
+      - name: Test (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          sudo installer -pkg packages/yacas-*-macos.pkg -target /
+          # Jupyter finds the kernel without any further steps
+          python -m jupyter_client.kernelspecapp list | grep yacas
+          cyacas/packaging/test.sh /usr/local ${{ needs.source.outputs.version }}
+
+      - name: Test (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          # not in the directory where it was built
+          7z x packages/yacas-*-win64.zip -o"$RUNNER_TEMP/a b" > /dev/null
+          directory="$RUNNER_TEMP/a b/yacas-${{ needs.source.outputs.version }}"
+          "$directory/bin/xeus-yacas.exe" install
+          python -m jupyter_client.kernelspecapp list | grep yacas
+          cyacas/packaging/test.sh "$directory" ${{ needs.source.outputs.version }}
+
+  gui:
+    needs: source
+    name: ${{ matrix.system }}, GUI
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: macOS
+            os: macos-15
+            qt: mac desktop
+            architecture: clang_64
+          - system: Windows
+            os: windows-2022
+            qt: windows desktop
+            architecture: win64_msvc2022_64
+    env:
+      QT_VERSION: 6.11.2
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-source
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: manual
+          path: manual
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      # the Qt of qt.io can be distributed with a program, and on macOS it has
+      # both architectures
+      - name: Install dependencies
+        run: |
+          pip install aqtinstall==3.3.0
+          python -m aqt install-qt ${{ matrix.qt }} "$QT_VERSION" ${{ matrix.architecture }} \
+              --outputdir "$RUNNER_TEMP/qt" --modules qtwebengine qtwebchannel qtpositioning
+          if [[ $RUNNER_OS == macOS ]]; then brew install ninja; fi
+
+      - name: Build
+        run: |
+          CMAKE_PREFIX_PATH=$(python -c 'import glob, sys; print(glob.glob(sys.argv[1])[0].replace("\\", "/"))' "$RUNNER_TEMP/qt/$QT_VERSION/*")
+          export CMAKE_PREFIX_PATH
+          tar -xzf yacas-${{ needs.source.outputs.version }}.tar.gz
+          yacas-${{ needs.source.outputs.version }}/cyacas/packaging/build.sh gui manual out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.system }}-gui
+          path: out
+
+  gui-test:
+    needs: gui
+    name: ${{ matrix.system }}, GUI, test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: macOS
+            os: macos-26
+          - system: macOS
+            os: macos-26-intel
+          - system: Windows
+            os: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-${{ matrix.system }}-gui
+          path: packages
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - run: 'pip install --only-binary :all: websocket-client'
+
+      - name: Test (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach packages/yacas-gui-*-macos.dmg -mountpoint "$RUNNER_TEMP/dmg"
+          cp -R "$RUNNER_TEMP/dmg/yacas-gui.app" /Applications
+          python cyacas/packaging/test_gui.py /Applications/yacas-gui.app/Contents/MacOS/yacas-gui gui.png
+
+      - name: Test (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          7z x packages/yacas-gui-*-win64.zip -o"$RUNNER_TEMP/a b" > /dev/null
+          python cyacas/packaging/test_gui.py "$RUNNER_TEMP/a b"/yacas-gui-*/bin/yacas-gui.exe gui.png
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: picture-${{ matrix.os }}
+          path: gui.png
+
+  draft:
+    if: github.event_name == 'workflow_dispatch'
+    needs: [source, ubuntu-test, programs-test, gui-test]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: files
+          merge-multiple: true
+
+      - name: Draft of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.source.outputs.version }}
+        run: |
+          if [[ $GITHUB_REF != refs/heads/master ]]; then
+              echo "::error::releases are made from master"
+              exit 1
+          fi
+          cd files
+          # GitHub doesn't allow "~" in the names of files
+          for file in *~*; do mv "$file" "${file//\~/.}"; done
+          sha256sum -- * > sha256sums.txt
+          cat sha256sums.txt
+          # a draft from an earlier run is replaced, a published release isn't
+          if [[ $(gh release view "v$VERSION" --json isDraft --jq .isDraft 2> /dev/null) == true ]]; then
+              gh release delete "v$VERSION" --yes
+          fi
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" \
+              --title "yacas version $VERSION" \
+              --notes "See https://www.yacas.org/release_$VERSION/ for information about the release" \
+              ./*

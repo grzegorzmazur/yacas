@@ -501,8 +501,7 @@ void MainWindow::help(QString s, int cp)
 
     QDir doc_dir(QApplication::applicationDirPath());
 #ifdef __APPLE__
-    doc_dir.cd("../SharedFrameworks/yacas.framework/Versions/Current/Resources/"
-               "documentation/singlehtml");
+    doc_dir.cd("../Resources/documentation/singlehtml");
 #else
     doc_dir.cd("../share/yacas/documentation/singlehtml");
 #endif
