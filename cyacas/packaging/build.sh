@@ -82,7 +82,7 @@ programs () {
 
 # everything the programs have besides themselves: add_documents <share/yacas> <triplet>
 add_documents () {
-    local directory=$1 triplet=$2
+    local directory=$1 triplet=$2 name
     mkdir -p "$directory/documentation" "$directory/licenses"
     cp -R "$manual" "$directory/documentation/singlehtml"
     cp "$source_dir/COPYING" "$directory/licenses/yacas.txt"

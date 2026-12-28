@@ -277,7 +277,8 @@ jobs:
             qt: windows desktop
             architecture: win64_msvc2022_64
     env:
-      QT_VERSION: 6.11.2
+      # aqtinstall doesn't know where qt.io has newer versions for Windows
+      QT_VERSION: 6.10.3
     steps:
       - uses: actions/download-artifact@v8
         with:
