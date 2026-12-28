@@ -174,6 +174,7 @@ set (YACAS_SCRIPTS
     scripts/simplify.rep/factorial.ys.def
     scripts/solve.rep/code.ys
     scripts/solve.rep/code.ys.def
+    scripts/solve.rep/om.ys
     scripts/specfunc.rep/bernou.ys
     scripts/specfunc.rep/bernou.ys.def
     scripts/specfunc.rep/bessel.ys
