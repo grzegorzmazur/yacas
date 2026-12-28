@@ -30,6 +30,58 @@ SVG = "image/svg+xml"
 KERNEL = None
 
 
+class InstallTest(unittest.TestCase):
+    """Jupyter finds the kernel where the program installs it."""
+
+    def install(self, *options, **variables):
+        """Install with these variables set, return the path of the program."""
+        env = {
+            name: value
+            for name, value in os.environ.items()
+            if name not in ("JUPYTER_DATA_DIR", "XDG_DATA_HOME")
+        }
+        env.update(variables)
+        subprocess.run(
+            [KERNEL, "install", *options], check=True, timeout=TIMEOUT, env=env
+        )
+        specs = subprocess.run(
+            [sys.executable, "-m", "jupyter_client.kernelspecapp", "list", "--json"],
+            check=True,
+            timeout=TIMEOUT,
+            env=env,
+            stdout=subprocess.PIPE,
+        )
+        return json.loads(specs.stdout)["kernelspecs"]["yacas"]["spec"]["argv"][0]
+
+    def assert_kernel(self, path):
+        self.assertTrue(os.path.samefile(path, shutil.which(KERNEL)), path)
+
+    def test_user(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = {"HOME": directory, "APPDATA": directory}
+            self.assert_kernel(self.install("--user", **home))
+
+    def test_data_dir(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assert_kernel(self.install("--user", JUPYTER_DATA_DIR=directory))
+
+    def test_path_not_ascii(self):
+        """The path of the program gets into kernel.json in UTF-8."""
+        with tempfile.TemporaryDirectory() as directory:
+            target = os.path.join(directory, "\u00f3")
+            shutil.copytree(
+                os.path.dirname(shutil.which(KERNEL)), os.path.join(target, "bin")
+            )
+            kernel = os.path.join(target, "bin", os.path.basename(shutil.which(KERNEL)))
+            subprocess.run(
+                [kernel, "install", "--prefix", directory], check=True, timeout=TIMEOUT
+            )
+            spec = os.path.join(directory, "jupyter", "kernels", "yacas", "kernel.json")
+            with open(spec, encoding="utf-8") as f:
+                path = json.load(f)["argv"][0]
+            self.assertTrue(os.path.samefile(path, kernel), path)
+
+
 class KernelTest(unittest.TestCase):
     """Every test gets a kernel of its own, so that they are independent."""
 
