@@ -1,9 +1,8 @@
-// The stack limits how deep the evaluation goes: MaxEvalDepth is high by
-// default where CheckStack knows the size of the stack. A deep evaluation
-// gives its result or runs out of stack (on a small stack, as in the
-// browser), but doesn't stop at an evaluation depth of 1000.
+// MaxEvalDepth is 10000 by default where CheckStack knows the size of the
+// stack. A deep evaluation gives its result or runs out of stack (on a small
+// stack, as in the browser), but doesn't stop at an evaluation depth of 1000.
 
-NextTest("The stack limits how deep the evaluation goes");
+NextTest("Deep evaluation");
 
 // whether evaluating code stops at MaxEvalDepth
 EvalDepth'Stops(code) :=
@@ -32,4 +31,4 @@ Verify(TrapError(EvalDepth'Loop(1), "error"), "error");
 // a lower MaxEvalDepth stops at that depth (low enough for any stack)
 MaxEvalDepth(100);
 Verify(EvalDepth'Stops(Hold(EvalDepth'Count(200))), True);
-MaxEvalDepth(1000000);
+MaxEvalDepth(10000);
