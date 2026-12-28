@@ -245,6 +245,8 @@ jobs:
       - name: Test (macOS)
         if: runner.os == 'macOS'
         run: |
+          # as if it was downloaded with a browser
+          xattr -w com.apple.quarantine '0081;00000000;Safari;' packages/yacas-*-macos.pkg
           sudo installer -pkg packages/yacas-*-macos.pkg -target /
           # Jupyter finds the kernel without any further steps
           python -m jupyter_client.kernelspecapp list | grep yacas
@@ -272,8 +274,10 @@ jobs:
             os: macos-15
             qt: mac desktop
             architecture: clang_64
+          # with the older Visual Studio of windows-2022, the linker doesn't
+          # find qrc_img.obj
           - system: Windows
-            os: windows-2022
+            os: windows-2025
             qt: windows desktop
             architecture: win64_msvc2022_64
     env:
@@ -327,6 +331,8 @@ jobs:
           - system: macOS
             os: macos-26-intel
           - system: Windows
+            os: windows-2022
+          - system: Windows
             os: windows-2025
     steps:
       - uses: actions/checkout@v7
@@ -347,6 +353,7 @@ jobs:
         run: |
           hdiutil attach packages/yacas-gui-*-macos.dmg -mountpoint "$RUNNER_TEMP/dmg"
           cp -R "$RUNNER_TEMP/dmg/yacas-gui.app" /Applications
+          codesign --verify --deep --strict /Applications/yacas-gui.app
           python cyacas/packaging/test_gui.py /Applications/yacas-gui.app/Contents/MacOS/yacas-gui gui.png
 
       - name: Test (Windows)
