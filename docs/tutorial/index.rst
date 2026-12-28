@@ -736,13 +736,13 @@ This expression defines a macro that allows for looping.  Yacas has a
 as the example is about macros).
 
 To see it work just type ``for(i:=0,i<3,i:=i+1,Echo(i))``. You will see
-the count from one to three.
+the numbers 0, 1 and 2.
 
 The construct works as follows; The expression defining the macro sets
 up a macro named :func:`for` with four arguments. On the right is the body
 of the macro. This body contains expressions of the form ``@var``.
-These are replaced by the values passed in on calling the macro.
-After all the variables have been replaced, the resulting expression
+These are replaced by the arguments of the call, without evaluating
+them first. After all of them have been replaced, the resulting expression
 is evaluated. In effect a new program has been created. Such macro constructs
 come from LISP, and are famous for allowing you to almost design your own
 programming language constructs just for your own problem at hand. When used
@@ -752,6 +752,9 @@ You can also use the back-quote ````` to expand a macro in-place. It
 takes on the form ```(expression)``, where the expression can again
 contain sub-expressions of the form ``@variable``. These instances
 will be replaced with the values of these variables.
+
+There is more about writing macros, and about what to watch out for, in
+:ref:`writing-macros`.
 
 ====================================
 The practice of programming in yacas
