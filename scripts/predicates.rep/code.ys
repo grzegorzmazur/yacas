@@ -157,21 +157,36 @@ IsOddFunction(f,x):= (f - Eval(-Subst(x,-x)f) = 0);
 
 10 # IsConstant(expr_IsAtom) <-- Not IsVariable(expr);
 
-20 # IsConstant(expr_IsFunction) <-- [
-    Local(args, a, is'const);
-
-    args := Tail(Listify(expr));
-
-    is'const := True;
-
-    While (args != {} And is'const) [
-        a := Head(args);
-        args := Tail(args);
-
-        is'const := is'const And IsConstant(a);
+/* A function is constant if each of its arguments is. They are tested level by
+   level: recursion went as deep as the expression, and searched its left side
+   first, which in a long sum is the deepest; a variable is often near the top. */
+LocalSymbols(expr,level,next,args,a,const)
+[
+  20 # IsConstant(expr_IsFunction) <-- [
+    Local(level,next,args,a,const);
+    // the lists of arguments of one level, and of the next
+    level := {Tail(Listify(expr))};
+    const := True;
+    While(const = True And Not Equals(level,{}))
+    [
+      next := {};
+      While(const = True And Not Equals(level,{}))
+      [
+        args := Head(level);
+        level := Tail(level);
+        While(const = True And Not Equals(args,{}))
+        [
+          a := Head(args);
+          args := Tail(args);
+          If(IsFunction(a),
+            DestructiveInsert(next,1,Tail(Listify(a))),
+            const := const And IsConstant(a));
+        ];
+      ];
+      level := next;
     ];
-
-    is'const;
+    const;
+  ];
 ];
 
 
