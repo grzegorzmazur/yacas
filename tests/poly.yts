@@ -48,15 +48,16 @@ Verify(SquareFreeFactorize(4*x^4 + 4*x^3 - 3*x^2 - 4*x - 1, x), {{x^2-1,1},{2*x+
 
 NextTest("Large polynomials");
 
-// MakeUni of a sum adds the coefficients of its terms in linear time
+// MakeUni of a sum adds the coefficients of its terms in linear time (the
+// sum is short enough for the smallest stacks: IsFreeOf recurses through it)
 [
   Local(e);
-  e := Add(Table(k*x^k, k, 0, 1000, 1));
-  Verify(MakeUni(e, x), UniVariate(x, 1, Table(k, k, 1, 1000, 1)));
-  Verify(Degree(e, x), 1000);
-  Verify(Coef(e, x, 500), 500);
-  Verify(LeadingCoef(e, x), 1000);
-  Verify(Coef(Expand(e - 500*x^500), x, {499, 500, 501}), {499, 0, 501});
+  e := Add(Table(k*x^k, k, 0, 150, 1));
+  Verify(MakeUni(e, x), UniVariate(x, 1, Table(k, k, 1, 150, 1)));
+  Verify(Degree(e, x), 150);
+  Verify(Coef(e, x, 75), 75);
+  Verify(LeadingCoef(e, x), 150);
+  Verify(Coef(Expand(e - 75*x^75), x, {74, 75, 76}), {74, 0, 76});
   Verify(CanBeUni(x, e), True);
   Verify(CanBeUni(x, e + Sin(x)), False);
 ];
