@@ -10,11 +10,14 @@ Evaluation control
    set the maximum evaluation depth
 
    Use this command to set the maximum evaluation depth to ``n``. The default
-   value is 1000000 where yacas knows the size of its stack (Linux, macOS,
-   Windows, FreeBSD and the browser): there the stack is what limits the
-   depth, at several thousand levels, and an evaluation that needs more
-   fails with an error instead of crashing yacas. Elsewhere the default is
-   1000.
+   value is 10000 where yacas knows the size of its stack (Linux, macOS,
+   Windows, FreeBSD and the browser), enough to evaluate a sum of several
+   thousand terms. Evaluating that deep takes about 3 MB of stack; where the
+   stack is smaller, as in the browser, it runs out first, and the evaluation
+   fails with "Stack space exhausted" instead of crashing yacas. A larger
+   maximum lets deeper calculations through, up to what the stack allows,
+   but an infinite recursion whose arguments grow then takes much longer to
+   fail. Elsewhere the default is 1000.
 
    The point of having a maximum evaluation depth is to catch any infinite
    recursion. For example, after the definition ``f(x) := f(x)``, evaluating the
@@ -27,8 +30,8 @@ Evaluation control
       Out> True;
       In> f(x)
       Error on line 1 in file [CommandLine]
-      Stack space exhausted.
-      The expression is nested too deeply, or the recursion is too deep.
+      Max evaluation stack depth reached.
+      Please use MaxEvalDepth to increase the stack size as needed.
 
    A smaller maximum stops a runaway calculation earlier, with its own
    error; a calculation that needs more depth then has to raise it::

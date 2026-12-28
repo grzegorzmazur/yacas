@@ -20,23 +20,24 @@ Debugging
    This functionality is not offered by default because it slows down the
    evaluation code.
 
-   Here is an example of a function calling itself recursively, until the stack
-   runs out. :func:`TraceStack` shows the last 40 frames::
+   Here is an example of a function calling itself recursively, until the
+   maximum evaluation depth is reached. :func:`TraceStack` shows the last 40
+   frames; if the stack runs out first, it shows them then::
 
       In> f(x) := f(x)
       Out> True;
       In> TraceStack(f(2))
-      (19410 frames before)
-      19410: f (Rule # 1025 in body)
+      (9957 frames before)
+      9957: f (Rule # 1025 in body)
             f(x)
-      19411:  f (Rule # 1025 in body)
+      9958:  f (Rule # 1025 in body)
             f(x)
       ...
-      19450:  f (User function)
+      9996:  f (User function)
             f(x)
       Error on line 1 in file [CommandLine]
-      Stack space exhausted.
-      The expression is nested too deeply, or the recursion is too deep.
+      Max evaluation stack depth reached.
+      Please use MaxEvalDepth to increase the stack size as needed.
 
    .. seealso:: :func:`TraceExp`, :func:`TraceRule`
 

@@ -30,10 +30,12 @@ LispEnvironment::LispEnvironment(YacasCoreCommands& aCoreCommands,
     iInputDirectories(),
     // iCleanup(),
     iEvalDepth(0),
-    // Where CheckStack knows the stack, the stack limits the depth (an
-    // infinite recursion ends with "Stack space exhausted"); elsewhere a
+    // Where CheckStack knows the stack, deep enough for sums of thousands of
+    // terms; a deeper evaluation needs about 3 MB of stack, and on a smaller
+    // stack CheckStack stops it first. A runaway recursion whose arguments
+    // grow takes time quadratic in this depth to fail. Elsewhere a
     // depth that a stack of a megabyte allows.
-    iMaxEvalDepth(stackguard_detail::supported ? 1000000 : 1000),
+    iMaxEvalDepth(stackguard_detail::supported ? 10000 : 1000),
     iExpansionDepth(0),
     stop_evaluation(false),
     iEvaluator(new BasicEvaluator),
