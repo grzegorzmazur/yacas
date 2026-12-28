@@ -9,6 +9,7 @@
 #include "yacas/platfileio.h"
 #include "yacas/stackguard.h"
 
+#include <exception>
 #include <regex>
 #include <sstream>
 
@@ -258,8 +259,7 @@ namespace {
         out << aIndex << ": ";
         aEnvironment.CurrentPrinter().Print(aFrame.iOperator, out, aEnvironment);
 
-        if (aEnvironment.CoreCommands().find(aFrame.iOperator->String()) !=
-            aEnvironment.CoreCommands().end())
+        if (aEnvironment.CoreCommands().contains(aFrame.iOperator->String()))
             out << " (Internal function) ";
         else if (aFrame.iRulePrecedence < 0)
             out << " (User function) ";
@@ -274,14 +274,18 @@ namespace {
                 (!!subList && !!(*subList))) {
                 LispString expr;
                 LispPtr e(aFrame.iExpression);
+                // when the stack has run out, a deeply nested expression
+                // can't be printed even with the reserve
+                bool printed = true;
                 try {
                     PrintExpression(expr, e, aEnvironment, 60);
-                    out << expr;
                 } catch (const LispErrStackExhausted&) {
-                    // when the stack has run out, a deeply nested
-                    // expression can't be printed even with the reserve
-                    out << "(nested too deeply to print)";
+                    printed = false;
                 }
+                if (printed)
+                    out << expr;
+                else
+                    out << "(nested too deeply to print)";
             }
         }
         out << '\n';
@@ -313,41 +317,57 @@ void TracedStackEvaluator::Eval(LispEnvironment& aEnvironment,
         throw LispErrMaxRecurseDepthReached();
     }
 
-    LispPtr* subList = aExpression->SubList();
-    const LispString* str = nullptr;
-    if (subList) {
-        LispObject* head = (*subList);
-        if (head) {
-            str = head->String();
-            if (str) {
-                PushFrame();
-                UserStackInformation& st = StackInformation();
-                st.iOperator = LispAtom::New(aEnvironment, *str);
-                st.iExpression = aExpression;
-            }
+    // Pops the frame when Eval is left, by an error too. A catch that
+    // rethrows would not do: with Microsoft's compiler a catch runs on top of
+    // the stack of the throw, which is unwound only when the catch ends, so
+    // a rethrow from each of thousands of frames overflows the stack.
+    class Frame {
+    public:
+        explicit Frame(TracedStackEvaluator* aEvaluator) :
+            iEvaluator(aEvaluator)
+        {
+            if (iEvaluator)
+                iEvaluator->PushFrame();
         }
+        ~Frame()
+        {
+            if (iEvaluator)
+                iEvaluator->PopFrame();
+        }
+
+        Frame(const Frame&) = delete;
+        Frame& operator=(const Frame&) = delete;
+
+    private:
+        TracedStackEvaluator* iEvaluator;
+    };
+
+    const LispPtr* subList = aExpression->SubList();
+    const LispString* str =
+        subList && !!(*subList) ? (*subList)->String() : nullptr;
+    const Frame frame(str ? this : nullptr);
+    if (str) {
+        UserStackInformation& st = StackInformation();
+        st.iOperator = LispAtom::New(aEnvironment, *str);
+        st.iExpression = aExpression;
     }
+
+    // The stack can run out in the evaluator or in what it calls (the
+    // matcher, a comparison, a printer); the innermost frame shows the
+    // stack, once, after the catch, where the stack is unwound to this frame.
+    std::exception_ptr exhausted;
     try {
         BasicEvaluator::Eval(aEnvironment, aResult, aExpression);
     } catch (const LispErrStackExhausted&) {
-        // The stack can run out in the evaluator or in what it calls (the
-        // matcher, a comparison, a printer); the innermost frame shows the
-        // stack, once.
+        exhausted = std::current_exception();
+    }
+    if (exhausted) {
         if (!iStackShown) {
             iStackShown = true;
             const stackguard_detail::StackReserve reserve;
             ShowStack(aEnvironment, aEnvironment.CurrentOutput());
         }
-        if (str)
-            PopFrame();
-        throw;
-    } catch (...) {
-        if (str)
-            PopFrame();
-        throw;
-    }
-    if (str) {
-        PopFrame();
+        std::rethrow_exception(exhausted);
     }
 }
 

@@ -23,13 +23,26 @@ Function("TraceStack'Loop", {x}) TraceStack'Loop(x);
   Verify(TraceStack'Contains(s, "TraceStack'Loop"), True);
 ];
 
-// also when the stack runs out below the evaluator, and with a placeholder
-// for an expression nested too deeply to print
+// a recursion with an argument that is held, so that each frame shows it
+// whole
+Function("TraceStack'Deep", {e}) Eval(UnList({Atom("TraceStack'Deep"), e}));
+HoldArg("TraceStack'Deep", e);
+
+// also when the stack runs out, with a placeholder for an expression nested
+// too deeply to print; at this MaxEvalDepth the stack runs out first, unless
+// it is unlimited
 [
-  Local(x, i, s);
+  Local(x, i, s, err);
   x := a;
-  For(i := 0, i < 100000, i++) x := UnList({Atom("f"), x});
-  s := ToString() TrapError(TraceStack(Eval(x)), True);
+  For(i := 0, i < 20000, i++) x := UnList({Atom("f"), x});
+  MaxEvalDepth(1000000);
+  s := ToString()
+    TrapError(TraceStack(Eval(UnList({Atom("TraceStack'Deep"), x}))),
+              err := GetCoreError());
+  MaxEvalDepth(1000000);
   Verify(TraceStack'Contains(s, "frames before"), True);
-  Verify(TraceStack'Contains(s, "nested too deeply to print"), True);
+  Verify(TraceStack'Contains(s, "TraceStack'Deep"), True);
+  If(TraceStack'Contains(err, "Stack space exhausted"),
+     Verify(TraceStack'Contains(s, "nested too deeply to print"), True),
+     Verify(TraceStack'Contains(err, "Max evaluation stack depth"), True));
 ];
