@@ -29,17 +29,16 @@ namespace {
     QStringList page_errors;
     QtMessageHandler qtest_message_handler;
 
-    // Qt WebEngine logs the messages of the page in the category "js". MathJax
-    // 2 has errors of its own when expressions come before all of its files.
+    // Qt WebEngine logs the messages of the page in the category "js"
     void message_handler(QtMsgType type,
                          const QMessageLogContext& context,
                          const QString& message)
     {
         if (qstrcmp(context.category, "js") == 0 &&
-            message.contains("Uncaught") &&
-            !message.contains("reading 'mbase'") &&
-            !message.contains("reading 'VARIANT'"))
-            page_errors.append(message);
+            message.contains("Uncaught"))
+            page_errors.append(QString("%1 (%2:%3)")
+                                   .arg(message, context.file)
+                                   .arg(context.line));
 
         qtest_message_handler(type, context, message);
     }
@@ -167,6 +166,9 @@ private:
     QVariant js(const QString& code);
     // wait until a JavaScript expression is true
     bool wait_for(const QString& condition, int timeout = 30000);
+    // MathJax 2 loads its files when it needs them, and throws errors if the
+    // page is deleted before they are there
+    void wait_for_mathjax();
     // type an expression in the last cell and evaluate it
     void calculate(const QString& expression);
     // a JavaScript expression for the last evaluated cell and its output
@@ -212,6 +214,13 @@ bool GuiTest::wait_for(const QString& condition, int timeout)
     return true;
 }
 
+void GuiTest::wait_for_mathjax()
+{
+    js("window.mathJaxDone = false; "
+       "MathJax.Hub.Queue(() => { window.mathJaxDone = true; }); 0");
+    QVERIFY(wait_for("window.mathJaxDone"));
+}
+
 void GuiTest::calculate(const QString& expression)
 {
     js("$('#inputExpression')[0].editor.setValue(" + quoted(expression) +
@@ -247,15 +256,21 @@ void GuiTest::init()
     QSignalSpy ready(_window.get(), &MainWindow::ready);
     _window->show();
     QVERIFY(ready.wait(30000));
+
+    // the message of an error doesn't say how it came to it
+    js("window.addEventListener('error', e => "
+       "console.error('stack: ' + (e.error && e.error.stack)))");
 }
 
 void GuiTest::cleanup()
 {
     watchers.reset();
+    if (_window)
+        wait_for_mathjax();
     _window.reset();
     _prefs.reset();
 
-    QCOMPARE(page_errors, QStringList());
+    QVERIFY2(page_errors.isEmpty(), qPrintable(page_errors.join("\n")));
 }
 
 void GuiTest::evaluate_data()
@@ -549,6 +564,7 @@ void GuiTest::open_second()
     QSignalSpy ready(second, &MainWindow::ready);
     QVERIFY(ready.wait(30000));
 
+    wait_for_mathjax();
     std::unique_ptr<MainWindow> first = std::move(_window);
     _window.reset(second);
     QTRY_COMPARE(inputs(), QStringList("2+2"));
@@ -716,6 +732,7 @@ void GuiTest::close_while_busy()
 {
     js("calculate('While(True) 1'); calculate('1+1')");
     QTRY_VERIFY(_window->findChild<QAction*>("action_Stop")->isEnabled());
+    wait_for_mathjax();
     _window.reset();
     QTest::qWait(200);
 }

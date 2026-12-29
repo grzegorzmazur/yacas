@@ -1756,7 +1756,8 @@ This chapter contains commands useful for reporting errors to the user.
 
    TrapError evaluates its argument {expression}, returning the result
    of evaluating {expression}. If an error occurs, {errorHandler} is
-   evaluated, returning its return value in stead.
+   evaluated, returning its return value in stead. When the user
+   interrupts the calculation, all of it stops: this isn't trapped.
 
    GetCoreError returns a string describing the core error.  TrapError
    and GetCoreError can be used in combination to write a custom error
