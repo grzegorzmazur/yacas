@@ -1,8 +1,183 @@
 #include "cellproxy.h"
 
 #include <QtCore/QJsonDocument>
-#include <QtCore/QRegularExpression>
 #include <QtCore/QVariant>
+
+#include "yacastext.h"
+
+namespace {
+    // The input as one expression
+    QString as_block(const QString& input)
+    {
+        const QString code = yacastext::terminated(input);
+
+        if (code.isEmpty())
+            return "True";
+
+        // the line break ends a comment
+        return "[" + code + (code.contains("//") ? "\n]" : "]");
+    }
+
+    // the TeX code for an expression, empty if there is none
+    QString tex_code(CYacas& yacas, const QString& expr)
+    {
+        // TeX would drop the spaces in a string, and treat characters like
+        // _ and # as commands
+        if (expr.startsWith("\"") && expr.indexOf("\"", 1) == expr.size() - 1)
+            return "";
+
+        // operators defined by the user are unknown here
+        yacas.Evaluate(("TeXForm(Hold(" + expr + "));").toStdString());
+        if (yacas.IsError())
+            return "";
+
+        // "$...$";
+        const QString result = QString::fromStdString(yacas.Result()).trimmed();
+        if (!result.startsWith("\"$") || !result.endsWith("$\";"))
+            return "";
+
+        return result.mid(2, result.size() - 5);
+    }
+
+    bool holds(CYacas& yacas, const QString& predicate, const QString& expr)
+    {
+        yacas.Evaluate((predicate + "(Hold(" + expr + "));").toStdString());
+        return !yacas.IsError() && yacas.Result() == "True;";
+    }
+
+    QStringList variables(CYacas& yacas, const QString& expr)
+    {
+        yacas.Evaluate(("VarList(Hold(" + expr + "));").toStdString());
+        if (yacas.IsError())
+            return {};
+
+        // {...};
+        const QString result = QString::fromStdString(yacas.Result()).trimmed();
+        return result.mid(1, result.size() - 3).split(",", Qt::SkipEmptyParts);
+    }
+
+    // The series of a plot, function({series,...},{{"option",value},...}).
+    // Each series is a list of points. The names are in one of the options.
+    std::optional<QVariantList> plot_data(const QString& result,
+                                          const QString& function,
+                                          const QString& name_option)
+    {
+        const auto args = yacastext::arguments(result, function);
+        if (!args || args->size() != 2)
+            return {};
+
+        const auto series = yacastext::list_items(args->at(0));
+        const auto options = yacastext::list_items(args->at(1));
+        if (!series || !options)
+            return {};
+
+        QStringList names;
+        for (const QString& o : *options) {
+            const auto option = yacastext::list_items(o);
+            if (option && option->size() == 2 && option->at(0) == name_option)
+                names = yacastext::list_items(option->at(1))
+                            .value_or(QStringList(option->at(1)));
+        }
+
+        QVariantList data;
+        for (qsizetype i = 0; i < series->size(); ++i) {
+            const auto points = yacastext::list_items(series->at(i));
+            if (!points)
+                return {};
+
+            QVariantList values;
+            for (const QString& p : *points) {
+                const auto coordinates = yacastext::list_items(p);
+                if (!coordinates)
+                    return {};
+
+                QVariantList point;
+                for (const QString& c : *coordinates) {
+                    // Infinity and Undefined give null, a gap in the plot
+                    bool ok;
+                    const double x = c.toDouble(&ok);
+                    point.append(ok ? QVariant(x) : QVariant());
+                }
+                values.append(QVariant(point));
+            }
+
+            QString name = names.value(i);
+            if (name.size() >= 2 && name.startsWith("\"") &&
+                name.endsWith("\""))
+                name = name.sliced(1, name.size() - 2);
+
+            data.append(
+                QVariantMap{{"label", name.trimmed()}, {"data", values}});
+        }
+
+        return data;
+    }
+
+    // the vertices and edges of Graph({a,b,...},{a->b,b<->c,...})
+    std::optional<QVariantMap> graph_data(const QString& result)
+    {
+        const auto args = yacastext::arguments(result, "Graph");
+        if (!args || args->size() != 2)
+            return {};
+
+        const auto vertices = yacastext::list_items(args->at(0));
+        const auto edges = yacastext::list_items(args->at(1));
+        if (!vertices || vertices->isEmpty() || !edges)
+            return {};
+
+        QVariantList data;
+        for (const QString& e : *edges) {
+            // an edge can be the first item of a list
+            const QString edge =
+                yacastext::list_items(e).value_or(QStringList(e)).value(0);
+
+            const auto two_way = yacastext::operands(edge, "<->");
+            const auto ends =
+                two_way ? two_way : yacastext::operands(edge, "->");
+            if (!ends || !vertices->contains(ends->first) ||
+                !vertices->contains(ends->second))
+                return {};
+
+            data.append(
+                QVariantMap{{"from", vertices->indexOf(ends->first) + 1},
+                            {"to", vertices->indexOf(ends->second) + 1},
+                            {"bi", two_way.has_value()}});
+        }
+
+        return QVariantMap{{"graph_vertices", *vertices},
+                           {"graph_edges", data}};
+    }
+
+    QVariantMap expression_data(CYacas& yacas, const QString& result)
+    {
+        QVariantMap data{{"expression", result}};
+
+        const QString tex = tex_code(yacas, result);
+        if (!tex.isEmpty())
+            data["tex_code"] = tex;
+
+        const bool is_vector = holds(yacas, "IsVector", result);
+        const bool is_matrix = holds(yacas, "IsMatrix", result);
+
+        QString type = "function";
+
+        if (holds(yacas, "IsNumber", result))
+            type = "number";
+        else if (!is_vector && !is_matrix && holds(yacas, "IsConstant", result))
+            type = "constant";
+        else if (is_vector)
+            type = "vector";
+        else if (holds(yacas, "IsSquareMatrix", result))
+            type = "square_matrix";
+        else if (is_matrix)
+            type = "matrix";
+
+        data["expression_type"] = type;
+        data["variables"] = variables(yacas, result);
+
+        return data;
+    }
+}
 
 CellProxy::CellProxy(QWebEnginePage* page,
                      int idx,
@@ -16,10 +191,7 @@ CellProxy::CellProxy(QWebEnginePage* page,
     _expr(expr),
     _yacas_server(yacas_server),
     _yacas2tex(yacas2tex),
-    _request(new YacasRequest(
-        expr.trimmed().isEmpty()
-            ? "True;"
-            : (expr.endsWith(";") ? "[" + expr + "];" : "[" + expr + ";];")))
+    _request(new YacasRequest(as_block(expr)))
 {
     connect(_request,
             SIGNAL(state_changed(YacasRequest::State)),
@@ -35,234 +207,41 @@ CellProxy::~CellProxy()
 
 void CellProxy::on_request_state_changed(YacasRequest::State state)
 {
-    if (state == YacasRequest::READY) {
-        QVariantMap evaluation_result;
-        evaluation_result["idx"] = _idx;
-        evaluation_result["input"] = _expr;
+    if (state != YacasRequest::READY)
+        return;
 
-        if (!_request->side_effects().isEmpty())
-            evaluation_result["side_effects"] = _request->side_effects();
+    const QString result = _request->result().trimmed();
 
-        switch (_request->result_type()) {
-        case YacasRequest::EXPRESSION: {
-            const QString result = _request->result().trimmed();
-            const QString texform_expr =
-                QString("TeXForm(Hold(") + result + "));";
-            _yacas2tex.Evaluate(texform_expr.toStdString());
-            const QString texform_result =
-                QString::fromStdString(_yacas2tex.Result());
-            const QString tex_code =
-                texform_result.trimmed().mid(2, texform_result.length() - 5);
-            evaluation_result["type"] = "Expression";
-            evaluation_result["expression"] = result;
-            evaluation_result["tex_code"] = tex_code;
+    QVariantMap answer;
 
-            bool is_number = false;
-            bool is_constant = false;
-            bool is_vector = false;
-            bool is_matrix = false;
-            bool is_square_matrix = false;
-
-            _yacas2tex.Evaluate(
-                (QString("IsNumber(Hold(") + result + "));").toStdString());
-            if (_yacas2tex.Result() == "True;")
-                is_number = true;
-            _yacas2tex.Evaluate(
-                (QString("IsConstant(Hold(") + result + "));").toStdString());
-            if (_yacas2tex.Result() == "True;")
-                is_constant = true;
-            _yacas2tex.Evaluate(
-                (QString("IsVector(Hold(") + result + "));").toStdString());
-            if (_yacas2tex.Result() == "True;")
-                is_vector = true;
-            _yacas2tex.Evaluate(
-                (QString("IsMatrix(Hold(") + result + "));").toStdString());
-            if (_yacas2tex.Result() == "True;")
-                is_matrix = true;
-            _yacas2tex.Evaluate(
-                (QString("IsSquareMatrix(Hold(") + result + "));")
-                    .toStdString());
-            if (_yacas2tex.Result() == "True;")
-                is_square_matrix = true;
-
-            evaluation_result["expression_type"] = "function";
-
-            if (is_number)
-                evaluation_result["expression_type"] = "number";
-            else if (is_constant && !(is_vector || is_matrix))
-                evaluation_result["expression_type"] = "constant";
-            else if (is_vector)
-                evaluation_result["expression_type"] = "vector";
-            else if (is_square_matrix)
-                evaluation_result["expression_type"] = "square_matrix";
-            else if (is_matrix)
-                evaluation_result["expression_type"] = "matrix";
-
-            evaluation_result["variables"] = QStringList();
-
-            _yacas2tex.Evaluate(
-                (QString("VarList(Hold(") + result + "));").toStdString());
-            QString vars = QString::fromStdString(_yacas2tex.Result());
-            vars = vars.remove("{");
-            vars.truncate(vars.length() - 2);
-            if (vars.length() != 0)
-                evaluation_result["variables"] = vars.split(",");
-
-            break;
-        }
-        case YacasRequest::PLOT2D: {
-
-            QList<QVariant> data;
-
-            const QString result = _request->result().trimmed();
-            QStringList parts = result.split("}},{{");
-
-            QString options_string = parts.takeLast().trimmed();
-            options_string.truncate(options_string.length() - 2);
-
-            const QRegularExpression dict_entry_rx("^(\"[^\"]+\"),(.+)$");
-            const QRegularExpression split_string_list_rx(
-                "\",(?=(?:[^\\\"\"]*\\\"\"[^\\\"\"]*"
-                "\\\"\")*(?![^\\\"\"]*\\\"\"))\"");
-
-            QStringList labels;
-
-            foreach (QString os, options_string.split("},{")) {
-
-                const QRegularExpressionMatch dict_entry =
-                    dict_entry_rx.match(os);
-
-                if (dict_entry.captured(1) == "\"yname\"") {
-                    QString s = dict_entry.captured(2);
-                    s.remove(0, 2);
-                    s.chop(2);
-                    labels = s.split(split_string_list_rx);
-                }
-            }
-
-            parts = parts.replaceInStrings("{{{", "");
-            parts = parts.replaceInStrings("}}}", "");
-
-            for (int i = 0; i < parts.size(); ++i) {
-
-                QList<QVariant> partial_data;
-
-                foreach (const QString& ss, parts[i].split("},{")) {
-                    QList<QVariant> p;
-                    foreach (QString s, ss.split(",")) {
-                        p.append(
-                            s.replace("{", "").replace("}", "").toDouble());
-                    }
-                    partial_data.append(QVariant(p));
-                }
-
-                QVariantMap data_entry;
-                data_entry["label"] = labels[i];
-                data_entry["data"] = partial_data;
-                data.append(data_entry);
-            }
-
-            evaluation_result["type"] = "Plot2D";
-            evaluation_result["plot2d_data"] = data;
-
-            break;
-        }
-        case YacasRequest::PLOT3D: {
-            QList<QVariant> data;
-
-            const QString result = _request->result().trimmed();
-
-            QStringList parts = result.split("}},{{");
-
-            QString options_string = parts.takeLast().trimmed();
-            options_string.truncate(options_string.length() - 2);
-
-            const QRegularExpression dict_entry_rx("^(\"[^\"]+\"),(.+)$");
-            const QRegularExpression split_string_list_rx(
-                "\",(?=(?:[^\\\"\"]*\\\"\"[^\\\"\"]*"
-                "\\\"\")*(?![^\\\"\"]*\\\"\"))\"");
-
-            QStringList labels;
-
-            foreach (QString os, options_string.split("},{")) {
-                const QRegularExpressionMatch dict_entry =
-                    dict_entry_rx.match(os);
-
-                if (dict_entry.captured(1) == "\"zname\"") {
-                    QString s = dict_entry.captured(2);
-                    s.remove(0, 2);
-                    s.chop(2);
-                    labels = s.split(split_string_list_rx);
-                }
-            }
-
-            parts = parts.replaceInStrings("{{{", "");
-            parts = parts.replaceInStrings("}}}", "");
-
-            for (int i = 0; i < parts.size(); ++i) {
-
-                QList<QVariant> partial_data;
-
-                foreach (const QString& ss, parts[i].split("},{")) {
-                    QList<QVariant> p;
-                    foreach (QString s, ss.split(",")) {
-                        p.append(
-                            s.replace("{", "").replace("}", "").toDouble());
-                    }
-                    partial_data.append(QVariant(p));
-                }
-
-                QVariantMap data_entry;
-                data_entry["label"] = labels[i];
-                data_entry["data"] = partial_data;
-                data.append(data_entry);
-            }
-
-            evaluation_result["type"] = "Plot3D";
-            evaluation_result["plot3d_data"] = data;
-
-            break;
-        }
-
-        case YacasRequest::GRAPH: {
-            evaluation_result["type"] = "Graph";
-            const QString result = _request->result().trimmed();
-            QStringList parts = result.split("},{");
-            const QStringList vertices = parts[0].replace("{", "").split(",");
-            QVariantList edges;
-            foreach (QString es, parts[1].replace("}", "").split(",")) {
-                bool bi = true;
-                QStringList ft = es.split("<->");
-                if (ft.length() == 1) {
-                    ft = es.split("->");
-                    bi = false;
-                }
-                QVariantMap edge;
-                edge["from"] = vertices.indexOf(ft[0]) + 1;
-                edge["to"] = vertices.indexOf(ft[1]) + 1;
-                edge["bi"] = bi;
-
-                edges.append(edge);
-            }
-
-            evaluation_result["graph_vertices"] = vertices;
-            evaluation_result["graph_edges"] = edges;
-
-            break;
-        }
-
-        case YacasRequest::ERROR: {
-            evaluation_result["type"] = "Error";
-            evaluation_result["error_message"] = _request->result().trimmed();
-
-            break;
-        }
-        }
-
-        _page->runJavaScript(
-            QString("printResults(") +
-            (QJsonDocument::fromVariant(evaluation_result)).toJson() + ");");
-
-        deleteLater();
+    if (_request->result_type() == YacasRequest::ERROR) {
+        answer["type"] = "Error";
+        answer["error_message"] = result;
+    } else if (const auto plot2d =
+                   plot_data(result, "Yagy'Plot2D'Data", "\"yname\"")) {
+        answer["type"] = "Plot2D";
+        answer["plot2d_data"] = *plot2d;
+    } else if (const auto plot3d =
+                   plot_data(result, "Yagy'Plot3DS'Data", "\"zname\"")) {
+        answer["type"] = "Plot3D";
+        answer["plot3d_data"] = *plot3d;
+    } else if (const auto graph = graph_data(result)) {
+        answer = *graph;
+        answer["type"] = "Graph";
+    } else {
+        answer = expression_data(_yacas2tex, result);
+        answer["type"] = "Expression";
     }
+
+    answer["idx"] = _idx;
+    answer["input"] = _expr;
+
+    if (!_request->side_effects().isEmpty())
+        answer["side_effects"] = _request->side_effects();
+
+    _page->runJavaScript(
+        "printResults(" +
+        QString::fromUtf8(QJsonDocument::fromVariant(answer).toJson()) + ");");
+
+    deleteLater();
 }

@@ -49,9 +49,7 @@ LocalSymbols(rindent) [
   NlIndented():=
   [
     Local(result);
-    result:=
-"
-";
+    result:="\n";
     Local(i);
     For(i:=1,i<rindent,i++)
     [

@@ -3,6 +3,7 @@
 #include "pagebridge.h"
 #include "preferences_dialog.h"
 #include "ui_mainwindow.h"
+#include "yacastext.h"
 
 #include <QtCore/QDebug>
 #include <QtCore/QDir>
@@ -12,7 +13,9 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QList>
+#include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QSaveFile>
 #include <QtCore/QUrl>
 #include <QtCore/QVariant>
 
@@ -39,6 +42,8 @@ MainWindow::MainWindow(Preferences& prefs, QWidget* parent) :
     _yacas2tex(new CYacas(_null_stream)),
     _has_file(false),
     _modified(false),
+    _ready(false),
+    _close_when_saved(false),
     _fname(QString("Untitled Notebook ") + QString::number(_cntr++))
 {
     _yacas_server = new YacasServer(_scripts_path);
@@ -101,21 +106,27 @@ void MainWindow::closeEvent(QCloseEvent* event)
 {
     if (!_modified) {
         event->accept();
-    } else {
-        const QMessageBox::StandardButton reply = QMessageBox::question(
-            this,
-            "Save notebook?",
-            "Save changes before closing?\n\nYour changes will be lost if you "
-            "don't save them.",
-            QMessageBox::Save | QMessageBox::Cancel | QMessageBox::Close);
+        return;
+    }
 
-        if (reply == QMessageBox::Save)
-            on_action_Save_triggered();
+    const QMessageBox::StandardButton reply = QMessageBox::question(
+        this,
+        "Save notebook?",
+        "Save changes before closing?\n\nYour changes will be lost if you "
+        "don't save them.",
+        QMessageBox::Save | QMessageBox::Cancel | QMessageBox::Close);
 
-        if (reply == QMessageBox::Cancel)
-            event->ignore();
-        else
-            event->accept();
+    if (reply == QMessageBox::Close) {
+        event->accept();
+        return;
+    }
+
+    event->ignore();
+
+    if (reply == QMessageBox::Save) {
+        // the window closes once the file is written
+        _close_when_saved = true;
+        on_action_Save_triggered();
     }
 }
 
@@ -140,35 +151,72 @@ void MainWindow::on_action_New_triggered()
 
 void MainWindow::on_action_Open_triggered()
 {
-    QString fname = QFileDialog::getOpenFileName(
-        this, "Open", _prefs.get_cwd(), "Yagy files (*.ygy);;All files (*)");
+    const QString fname =
+        QFileDialog::getOpenFileName(this,
+                                     "Open",
+                                     _prefs.get_cwd(),
+                                     "Yacas GUI files (*.ygy);;All files (*)");
 
-    if (fname.length() == 0)
+    if (fname.isEmpty())
         return;
 
-    QFile f(fname);
+    _prefs.set_cwd(QFileInfo(fname).absolutePath());
 
-    if (!f.open(QIODevice::ReadOnly)) {
-        qWarning("Couldn't open file for loading.");
+    // don't replace another notebook
+    if (_modified || _has_file) {
+        MainWindow* w = new MainWindow(_prefs);
+        w->show();
+        w->open(fname);
+    } else {
+        open(fname);
+    }
+}
+
+void MainWindow::open(const QString& fname)
+{
+    const std::optional<QByteArray> data = _read(fname);
+
+    if (!data)
+        return;
+
+    const QJsonDocument d = QJsonDocument::fromJson(*data);
+
+    if (!d.isArray()) {
+        QMessageBox::critical(
+            this, "Yacas GUI Error", QString("%1 isn't a notebook").arg(fname));
         return;
     }
 
-    QByteArray data = f.readAll();
-
-    loadYacasPage();
-
-    foreach (const QJsonValue& v, QJsonDocument::fromJson(data).array())
-        _ui->webEngineView->page()->runJavaScript(
-            QString("calculate(\"") +
-            v.toObject()["input"].toString().replace("\"", "\\\"") +
-            QString("\");"));
+    _inputs.clear();
+    for (const QJsonValue& v : d.array())
+        _inputs.append(v["input"].toString());
 
     _fname = fname;
-    _modified = false;
     _has_file = true;
+    _modified = false;
     _update_title();
 
-    _prefs.set_cwd(QFileInfo(f).canonicalPath());
+    // otherwise on_initComplete() does it
+    if (_ready)
+        _evaluate_inputs();
+}
+
+void MainWindow::_evaluate_inputs()
+{
+    if (!_inputs.isEmpty())
+        _call_page("openNotebook", QJsonArray::fromStringList(_inputs));
+
+    _inputs.clear();
+}
+
+void MainWindow::_call_page(const QString& function, const QJsonValue& argument)
+{
+    // JSON takes care of quotes, line breaks and backslashes
+    const QByteArray args =
+        QJsonDocument(QJsonArray{argument}).toJson(QJsonDocument::Compact);
+
+    _ui->webEngineView->page()->runJavaScript(
+        QString("%1(...%2);").arg(function, QString::fromUtf8(args)));
 }
 
 void MainWindow::on_action_Save_triggered()
@@ -176,23 +224,18 @@ void MainWindow::on_action_Save_triggered()
     if (!_has_file)
         on_action_Save_As_triggered();
     else
-        _save();
+        _save(_fname);
 }
 
 void MainWindow::on_action_Save_As_triggered()
 {
-    QString fname = QFileDialog::getSaveFileName(
-        this, "Save", _fname, "Yacas GUI files (*.ygy);;All files (*)");
+    const QString fname = _ask_save_name(
+        "Save", _fname, "Yacas GUI files (*.ygy);;All files (*)", "ygy");
 
-    if (fname.length() == 0)
-        return;
-
-    if (QFileInfo(fname).suffix() == "")
-        fname += ".ygy";
-
-    _fname = fname;
-
-    _save();
+    if (fname.isEmpty())
+        _close_when_saved = false;
+    else
+        _save(fname);
 }
 
 void MainWindow::on_action_Print_triggered()
@@ -262,115 +305,64 @@ void MainWindow::on_actionDelete_Current_triggered()
 
 void MainWindow::on_action_Use_triggered()
 {
-    QString fname = QFileDialog::getOpenFileName(
-        this, "Open", "", "Yacas scripts (*.ys);;All files (*)");
+    const QString fname = QFileDialog::getOpenFileName(
+        this, "Use", _prefs.get_cwd(), "Yacas scripts (*.ys);;All files (*)");
 
-    if (fname.length() == 0)
+    if (fname.isEmpty())
         return;
 
-    QFile f(fname);
+    _prefs.set_cwd(QFileInfo(fname).absolutePath());
 
-    if (!f.open(QIODevice::ReadOnly)) {
-        qWarning("Couldn't open file for loading.");
-        return;
-    }
-
-    _ui->webEngineView->page()->runJavaScript(QString("calculate('Use(\"") +
-                                              fname + "\")');");
+    _call_page("calculate", "Use(" + yacastext::quoted(fname) + ")");
 }
 
 void MainWindow::on_action_Import_triggered()
 {
-    QString fname = QFileDialog::getOpenFileName(
-        this, "Open", "", "Yacas scripts (*.ys);;All files (*)");
+    const QString fname =
+        QFileDialog::getOpenFileName(this,
+                                     "Import",
+                                     _prefs.get_cwd(),
+                                     "Yacas scripts (*.ys);;All files (*)");
 
-    if (fname.length() == 0)
+    if (fname.isEmpty())
         return;
 
-    QFile f(fname);
+    _prefs.set_cwd(QFileInfo(fname).absolutePath());
 
-    if (!f.open(QIODevice::ReadOnly)) {
-        qWarning("Couldn't open file for loading.");
+    const std::optional<QByteArray> data = _read(fname);
+
+    if (!data)
         return;
-    }
 
-    QString data = f.readAll();
+    // the editor has only \n
+    const QString script = QString::fromUtf8(*data).replace("\r\n", "\n");
 
-    QList<QString> l;
-
-    QString s;
-    bool in_string = false;
-    int level = 0;
-    for (QString::const_iterator i = data.begin(); i != data.end(); ++i) {
-
-        if (in_string) {
-            s.push_back(*i);
-            if (*i == '"')
-                in_string = false;
-            continue;
-        }
-
-        if (*i == '"') {
-            s.push_back(*i);
-            in_string = true;
-            continue;
-        }
-
-        if (*i == '[') {
-            s.push_back(*i);
-            level += 1;
-            continue;
-        }
-
-        if (*i == ']') {
-            s.push_back(*i);
-            level -= 1;
-            continue;
-        }
-
-        if (*i == '\n' && s.isEmpty())
-            continue;
-
-        if (*i == ';' && level == 0) {
-            l.push_back(s);
-            s.clear();
-            continue;
-        }
-
-        if (*i == '\n') {
-            s.push_back("\\n");
-            continue;
-        }
-
-        s.push_back(*i);
-    }
-
-    foreach (const QString& s, l)
-        _ui->webEngineView->page()->runJavaScript(QString("calculate('") + s +
-                                                  "');");
+    for (const QString& s : yacastext::statements(script))
+        _call_page("calculate", s);
 }
 
 void MainWindow::on_action_Export_triggered()
 {
-    QString fname = QFileDialog::getSaveFileName(
-        this, "Open", "", "Yacas scripts (*.ys);;All files (*)");
+    const QString fname = _ask_save_name(
+        "Export", "", "Yacas scripts (*.ys);;All files (*)", "ys");
 
-    if (fname.length() == 0)
+    if (fname.isEmpty())
         return;
 
     _ui->webEngineView->page()->runJavaScript(
-        "exportScript();", [fname](const QVariant& v) {
-            QFile f(fname);
-
-            if (!f.open(QIODevice::WriteOnly)) {
-                qWarning("Couldn't open file for saving.");
+        "getAllInputs();",
+        [self = QPointer<MainWindow>(this), fname](const QVariant& v) {
+            if (!self || v.typeId() != QMetaType::QVariantList)
                 return;
+
+            QByteArray data;
+            for (const QString& s : v.toStringList()) {
+                const QString code = yacastext::terminated(s);
+                if (!code.isEmpty())
+                    data += code.toUtf8() + "\n";
             }
 
-            for (const QString& s : v.toStringList()) {
-                f.write(s.toLatin1());
-                f.write("\n");
-            }
+            self->_write(fname, data);
         });
 }
 
@@ -453,11 +445,6 @@ void MainWindow::eval(int idx, QString expr)
 {
     new CellProxy(
         _ui->webEngineView->page(), idx, expr, *_yacas_server, *_yacas2tex);
-
-    if (!_modified) {
-        _modified = true;
-        _update_title();
-    }
 }
 
 QStringList MainWindow::complete(QString p)
@@ -526,35 +513,96 @@ void MainWindow::on_initComplete()
     _modified = false;
     _update_title();
 
+    _ready = true;
+    _evaluate_inputs();
+
     emit ready();
 }
 
-void MainWindow::_save()
+QString MainWindow::_ask_save_name(const QString& title,
+                                   const QString& name,
+                                   const QString& filter,
+                                   const QString& suffix)
 {
-    QFile f(_fname);
+    QFileDialog dialog(
+        this, title, QDir(_prefs.get_cwd()).absoluteFilePath(name), filter);
 
-    if (!f.open(QIODevice::WriteOnly)) {
-        qWarning("Couldn't open file for saving.");
-        return;
+    dialog.setAcceptMode(QFileDialog::AcceptSave);
+    dialog.setDefaultSuffix(suffix);
+
+    if (dialog.exec() != QDialog::Accepted)
+        return "";
+
+    const QString fname = dialog.selectedFiles().constFirst();
+
+    _prefs.set_cwd(QFileInfo(fname).absolutePath());
+
+    return fname;
+}
+
+void MainWindow::_save(const QString& fname)
+{
+    // The page answers later. Nothing is written if it doesn't, so that an
+    // existing file isn't lost.
+    _ui->webEngineView->page()->runJavaScript(
+        "getAllInputs()",
+        [self = QPointer<MainWindow>(this), fname](const QVariant& v) {
+            if (!self || v.typeId() != QMetaType::QVariantList)
+                return;
+
+            const bool close = self->_close_when_saved;
+            self->_close_when_saved = false;
+
+            QJsonArray j;
+            for (const QVariant& e : v.toList())
+                j.push_back(QJsonObject{{"input", e.toString()}});
+
+            if (!self->_write(fname, QJsonDocument(j).toJson()))
+                return;
+
+            self->_fname = fname;
+            self->_modified = false;
+            self->_has_file = true;
+            self->_update_title();
+
+            if (close)
+                self->close();
+        });
+}
+
+std::optional<QByteArray> MainWindow::_read(const QString& fname)
+{
+    QFile f(fname);
+
+    if (f.open(QIODevice::ReadOnly)) {
+        const QByteArray data = f.readAll();
+        if (f.error() == QFileDevice::NoError)
+            return data;
     }
 
-    _ui->webEngineView->page()->runJavaScript(
-        "getAllInputs()", [&f](const QVariant& v) {
-            QJsonArray j;
-            foreach (const QVariant e, v.toList()) {
-                QJsonObject o;
-                o["input"] = e.toString();
-                j.push_back(o);
-            }
+    QMessageBox::critical(
+        this,
+        "Yacas GUI Error",
+        QString("Couldn't read %1: %2").arg(fname, f.errorString()));
 
-            QJsonDocument d(j);
+    return {};
+}
 
-            f.write(d.toJson());
-        });
+bool MainWindow::_write(const QString& fname, const QByteArray& data)
+{
+    QSaveFile f(fname);
+    f.setDirectWriteFallback(true);
 
-    _modified = false;
-    _has_file = true;
-    _update_title();
+    if (f.open(QIODevice::WriteOnly) && f.write(data) == data.size() &&
+        f.commit())
+        return true;
+
+    QMessageBox::critical(
+        this,
+        "Yacas GUI Error",
+        QString("Couldn't write %1: %2").arg(fname, f.errorString()));
+
+    return false;
 }
 
 void MainWindow::_update_title()

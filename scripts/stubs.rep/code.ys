@@ -190,10 +190,11 @@ Sqrt(xlist_IsList) <-- MapSingle("Sqrt",xlist);
 17 # Mod(n_IsList,_m) <-- Map("Mod",{n,FillList(m,Length(n))});
 
 
+// the variables of both, not of n+m, where they can cancel
 30 # Mod(n_CanBeUni,m_CanBeUni) <--
 [
   Local(vars);
-  vars:=VarList(n+m);
+  vars:=VarList({n,m});
   NormalForm(Mod(MakeUni(n,vars),MakeUni(m,vars)));
 ];
 
@@ -201,7 +202,7 @@ Sqrt(xlist_IsList) <-- MapSingle("Sqrt",xlist);
 30 # Rem(n_CanBeUni,m_CanBeUni) <--
 [
   Local(vars);
-  vars:=VarList(n+m);
+  vars:=VarList({n,m});
   NormalForm(Mod(MakeUni(n,vars),MakeUni(m,vars)));
 ];
 
@@ -249,6 +250,8 @@ Sqrt(xlist_IsList) <-- MapSingle("Sqrt",xlist);
 
 48 # Gcd((an_IsInteger * c_IsConstant) / ad_IsInteger, (bn_IsInteger * c_IsConstant) / bd_IsInteger) <-- Gcd(an / ad, bn / bd) * c;
 
+// zeros don't change the gcd of a list, but Gcd(0,0) is 1
+49 # Gcd(list_IsList)_(Length(list)>2 And list[1]=0) <-- Gcd(Tail(list));
 50 # Gcd(list_IsList)_(Length(list)>2) <--
     [
       Local(first);

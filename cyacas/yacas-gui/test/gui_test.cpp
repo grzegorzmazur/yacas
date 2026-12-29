@@ -4,15 +4,24 @@
 #include "mainwindow.h"
 #include "preferences.h"
 #include "yacasrequest.h"
+#include "yacastext.h"
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 #include <QtCore/QStandardPaths>
+#include <QtCore/QTemporaryDir>
+#include <QtCore/QTimer>
+#include <QtGui/QAction>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 #include <QtWebEngineWidgets/QWebEngineView>
+#include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QFileDialog>
+#include <QtWidgets/QLineEdit>
+#include <QtWidgets/QMessageBox>
 
 #include <memory>
 
@@ -42,6 +51,62 @@ namespace {
 
         return QString::fromUtf8(a.mid(1, a.size() - 2));
     }
+
+    // the timers of when_open(), deleted at the end of a test
+    std::unique_ptr<QObject> watchers;
+
+    // Call f with the next dialog of the given type once it is open. Needed
+    // because dialogs block until they are closed.
+    template <class Dialog, class F> void when_open(F f)
+    {
+        QTimer* timer = new QTimer(watchers.get());
+        QObject::connect(timer, &QTimer::timeout, timer, [timer, f] {
+            Dialog* d =
+                qobject_cast<Dialog*>(QApplication::activeModalWidget());
+            if (d) {
+                timer->deleteLater();
+                timer->stop();
+                f(d);
+            }
+        });
+        timer->start(20);
+    }
+
+    void choose_file(const QString& fname)
+    {
+        when_open<QFileDialog>([fname](QFileDialog* d) {
+            d->findChild<QLineEdit*>("fileNameEdit")->setText(fname);
+            QMetaObject::invokeMethod(d, "accept");
+        });
+    }
+
+    void press(QMessageBox::StandardButton button)
+    {
+        when_open<QMessageBox>(
+            [button](QMessageBox* m) { m->button(button)->click(); });
+    }
+
+    QByteArray contents(const QString& fname)
+    {
+        QFile f(fname);
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    }
+
+    void write(const QString& fname, const QByteArray& data)
+    {
+        QFile f(fname);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        QCOMPARE(f.write(data), data.size());
+    }
+
+    QStringList saved_inputs(const QString& fname)
+    {
+        QStringList l;
+        for (const QJsonValue& v :
+             QJsonDocument::fromJson(contents(fname)).array())
+            l.append(v.toObject()["input"].toString());
+        return l;
+    }
 }
 
 class GuiTest : public QObject {
@@ -54,13 +119,35 @@ private slots:
 
     void evaluate_data();
     void evaluate();
+    void comments();
+    void markup();
+    void unusual_results();
     void side_effects();
     void plot2d();
     void plot3d();
     void graph();
+    void not_a_graph();
     void complete();
+    void statements_data();
+    void statements();
+    void open();
+    void open_second();
+    void open_failure();
+    void modified();
+    void insert_after();
+    void use_script();
+    void import_script();
+    void import_line_ends();
+    void save();
+    void save_failure();
+    void close_and_save();
+    void export_script();
 
 private:
+    void trigger(const char* action);
+    // the inputs in the page
+    QStringList inputs();
+
     // the value of a JavaScript expression in the page
     QVariant js(const QString& code);
     // wait until a JavaScript expression is true
@@ -117,6 +204,18 @@ void GuiTest::calculate(const QString& expression)
     QVERIFY(wait_for("$('img[src*=progressbar]').length === 0"));
 }
 
+void GuiTest::trigger(const char* action)
+{
+    QAction* a = _window->findChild<QAction*>(action);
+    QVERIFY(a);
+    a->trigger();
+}
+
+QStringList GuiTest::inputs()
+{
+    return js("getAllInputs()").toStringList();
+}
+
 void GuiTest::initTestCase()
 {
     // Qt Test has installed its own one before
@@ -126,6 +225,7 @@ void GuiTest::initTestCase()
 void GuiTest::init()
 {
     page_errors.clear();
+    watchers = std::make_unique<QObject>();
 
     _prefs = std::make_unique<Preferences>(SCRIPTS_PATH, RESOURCES_PATH);
     _window = std::make_unique<MainWindow>(*_prefs);
@@ -136,6 +236,7 @@ void GuiTest::init()
 
 void GuiTest::cleanup()
 {
+    watchers.reset();
     _window.reset();
     _prefs.reset();
 
@@ -177,6 +278,60 @@ void GuiTest::evaluate()
     }
 }
 
+void GuiTest::comments()
+{
+    calculate("a:=5; // the last statement ends before the comment");
+    QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("5"));
+
+    calculate("a^2 /* ; */ // \";");
+    QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("25"));
+
+    calculate("/* nothing else */");
+    QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("True"));
+}
+
+// input and output are text, not HTML
+void GuiTest::markup()
+{
+    const QStringList inputs = {
+        "If(a<b,1,2)", "\"<b>bold</b> &amp;\"", "aé:=\"zażółć\""};
+
+    for (const QString& input : inputs) {
+        calculate(input);
+        QCOMPARE(js(cell + ".find('.InputTextarea')[0].editor.getValue()")
+                     .toString(),
+                 input);
+    }
+
+    // the same after evaluating the cell again
+    js(cell + ".find('.InputTextarea')[0].editor.focus(); evaluateCurrent()");
+    QVERIFY(wait_for("$('img[src*=progressbar]').length === 0"));
+    QCOMPARE(
+        js(cell + ".find('.InputTextarea')[0].editor.getValue()").toString(),
+        inputs.last());
+
+    calculate("Echo(\"1<2 & <i>x</i>\"); WriteString(\"a  b\");");
+    QCOMPARE(js(cell + ".find('.SideEffects').text()").toString(),
+             QString("1<2 & <i>x</i>\na  b"));
+}
+
+void GuiTest::unusual_results()
+{
+    // spaces and special characters are lost in TeX
+    calculate("\"a  b_c #1 $$\"");
+    QCOMPARE(js(output + ".text()").toString(), QString("\"a  b_c #1 $$\""));
+
+    // no TeX for operators defined by the user
+    calculate("Infix(\"##\",5)");
+    calculate("a##b");
+    QCOMPARE(js(output + ".text()").toString(), QString("a##b"));
+
+    // nor problems with the next one
+    calculate("x/2");
+    QCOMPARE(js(output + "[0].texCode").toString().simplified(),
+             QString("\\frac{x}{2}"));
+}
+
 void GuiTest::side_effects()
 {
     calculate("Echo(\"one\"); Echo(\"two\"); 3;");
@@ -195,8 +350,20 @@ void GuiTest::plot2d()
     QVERIFY(js(cell + ".hasClass('Plot2D')").toBool());
     QVERIFY(wait_for(output + ".find('svg').length > 0"));
     QCOMPARE(js(output + "[0].data.length").toInt(), 2);
+    QCOMPARE(js(output + "[0].data[0].name").toString(), QString("x"));
+    QCOMPARE(js(output + "[0].data[1].name").toString(), QString("x^2"));
     QCOMPARE(js(output + "[0].data[1].x.slice(-1)[0]").toDouble(), 2.0);
     QCOMPARE(js(output + "[0].data[1].y.slice(-1)[0]").toDouble(), 4.0);
+
+    // The value at the pole is Infinity. It was drawn as 0.
+    calculate("Plot2D(1/x,-1:1)");
+    QVERIFY(js(output + "[0].data[0].y[" + output +
+               "[0].data[0].x.indexOf(0)] === null")
+                .toBool());
+
+    // commas and brackets in names
+    calculate("Plot2D({Max(x,0),BinomialCoefficient(4,2)*x},0:1)");
+    QCOMPARE(js(output + "[0].data[0].name").toString(), QString("Max(x,0)"));
 }
 
 void GuiTest::plot3d()
@@ -214,6 +381,34 @@ void GuiTest::graph()
 
     QVERIFY(js(cell + ".hasClass('Graph')").toBool());
     QVERIFY(wait_for(output + ".find('canvas').length > 0"));
+
+    // an edge with a property, and names with commas
+    calculate("Graph({{f(a,1)->b,3},b<->f(a,1)})");
+    QVERIFY(js(cell + ".hasClass('Graph')").toBool());
+}
+
+// #330: Graph() crashed the program, like anything else that starts like a
+// graph or a plot
+void GuiTest::not_a_graph()
+{
+    calculate("Graph({a,b},{})");
+    QVERIFY(js(cell + ".hasClass('Graph')").toBool());
+
+    const QStringList inputs = {"Graph()",
+                                "Graph(1)",
+                                "Graph({},{})",
+                                "Graph({a},{b})",
+                                "Graph({a,b},{a->c})",
+                                "Graph(a,b)+c",
+                                "Yagy'Plot2D'Data(1)",
+                                "Yagy'Plot3DS'Data({1},{})"};
+
+    for (const QString& input : inputs) {
+        calculate(input);
+        QVERIFY2(js(cell + ".hasClass('Expression')").toBool(),
+                 qPrintable(input));
+        QCOMPARE(js(output + "[0].yacasExpression").toString(), input);
+    }
 }
 
 void GuiTest::complete()
@@ -223,6 +418,273 @@ void GuiTest::complete()
     QVERIFY(hints.contains("ArcSin"));
     for (const QString& s : hints)
         QVERIFY(s.startsWith("ArcS"));
+}
+
+void GuiTest::statements_data()
+{
+    QTest::addColumn<QString>("script");
+    QTest::addColumn<QStringList>("list");
+
+    QTest::newRow("empty") << "" << QStringList();
+    QTest::newRow("only comments") << " /* a; */ // b;" << QStringList();
+    QTest::newRow("no last semicolon") << "a;\nb" << QStringList{"a", "b"};
+    QTest::newRow("block") << "[a;b;];c;" << QStringList{"[a;b;]", "c"};
+    QTest::newRow("strings")
+        << R"("a;\";b";"[";c;)" << QStringList{R"("a;\";b")", R"("[")", "c"};
+    QTest::newRow("comments") << "/* a;\n[ */ b; // c;\nd;"
+                              << QStringList{"/* a;\n[ */ b", "// c;\nd"};
+    // not a comment, the operator is read first
+    QTest::newRow("operator") << "a+//;b;" << QStringList{"a+//", "b"};
+}
+
+void GuiTest::statements()
+{
+    QFETCH(QString, script);
+    QFETCH(QStringList, list);
+
+    QCOMPARE(yacastext::statements(script), list);
+}
+
+void GuiTest::open()
+{
+    QTemporaryDir dir;
+    const QString fname = dir.filePath("my.notebook.ygy");
+    write(fname,
+          R"([{"input":"a:=2"},{"input":"[\n b:=a+1;\n \"\\\\\";\n b;\n]"},)"
+          R"({"input":"\"\u017c\""}])");
+
+    choose_file(fname);
+    trigger("action_Open");
+
+    QTRY_COMPARE(inputs().size(), 3);
+    QVERIFY(wait_for("$('img[src*=progressbar]').length === 0"));
+    QCOMPARE(inputs(),
+             (QStringList{"a:=2", "[\n b:=a+1;\n \"\\\\\";\n b;\n]", "\"ż\""}));
+    QCOMPARE(
+        js(cell + ".prev().find('.Out div')[0].yacasExpression").toString(),
+        QString("3"));
+
+    // it is what is in the file
+    QVERIFY(!_window->windowTitle().startsWith("*"));
+}
+
+// another notebook is opened in a new window
+void GuiTest::open_second()
+{
+    QTemporaryDir dir;
+    const QString fname = dir.filePath("second.ygy");
+    write(fname, R"([{"input":"2+2"}])");
+
+    calculate("1+1");
+
+    choose_file(fname);
+    trigger("action_Open");
+
+    MainWindow* second = nullptr;
+    for (QWidget* w : QApplication::topLevelWidgets())
+        if (qobject_cast<MainWindow*>(w) && w != _window.get())
+            second = qobject_cast<MainWindow*>(w);
+    QVERIFY(second);
+
+    QCOMPARE(inputs(), QStringList("1+1"));
+
+    // its page is still loading
+    QSignalSpy ready(second, &MainWindow::ready);
+    QVERIFY(ready.wait(30000));
+
+    std::unique_ptr<MainWindow> first = std::move(_window);
+    _window.reset(second);
+    QTRY_COMPARE(inputs(), QStringList("2+2"));
+    QCOMPARE(_window->windowTitle(), QString("second"));
+}
+
+void GuiTest::open_failure()
+{
+    QTemporaryDir dir;
+    write(dir.filePath("empty.ygy"), "");
+
+    for (const char* name : {"empty.ygy", "missing.ygy"}) {
+        QString message;
+        when_open<QMessageBox>([&message](QMessageBox* m) {
+            message = m->text();
+            m->accept();
+        });
+        _window->open(dir.filePath(name));
+        QVERIFY(message.contains(name));
+        QVERIFY(_window->windowTitle().startsWith("Untitled"));
+    }
+}
+
+void GuiTest::modified()
+{
+    QTemporaryDir dir;
+    const QString fname = dir.filePath("a.ygy");
+    write(fname, R"([{"input":"1"},{"input":"2"}])");
+    _window->open(fname);
+    QTRY_COMPARE(inputs().size(), 2);
+    QCOMPARE(_window->windowTitle(), QString("a"));
+
+    // evaluating a cell again doesn't change what is saved
+    js(cell + ".find('.InputTextarea')[0].editor.focus(); evaluateCurrent()");
+    QVERIFY(wait_for("$('img[src*=progressbar]').length === 0"));
+    QCOMPARE(_window->windowTitle(), QString("a"));
+
+    js(cell + ".find('.InputTextarea')[0].editor.focus(); deleteCurrent()");
+    QCOMPARE(inputs(), QStringList("1"));
+    QTRY_COMPARE(_window->windowTitle(), QString("*a"));
+
+    trigger("action_Save");
+    QTRY_COMPARE(_window->windowTitle(), QString("a"));
+    js(cell + ".find('.InputTextarea')[0].editor.setValue('3')");
+    QTRY_COMPARE(_window->windowTitle(), QString("*a"));
+}
+
+void GuiTest::insert_after()
+{
+    js("$('#inputExpression')[0].editor.setValue('x+1'); "
+       "$('#inputExpression')[0].editor.focus(); insertAfterCurrent()");
+    QCOMPARE(inputs(), QStringList("x+1"));
+    QCOMPARE(js("$('#inputExpression')[0].editor.getValue()").toString(),
+             QString());
+}
+
+void GuiTest::use_script()
+{
+    QTemporaryDir dir;
+    const QString fname = dir.filePath("it's a script.ys");
+    write(fname, "used:=17;");
+
+    choose_file(fname);
+    trigger("action_Use");
+    QTRY_COMPARE(inputs().size(), 1);
+
+    calculate("used");
+    QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("17"));
+}
+
+void GuiTest::import_script()
+{
+    QTemporaryDir dir;
+    const QString fname = dir.filePath("script.ys");
+    write(fname,
+          "f'g(x):=[\n  x+1;\n]; // it's a comment;\n"
+          "s:=\"ż;\\\"\";\n\nf'g(1);\n");
+
+    choose_file(fname);
+    trigger("action_Import");
+    QTRY_COMPARE(inputs().size(), 3);
+    QCOMPARE(inputs(),
+             (QStringList{"f'g(x):=[\n  x+1;\n]",
+                          "// it's a comment;\ns:=\"ż;\\\"\"",
+                          "f'g(1)"}));
+    QVERIFY(wait_for("$('img[src*=progressbar]').length === 0"));
+    QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("2"));
+}
+
+// a script with the line ends of Windows
+void GuiTest::import_line_ends()
+{
+    QTemporaryDir dir;
+    const QString fname = dir.filePath("script.ys");
+    write(fname, "s:=\"a\r\nb\";\r\nLength(s);\r\n");
+
+    choose_file(fname);
+    trigger("action_Import");
+    QTRY_COMPARE(inputs(), (QStringList{"s:=\"a\nb\"", "Length(s)"}));
+    QVERIFY(wait_for("$('img[src*=progressbar]').length === 0"));
+    QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("3"));
+}
+
+// #356: the program crashed and left an empty file
+void GuiTest::save()
+{
+    QTemporaryDir dir;
+    const QString fname = dir.filePath("notebook");
+
+    calculate("1+1");
+    calculate("a:=\"zażółć\"");
+
+    choose_file(fname);
+    trigger("action_Save_As");
+
+    // the suffix is added
+    const QStringList inputs = {"1+1", "a:=\"zażółć\""};
+    QTRY_COMPARE(saved_inputs(fname + ".ygy"), inputs);
+    QTRY_COMPARE(_window->windowTitle(), QString("notebook"));
+
+    // no dialog the second time
+    calculate("2+2");
+    QCOMPARE(_window->windowTitle(), QString("*notebook"));
+    trigger("action_Save");
+    QTRY_COMPARE(saved_inputs(fname + ".ygy"), inputs + QStringList("2+2"));
+}
+
+void GuiTest::save_failure()
+{
+    QTemporaryDir dir;
+
+    calculate("1+1");
+
+    QString message;
+    when_open<QMessageBox>([&message](QMessageBox* m) {
+        message = m->text();
+        m->accept();
+    });
+
+    const QString fname = dir.filePath("a.ygy");
+    choose_file(fname);
+    trigger("action_Save_As");
+    QTRY_VERIFY(QFile::exists(fname));
+
+    calculate("2+2");
+
+    // a directory can't be replaced by a file
+    QVERIFY(QFile::remove(fname));
+    QVERIFY(QDir().mkdir(fname));
+    trigger("action_Save");
+    QTRY_VERIFY(message.contains("a.ygy"));
+    QVERIFY(_window->windowTitle().startsWith("*"));
+}
+
+void GuiTest::close_and_save()
+{
+    QTemporaryDir dir;
+    const QString fname = dir.filePath("closed.ygy");
+
+    calculate("1+1");
+
+    press(QMessageBox::Cancel);
+    QVERIFY(!_window->close());
+    QVERIFY(_window->isVisible());
+
+    // cancelling the file dialog keeps the window open too
+    press(QMessageBox::Save);
+    when_open<QFileDialog>([](QFileDialog* d) { d->reject(); });
+    QVERIFY(!_window->close());
+    QTest::qWait(500);
+    QVERIFY(_window->isVisible());
+
+    press(QMessageBox::Save);
+    choose_file(fname);
+    _window->close();
+    QTRY_VERIFY(!_window->isVisible());
+    QCOMPARE(saved_inputs(fname), QStringList("1+1"));
+}
+
+void GuiTest::export_script()
+{
+    QTemporaryDir dir;
+    const QString fname = dir.filePath("script.ys");
+
+    calculate("a:=1");
+    calculate("Echo(\"ż\");");
+
+    // changed, but not evaluated again
+    js(cell + ".prev().find('.InputTextarea')[0].editor.setValue('a:=2')");
+
+    choose_file(fname);
+    trigger("action_Export");
+    QTRY_COMPARE(contents(fname), QByteArray("a:=2;\nEcho(\"ż\");\n"));
 }
 
 int main(int argc, char* argv[])

@@ -22,6 +22,7 @@ set (SOURCES
     src/yacasserver.cpp
     src/preferences_dialog.cpp
     src/preferences.cpp
+    src/yacastext.cpp
 )
 
 set (HEADERS
@@ -33,6 +34,7 @@ set (HEADERS
     include/pagebridge.h
     include/preferences.h
     include/yacasrequest.h
+    include/yacastext.h
 )
 
 # all but main(), shared with the tests

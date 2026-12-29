@@ -7,5 +7,6 @@ target_compile_definitions (yacas-gui_test PRIVATE
     RESOURCES_PATH="${YACAS_GUI_RESOURCES_DIR}")
 add_dependencies (yacas-gui_test yacas-gui_resources)
 
-add_test (NAME yacas-gui COMMAND yacas-gui_test)
+# On Windows nothing arrives at the standard output.
+add_test (NAME yacas-gui COMMAND yacas-gui_test -o yacas-gui_test.txt,txt -o -,txt)
 set_tests_properties (yacas-gui PROPERTIES TIMEOUT 900)
