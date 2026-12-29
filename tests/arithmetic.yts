@@ -322,8 +322,21 @@ Verify(Floor(1e-400), 0);
 Verify(FastArcSin(1e-400) < 10^(-300), True);
 Verify(Floor(10^400*1e-1) = 10^399, True);
 Verify(Abs(FastPower(10^320*1e-20,1)/1e300-1) < 10^(-9), True);
-If(Interpreter() = "yacas",	// off by one in jyacas, as Floor(-1e1)
-[
-  Verify(Floor(-1e1000) = -10^1000, True);
-  Verify(Ceil(1.5e400) = 15*10^399, True);
-]);
+Verify(Floor(-1e1000) = -10^1000, True);
+Verify(Ceil(1.5e400) = 15*10^399, True);
+
+// Ticket 904: Floor and Ceil of numbers with an exponent in jyacas
+Verify(Ceil(1.5e3), 1500);
+Verify(Ceil(1e1), 10);
+Verify(Ceil(1.25e1), 13);
+Verify(Ceil(-1.25e1), -12);
+Verify(Floor(-1e1), -10);
+Verify(Floor(-1.25e1), -13);
+Verify(Floor(-1e-3), -1);
+Verify(Ceil(1e-3), 1);
+Verify(FloatIsInt(-1e1), True);
+// the result kept the exponent
+Verify(Ceil(1.25e1)*0.5 = 6.5, True);
+Verify(Ceil(1.25e1)+0.5 = 13.5, True);
+Verify(Ceil(1.25e1)/0.5 = 26, True);
+Verify(Abs(N(Sqrt(Ceil(1.25e1)))-3.605551275464) < 10^(-9), True);

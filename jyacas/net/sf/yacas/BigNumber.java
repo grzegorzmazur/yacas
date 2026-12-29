@@ -337,28 +337,14 @@ final class BigNumber
   {
     if (aX.decimal != null)
     {
-      BigDecimal d = aX.decimal;
-      if (aX.iTensExp != 0)
-      {
-        d = d.movePointRight(aX.iTensExp);
-      }
-      BigInteger rounded = d.toBigInteger();
-      if (aX.decimal.signum()<0)
-      {
-        BigDecimal back =  new BigDecimal(rounded);
-        BigDecimal difference = aX.decimal.subtract(back);
-        if (difference.signum() != 0)
-        {
-          rounded = rounded.add(new BigInteger("-1"));
-        }
-      }
-      integer = rounded;
+      integer = aX.Value().setScale(0, BigDecimal.ROUND_FLOOR).toBigInteger();
     }
     else
     {
       integer = aX.integer;
     }
     decimal = null;
+    iTensExp = 0;
   }
   /// set precision (in bits)
   public void Precision(int aPrecision)
