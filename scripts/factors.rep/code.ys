@@ -318,9 +318,15 @@ Function("FactorQS",{n})[
 
 // Preliminary implementation of simple square-free factorization
 // (Musser's algorithm)
-10 # SquareFreeFactorize(f_CanBeUni, x_IsAtom)_(VarList(f) = {x} Or VarList(f) = {}) <--
+// The coefficients have to be rational. A constant factor isn't in the result.
+10 # SquareFreeFactorize(f_CanBeUni, x_IsAtom)_
+      ((VarList(f) = {x} Or VarList(f) = {}) And
+       Apply("And", MapSingle("IsRational", MakeUni(f, x)[3]))) <--
 [
     Local(f', g, h, m, i);
+
+    // with fractions h could end up as another constant than 1
+    f := Lcm(MapSingle("Denom", MakeUni(f, x)[3])) * f;
 
     f' := Deriv(x)f;
 

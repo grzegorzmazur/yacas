@@ -248,7 +248,7 @@ Function(SquareFreeFactors,{poly,var})
 [
   Local(factors,factor,coefs,constant,result);
   constant:=poly[Length(poly)];
-  // SquareFreeFactorize needs integers without a common factor
+  // integers without a common factor, and the last one positive
   poly:=Lcm(MapSingle("Denom",poly))*poly;
   poly:=poly/(Sign(constant)*Gcd(poly));
   factors:=SquareFreeFactorize(Add(poly*z^(0 .. (Length(poly)-1))),z);
