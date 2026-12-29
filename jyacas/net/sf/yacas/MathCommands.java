@@ -3007,9 +3007,14 @@ class MathCommands
     {
       BigNumber x;
       x = GetNumber(aEnvironment, aStackTop, 1);
-      double result = Math.asin(x.Double());
+      double value = x.Double();
       BigNumber z = new BigNumber(aEnvironment.Precision());
-      z.SetTo(result);
+      // a small number can be out of range, and is its own arc sine to the
+      // precision of a double
+      if (Math.abs(value) < 1e-8)
+        z.SetTo(x);
+      else
+        z.SetTo(Math.asin(value));
       RESULT(aEnvironment, aStackTop).Set(new LispNumber(z));
     }
   }
