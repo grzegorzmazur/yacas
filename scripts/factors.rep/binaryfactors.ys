@@ -202,6 +202,8 @@ Function(Fct,{poly,var})
       [
         Set(newaccu, p:newaccu);
         AddFoundSolutionSingle(-2*q+p);
+        // this divides testpoly by a factor it finds, and calc was for the old one
+        Set(calc,Eval(lastcoef));
       ]);
       Set(calc, MathAdd(calc, Eval(ord)));
       If (LessThan(calc,0), 
