@@ -719,7 +719,8 @@ files, which simply read a specified file.
    :func:`V` will evaluate the expression in verbose mode. Various parts of
    yacas can show extra information about the work done while doing a
    calculation when using :func:`V`. In verbose mode, :func:`InVerboseMode` will
-   return :data:`True`, otherwise  it will return :data:`False`.
+   return :data:`True`, otherwise  it will return :data:`False`. The mode is
+   restored when :func:`V` ends, also if it ends with an error.
 
    :Example:
 

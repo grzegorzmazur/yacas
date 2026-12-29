@@ -180,6 +180,10 @@ public:
   //@}
 
 public:
+  /// True while an expression is evaluated by V.
+  bool VerboseMode() const;
+  void SetVerboseMode(bool aVerboseMode);
+
   /// \name Numeric mode
   //@{
 
@@ -276,6 +280,7 @@ private:
 
     void GetNumericConstant(const LispString* aName, LispPtr& aResult);
 
+    bool iVerboseMode = false;
     bool iNumericMode = false;
     // the expressions which give the values of the constants
     std::unordered_map<LispStringSmartPtr,
@@ -376,6 +381,16 @@ inline int LispEnvironment::BinaryPrecision(void) const
   return iBinaryPrecision;
 }
 
+inline bool LispEnvironment::VerboseMode() const
+{
+    return iVerboseMode;
+}
+
+inline void LispEnvironment::SetVerboseMode(bool aVerboseMode)
+{
+    iVerboseMode = aVerboseMode;
+}
+
 inline bool LispEnvironment::NumericMode() const
 {
     return iNumericMode;
@@ -437,6 +452,22 @@ public:
     iEnvironment.SetNumericMode(aNumericMode);
   }
   ~LispLocalNumericMode() { iEnvironment.SetNumericMode(iPrevious); }
+
+private:
+  LispEnvironment& iEnvironment;
+  const bool iPrevious;
+};
+
+/// Switches verbose mode on for as long as it lives.
+class LispLocalVerboseMode: NonCopyable
+{
+public:
+  explicit LispLocalVerboseMode(LispEnvironment& aEnvironment)
+      : iEnvironment(aEnvironment), iPrevious(aEnvironment.VerboseMode())
+  {
+    iEnvironment.SetVerboseMode(true);
+  }
+  ~LispLocalVerboseMode() { iEnvironment.SetVerboseMode(iPrevious); }
 
 private:
   LispEnvironment& iEnvironment;

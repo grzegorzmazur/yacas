@@ -1609,12 +1609,12 @@ example, if {x}={-1}, then ::
 will immediately halt the execution of a Yacas script and print the
 error messsage. This is implemented as a C++ exception. A drawback of
 this mechanism is that the Yacas stack unwinding is not performed by
-the Yacas interpreter, so global variables such as {Verbose} and the
-precision set by {Builtin'Precision'Set()} may keep the intermediate values
-they had been assigned just before the error occurred. (:func:`N` and
-:func:`NonN` do restore the precision and the numeric mode.) Also, sometimes
-it is better for the program to be able to catch the error and
-continue.
+the Yacas interpreter, so global variables and the precision set by
+{Builtin'Precision'Set()} may keep the intermediate values they had been
+assigned just before the error occurred. (:func:`N`, :func:`NonN` and
+:func:`V` do restore the precision, the numeric mode and the verbose mode.)
+Also, sometimes it is better for the program to be able to catch the error
+and continue.
 
 .. todo:: the above will hopefully be solved soon, as we can now trap
           exceptions in the scripts.

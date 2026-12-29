@@ -570,6 +570,12 @@ class MathCommands
          "InNumericMode",
          new YacasEvaluator(new YacasInNumericMode(),0, YacasEvaluator.Fixed|YacasEvaluator.Function));
     aEnvironment.CoreCommands().put(
+         "Builtin'EvalVerbose",
+         new YacasEvaluator(new YacasBuiltinEvalVerbose(),1, YacasEvaluator.Fixed|YacasEvaluator.Macro));
+    aEnvironment.CoreCommands().put(
+         "InVerboseMode",
+         new YacasEvaluator(new YacasInVerboseMode(),0, YacasEvaluator.Fixed|YacasEvaluator.Function));
+    aEnvironment.CoreCommands().put(
          "Builtin'Delay",
          new YacasEvaluator(new YacasBuiltinDelay(),1, YacasEvaluator.Fixed|YacasEvaluator.Macro));
     aEnvironment.CoreCommands().put(
@@ -2681,6 +2687,33 @@ class MathCommands
     public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
     {
       LispStandard.InternalBoolean(aEnvironment,RESULT(aEnvironment, aStackTop),aEnvironment.NumericMode());
+    }
+  }
+
+  class YacasBuiltinEvalVerbose extends YacasEvalCaller
+  {
+    @Override
+    public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
+    {
+      boolean previous = aEnvironment.VerboseMode();
+      aEnvironment.SetVerboseMode(true);
+      try
+      {
+        aEnvironment.iEvaluator.Eval(aEnvironment, RESULT(aEnvironment, aStackTop), ARGUMENT(aEnvironment, aStackTop, 1));
+      }
+      finally
+      {
+        aEnvironment.SetVerboseMode(previous);
+      }
+    }
+  }
+
+  class YacasInVerboseMode extends YacasEvalCaller
+  {
+    @Override
+    public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
+    {
+      LispStandard.InternalBoolean(aEnvironment,RESULT(aEnvironment, aStackTop),aEnvironment.VerboseMode());
     }
   }
 
