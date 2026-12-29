@@ -47,10 +47,10 @@ This gets the packages for your version of Ubuntu and installs the console, the 
 
 ```
 . /etc/os-release
-for package in common_:all doc_:all console_:amd64 kernel_:amd64; do
-    wget "{{ site.source_code }}/releases/download/v{{ site.version }}/yacas-${package%:*}{{ site.version }}-1.ubuntu$VERSION_ID.1_${package#*:}.deb"
+for package in yacas:amd64 yacas-kernel:amd64 yacas-common:all yacas-doc:all; do
+    wget "{{ site.source_code }}/releases/download/v{{ site.version }}/${package%:*}_{{ site.version }}-1.ubuntu$VERSION_ID.1_${package#*:}.deb"
 done
-sudo apt install ./yacas-*_{{ site.version }}-1.ubuntu*.deb
+sudo apt install ./yacas*_{{ site.version }}-1.ubuntu*.deb
 ```
 
 For the graphical interface get `yacas-gui`, and to use the library in your own programs `yacas-dev`, from the [release page]({{ site.source_code }}/releases/tag/v{{ site.version }}). On Debian, `sudo apt install yacas` installs the console of 1.9.1.
