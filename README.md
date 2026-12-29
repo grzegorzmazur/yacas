@@ -12,9 +12,10 @@ A small Jekyll site without plugins. The workflow "Web site" on the branch
 
 To see it, run `jekyll serve`.
 
-After a release: change `version` in `_config.yml` and the page
-`pages/downloads.md`, run `_tools/examples.mjs` with the new version, and empty
-the section "In the next version" of `index.html`.
+For a release: write a post, change `version` in `_config.yml` and the date in
+`pages/downloads.md`, run `_tools/examples.mjs` with the new version, and change
+the section "New in" of `index.html`. When the release is published on GitHub, run
+the workflow "Web site".
 
 The colours are those of niedoida.org. `images/chalk.webp` has the formulas
 from the header of the old site, redrawn as chalk and repeating without a seam.
