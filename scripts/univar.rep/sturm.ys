@@ -24,6 +24,7 @@ RealRoots'Variable(_p) <--
 
 // Call an internal function with a polynomial in the user's variable, or a list
 // of them, as the first argument. The result can be one or more of them, too.
+// If the result is Undefined, the function stays unevaluated.
 LocalSymbols(function,arguments,variable,result)
 [
 RealRoots'Call(_function,_arguments) <--
@@ -35,7 +36,8 @@ RealRoots'Call(_function,_arguments) <--
     [
       result:=Apply(ConcatStrings("RealRoots'",function),
         Eval(Subst(variable,x) arguments[1]):Tail(arguments));
-      If(IsFreeOf(x,result), result, Eval(Subst(x,variable) result));
+      If(result=Undefined, UnList(Atom(function):arguments),
+      If(IsFreeOf(x,result), result, Eval(Subst(x,variable) result)));
     ]);
 ];
 ];
@@ -74,9 +76,105 @@ RealRoots'SquareFree(_p) <--
 //  Div(p,Gcd(p,Monic(`(D(x)(@p)))));
 ];
 
+// The coefficients of p, from the constant one on.
+RealRoots'Coefs(_p) <-- Coef(p,x,0 .. Max(0,Degree(p,x)));
+
+// Whether all coefficients of p are numbers which can be calculated with exactly.
+RealRoots'IsRational(_p) <--
+  Apply("And",MapSingle("IsRationalOrNumber",RealRoots'Coefs(p)));
+
+// A polynomial with rational coefficients and the same real roots as p, but none
+// of them multiple. It is Undefined if the coefficients of p aren't real numbers.
+RealRoots'RationalSquareFree(_p) <--
+[
+  p:=Rationalize(p);
+  If(RealRoots'IsRational(p),
+    RealRoots'SquareFree(p),
+    RealRoots'NumericSquareFree(p));
+];
+
+// Drop the highest coefficients if they are nearly 0.
+RealRoots'DropSmall(_coefs,_tolerance) <--
+[
+  While(Length(coefs)>0 And Abs(coefs[Length(coefs)])<=tolerance)
+    DestructiveDelete(coefs,Length(coefs));
+  coefs;
+];
+
+// Quotient and remainder of polynomials, as lists of numbers. The highest
+// coefficient of b is 1.
+RealRoots'NumericDivide(_a,_b) <--
+[
+  Local(quotient,factor,shift,i);
+  a:=FlatCopy(a);
+  quotient:={};
+  While(Length(a)>=Length(b))
+  [
+    factor:=a[Length(a)];
+    shift:=Length(a)-Length(b);
+    For(i:=1,i<Length(b),i++) a[i+shift]:=a[i+shift]-factor*b[i];
+    DestructiveDelete(a,Length(a));
+    quotient:=factor:quotient;
+  ];
+  {quotient,a};
+];
+
+// The size of the largest root, roughly, as a power of 2. The highest coefficient
+// is 1.
+RealRoots'Log2Size(_coefs) <--
+[
+  Local(i,sizes);
+  sizes:={};
+  For(i:=1,i<Length(coefs),i++)
+    If(coefs[i]!=0, sizes:=N(Ln(Abs(coefs[i]))/(Length(coefs)-i)):sizes);
+  If(Length(sizes)=0, 0, Round(N(Max(sizes)/Ln(2))));
+];
+
+// For coefficients like Pi or Sqrt(2), where it can't be found out exactly if
+// something is 0. A multiple root would become different roots, or none, through
+// rounding. So this uses many more digits than needed, and a remainder counts as
+// 0 when it is small, but still much larger than the rounding errors.
+RealRoots'NumericSquareFree(_p) <--
+[
+  Local(precision,digits,tolerance,coefs,scale,a,b,next,result);
+  precision:=Builtin'Precision'Get();
+  digits:=4*precision+60;
+  tolerance:=10^(-Div(3*digits,4));
+  Builtin'Precision'Set(digits);
+  coefs:=N(Eval(RealRoots'Coefs(p)));
+  result:=Undefined;
+  If(Apply("And",MapSingle("IsNumber",coefs)),
+  [
+    // terms which cancel each other
+    coefs:=RealRoots'DropSmall(coefs,N(10^(10-digits)*Max(Abs(coefs))));
+    If(Length(coefs)=0, coefs:={0}, coefs:=N(coefs/coefs[Length(coefs)]));
+
+    // x is scaled so that the largest root is about 1
+    scale:=2^RealRoots'Log2Size(coefs);
+    a:=N(coefs*scale^((0 .. (Length(coefs)-1))-Length(coefs)+1));
+    coefs:=a;
+
+    // the gcd with the derivative
+    b:=If(Length(a)>1, N(Tail(a)*(1 .. (Length(a)-1))/(Length(a)-1)), {1});
+    While(Length(b)>1)
+    [
+      next:=RealRoots'DropSmall(RealRoots'NumericDivide(a,b)[2],tolerance);
+      a:=b;
+      b:=If(Length(next)=0, {}, N(next/next[Length(next)]));
+    ];
+    // it is a, if the last remainder was 0, and 1 otherwise
+    If(Length(b)=0 And Length(a)>1, coefs:=RealRoots'NumericDivide(coefs,a)[1]);
+
+    result:=Add(Round(N(coefs*10^digits))/10^digits*(x/scale)^(0 .. (Length(coefs)-1)));
+  ]);
+  Builtin'Precision'Set(precision);
+  result;
+];
+
 /** SturmSequence(p) : generate a Sturm sequence for a polynomial in x.
   The degrees can decrease by more than one, so the sequence can have less than
-  Degree(p)+1 terms. It ends before the first zero remainder.
+  Degree(p)+1 terms. It ends before the first zero remainder, or with a constant,
+  because the remainder of a division by that is zero.
  */
 RealRoots'SturmSequence(_p) <--
 [
@@ -84,7 +182,7 @@ RealRoots'SturmSequence(_p) <--
   previous:=p;
   last:=`D(@x)(@p);
   result:={previous,last};
-  While(Not IsZero(last))
+  While(Not IsFreeOf(x,last))
   [
     next := -NormalForm(MultiDivide(MM(previous,{x}),{MM(last,{x})})[2]);
     If(Not IsZero(next), DestructiveAppend(result,next));
@@ -189,7 +287,10 @@ RealRoots'RationalBound(_x) <--
 // Undefined, they are calculated when they are used.
 RealRoots'BoundRealRoots(_p) <-- RealRoots'BoundRealRoots(p,Undefined,Undefined);
 
-RealRoots'BoundRealRoots(_p,_Mmin,_Mmax) <--
+10 # RealRoots'BoundRealRoots(Undefined,_Mmin,_Mmax) <-- Undefined;
+20 # RealRoots'BoundRealRoots(_p,_Mmin,_Mmax)_(Not RealRoots'IsRational(p)) <--
+  RealRoots'BoundRealRoots(RealRoots'RationalSquareFree(p),Mmin,Mmax);
+30 # RealRoots'BoundRealRoots(_p,_Mmin,_Mmax) <--
 [
   Local(S,N,work,result,Vmin,Vmax,a,b,Va,Vb,c,Vc,x);
 
@@ -330,9 +431,12 @@ RealRoots'BoundRealRoots(_p,_Mmin,_Mmax) <--
 RealRoots'FindRealRoots(_p) <-- RealRoots'FindRealRoots(p,Undefined,Undefined);
 
 RealRoots'FindRealRoots(_p,_Mmin,_Mmax) <--
+  RealRoots'Find(RealRoots'RationalSquareFree(p),Mmin,Mmax);
+
+10 # RealRoots'Find(Undefined,_Mmin,_Mmax) <-- Undefined;
+20 # RealRoots'Find(_p,_Mmin,_Mmax) <--
 [
   Local(bounds,result,i,prec,requiredPrec);
-  p:=RealRoots'SquareFree(Rationalize(p));
   bounds := RealRoots'BoundRealRoots(p,Mmin,Mmax);
   result:=FillList(0,Length(bounds));
   requiredPrec := Builtin'Precision'Get();
@@ -349,10 +453,12 @@ RealRoots'FindRealRoots(_p,_Mmin,_Mmax) <--
   result;
 ];
 
-RealRoots'NumRealRoots(_p) <--
+RealRoots'NumRealRoots(_p) <-- RealRoots'Count(RealRoots'RationalSquareFree(p));
+
+10 # RealRoots'Count(Undefined) <-- Undefined;
+20 # RealRoots'Count(_p) <--
 [
   Local(S);
-  p:=RealRoots'SquareFree(Rationalize(p));
   S:=RealRoots'SturmSequence(p);
   RealRoots'SturmVariations(S,-Infinity)-RealRoots'SturmVariations(S,Infinity);
 ];
