@@ -221,7 +221,8 @@ polynomials.
 
    return the square-free part of polynomial
 
-   :param p: a polynomial in {x}
+   :param p: a polynomial in one variable. If it has other symbols as well, the
+             variable is ``x``.
 
    Given a polynomial :math:`p = p_1^{n_1}\ldots p_m^{n_m}`  with irreducible
    polynomials :math:`p_i`,  return the square-free version part (with all the

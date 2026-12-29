@@ -162,6 +162,37 @@ If(Interpreter() = "yacas",
   VerifyRoots((x+1/8)^7*(x+2),{-2,-0.125});
 ]);
 
+// Ticket 893: other variables than x, with names of variables in the functions
+// themselves among them
+VerifyRoots(y^2-4,{-2,2});
+VerifyRoots((p+1)^2*(p-3)*p,{-1,0,3});
+VerifyRoots((result-1)*(result+2),{-2,1});
+VerifyRoots((S-1)*(S+2)*(S^2+1),{-2,1});
+VerifyRoots(3.5*y-7,{2});
+Verify(NumRealRoots(y^2-3),2);
+Verify(NumRealRoots((p+1)^2*(p-3)*p),3);
+Verify(SquareFree((y+1)^2*(y-1)),y^2-1);
+Verify(SquareFree((p+1)^2*(p-1)),p^2-1);
+Verify(SquareFree((result+4)^2),result+4);
+Verify(SquareFree((x+a)^2),(x+a)/2);
+Verify(MinimumBound(y^2),0);
+Verify(MaximumBound(y^2-3),MaximumBound(x^2-3));
+Verify(BoundRealRoots(y*(y-1))[1],{0,0});
+Verify(SturmSequence(y^3-2*y+2),Eval(Subst(x,y) SturmSequence(x^3-2*x+2)));
+Verify(SturmVariations(SturmSequence(y^2-1),0),1);
+Verify(SturmVariations(SturmSequence(y^2-1),-Infinity),2);
+// x with a value
+[
+  Local(x);
+  x:=5;
+  VerifyRoots(y^2-4,{-2,2});
+  Verify(SquareFree((y+1)^2),y+1);
+];
+// not clear what the variable is, or not a polynomial
+Verify(FindRealRoots(a*b),Hold(FindRealRoots(a*b)));
+Verify(NumRealRoots(Sin(x)),Hold(NumRealRoots(Sin(x))));
+Verify(SquareFree(1/x),Hold(SquareFree(1/x)));
+
 TryRandomPoly(5,5,1000);
 TryRandomPoly(5,5,1000);
 TryRandomPoly(5,5,1000);
