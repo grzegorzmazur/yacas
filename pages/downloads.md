@@ -15,7 +15,7 @@ To try yacas without installing it, open [yacas online]({{ site.online }}).
 | Source code | [.tar.gz]({{ site.source_code }}/releases/download/v{{ site.version }}/yacas-{{ site.version }}.tar.gz) | in the same archive |
 {: .versions}
 
-The [release page]({{ site.source_code }}/releases/tag/v{{ site.version }}) has all the files and their checksums. The graphical interface can [lose a notebook when it saves it]({{ site.source_code }}/issues/356), so don't rely on it for keeping your work yet.
+The [release page]({{ site.source_code }}/releases/tag/v{{ site.version }}) has all the files and their checksums.
 
 ## Windows
 
