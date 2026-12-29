@@ -305,26 +305,44 @@ PartFracExpand(_g,_f) <--
 
 Apart(_f) <-- Apart(f,x);
 
+// Factors needs a polynomial in one variable, and more than one factor can only
+// be found, and separated, if its coefficients are rational
+Apart'CanFactorize(_g,_f) <--
+  VarList({g[3],f[3]}) = {} And
+    (Length(f[3]) = 1 Or Apply("And",MapSingle("IsRational",f[3])));
+
 Apart(_f,_var) <--
 [
   Local(rat);
   rat:=RationalForm(f,var);
-  If(Degree(rat[1],var) = 0 And Degree(rat[2],var) = 0,
+  If(Not(IsList(rat)),
+     // not a quotient of polynomials
+     `Hold(Apart(@f,@var)),
+  If(Degree(rat[1]) = 0 And Degree(rat[2]) = 0,
      [
-       rat:={Coef(rat[1],var,0),Coef(rat[2],var,0)};
-       Local(summed,add);
-       summed := Eval(PartFracExpand(Rem(rat[1],rat[2]),rat[2]));
-       add:=(rat[1]/rat[2] - summed);
-       add + summed;
-     ]
-     ,
+       rat:={Coef(rat[1],0),Coef(rat[2],0)};
+       If(IsInteger(rat[1]) And IsInteger(rat[2]),
+          [
+            Local(summed,add);
+            summed := Eval(PartFracExpand(Rem(rat[1],rat[2]),rat[2]));
+            add:=(rat[1]/rat[2] - summed);
+            add + summed;
+          ],
+          f);
+     ],
+  If(Apart'CanFactorize(rat[1],rat[2]),
      [
        /*TODO check this one! Do we have to do the same as with the
         * integers?
         */
        Expand(Div(rat[1],rat[2])) + PartFracExpand(Rem(rat[1],rat[2]),rat[2]);
-     ]
-     );
+     ],
+  // with a denominator of degree 0 or 1 there is nothing to factorize
+  If(Degree(rat[2]) < 1,
+     f,
+  If(Degree(rat[2]) = 1,
+     NormalForm(Div(rat[1],rat[2])) + NormalForm(Mod(rat[1],rat[2]))/NormalForm(rat[2]),
+     `Hold(Apart(@f,@var)))))));
 ];
 
 
