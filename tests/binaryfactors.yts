@@ -70,6 +70,16 @@ Verify(Factors((x+1)^2-x^2-2*x-1), {{0,1}});
 Verify(Factors((x^2+1)*(x-5)-(x-5)*(x^2+1)), {{0,1}});
 Verify(Roots((x+1)^3-x^3-1), {0,-1});
 
+// Ticket 863: a common factor of the coefficients, and a power of x
+TestPoly(2*x^2,{{2,1},{x,2}});
+TestPoly(5*x^3,{{5,1},{x,3}});
+TestPoly(3*x^2*(x+1)^2,{{3,1},{x+1,2},{x,2}});
+TestPoly(4*x^2*(x+2)^3,{{4,1},{x+2,3},{x,2}});
+TestPoly(-6*x^4*(x-1),{{-6,1},{x-1,1},{x,4}});
+TestPoly((3*x^3+3*x^2)/4,{{3/4,1},{x+1,1},{x,2}});
+TestPoly(3*x*(x+1)^2,{{3,1},{x+1,2},{x,1}});
+Verify(Factor(2*x^2), Hold(2*x^2));
+
 // Factors returns unevaluated
 Verify(Factor(1/2), 1/2);
 Verify(Factor(x^2-y^2), Hold(Factor(x^2-y^2)));

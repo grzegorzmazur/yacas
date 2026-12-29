@@ -228,7 +228,7 @@ Function(Fct,{poly,var})
   // with this algorithm, return as is.
   Set(poly,poly*an^(0 .. (Length(poly)-1)));
   Set(poly,gcd*anmul*poly);
-  //TODO had to add this if statement, what was andiv again, and why would it become zero? This happens with for example Factor(2*x^2)
+  //TODO had to add this if statement, what was andiv again, and why would it become zero? It did with Factor(2*x^2), when the common factor of the coefficients wasn't found
   If(Not IsZero(unrat * andiv ),Set(poly,poly/(unrat * andiv )));
   If(poly != {1},
   [
