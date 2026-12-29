@@ -124,6 +124,9 @@ ExtendedEuclideanMonic(_f,_g) <--
 
 // Manuel Bronstein, Symbolic Integration I: Transcendental Functions
 // Extended Euclidean algorithm, diophantine version
+// LocalSymbols keeps the variables apart from a user's ones of the same name
+LocalSymbols(a, b, c, s, t, g, q, r)
+[
 ExtendedEuclidean(a_CanBeUni, b_CanBeUni, c_CanBeUni) <--
 [
     Local(s, t, g, q, r);
@@ -142,6 +145,7 @@ ExtendedEuclidean(a_CanBeUni, b_CanBeUni, c_CanBeUni) <--
         t := Expand(t + q * a);
     ]);
     {s, t};
+];
 ];
 
 
@@ -202,6 +206,9 @@ ChineseRemainderPoly(mlist_IsList,vlist_IsList) <--
 ];
 
 /* Partial fraction expansion of g/f with Degree(g)<Degree(f) */
+// LocalSymbols keeps the variables apart from a user's ones of the same name
+LocalSymbols(g, f, factors, mlist, vlist, res, t, r, m, p, c, n, result, divlist, item)
+[
 PartFracExpand(_g,_f) <--
 [
   Local(mlist,vlist,res);
@@ -286,6 +293,7 @@ PartFracExpand(_g,_f) <--
       ];
       result;
     ]);
+];
 ];
 
 
