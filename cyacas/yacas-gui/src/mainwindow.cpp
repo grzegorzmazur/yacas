@@ -24,6 +24,7 @@
 
 #include <QtWebChannel/QWebChannel>
 #include <QtWebEngineCore/QWebEnginePage>
+#include <QtWebEngineCore/QWebEngineSettings>
 #include <QtWebEngineWidgets/QWebEngineView>
 
 #include <QtPrintSupport/QPrintDialog>
@@ -65,6 +66,15 @@ MainWindow::MainWindow(Preferences& prefs, QWidget* parent) :
     loadYacasPage();
     _ui->webEngineView->setAttribute(Qt::WA_AcceptTouchEvents, false);
 
+    // Take what makes no sense for a notebook out of the context menu. The
+    // cells would be lost if the page was loaded again.
+    for (const QWebEnginePage::WebAction a : {QWebEnginePage::Back,
+                                              QWebEnginePage::Forward,
+                                              QWebEnginePage::Reload,
+                                              QWebEnginePage::SavePage,
+                                              QWebEnginePage::ViewSource})
+        _ui->webEngineView->pageAction(a)->setVisible(false);
+
     _ui->webEngineView->addAction(_ui->actionInsert_Before);
     _ui->webEngineView->addAction(_ui->actionInsert_After);
     _ui->webEngineView->addAction(_ui->actionDelete_Current);
@@ -91,6 +101,17 @@ MainWindow::~MainWindow()
     delete _yacas_server;
     delete _yacas2tex;
     delete _ui;
+}
+
+MainWindow* MainWindow::create(Preferences& prefs)
+{
+    _check_scripts_path(prefs, nullptr);
+
+    MainWindow* w = new MainWindow(prefs);
+    w->setAttribute(Qt::WA_DeleteOnClose);
+    w->show();
+
+    return w;
 }
 
 void MainWindow::closeEvent(QCloseEvent* event)
@@ -136,8 +157,7 @@ void MainWindow::loadYacasPage()
 
 void MainWindow::on_action_New_triggered()
 {
-    MainWindow* w = new MainWindow(_prefs);
-    w->show();
+    create(_prefs);
 }
 
 void MainWindow::on_action_Open_triggered()
@@ -154,13 +174,10 @@ void MainWindow::on_action_Open_triggered()
     _prefs.set_cwd(QFileInfo(fname).absolutePath());
 
     // don't replace another notebook
-    if (_modified || _has_file) {
-        MainWindow* w = new MainWindow(_prefs);
-        w->show();
-        w->open(fname);
-    } else {
+    if (_modified || _has_file)
+        create(_prefs)->open(fname);
+    else
         open(fname);
-    }
 }
 
 void MainWindow::open(const QString& fname)
@@ -245,8 +262,12 @@ void MainWindow::on_action_Close_triggered()
 
 void MainWindow::on_action_Quit_triggered()
 {
-    foreach (MainWindow* w, _windows)
-        w->close();
+    const QList<MainWindow*> windows = _windows;
+
+    // stop if the user cancels, but not at a window that is being saved
+    for (MainWindow* w : windows)
+        if (!w->close() && !w->_close_when_saved)
+            break;
 }
 
 void MainWindow::on_actionCu_t_triggered()
@@ -377,8 +398,10 @@ void MainWindow::on_action_Restart_triggered()
     const QMessageBox::StandardButton reply = QMessageBox::question(
         this, "Restart", "Restart Yacas?", QMessageBox::Yes | QMessageBox::No);
 
-    if (reply == QMessageBox::Yes)
+    if (reply == QMessageBox::Yes) {
+        _check_scripts_path(_prefs, this);
         _start_yacas();
+    }
 }
 
 void MainWindow::on_actionYacas_Manual_triggered()
@@ -409,6 +432,8 @@ void MainWindow::handle_engine_busy(bool busy)
 void MainWindow::handle_prefs_changed()
 {
     _ui->toolBar->setVisible(_prefs.get_enable_toolbar());
+    _ui->webEngineView->settings()->setAttribute(
+        QWebEngineSettings::WebGLEnabled, _prefs.get_enable_WebGL());
     _ui->webEngineView->page()->runJavaScript(
         QString("changeMathJaxScale(%1)").arg(_prefs.get_math_font_scale()));
     QString font = _prefs.get_math_font();
@@ -421,6 +446,24 @@ void MainWindow::handle_prefs_changed()
         _scripts_path = _prefs.get_scripts_path();
         _start_yacas();
     }
+}
+
+void MainWindow::_check_scripts_path(Preferences& prefs, QWidget* parent)
+{
+    const QString path = prefs.get_scripts_path();
+
+    if (prefs.get_scripts_path_default() ||
+        QFile::exists(path + "yacasinit.ys"))
+        return;
+
+    QMessageBox::warning(
+        parent,
+        "Yacas GUI Warning",
+        QString("There are no yacas scripts in \"%1\". The default ones are "
+                "used instead.")
+            .arg(path));
+
+    prefs.set_scripts_path_default(true);
 }
 
 void MainWindow::_start_yacas()
@@ -611,7 +654,7 @@ bool MainWindow::_write(const QString& fname, const QByteArray& data)
 
 void MainWindow::_update_title()
 {
-    QString title = QFileInfo(_fname).baseName();
+    QString title = QFileInfo(_fname).completeBaseName();
 
     if (_modified)
         title = "*" + title;
