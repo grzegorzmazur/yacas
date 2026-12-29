@@ -98,22 +98,8 @@ void YacasEngine::on_start_processing()
                 QString result = QString::fromStdString(_yacas->Result());
                 result = result.left(result.length() - 1).trimmed();
 
-                YacasRequest::ResultType result_type = YacasRequest::EXPRESSION;
-                if (result.startsWith("Yagy'Plot2D'Data")) {
-                    result_type = YacasRequest::PLOT2D;
-                    result = result.remove("Yagy'Plot2D'Data(");
-                    result.truncate(result.length() - 1);
-                } else if (result.startsWith("Yagy'Plot3DS'Data")) {
-                    result_type = YacasRequest::PLOT3D;
-                    result = result.remove("Yagy'Plot3DS'Data(");
-                    result.truncate(result.length() - 1);
-                } else if (result.startsWith("Graph(")) {
-                    result_type = YacasRequest::GRAPH;
-                    result = result.remove("Graph(");
-                    result.truncate(result.length() - 1);
-                }
                 request->answer(_idx++,
-                                result_type,
+                                YacasRequest::EXPRESSION,
                                 result,
                                 QString::fromStdString(_side_effects.str()));
             } else {

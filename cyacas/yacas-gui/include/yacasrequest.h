@@ -17,9 +17,6 @@ public:
 
     enum ResultType {
         EXPRESSION,
-        PLOT2D,
-        PLOT3D,
-        GRAPH,
         ERROR
     };
 

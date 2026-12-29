@@ -118,6 +118,7 @@ private slots:
     void plot2d();
     void plot3d();
     void graph();
+    void not_a_graph();
     void complete();
     void save();
     void save_failure();
@@ -324,8 +325,20 @@ void GuiTest::plot2d()
     QVERIFY(js(cell + ".hasClass('Plot2D')").toBool());
     QVERIFY(wait_for(output + ".find('svg').length > 0"));
     QCOMPARE(js(output + "[0].data.length").toInt(), 2);
+    QCOMPARE(js(output + "[0].data[0].name").toString(), QString("x"));
+    QCOMPARE(js(output + "[0].data[1].name").toString(), QString("x^2"));
     QCOMPARE(js(output + "[0].data[1].x.slice(-1)[0]").toDouble(), 2.0);
     QCOMPARE(js(output + "[0].data[1].y.slice(-1)[0]").toDouble(), 4.0);
+
+    // The value at the pole is Infinity. It was drawn as 0.
+    calculate("Plot2D(1/x,-1:1)");
+    QVERIFY(js(output + "[0].data[0].y[" + output +
+               "[0].data[0].x.indexOf(0)] === null")
+                .toBool());
+
+    // commas and brackets in names
+    calculate("Plot2D({Max(x,0),BinomialCoefficient(4,2)*x},0:1)");
+    QCOMPARE(js(output + "[0].data[0].name").toString(), QString("Max(x,0)"));
 }
 
 void GuiTest::plot3d()
@@ -343,6 +356,34 @@ void GuiTest::graph()
 
     QVERIFY(js(cell + ".hasClass('Graph')").toBool());
     QVERIFY(wait_for(output + ".find('canvas').length > 0"));
+
+    // an edge with a property, and names with commas
+    calculate("Graph({{f(a,1)->b,3},b<->f(a,1)})");
+    QVERIFY(js(cell + ".hasClass('Graph')").toBool());
+}
+
+// #330: Graph() crashed the program, like anything else that starts like a
+// graph or a plot
+void GuiTest::not_a_graph()
+{
+    calculate("Graph({a,b},{})");
+    QVERIFY(js(cell + ".hasClass('Graph')").toBool());
+
+    const QStringList inputs = {"Graph()",
+                                "Graph(1)",
+                                "Graph({},{})",
+                                "Graph({a},{b})",
+                                "Graph({a,b},{a->c})",
+                                "Graph(a,b)+c",
+                                "Yagy'Plot2D'Data(1)",
+                                "Yagy'Plot3DS'Data({1},{})"};
+
+    for (const QString& input : inputs) {
+        calculate(input);
+        QVERIFY2(js(cell + ".hasClass('Expression')").toBool(),
+                 qPrintable(input));
+        QCOMPARE(js(output + "[0].yacasExpression").toString(), input);
+    }
 }
 
 void GuiTest::complete()
