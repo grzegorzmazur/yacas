@@ -66,6 +66,18 @@ Verify(Head({a,b,c}),a);
 Verify(Tail({a,b,c}),{b,c});
 Verify(DestructiveReverse({a,b,c}),{c,b,a});
 Verify(UnList({a,b,c}),a(b,c));
+// the head can be an expression without a name
+[
+  Local(h);
+  h := UnList({q+t,1});
+  Verify(IsList(h), False);
+  Verify(IsFunction(h), True);
+  Verify(Listify(h), {q+t,1});
+  Verify(ToString()Write(h), "(q+t)(1)");
+  Verify(ToString()Write(h+1), "(q+t)(1)+1");
+  Verify(h-h, 0);
+  Verify(ToString()Write(UnList({{x},1})), "{x}(1)");
+];
 Verify(Listify(a(b,c)),{a,b,c});
 
 Verify(Delete({a,b,c},2),{a,c});

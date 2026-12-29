@@ -245,7 +245,8 @@ class LispStandard
     if (aPtr.Get().SubList().Get() == null)
         return false;
       //TODO this StrEqual is far from perfect. We could pass in a LispEnvironment object...
-          return aPtr.Get().SubList().Get().String().equals("List");
+      // the head has no name if it is an expression, as in (a+b)(x)
+          return "List".equals(aPtr.Get().SubList().Get().String());
   }
 
   public static boolean InternalIsString(String aOriginal)
