@@ -296,9 +296,12 @@ function addOutput(lineid, number, rootElementID) {
 }
 
 function addSideEffects(number, sideEffects, rootElementID) {
+    // Nl() can be a line break of Windows, if the scripts have them
+    const text = sideEffects.replace(/\r\n/g, "\n");
+
     var row = $("<tr></tr>").insertBefore(rootElementID);
     row.append("<td></td>");
-    row.append($("<td>").append($("<span>", { class: "SideEffects" }).text(sideEffects)));
+    row.append($("<td>").append($("<span>", { class: "SideEffects" }).text(text)));
 }
 
 function debounce(func, wait, immediate) {
