@@ -164,8 +164,7 @@ function load() {
         return submitenter(this, event);
     });
     editor.on("change", function () {
-        if (yacas.hasOwnProperty("on_contentsChanged"))
-            yacas.on_contentsChanged();
+        yacas.on_contentsChanged();
     });
     editor.on("focus", function (editor) {
         currentInputCell = editor;
@@ -259,21 +258,12 @@ function addInputEditor(lineid, number, value, rootElementID) {
 
     });
 
-    editor.on("keyup", function (editor) {
+    editor.on("change", function (editor) {
+        yacas.on_contentsChanged();
 
-        var $tbody = $(editor.getTextArea()).parents("tbody");
-        if ($tbody.hasClass("New"))
-            return;
-
-        var original = editor.calculatedExpression;
-        var currentValue = editor.getValue();
-
-        if (original !== currentValue) {
-            $tbody.addClass("Modified");
-            yacas.on_contentsChanged();
-        } else {
-            $tbody.removeClass("Modified");
-        }
+        const $tbody = $(editor.getTextArea()).parents("tbody");
+        if (!$tbody.hasClass("New"))
+            $tbody.toggleClass("Modified", editor.getValue() !== editor.calculatedExpression);
     });
 
     editor.on("focus", function (editor) {
@@ -559,6 +549,14 @@ function calculateAt(value, rootElementId) {
 function calculate(value) {
     calculateAt(value, "expression_0");
     clearInput();
+    yacas.on_contentsChanged();
+}
+
+// opening a notebook doesn't change it, unlike calculate()
+function openNotebook(inputs) {
+    inputs.forEach(function (value) {
+        calculateAt(value, "expression_0");
+    });
 }
 
 function parseMathBarResult(value, outputID) {
@@ -566,6 +564,7 @@ function parseMathBarResult(value, outputID) {
     const nextNumber = findNextExpression(number);
     calculateAt(value, "expression_" + nextNumber);
     goto(nextNumber);
+    yacas.on_contentsChanged();
 }
 
 function processChange(value, number) {
@@ -673,7 +672,7 @@ function insertElement(whetherAfterOrBefore) {
     //Special case when inserting after last input (expression_0)
     if (whetherAfterOrBefore === "after" && $(focused)[0].id === "expression_0") {
         whetherAfterOrBefore = "before";
-        value = $("#inputExpression").val();
+        value = $("#inputExpression")[0].editor.getValue();
         clearInput();
         clickNew = false;
     }
@@ -689,6 +688,8 @@ function insertElement(whetherAfterOrBefore) {
         editor.focus();
 
     numberOfLines++;
+
+    yacas.on_contentsChanged();
 }
 
 function insertAfterCurrent() {
@@ -712,15 +713,11 @@ function deleteCurrent() {
     const number = $(focused)[0].id.split("_")[1];
     goDown(number);
     $(focused).remove();
+
+    yacas.on_contentsChanged();
 }
 
 function contextHelp() {
     let e = document.activeElement;
     yacas.help(e.value, e.selectionStart);
-}
-
-function exportScript() {
-    return getAllInputs().map(function (s) {
-        return s.endsWith(";") ? s : s + ";";
-    });
 }

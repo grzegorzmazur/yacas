@@ -125,6 +125,42 @@ QString yacastext::terminated(const QString& code)
     return code.left(last) + ";" + code.mid(last);
 }
 
+QStringList yacastext::statements(const QString& script)
+{
+    QStringList list;
+    int depth = 0;
+    qsizetype start = 0;
+
+    const auto append = [&](qsizetype end) {
+        const QString s = script.sliced(start, end - start).trimmed();
+        if (!terminated(s).isEmpty())
+            list.append(s);
+    };
+
+    for (qsizetype i = 0; i < script.size();) {
+        const Token t = next_token(script, i);
+
+        depth += bracket(script, i, t);
+
+        if (depth <= 0 && t.type == TokenType::OTHER && script[i] == u';') {
+            append(i);
+            start = t.end;
+        }
+
+        i = t.end;
+    }
+
+    append(script.size());
+
+    return list;
+}
+
+QString yacastext::quoted(const QString& text)
+{
+    QString s = text;
+    return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+}
+
 std::optional<QStringList> yacastext::list_items(const QString& expr)
 {
     if (!expr.startsWith("{"))
