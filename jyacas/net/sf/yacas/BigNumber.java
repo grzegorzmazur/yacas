@@ -127,20 +127,23 @@ final class BigNumber
       return result;
     }
   }
-  /// Give approximate representation as a double number
+  /// Give approximate representation as a double number. Numbers which are out of
+  /// range give the closest double, so the result is never infinite, and 0 only for 0
   public double Double()
   {
-    if (integer != null)
-      return integer.doubleValue();
-    else
-      return decimal.doubleValue();
+    double value = integer != null ? integer.doubleValue() : Value().doubleValue();
+    if (Double.isInfinite(value))
+      return Math.copySign(Double.MAX_VALUE, value);
+    if (value == 0 && Sign() != 0)
+      return Math.copySign(Double.MIN_VALUE, Sign());
+    return value;
   }
   public long Long()
   {
     if (integer != null)
       return integer.longValue();
     else
-      return decimal.longValue();
+      return Value().longValue();
   }
 
   //basic object manipulation

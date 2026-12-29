@@ -293,3 +293,19 @@ Verify(0.0000000001*0.00000000012345 > 0, True);
 // a sum which small terms don't change any more
 Verify([Local(s,t,n); s:=0; t:=N(1/3); n:=0; While(n<500 And s+t!=s) [s:=s+t; t:=t*N(1/7); n++;]; n<500;], True);
 Verify(1e10+1e-10-1e10 = 1e-10, True);
+
+// Ticket 900: jyacas ignored the exponent when it converted a number to double
+Verify(Abs(N(ArcTan(1e-3))-0.000999999666666866667) < 10^(-12), True);
+Verify(Abs(N(ArcTan(2.5e-1))-0.244978663126864154) < 10^(-9), True);
+Verify(Abs(N(ArcSin(1e-1))-0.100167421161559796) < 10^(-9), True);
+Verify(Abs(N(ArcSin(-1e-1))+0.100167421161559796) < 10^(-9), True);
+Verify(Abs(N(ArcCos(1e-1))-1.470628905633336823) < 10^(-9), True);
+Verify(Abs(N(ArcTan(1e-20))*10^20-1) < 10^(-9), True);
+Verify(Abs(N(ArcSin(1.23e-5),20)/1.2300000000310144500e-5-1) < 10^(-15), True);
+Verify(Abs(FastLog(1e3)-6.907755278982137) < 10^(-9), True);
+Verify(Abs(FastPower(2.,1e1)-1024) < 10^(-6), True);
+// out of the range of double
+If(Interpreter() != "yacas",	// an error there on some platforms
+  Verify(Floor(1e1000) = 10^1000, True));
+Verify(Abs(N(ArcTan(1e-400))) < 10^(-300), True);
+Verify(Abs(N(ArcTan(1e400))-N(Pi/2)) < 10^(-9), True);
