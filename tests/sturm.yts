@@ -193,6 +193,36 @@ Verify(FindRealRoots(a*b),Hold(FindRealRoots(a*b)));
 Verify(NumRealRoots(Sin(x)),Hold(NumRealRoots(Sin(x))));
 Verify(SquareFree(1/x),Hold(SquareFree(1/x)));
 
+// Ticket 895: coefficients which aren't rational
+VerifyRoots(x^2-Pi,{-1.7724538509,1.7724538509});
+VerifyRoots(x^3-Sqrt(2)*x+1/3,{-1.2930585058,0.2462626697,1.0467958361});
+VerifyRoots(y^2+Pi,{});
+VerifyRoots(Pi*x^2*(x-1),{0,1});
+VerifyRoots(Pi,{});
+Verify(NumRealRoots(x^2-Pi),2);
+Verify(Length(BoundRealRoots(x^2-Pi)),2);
+Verify(SturmSequence(x^2-Pi),{x^2-Pi,2*x,Pi});
+// multiple roots, which rounding would split or remove
+VerifyRoots(Expand((x-Sqrt(2))^2),{1.4142135623});
+VerifyRoots((x-Sqrt(2))^3*(x-Pi)^2,{1.4142135623,3.1415926535});
+VerifyRoots((x^2-2)*(x-Sqrt(2)),{-1.4142135623,1.4142135623});
+Verify(NumRealRoots(Expand((x-Sqrt(2))^2)),1);
+// roots close to each other, and of different size. In jyacas such small numbers
+// are 0.
+If(Interpreter() = "yacas",
+[
+  Verify(NumRealRoots((x-Pi)*(x-Pi-1/10^8)),2);
+  Verify(NumRealRoots((x-10^6)*(x^2-Pi/10^12)),3);
+]);
+// the precision is as before
+Verify(Builtin'Precision'Get(),5);
+// other symbols, and complex numbers
+Verify(FindRealRoots(x^2-a),Hold(FindRealRoots(x^2-a)));
+Verify(NumRealRoots(x^2-a),Hold(NumRealRoots(x^2-a)));
+Verify(BoundRealRoots(x^2-a),Hold(BoundRealRoots(x^2-a)));
+Verify(SturmSequence(x^2-a),{x^2-a,2*x,a});
+Verify(NumRealRoots(x^2-I),Hold(NumRealRoots(x^2-Complex(0,1))));
+
 TryRandomPoly(5,5,1000);
 TryRandomPoly(5,5,1000);
 TryRandomPoly(5,5,1000);
