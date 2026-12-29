@@ -4,8 +4,7 @@ Function("DefaultPrint", {x})
 	DumpErrors();
 	WriteString("Out> ");
 	Write(x);
-	WriteString(";
-");
+	WriteString(";\n");
 ];
 HoldArg("DefaultPrint", x);
 

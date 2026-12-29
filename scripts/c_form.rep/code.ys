@@ -249,10 +249,7 @@ LocalSymbols(cindent) [
   NlIndented():=
   [
     Local(result);
-// carriage return, so needs to start at the beginning of the line
-    result:=
-"
-";
+    result:="\n";
     Local(i);
     For(i:=1,i<cindent,i++)
     [

@@ -1,8 +1,6 @@
 
 
-Nl():=
-"
-";
+Nl():="\n";
 
 NewLine() := WriteN(Nl(),1);
 NewLine(n):= WriteN(Nl(),n);
