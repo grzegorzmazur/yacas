@@ -1404,6 +1404,9 @@ void LispTrapError(LispEnvironment& aEnvironment, int aStackTop)
     try {
         InternalEval(aEnvironment, RESULT, ARGUMENT(1));
         return;
+    } catch (const LispErrUserInterrupt&) {
+        // the user wants to stop everything, not only this expression
+        throw;
     } catch (const LispError& error) {
         // the message names the place of the error, so restore the input
         // status of a Load(), FromString() etc. ended by the error only now

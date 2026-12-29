@@ -1902,6 +1902,8 @@ Result Builtins::possibleZeroQ(const LispPtr& u)
         LispPtr c = make("Simplify", {y});
         env_.iEvaluator->Eval(env_, r, c);
         return boolean(!r->SubList() && r->String() && *r->String() == "0");
+    } catch (const LispErrUserInterrupt&) {
+        throw;
     } catch (const LispError&) {
         env_.iErrorOutput.str("");
         env_.iErrorOutput.clear();
