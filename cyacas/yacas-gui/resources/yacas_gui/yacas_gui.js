@@ -79,10 +79,11 @@ function hint(cm) {
         var start = cursor.ch;
         var end = cursor.ch;
 
-        while (start && /\w/.test(line.charAt(start - 1)))
+        // ' is allowed in names
+        while (start && /[\w']/.test(line.charAt(start - 1)))
             --start;
 
-        while (end < line.length && /\w/.test(line.charAt(end)))
+        while (end < line.length && /[\w']/.test(line.charAt(end)))
             ++end;
 
         var word = line.slice(start, end);
@@ -722,6 +723,6 @@ function deleteCurrent() {
 }
 
 function contextHelp() {
-    let e = document.activeElement;
-    yacas.help(e.value, e.selectionStart);
+    const editor = currentInputCell;
+    yacas.help(editor.getValue(), editor.indexFromPos(editor.getCursor()));
 }

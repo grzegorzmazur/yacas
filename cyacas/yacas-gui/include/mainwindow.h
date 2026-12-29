@@ -36,7 +36,7 @@ public:
     // called by the page through PageBridge
     QStringList complete(QString);
     void eval(int idx, QString expr);
-    void help(QString, int);
+    void help(QString text, int position);
     void copyToClipboard( QString newText );
     
     void on_initComplete();

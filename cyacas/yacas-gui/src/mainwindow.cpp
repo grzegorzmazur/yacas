@@ -14,9 +14,9 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QList>
 #include <QtCore/QPointer>
-#include <QtCore/QRegularExpression>
 #include <QtCore/QSaveFile>
 #include <QtCore/QUrl>
+#include <QtCore/QUrlQuery>
 #include <QtCore/QVariant>
 
 #include <QtGui/QDesktopServices>
@@ -384,7 +384,7 @@ void MainWindow::on_action_Restart_triggered()
 void MainWindow::on_actionYacas_Manual_triggered()
 {
     QDesktopServices::openUrl(QUrl(
-        "http://yacas.readthedocs.org/en/latest/reference_manual/index.html"));
+        "https://yacas.readthedocs.io/en/latest/reference_manual/index.html"));
 }
 
 void MainWindow::on_actionCurrent_Symbol_Help_triggered()
@@ -467,44 +467,40 @@ QStringList MainWindow::complete(QString p)
     return hints;
 }
 
-void MainWindow::help(QString s, int cp)
+void MainWindow::help(QString text, int position)
 {
-    if (s.length() == 0)
+    const QString name = yacastext::name_at(text, position);
+
+    if (name.isEmpty()) {
+        statusBar()->showMessage("There is no symbol at the cursor", 5000);
         return;
+    }
 
-    if (cp >= s.length())
-        cp = s.length() - 1;
+    // the manual can be installed with yacas
+    static const QStringList dirs = {
+        "../share/doc/yacas/singlehtml",
+        "../share/yacas/documentation/singlehtml",
+        // in the application on macOS
+        "../Resources/documentation/singlehtml",
+    };
 
-    static const QRegularExpression non_word_rx("[^a-zA-Z']");
+    const QDir bin_dir(QApplication::applicationDirPath());
 
-    qsizetype b = s.lastIndexOf(non_word_rx, cp);
-    if (b == cp && cp > 0)
-        b = s.lastIndexOf(non_word_rx, cp - 1);
+    for (const QString& d : dirs) {
+        const QFileInfo manual(bin_dir.filePath(d + "/index.html"));
+        if (manual.exists()) {
+            QUrl url = QUrl::fromLocalFile(manual.canonicalFilePath());
+            url.setFragment(name);
+            QDesktopServices::openUrl(url);
+            return;
+        }
+    }
 
-    if (b == -1)
-        b = 0;
-
-    static const QRegularExpression word_rx("[a-zA-Z']+");
-
-    const QRegularExpressionMatch word = word_rx.match(s, b);
-
-    if (!word.hasMatch())
-        return;
-
-    const QString key = word.captured(0);
-
-    QDir doc_dir(QApplication::applicationDirPath());
-#ifdef __APPLE__
-    doc_dir.cd("../SharedFrameworks/yacas.framework/Versions/Current/Resources/"
-               "documentation/singlehtml");
-#else
-    doc_dir.cd("../share/yacas/documentation/singlehtml");
-#endif
-
-    const QString ref = QString("file://") + doc_dir.canonicalPath() +
-                        QString("/index.html#") + key;
-
-    QDesktopServices::openUrl(QUrl(ref));
+    QUrl url("https://yacas.readthedocs.io/en/latest/search.html");
+    QUrlQuery query;
+    query.addQueryItem("q", name);
+    url.setQuery(query);
+    QDesktopServices::openUrl(url);
 }
 
 void MainWindow::on_contentsChanged()

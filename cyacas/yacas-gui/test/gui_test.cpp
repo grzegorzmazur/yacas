@@ -13,6 +13,7 @@
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
 #include <QtGui/QAction>
+#include <QtGui/QDesktopServices>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 #include <QtWebEngineWidgets/QWebEngineView>
@@ -127,6 +128,9 @@ private slots:
     void graph();
     void not_a_graph();
     void complete();
+    void name_at_data();
+    void name_at();
+    void symbol_help();
     void statements_data();
     void statements();
     void open();
@@ -148,7 +152,13 @@ private slots:
     void close_and_save();
     void export_script();
 
+public slots:
+    // for QDesktopServices
+    void on_url(const QUrl& url) { _url = url; }
+
 private:
+    QUrl _url;
+
     void trigger(const char* action);
     // the inputs in the page
     QStringList inputs();
@@ -423,6 +433,48 @@ void GuiTest::complete()
     QVERIFY(hints.contains("ArcSin"));
     for (const QString& s : hints)
         QVERIFY(s.startsWith("ArcS"));
+}
+
+void GuiTest::name_at_data()
+{
+    QTest::addColumn<QString>("code");
+    QTest::addColumn<int>("position");
+    QTest::addColumn<QString>("name");
+
+    QTest::newRow("start") << "Sin(x)" << 0 << "Sin";
+    QTest::newRow("middle") << "Sin(x)" << 1 << "Sin";
+    QTest::newRow("end") << "Sin(x)" << 3 << "Sin";
+    QTest::newRow("argument") << "Sin(x)" << 4 << "x";
+    QTest::newRow("end of input") << "1+Sin" << 5 << "Sin";
+    QTest::newRow("digits") << "Plot2D(x)" << 2 << "Plot2D";
+    QTest::newRow("apostrophe") << "Array'Get(a,1)" << 7 << "Array'Get";
+    QTest::newRow("number") << "12+x" << 1 << "";
+    QTest::newRow("operator") << "x + y" << 3 << "";
+    QTest::newRow("empty") << "" << 0 << "";
+}
+
+void GuiTest::name_at()
+{
+    QFETCH(QString, code);
+    QFETCH(int, position);
+    QFETCH(QString, name);
+
+    QCOMPARE(yacastext::name_at(code, position), name);
+}
+
+// #265: it worked only if the text was selected
+void GuiTest::symbol_help()
+{
+    QDesktopServices::setUrlHandler("https", this, "on_url");
+
+    js("$('#inputExpression')[0].editor.setValue('1 +\\nIntegrate(x)f(x)'); "
+       "$('#inputExpression')[0].editor.focus(); "
+       "$('#inputExpression')[0].editor.setCursor(1, 4)");
+    trigger("actionCurrent_Symbol_Help");
+    QTRY_VERIFY(!_url.isEmpty());
+    QVERIFY(_url.toString().contains("Integrate"));
+
+    QDesktopServices::unsetUrlHandler("https");
 }
 
 void GuiTest::statements_data()

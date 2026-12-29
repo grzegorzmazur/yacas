@@ -14,6 +14,9 @@ namespace yacastext {
     // yet. Empty if there are only spaces and comments.
     QString terminated(const QString& code);
 
+    // The name at the position or right before it, empty if there is none
+    QString name_at(const QString& code, qsizetype position);
+
     // The statements of a script, without the semicolons between them
     QStringList statements(const QString& script);
 
