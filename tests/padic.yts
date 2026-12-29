@@ -2,6 +2,23 @@ Testing("p-adic");
 
 Verify(PAdicExpand(x^3, x-1), 3*(x-1)+3*(x-1)^2+(x-1)^3+1);
 
+// Ticket 865: the variable can have the name of a variable of the function itself
+[
+  Local(xxname, xxentry, xxvalue, xxfailures);
+  xxfailures := {};
+  ForEach(xxname, Hold({a, b, c, f, factors, g, i, divlist, item, m, mlist, n, p, q,
+                        r, res, result, s, t, vlist}))
+    ForEach(xxentry, Hold({
+      Apart(1/(xx0*(xx0+1)^2), xx0) - 1/(xx0*(xx0+1)^2),
+      Apart((xx0^3+2)/(xx0-2)^2, xx0) - (xx0^3+2)/(xx0-2)^2,
+      Add(ExtendedEuclidean(xx0^2+1, xx0-2, 3*xx0)*{xx0^2+1, xx0-2}) - 3*xx0}))
+    [
+      xxvalue := TrapError(Simplify(Eval(Subst(xx0, xxname) xxentry)), Failed);
+      If(Not(Equals(xxvalue, 0)), DestructiveAppend(xxfailures, {xxname, xxentry, xxvalue}));
+    ];
+  Verify(xxfailures, {});
+];
+
 Verify(Apart((x+4)/(x+3)^2), 1/(x+3)+1/(x+3)^2);
 
 // Ticket 864: denominators which Factors doesn't split completely
