@@ -87,20 +87,9 @@ Function("Force",{object}) Builtin'Force(object);
 
 Function("IsDelayed",{object}) If(IsGeneric(object),GenericTypeName(object) = "Delayed",False);
 
-LocalSymbols(Verbose) [
-  Set(Verbose,False);
-  Macro("V",{expr})
-  [
-    Local(previous,result);
-    Set(previous,Verbose);
-    Set(Verbose,True);
-    Set(result,@expr);
-    Set(Verbose,previous);
-    result;
-  ];
-  Function("InVerboseMode",{}) Verbose;
+/* Verbose mode, also kept by the engine */
 
-]; // LocalSymbols(Verbose)
+Macro("V",{expr}) Builtin'EvalVerbose(@expr);
 
 Macro("++",{variable}) Set(@variable,MathAdd(@variable,1));
 

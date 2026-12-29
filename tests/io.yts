@@ -27,6 +27,23 @@ Verify(ToString() [WriteString("("); Write(a); WriteString(""); Write(b);],
        "(a b");
 Verify(ToString() [WriteString("("); WriteString(""); Write(a);], "(a");
 
+Testing("Verbose mode");
+
+Verify(InVerboseMode(), False);
+Verify(V(InVerboseMode()), True);
+Verify(V(V(InVerboseMode())), True);
+Verify(V({V(1), InVerboseMode()}), {1, True});
+Verify(InVerboseMode(), False);
+// it is restored after an error
+Verify(TrapError(V(Check(False, "error")), InVerboseMode()), False);
+Verify(InVerboseMode(), False);
+Verify(V(TrapError(V(Check(False, "error")), InVerboseMode())), True);
+Verify(V([TrapError(V(Check(False, "error")), 1); InVerboseMode();]), True);
+Verify(InVerboseMode(), False);
+// the expression is evaluated once, with the variables of the caller
+Verify([Local(xxn); xxn := 1; V(xxn := xxn+1); xxn;], 2);
+Verify([Local(xxe); xxe := Hold(1+xxu); V(xxe);], Hold(1+xxu));
+
 Testing("Error reporting");
 
 // generate no errors

@@ -1236,6 +1236,17 @@ void YacasInNumericMode(LispEnvironment& aEnvironment, int aStackTop)
     InternalBoolean(aEnvironment, RESULT, aEnvironment.NumericMode());
 }
 
+void YacasBuiltinEvalVerbose(LispEnvironment& aEnvironment, int aStackTop)
+{
+    const LispLocalVerboseMode mode(aEnvironment);
+    InternalEval(aEnvironment, RESULT, ARGUMENT(1));
+}
+
+void YacasInVerboseMode(LispEnvironment& aEnvironment, int aStackTop)
+{
+    InternalBoolean(aEnvironment, RESULT, aEnvironment.VerboseMode());
+}
+
 void YacasBuiltinDelay(LispEnvironment& aEnvironment, int aStackTop)
 {
     RESULT =

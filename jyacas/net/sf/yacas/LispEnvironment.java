@@ -66,6 +66,17 @@ final class LispEnvironment
   }
   private int iPrecision = 10;
 
+  /// true while an expression is evaluated by V
+  boolean VerboseMode()
+  {
+    return iVerboseMode;
+  }
+  void SetVerboseMode(boolean aVerboseMode)
+  {
+    iVerboseMode = aVerboseMode;
+  }
+  private boolean iVerboseMode = false;
+
   /// true while an expression is evaluated by N, but not by NonN inside of it
   boolean NumericMode()
   {
