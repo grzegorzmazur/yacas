@@ -1,5 +1,58 @@
 
-SquareFree(_p) <--
+// The functions RealRoots'... work with polynomials in x. LocalSymbols makes it
+// another symbol than the user's x, which can have a value. The functions for
+// the user convert polynomials in other variables, see RealRoots'Call.
+LocalSymbols(x)
+[
+
+10 # RealRoots'IsPolynomial(_variable,p_IsList) <--
+  Apply("And",MapSingle({{q},RealRoots'IsPolynomial(variable,q)},p));
+20 # RealRoots'IsPolynomial(_variable,_p) <-- CanBeUni(variable,p);
+
+// The variable of p is the only one, or the user's x if there are others too.
+// It is Undefined if there are others but no x, or if p isn't a polynomial.
+RealRoots'Variable(_p) <--
+[
+  Local(variables,variable);
+  variables:=VarList(p);
+  variable:=
+    If(Length(variables)=0, x,
+    If(Length(variables)=1, variables[1],
+    If(Contains(variables,Atom("x")), Atom("x"), Undefined)));
+  If(variable=Undefined Or RealRoots'IsPolynomial(variable,p), variable, Undefined);
+];
+
+// Call an internal function with a polynomial in the user's variable, or a list
+// of them, as the first argument. The result can be one or more of them, too.
+LocalSymbols(function,arguments,variable,result)
+[
+RealRoots'Call(_function,_arguments) <--
+[
+  Local(variable,result);
+  variable:=RealRoots'Variable(arguments[1]);
+  If(variable=Undefined,
+    UnList(Atom(function):arguments),
+    [
+      result:=Apply(ConcatStrings("RealRoots'",function),
+        Eval(Subst(variable,x) arguments[1]):Tail(arguments));
+      If(IsFreeOf(x,result), result, Eval(Subst(x,variable) result));
+    ]);
+];
+];
+
+SquareFree(_p) <-- RealRoots'Call("SquareFree",{p});
+SturmSequence(_p) <-- RealRoots'Call("SturmSequence",{p});
+SturmVariations(_S) <-- RealRoots'SturmVariations(S);
+SturmVariations(_S,_c) <-- RealRoots'Call("SturmVariations",{S,c});
+MaximumBound(_p) <-- RealRoots'Call("MaximumBound",{p});
+MinimumBound(_p) <-- RealRoots'Call("MinimumBound",{p});
+BoundRealRoots(_p) <-- RealRoots'Call("BoundRealRoots",{p});
+BoundRealRoots(_p,_Mmin,_Mmax) <-- RealRoots'Call("BoundRealRoots",{p,Mmin,Mmax});
+FindRealRoots(_p) <-- RealRoots'Call("FindRealRoots",{p});
+FindRealRoots(_p,_Mmin,_Mmax) <-- RealRoots'Call("FindRealRoots",{p,Mmin,Mmax});
+NumRealRoots(_p) <-- RealRoots'Call("NumRealRoots",{p});
+
+RealRoots'SquareFree(_p) <--
 [
   Local(dp,gcd);
 //Echo("1...");
@@ -25,7 +78,7 @@ SquareFree(_p) <--
   The degrees can decrease by more than one, so the sequence can have less than
   Degree(p)+1 terms. It ends before the first zero remainder.
  */
-SturmSequence(_p) <--
+RealRoots'SturmSequence(_p) <--
 [
   Local(result,previous,last,next);
   previous:=p;
@@ -41,7 +94,7 @@ SturmSequence(_p) <--
   result;
 ];
 
-10 # SturmVariations(_S,Infinity) <--
+10 # RealRoots'SturmVariations(_S,Infinity) <--
 [
   Local(i,s);
   s:=FillList(0,Length(S));
@@ -49,9 +102,9 @@ SturmSequence(_p) <--
   [
     s[i] := LeadingCoef(S[i]);
   ];
-  SturmVariations(s);
+  RealRoots'SturmVariations(s);
 ];
-10 # SturmVariations(_S,-Infinity) <--
+10 # RealRoots'SturmVariations(_S,-Infinity) <--
 [
   Local(i,s);
   s:=FillList(0,Length(S));
@@ -59,11 +112,16 @@ SturmSequence(_p) <--
   [
     s[i] := ((-1)^Degree(S[i]))*LeadingCoef(S[i]);
   ];
-  SturmVariations(s);
+  RealRoots'SturmVariations(s);
 ];
 
-20 # SturmVariations(_S,_x) <-- SturmVariations(Eval(S));
-SturmVariations(_S) <--
+20 # RealRoots'SturmVariations(_S,_c) <--
+[
+  Local(x);
+  x:=c;
+  RealRoots'SturmVariations(Eval(S));
+];
+RealRoots'SturmVariations(_S) <--
 [
   Local(result,prev);
 //Echo("S = ",S);
@@ -101,8 +159,8 @@ RealRoots'RationalBound(_x) <--
 
  As described in Davenport.
  */
- 5 # MaximumBound(_p)_(IsZero(p Where x==0)) <-- MaximumBound(Together(p/x));
-10 # MaximumBound(_p)_(Degree(p)>0) <--
+ 5 # RealRoots'MaximumBound(_p)_(IsZero(p Where x==0)) <-- RealRoots'MaximumBound(Together(p/x));
+10 # RealRoots'MaximumBound(_p)_(Degree(p)>0) <--
 [
   Local(an,powers);
   an:=Coef(p,(Degree(p)-1) .. 0)/Coef(p,Degree(p));
@@ -112,11 +170,11 @@ RealRoots'RationalBound(_x) <--
   RealRoots'RationalBound(2*Max(an));
 ];
 
-20 # MaximumBound(_p) <-- Infinity;
+20 # RealRoots'MaximumBound(_p) <-- Infinity;
 
-10 # MinimumBound(_p)_(IsZero(p Where x==0)) <-- 0;
+10 # RealRoots'MinimumBound(_p)_(IsZero(p Where x==0)) <-- 0;
 
-20 # MinimumBound(_p)_(Degree(p)>0) <--
+20 # RealRoots'MinimumBound(_p)_(Degree(p)>0) <--
 [
   Local(an,powers);
   an:=Coef(p,1 .. (Degree(p)))/Coef(p,0);
@@ -124,14 +182,14 @@ RealRoots'RationalBound(_x) <--
   an := N(Eval(Abs(an)^powers));
   RealRoots'RationalBound(1/(2*Max(an)));
 ];
-30 # MinimumBound(_p) <-- -Infinity;
+30 # RealRoots'MinimumBound(_p) <-- -Infinity;
 
 
 // The bounds are often not needed, and finding them takes some time. If they are
 // Undefined, they are calculated when they are used.
-BoundRealRoots(_p) <-- BoundRealRoots(p,Undefined,Undefined);
+RealRoots'BoundRealRoots(_p) <-- RealRoots'BoundRealRoots(p,Undefined,Undefined);
 
-BoundRealRoots(_p,_Mmin,_Mmax) <--
+RealRoots'BoundRealRoots(_p,_Mmin,_Mmax) <--
 [
   Local(S,N,work,result,Vmin,Vmax,a,b,Va,Vb,c,Vc,x);
 
@@ -141,9 +199,9 @@ BoundRealRoots(_p,_Mmin,_Mmax) <--
     result:={{0,0}};
     While(Not IsZero(p) And IsZero(p Where x==0)) p:=Together(p/x);
   ];
-  S:=SturmSequence(p);
-  Vmin := SturmVariations(S,-Infinity);
-  Vmax := SturmVariations(S,Infinity);
+  S:=RealRoots'SturmSequence(p);
+  Vmin := RealRoots'SturmVariations(S,-Infinity);
+  Vmax := RealRoots'SturmVariations(S,Infinity);
 
 //Echo("Vmin,Vmax = ",Vmin,Vmax);
 
@@ -151,8 +209,8 @@ BoundRealRoots(_p,_Mmin,_Mmax) <--
 
 //Echo("N = ",N);
   
-  if (N>=1 And Mmax=Undefined) [Mmax:=MaximumBound(p);];
-  if ((N>1 Or (N=1 And result!={})) And Mmin=Undefined) [Mmin:=MinimumBound(p);];
+  if (N>=1 And Mmax=Undefined) [Mmax:=RealRoots'MaximumBound(p);];
+  if ((N>1 Or (N=1 And result!={})) And Mmin=Undefined) [Mmin:=RealRoots'MinimumBound(p);];
 //Echo("Mmin,Mmax = ",Mmin,Mmax);
   work:={};
   if (N=1)
@@ -160,14 +218,14 @@ BoundRealRoots(_p,_Mmin,_Mmax) <--
     // the bounds of a root don't contain the root 0
     result:=If(result={},
       {{-Mmax,Mmax}},
-      Concat(result,{If(SturmVariations(S,0)<Vmin, {-Mmax,-Mmin}, {Mmin,Mmax})}));
+      Concat(result,{If(RealRoots'SturmVariations(S,0)<Vmin, {-Mmax,-Mmin}, {Mmin,Mmax})}));
   ];
   if (N>1)
   [
     work :=
     {
-      {-Mmax,-Mmin,Vmin,SturmVariations(S,-Mmin)},
-      { Mmin, Mmax,SturmVariations(S, Mmin),Vmax}
+      {-Mmax,-Mmin,Vmin,RealRoots'SturmVariations(S,-Mmin)},
+      { Mmin, Mmax,RealRoots'SturmVariations(S, Mmin),Vmax}
     };
   ];
 
@@ -178,15 +236,15 @@ BoundRealRoots(_p,_Mmin,_Mmax) <--
       work := Tail(work);
       c:=(a+b)/2;
 //Echo(a,b,c);
-      Vc := SturmVariations(S,c);
+      Vc := RealRoots'SturmVariations(S,c);
       if (IsZero(p Where x == c))
       [
         Local(M,Vcmin,Vcplus,pnew);
         pnew := Together((p Where x == x+c)/x);
-        M:=MinimumBound(pnew);
+        M:=RealRoots'MinimumBound(pnew);
 //Echo("Mi = ",M);
-        Vcmin  := SturmVariations(S, c-M);
-        Vcplus := SturmVariations(S, c+M);
+        Vcmin  := RealRoots'SturmVariations(S, c-M);
+        Vcplus := RealRoots'SturmVariations(S, c+M);
         result:=Concat(result,{{c,c}});
 
         if (Va = Vcmin+1)
@@ -269,13 +327,13 @@ BoundRealRoots(_p,_Mmin,_Mmax) <--
   x;
 ];
 
-FindRealRoots(_p) <-- FindRealRoots(p,Undefined,Undefined);
+RealRoots'FindRealRoots(_p) <-- RealRoots'FindRealRoots(p,Undefined,Undefined);
 
-FindRealRoots(_p,_Mmin,_Mmax) <--
+RealRoots'FindRealRoots(_p,_Mmin,_Mmax) <--
 [
   Local(bounds,result,i,prec,requiredPrec);
-  p:=SquareFree(Rationalize(p));
-  bounds := BoundRealRoots(p,Mmin,Mmax);
+  p:=RealRoots'SquareFree(Rationalize(p));
+  bounds := RealRoots'BoundRealRoots(p,Mmin,Mmax);
   result:=FillList(0,Length(bounds));
   requiredPrec := Builtin'Precision'Get();
   Builtin'Precision'Set(Builtin'Precision'Get()+2);
@@ -291,11 +349,12 @@ FindRealRoots(_p,_Mmin,_Mmax) <--
   result;
 ];
 
-NumRealRoots(_p) <--
+RealRoots'NumRealRoots(_p) <--
 [
   Local(S);
-  p:=SquareFree(Rationalize(p));
-  S:=SturmSequence(p);
-  SturmVariations(S,-Infinity)-SturmVariations(S,Infinity);
+  p:=RealRoots'SquareFree(Rationalize(p));
+  S:=RealRoots'SturmSequence(p);
+  RealRoots'SturmVariations(S,-Infinity)-RealRoots'SturmVariations(S,Infinity);
 ];
 
+];
