@@ -850,4 +850,33 @@ integration, calculating limits etc.
       In> Table(Fibonacci(i), i, 1, 10, 1)
       Out> {1,1,2,3,5,8,13,21,34,55}
 
+   .. seealso:: :func:`LucasU`
+
 .. _Fibonacci number: https://en.wikipedia.org/wiki/Fibonacci_number
+
+
+.. function:: LucasU(n, p, q)
+
+   Lucas sequence
+
+   :param n: a non-negative integer
+   :param p: a number or an expression
+   :param q: a number or an expression
+
+   The function returns the :math:`n`-th term of the `Lucas sequence`_
+   :math:`U_n(p,q)`, which is defined by :math:`U_0=0`, :math:`U_1=1` and
+   :math:`U_n=p U_{n-1}-q U_{n-2}`. For :math:`p=1` and :math:`q=-1` these are
+   the Fibonacci numbers.
+
+   :Example:
+
+   ::
+
+      In> LucasU(5, 3, 2)
+      Out> 31
+      In> Table(LucasU(i, 2, -1), i, 0, 8, 1)
+      Out> {0,1,2,5,12,29,70,169,408}
+
+   .. seealso:: :func:`Fibonacci`
+
+.. _Lucas sequence: https://en.wikipedia.org/wiki/Lucas_sequence

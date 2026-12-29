@@ -380,13 +380,13 @@ Function("Subfactorial",{n})
 
 5 # LucasU(_n, 1, -1) <-- Fibonacci(n);
 
-10 # LucasU(0, p, q) <-- 0;
+10 # LucasU(0, _p, _q) <-- 0;
 
-20 # LucasU(n_IsPositiveInteger, p, q) <-- [
+20 # LucasU(n_IsPositiveInteger, _p, _q) <-- [
     Local(a,b,c,i);
     a := 0;
     b := 1;
-    For(i:=1,i < n) [
+    For(i:=1, i < n, i++) [
         c := p * b - q * a;
         a := b;
         b := c;
