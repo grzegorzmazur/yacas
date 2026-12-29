@@ -69,10 +69,8 @@ class InstallTest(unittest.TestCase):
         """The path of the program gets into kernel.json in UTF-8."""
         with tempfile.TemporaryDirectory() as directory:
             target = os.path.join(directory, "\u00f3")
-            shutil.copytree(
-                os.path.dirname(shutil.which(KERNEL)), os.path.join(target, "bin")
-            )
-            kernel = os.path.join(target, "bin", os.path.basename(shutil.which(KERNEL)))
+            os.mkdir(target)
+            kernel = shutil.copy(shutil.which(KERNEL), target)
             subprocess.run(
                 [kernel, "install", "--prefix", directory], check=True, timeout=TIMEOUT
             )

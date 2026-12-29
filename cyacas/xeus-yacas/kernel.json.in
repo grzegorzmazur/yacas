@@ -1,0 +1,6 @@
+{
+    "display_name": "yacas",
+    "argv": ["@CMAKE_INSTALL_FULL_BINDIR@/xeus-yacas", "-f", "{connection_file}"],
+    "language": "yacas",
+    "interrupt_mode": "message"
+}

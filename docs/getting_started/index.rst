@@ -46,9 +46,10 @@ Common build options
 
 `ENABLE_CYACAS_XEUS`
    Build native yacas kernel for Jupyter. Requires Boost, xeus 6,
-   xeus-zmq 4 and xtl. Disabled by default. Once yacas is installed, execute
-   ``xeus-yacas install --user`` to make the kernel available in Jupyter, or
-   ``xeus-yacas install`` for all the users of the computer (not in Windows).
+   xeus-zmq 4 and xtl. Disabled by default. Jupyter finds the
+   kernel by itself if yacas is installed in ``/usr``, ``/usr/local`` or the
+   environment of Jupyter. Otherwise, and always in Windows, execute
+   ``xeus-yacas install --user`` once yacas is installed.
 
 `ENABLE_JYACAS`
    Build the Java yacas engine and text console for it. Disabled by default.

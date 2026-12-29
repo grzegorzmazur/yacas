@@ -21,8 +21,12 @@ elseif (MSVC)
     add_definitions(-DYACAS_NO_CONSTEXPR -DYACAS_NO_ATOMIC_TYPES -DYACAS_UINT32_T_IN_GLOBAL_NAMESPACE)
 endif ()
 
-include(CheckIPOSupported)
-check_ipo_supported(RESULT IPO_SUPPORTED)
+if (DEFINED CMAKE_INTERPROCEDURAL_OPTIMIZATION)
+    set (IPO_SUPPORTED ${CMAKE_INTERPROCEDURAL_OPTIMIZATION})
+else ()
+    include(CheckIPOSupported)
+    check_ipo_supported(RESULT IPO_SUPPORTED)
+endif ()
 
 add_library(coverage_config INTERFACE)
 
