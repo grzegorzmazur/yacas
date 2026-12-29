@@ -3,6 +3,8 @@ yacas (26.12.0-1) UNRELEASED; urgency=low
   * New upstream release
   * The Jupyter kernel is installed for all users, no need to run
     "xeus-yacas install" anymore
+  * yacas-console is now called yacas, like the package of Debian and Ubuntu,
+    which it replaces
 
  -- Grzegorz Mazur <teoretyk@gmail.com>  Mon, 28 Dec 2026 22:00:00 +0100
 
