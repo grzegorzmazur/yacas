@@ -3,19 +3,21 @@
 
 #include "mainwindow.h"
 #include "preferences.h"
-#include "yacasrequest.h"
 #include "yacastext.h"
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
 #include <QtGui/QAction>
+#include <QtGui/QDesktopServices>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
+#include <QtWebEngineCore/QWebEngineSettings>
 #include <QtWebEngineWidgets/QWebEngineView>
 #include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QApplication>
@@ -29,17 +31,16 @@ namespace {
     QStringList page_errors;
     QtMessageHandler qtest_message_handler;
 
-    // Qt WebEngine logs the messages of the page in the category "js". MathJax
-    // 2 has errors of its own when expressions come before all of its files.
+    // Qt WebEngine logs the messages of the page in the category "js"
     void message_handler(QtMsgType type,
                          const QMessageLogContext& context,
                          const QString& message)
     {
         if (qstrcmp(context.category, "js") == 0 &&
-            message.contains("Uncaught") &&
-            !message.contains("reading 'mbase'") &&
-            !message.contains("reading 'VARIANT'"))
-            page_errors.append(message);
+            message.contains("Uncaught"))
+            page_errors.append(QString("%1 (%2:%3)")
+                                   .arg(message, context.file)
+                                   .arg(context.line));
 
         qtest_message_handler(type, context, message);
     }
@@ -128,6 +129,9 @@ private slots:
     void graph();
     void not_a_graph();
     void complete();
+    void name_at_data();
+    void name_at();
+    void symbol_help();
     void statements_data();
     void statements();
     void open();
@@ -138,12 +142,29 @@ private slots:
     void use_script();
     void import_script();
     void import_line_ends();
+    void math_bar();
+    void context_menu();
+    void webgl();
+    void scripts_path();
+    void quit();
+    void many_cells();
+    void stop();
+    void restart();
+    void delete_while_busy();
+    void close_while_busy();
+    void deep_recursion();
     void save();
     void save_failure();
     void close_and_save();
     void export_script();
 
+public slots:
+    // for QDesktopServices
+    void on_url(const QUrl& url) { _url = url; }
+
 private:
+    QUrl _url;
+
     void trigger(const char* action);
     // the inputs in the page
     QStringList inputs();
@@ -152,6 +173,9 @@ private:
     QVariant js(const QString& code);
     // wait until a JavaScript expression is true
     bool wait_for(const QString& condition, int timeout = 30000);
+    // MathJax 2 loads its files when it needs them, and throws errors if the
+    // page is deleted before they are there
+    void wait_for_mathjax();
     // type an expression in the last cell and evaluate it
     void calculate(const QString& expression);
     // a JavaScript expression for the last evaluated cell and its output
@@ -197,6 +221,13 @@ bool GuiTest::wait_for(const QString& condition, int timeout)
     return true;
 }
 
+void GuiTest::wait_for_mathjax()
+{
+    js("window.mathJaxDone = false; "
+       "MathJax.Hub.Queue(() => { window.mathJaxDone = true; }); 0");
+    QVERIFY(wait_for("window.mathJaxDone"));
+}
+
 void GuiTest::calculate(const QString& expression)
 {
     js("$('#inputExpression')[0].editor.setValue(" + quoted(expression) +
@@ -232,15 +263,21 @@ void GuiTest::init()
     QSignalSpy ready(_window.get(), &MainWindow::ready);
     _window->show();
     QVERIFY(ready.wait(30000));
+
+    // the message of an error doesn't say how it came to it
+    js("window.addEventListener('error', e => "
+       "console.error('stack: ' + (e.error && e.error.stack)))");
 }
 
 void GuiTest::cleanup()
 {
     watchers.reset();
+    if (_window)
+        wait_for_mathjax();
     _window.reset();
     _prefs.reset();
 
-    QCOMPARE(page_errors, QStringList());
+    QVERIFY2(page_errors.isEmpty(), qPrintable(page_errors.join("\n")));
 }
 
 void GuiTest::evaluate_data()
@@ -420,6 +457,48 @@ void GuiTest::complete()
         QVERIFY(s.startsWith("ArcS"));
 }
 
+void GuiTest::name_at_data()
+{
+    QTest::addColumn<QString>("code");
+    QTest::addColumn<int>("position");
+    QTest::addColumn<QString>("name");
+
+    QTest::newRow("start") << "Sin(x)" << 0 << "Sin";
+    QTest::newRow("middle") << "Sin(x)" << 1 << "Sin";
+    QTest::newRow("end") << "Sin(x)" << 3 << "Sin";
+    QTest::newRow("argument") << "Sin(x)" << 4 << "x";
+    QTest::newRow("end of input") << "1+Sin" << 5 << "Sin";
+    QTest::newRow("digits") << "Plot2D(x)" << 2 << "Plot2D";
+    QTest::newRow("apostrophe") << "Array'Get(a,1)" << 7 << "Array'Get";
+    QTest::newRow("number") << "12+x" << 1 << "";
+    QTest::newRow("operator") << "x + y" << 3 << "";
+    QTest::newRow("empty") << "" << 0 << "";
+}
+
+void GuiTest::name_at()
+{
+    QFETCH(QString, code);
+    QFETCH(int, position);
+    QFETCH(QString, name);
+
+    QCOMPARE(yacastext::name_at(code, position), name);
+}
+
+// #265: it worked only if the text was selected
+void GuiTest::symbol_help()
+{
+    QDesktopServices::setUrlHandler("https", this, "on_url");
+
+    js("$('#inputExpression')[0].editor.setValue('1 +\\nIntegrate(x)f(x)'); "
+       "$('#inputExpression')[0].editor.focus(); "
+       "$('#inputExpression')[0].editor.setCursor(1, 4)");
+    trigger("actionCurrent_Symbol_Help");
+    QTRY_VERIFY(!_url.isEmpty());
+    QVERIFY(_url.toString().contains("Integrate"));
+
+    QDesktopServices::unsetUrlHandler("https");
+}
+
 void GuiTest::statements_data()
 {
     QTest::addColumn<QString>("script");
@@ -465,7 +544,7 @@ void GuiTest::open()
         QString("3"));
 
     // it is what is in the file
-    QVERIFY(!_window->windowTitle().startsWith("*"));
+    QCOMPARE(_window->windowTitle(), QString("my.notebook"));
 }
 
 // another notebook is opened in a new window
@@ -492,6 +571,7 @@ void GuiTest::open_second()
     QSignalSpy ready(second, &MainWindow::ready);
     QVERIFY(ready.wait(30000));
 
+    wait_for_mathjax();
     std::unique_ptr<MainWindow> first = std::move(_window);
     _window.reset(second);
     QTRY_COMPARE(inputs(), QStringList("2+2"));
@@ -593,6 +673,195 @@ void GuiTest::import_line_ends()
     QTRY_COMPARE(inputs(), (QStringList{"s:=\"a\nb\"", "Length(s)"}));
     QVERIFY(wait_for("$('img[src*=progressbar]').length === 0"));
     QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("3"));
+}
+
+void GuiTest::math_bar()
+{
+    calculate("x^2");
+
+    const QString button = cell + ".find('.MathBarButton')";
+    const QString shown = cell + ".find('.MathBar:visible:not(:animated)')";
+
+    // shown and hidden by the same button
+    for (int i = 0; i < 2; ++i) {
+        js(button + ".click()");
+        QVERIFY(wait_for(shown + ".length === 1"));
+        js(button + ".click()");
+        QVERIFY(wait_for(cell + ".find('.MathBar:visible').length === 0"));
+    }
+
+    js(button + ".click()");
+    QVERIFY(wait_for(shown + ".length === 1"));
+    QCOMPARE(js(cell + ".find('.MathBar').length").toInt(), 1);
+
+    js(cell + ".find('input[value=Integrate]').click()");
+    js(cell + ".find('input[name=definite]').click()");
+    js(cell + ".find('input[name=from]').val('0')");
+    js(cell + ".find('input[name=to]').val('3')");
+    js(cell + ".find('button.submitButton').click()");
+
+    QTRY_COMPARE(inputs(), (QStringList{"x^2", "Integrate(x,0,3)x^2"}));
+    QVERIFY(wait_for("$('img[src*=progressbar]').length === 0"));
+    QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("9"));
+
+    // a double click evaluates too
+    calculate("Sin(y)");
+    js(button + ".click()");
+    QVERIFY(wait_for(shown + ".length === 1"));
+    js(cell + ".find('input[value=Derivative]').click().parent().dblclick()");
+    QTRY_COMPARE(inputs().last(), QString("D(y)Sin(y)"));
+}
+
+void GuiTest::context_menu()
+{
+    QWebEngineView* view = _window->findChild<QWebEngineView*>("webEngineView");
+
+    // it would delete the notebook
+    QVERIFY(!view->pageAction(QWebEnginePage::Reload)->isVisible());
+    QVERIFY(view->pageAction(QWebEnginePage::Copy)->isVisible());
+}
+
+void GuiTest::webgl()
+{
+    const auto enabled = [this] {
+        return _window->findChild<QWebEngineView*>("webEngineView")
+            ->settings()
+            ->testAttribute(QWebEngineSettings::WebGLEnabled);
+    };
+
+    QVERIFY(enabled());
+    _prefs->set_enable_WebGL(false);
+    QVERIFY(!enabled());
+    _prefs->set_enable_WebGL(true);
+    QVERIFY(enabled());
+}
+
+// a directory of scripts that doesn't exist any more
+void GuiTest::scripts_path()
+{
+    calculate("a:=1");
+    const auto type = [this] {
+        return js(output + "[0].yacasExpression").toString();
+    };
+
+    QTemporaryDir dir;
+    _prefs->set_custom_scripts_path(dir.path() + "/");
+
+    QString message;
+    when_open<QMessageBox>([&message](QMessageBox* m) {
+        message = m->text();
+        m->accept();
+    });
+
+    // the preferences dialog doesn't accept such a directory, but the settings
+    // can have it
+    QSettings().setValue("Engine/scripts_path_default", false);
+    MainWindow* second = MainWindow::create(*_prefs);
+    QVERIFY(message.contains(dir.path()));
+    QVERIFY(_prefs->get_scripts_path_default());
+    second->close();
+
+    calculate("2+2");
+    QCOMPARE(type(), QString("4"));
+}
+
+void GuiTest::quit()
+{
+    QPointer<MainWindow> second = MainWindow::create(*_prefs);
+    QSignalSpy ready(second, &MainWindow::ready);
+    QVERIFY(ready.wait(30000));
+
+    calculate("1+1");
+
+    // all windows stay if the user cancels
+    press(QMessageBox::Cancel);
+    trigger("action_Quit");
+    QVERIFY(_window->isVisible());
+    QVERIFY(second && second->isVisible());
+
+    press(QMessageBox::Close);
+    trigger("action_Quit");
+    QVERIFY(!_window->isVisible());
+    // closed windows are deleted
+    QTRY_VERIFY(!second);
+}
+
+// Yacas calculates one cell while the result of another one is converted
+void GuiTest::many_cells()
+{
+    js("for (let i = 1; i <= 40; ++i) calculate('Expand((x+' + i + ')^10)')");
+    QVERIFY(wait_for("$('img[src*=progressbar]').length === 0", 60000));
+    QCOMPARE(js("$('tbody.Expression').length").toInt(), 40);
+}
+
+void GuiTest::stop()
+{
+    QAction* stop = _window->findChild<QAction*>("action_Stop");
+    QTRY_VERIFY(!stop->isEnabled());
+
+    js("calculate('While(True) 1;'); calculate('1+1')");
+    QTRY_VERIFY(stop->isEnabled());
+    stop->trigger();
+
+    QVERIFY(wait_for("$('img[src*=progressbar]').length === 0"));
+    QVERIFY(js(cell + ".prev().hasClass('Error')").toBool());
+    QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("2"));
+    QTRY_VERIFY(!stop->isEnabled());
+}
+
+// This is when one restarts yacas. The window didn't react any more.
+void GuiTest::restart()
+{
+    QAction* stop = _window->findChild<QAction*>("action_Stop");
+
+    calculate("a:=1");
+    js("calculate('While(True) TrapError(D(x)Sin(x),1)'); "
+       "calculate('2+2')");
+    QTRY_VERIFY(stop->isEnabled());
+
+    press(QMessageBox::Yes);
+    trigger("action_Restart");
+
+    // no cell is left waiting
+    QVERIFY(wait_for("$('img[src*=progressbar]').length === 0"));
+    QCOMPARE(js("$('tbody.Error').length").toInt(), 2);
+
+    calculate("a");
+    QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("a"));
+
+    // the action still works
+    QTRY_VERIFY(!stop->isEnabled());
+    js("calculate('While(True) 1')");
+    QTRY_VERIFY(stop->isEnabled());
+    stop->trigger();
+    QVERIFY(wait_for("$('img[src*=progressbar]').length === 0"));
+}
+
+void GuiTest::delete_while_busy()
+{
+    js("calculate('For(i:=0,i<20000,i++) 1; 1'); calculate('2+2')");
+    js(cell + ".prev().find('.InputTextarea')[0].editor.focus(); "
+              "deleteCurrent()");
+    QVERIFY(wait_for("$('img[src*=progressbar]').length === 0"));
+    QCOMPARE(inputs(), QStringList("2+2"));
+}
+
+void GuiTest::close_while_busy()
+{
+    js("calculate('While(True) 1'); calculate('1+1')");
+    QTRY_VERIFY(_window->findChild<QAction*>("action_Stop")->isEnabled());
+    wait_for_mathjax();
+    _window.reset();
+    QTest::qWait(200);
+}
+
+void GuiTest::deep_recursion()
+{
+    calculate("f(n):=If(n=0,0,1+f(n-1))");
+    calculate("MaxEvalDepth(100000); f(500)");
+    QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("500"));
+    calculate("f(100000)");
+    QVERIFY(js(cell + ".hasClass('Error')").toBool());
 }
 
 // #356: the program crashed and left an empty file
@@ -713,8 +982,6 @@ int main(int argc, char* argv[])
     // keep apart from the settings of the user
     app.setApplicationName("yacas-gui-test");
     app.setOrganizationName("yacas.org");
-
-    qRegisterMetaType<YacasRequest::State>("YacasRequest::State");
 
     GuiTest test;
     return QTest::qExec(&test, argc, argv);

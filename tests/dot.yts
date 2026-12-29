@@ -5,6 +5,15 @@
 
 Testing("-- Dot");
 
+// Ticket 878: the operator . was a number in jyacas
+Verify(Subst(x,y) Hold(x . b), Hold(y . b));
+Verify(Hold(a . b) = Hold(a . b), True);
+Verify(Hold(a . b) = Hold(a . c), False);
+Verify(IsNumber(Atom(".")), False);
+Verify(IsNumber(Atom("-.")), False);
+Verify(IsNumber(5.), True);
+Verify(IsNumber(.5), True);
+
 // vector . vector
 Verify(Dot({},{}),0);
 Verify(Dot({},a),Hold(Dot({},a)));

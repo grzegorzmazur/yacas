@@ -125,6 +125,28 @@ QString yacastext::terminated(const QString& code)
     return code.left(last) + ";" + code.mid(last);
 }
 
+QString yacastext::name_at(const QString& code, qsizetype position)
+{
+    const auto in_name = [&code](qsizetype i) {
+        return i >= 0 && i < code.size() &&
+               (code[i].isLetterOrNumber() || code[i] == u'\'');
+    };
+
+    qsizetype begin = position;
+    while (in_name(begin - 1))
+        begin -= 1;
+
+    qsizetype end = position;
+    while (in_name(end))
+        end += 1;
+
+    // 2x is a number and a name
+    while (begin < end && code[begin].isDigit())
+        begin += 1;
+
+    return begin < end ? code.sliced(begin, end - begin) : QString();
+}
+
 QStringList yacastext::statements(const QString& script)
 {
     QStringList list;

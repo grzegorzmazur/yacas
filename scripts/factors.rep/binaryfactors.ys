@@ -3,7 +3,7 @@
 // p and q are symbols shared by the functions below (e.g. OrdBuild builds a
 // polynomial in p that BinaryFactors evaluates); renaming them keeps a
 // user's variable of the same name out
-LocalSymbols(lastcoef,OrdBuild, AddFoundSolutionSingle , AddFoundSolution, Fct, MkfactD, p, q)
+LocalSymbols(lastcoef,OrdBuild, AddFoundSolutionSingle , AddFoundSolution, Fct, MkfactD, SquareFreeFactors, p, q, z)
 [
 
 LastCoef(_vector,_p) <-- 
@@ -202,6 +202,8 @@ Function(Fct,{poly,var})
       [
         Set(newaccu, p:newaccu);
         AddFoundSolutionSingle(-2*q+p);
+        // this divides testpoly by a factor it finds, and calc was for the old one
+        Set(calc,Eval(lastcoef));
       ]);
       Set(calc, MathAdd(calc, Eval(ord)));
       If (LessThan(calc,0), 
@@ -232,9 +234,35 @@ Function(Fct,{poly,var})
   If(Not IsZero(unrat * andiv ),Set(poly,poly/(unrat * andiv )));
   If(poly != {1},
   [
-    result:={(Add(poly*var^(0 .. (Length(poly)-1)))),1}:result;
+    // testpoly has each of the remaining factors once
+    If(Length(poly) > Length(testpoly),
+      result:=Concat(SquareFreeFactors(poly,var),result),
+      result:={(Add(poly*var^(0 .. (Length(poly)-1)))),1}:result);
   ]);
   result;
+];
+
+// The constant factor, if it isn't 1, and the square-free factors of a
+// polynomial with their multiplicity. The polynomial is a list of coefficients.
+Function(SquareFreeFactors,{poly,var})
+[
+  Local(factors,factor,coefs,constant,result);
+  constant:=poly[Length(poly)];
+  // integers without a common factor, and the last one positive
+  poly:=Lcm(MapSingle("Denom",poly))*poly;
+  poly:=poly/(Sign(constant)*Gcd(poly));
+  factors:=SquareFreeFactorize(Add(poly*z^(0 .. (Length(poly)-1))),z);
+  result:={};
+  ForEach(factor,factors)
+  [
+    coefs:=Coef(MakeUni(factor[1],z),0 .. Degree(factor[1],z));
+    If(Length(coefs) > 1,
+    [
+      constant:=constant/coefs[Length(coefs)]^factor[2];
+      result:={Add(coefs*var^(0 .. (Length(coefs)-1))),factor[2]}:result;
+    ]);
+  ];
+  If(constant = 1, result, {constant,1}:result);
 ];
 
 

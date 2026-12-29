@@ -31,7 +31,7 @@ class LispStandard
             return false;
         index++;
         if (pos+index == ptr.length())
-          return true;
+          return nrDigits > 0; // . is an operator
         while(ptr.charAt(pos+index) >= '0' && ptr.charAt(pos+index) <= '9')
         {
             nrDigits++;

@@ -257,7 +257,7 @@ Numeric Solvers
 
    find the real roots of a polynomial
 
-   :param p: a polynomial in {x}
+   :param p: a polynomial in one variable
 
    Return a list with the real roots of :math:`p`. It tries to find the
    real-valued  roots, and thus requires numeric floating point
@@ -282,10 +282,9 @@ Numeric Solvers
 
    return the number of real roots of a polynomial
 
-   :param p: a polynomial in ``x``
+   :param p: a polynomial in one variable
 
-   Returns the number of real roots of a polynomial :math:`p`.  The
-   polynomial must use the variable ``x`` and no other variables.
+   Returns the number of real roots of a polynomial :math:`p`.
 
    :Example:
 
@@ -304,12 +303,11 @@ Numeric Solvers
 
    return lower bounds on the absolute values of real roots of a polynomial
 
-   :param p: a polynomial in :math:`x`
+   :param p: a polynomial in one variable
 
    Return minimum and maximum bounds for the absolute values of the
    real  roots of a polynomial {p}. The polynomial has to be converted
    to one with  rational coefficients first, and be made square-free.
-   The polynomial must use the variable {x}.
 
    :Example:
 

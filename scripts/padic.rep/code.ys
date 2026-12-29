@@ -205,9 +205,11 @@ ChineseRemainderPoly(mlist_IsList,vlist_IsList) <--
   {Expand(result),clist};
 ];
 
-/* Partial fraction expansion of g/f with Degree(g)<Degree(f) */
+/* Partial fraction expansion of g/f with Degree(g)<Degree(f). f is an integer
+   or a univariate, with numbers as coefficients. Those of g can have other
+   symbols, so the divisions have to be done in the variable of f. */
 // LocalSymbols keeps the variables apart from a user's ones of the same name
-LocalSymbols(g, f, factors, mlist, vlist, res, t, r, m, p, c, n, result, divlist, item)
+LocalSymbols(g, f, factors, mlist, vlist, res, t, r, m, p, c, n, v, digits, powers, result, divlist, item)
 [
 PartFracExpand(_g,_f) <--
 [
@@ -220,15 +222,10 @@ PartFracExpand(_g,_f) <--
 
 /* Echo({"mlist = ",mlist}); */
 
-  vlist:=Map("Rem",{FillList(g,Length(mlist)),mlist});
-
-  
-/* Echo({"g = ",g}); */
-/* Echo({"vlist = ",vlist}); */
-
   If(IsInteger(f), [
     Local(t,r,m);
 
+    vlist:=Map("Rem",{FillList(g,Length(mlist)),mlist});
     res:=ChineseRemainderInteger(mlist,vlist)[2];
 
     r := {};
@@ -252,25 +249,35 @@ PartFracExpand(_g,_f) <--
     mlist := m;
   ],
   [
-    Local(t,r,m);
+    Local(t,r,m,v);
 
-    res := ChineseRemainderPoly(mlist,vlist)[2];
+    // the numerators of the partial fractions of 1/f
+    res := ChineseRemainderPoly(mlist,FillList(1,Length(mlist)))[2];
 
+    v := f[1];
     r := {};
     m := {};
 
-    ForEach(t, Transpose({res,factors})) [
-      Local(f,p,c,n);
+    ForEach(t, Transpose({res,factors,mlist})) [
+      Local(p,c,n,digits,powers);
 
-      f := t[2];
+      c := Mod(MakeUni(g,v)*MakeUni(t[1],v), MakeUni(t[3],v));
+      p := MakeUni(t[2][1],v);
 
-      p := f[1];
-      c := PAdicExpandInternal(t[1], p);
-      // one numerator for each power of p, also for those which are 0
-      c := Concat(c, ZeroVector(f[2] - Length(c)));
+      // the p-adic expansion of c, with one numerator for each power of p
+      digits := {};
+      powers := {};
+      For(n := t[2][2], n >= 1, n--) [
+        digits := NormalForm(Mod(c,p)) : digits;
+        powers := t[2][1]^n : powers;
+        c := Div(c,p);
+      ];
 
-      r := Concat(r, Reverse(c));
-      m := Concat(m, MapSingle({{n}, p^n}, (1 .. f[2])));
+      // terms with other symbols can still cancel
+      If(VarList(g[3]) != {}, digits := MapSingle("Simplify",digits));
+
+      r := Concat(r, digits);
+      m := Concat(m, powers);
     ];
 
     res := r;
@@ -305,26 +312,44 @@ PartFracExpand(_g,_f) <--
 
 Apart(_f) <-- Apart(f,x);
 
+// Factors needs a polynomial in one variable, and more than one factor can only
+// be found, and separated, if its coefficients are rational
+Apart'CanFactorize(_f) <--
+  VarList(f[3]) = {} And
+    (Length(f[3]) = 1 Or Apply("And",MapSingle("IsRational",f[3])));
+
 Apart(_f,_var) <--
 [
   Local(rat);
   rat:=RationalForm(f,var);
-  If(Degree(rat[1],var) = 0 And Degree(rat[2],var) = 0,
+  If(Not(IsList(rat)),
+     // not a quotient of polynomials
+     `Hold(Apart(@f,@var)),
+  If(Degree(rat[1]) = 0 And Degree(rat[2]) = 0,
      [
-       rat:={Coef(rat[1],var,0),Coef(rat[2],var,0)};
-       Local(summed,add);
-       summed := Eval(PartFracExpand(Rem(rat[1],rat[2]),rat[2]));
-       add:=(rat[1]/rat[2] - summed);
-       add + summed;
-     ]
-     ,
+       rat:={Coef(rat[1],0),Coef(rat[2],0)};
+       If(IsInteger(rat[1]) And IsInteger(rat[2]),
+          [
+            Local(summed,add);
+            summed := Eval(PartFracExpand(Rem(rat[1],rat[2]),rat[2]));
+            add:=(rat[1]/rat[2] - summed);
+            add + summed;
+          ],
+          f);
+     ],
+  If(Apart'CanFactorize(rat[2]),
      [
        /*TODO check this one! Do we have to do the same as with the
         * integers?
         */
-       Expand(Div(rat[1],rat[2])) + PartFracExpand(Rem(rat[1],rat[2]),rat[2]);
-     ]
-     );
+       NormalForm(Div(rat[1],rat[2])) + PartFracExpand(Mod(rat[1],rat[2]),rat[2]);
+     ],
+  // with a denominator of degree 0 or 1 there is nothing to factorize
+  If(Degree(rat[2]) < 1,
+     f,
+  If(Degree(rat[2]) = 1,
+     NormalForm(Div(rat[1],rat[2])) + NormalForm(Mod(rat[1],rat[2]))/NormalForm(rat[2]),
+     `Hold(Apart(@f,@var)))))));
 ];
 
 

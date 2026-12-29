@@ -41,7 +41,7 @@ void PreferencesDialog::accept()
 
         if (!QFile(pathEdit->text() + "yacasinit.ys").exists()) {
             QMessageBox::warning(
-                this, "YAGY Warning", "Invalid custom scripts path.");
+                this, "Yacas GUI Warning", "Invalid custom scripts path.");
             return;
         }
     }
@@ -53,7 +53,7 @@ void PreferencesDialog::accept()
     if (new_path != old_path)
         if (QMessageBox::question(
                 this,
-                "YAGY Preferences",
+                "Yacas GUI Preferences",
                 "The scripts path has changed. Engine restart required. Do you "
                 "want to proceed?") == QMessageBox::No)
             return;

@@ -14,9 +14,9 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QList>
 #include <QtCore/QPointer>
-#include <QtCore/QRegularExpression>
 #include <QtCore/QSaveFile>
 #include <QtCore/QUrl>
+#include <QtCore/QUrlQuery>
 #include <QtCore/QVariant>
 
 #include <QtGui/QDesktopServices>
@@ -24,6 +24,7 @@
 
 #include <QtWebChannel/QWebChannel>
 #include <QtWebEngineCore/QWebEnginePage>
+#include <QtWebEngineCore/QWebEngineSettings>
 #include <QtWebEngineWidgets/QWebEngineView>
 
 #include <QtPrintSupport/QPrintDialog>
@@ -39,25 +40,16 @@ MainWindow::MainWindow(Preferences& prefs, QWidget* parent) :
     _null_stream(&_null_buffer),
     _scripts_path(prefs.get_scripts_path()),
     _yacas_server(nullptr),
-    _yacas2tex(new CYacas(_null_stream)),
+    _yacas2tex(nullptr),
     _has_file(false),
     _modified(false),
     _ready(false),
     _close_when_saved(false),
     _fname(QString("Untitled Notebook ") + QString::number(_cntr++))
 {
-    _yacas_server = new YacasServer(_scripts_path);
-
-    connect(_yacas_server,
-            &YacasServer::busy,
-            this,
-            &MainWindow::handle_engine_busy);
-
-    _yacas2tex->Evaluate(((std::string("DefaultDirectory(\"") +
-                           _scripts_path.toStdString() + "\");")));
-    _yacas2tex->Evaluate("Load(\"yacasinit.ys\");");
-
     _ui->setupUi(this);
+
+    _start_yacas();
 
     const qreal scale =
         QGuiApplication::primaryScreen()->logicalDotsPerInch() / 96.0;
@@ -73,6 +65,15 @@ MainWindow::MainWindow(Preferences& prefs, QWidget* parent) :
 
     loadYacasPage();
     _ui->webEngineView->setAttribute(Qt::WA_AcceptTouchEvents, false);
+
+    // Take what makes no sense for a notebook out of the context menu. The
+    // cells would be lost if the page was loaded again.
+    for (const QWebEnginePage::WebAction a : {QWebEnginePage::Back,
+                                              QWebEnginePage::Forward,
+                                              QWebEnginePage::Reload,
+                                              QWebEnginePage::SavePage,
+                                              QWebEnginePage::ViewSource})
+        _ui->webEngineView->pageAction(a)->setVisible(false);
 
     _ui->webEngineView->addAction(_ui->actionInsert_Before);
     _ui->webEngineView->addAction(_ui->actionInsert_After);
@@ -100,6 +101,17 @@ MainWindow::~MainWindow()
     delete _yacas_server;
     delete _yacas2tex;
     delete _ui;
+}
+
+MainWindow* MainWindow::create(Preferences& prefs)
+{
+    _check_scripts_path(prefs, nullptr);
+
+    MainWindow* w = new MainWindow(prefs);
+    w->setAttribute(Qt::WA_DeleteOnClose);
+    w->show();
+
+    return w;
 }
 
 void MainWindow::closeEvent(QCloseEvent* event)
@@ -145,8 +157,7 @@ void MainWindow::loadYacasPage()
 
 void MainWindow::on_action_New_triggered()
 {
-    MainWindow* w = new MainWindow(_prefs);
-    w->show();
+    create(_prefs);
 }
 
 void MainWindow::on_action_Open_triggered()
@@ -163,13 +174,10 @@ void MainWindow::on_action_Open_triggered()
     _prefs.set_cwd(QFileInfo(fname).absolutePath());
 
     // don't replace another notebook
-    if (_modified || _has_file) {
-        MainWindow* w = new MainWindow(_prefs);
-        w->show();
-        w->open(fname);
-    } else {
+    if (_modified || _has_file)
+        create(_prefs)->open(fname);
+    else
         open(fname);
-    }
 }
 
 void MainWindow::open(const QString& fname)
@@ -254,8 +262,12 @@ void MainWindow::on_action_Close_triggered()
 
 void MainWindow::on_action_Quit_triggered()
 {
-    foreach (MainWindow* w, _windows)
-        w->close();
+    const QList<MainWindow*> windows = _windows;
+
+    // stop if the user cancels, but not at a window that is being saved
+    for (MainWindow* w : windows)
+        if (!w->close() && !w->_close_when_saved)
+            break;
 }
 
 void MainWindow::on_actionCu_t_triggered()
@@ -387,15 +399,15 @@ void MainWindow::on_action_Restart_triggered()
         this, "Restart", "Restart Yacas?", QMessageBox::Yes | QMessageBox::No);
 
     if (reply == QMessageBox::Yes) {
-        delete _yacas_server;
-        _yacas_server = new YacasServer(_scripts_path);
+        _check_scripts_path(_prefs, this);
+        _start_yacas();
     }
 }
 
 void MainWindow::on_actionYacas_Manual_triggered()
 {
     QDesktopServices::openUrl(QUrl(
-        "http://yacas.readthedocs.org/en/latest/reference_manual/index.html"));
+        "https://yacas.readthedocs.io/en/latest/reference_manual/index.html"));
 }
 
 void MainWindow::on_actionCurrent_Symbol_Help_triggered()
@@ -420,6 +432,8 @@ void MainWindow::handle_engine_busy(bool busy)
 void MainWindow::handle_prefs_changed()
 {
     _ui->toolBar->setVisible(_prefs.get_enable_toolbar());
+    _ui->webEngineView->settings()->setAttribute(
+        QWebEngineSettings::WebGLEnabled, _prefs.get_enable_WebGL());
     _ui->webEngineView->page()->runJavaScript(
         QString("changeMathJaxScale(%1)").arg(_prefs.get_math_font_scale()));
     QString font = _prefs.get_math_font();
@@ -430,21 +444,57 @@ void MainWindow::handle_prefs_changed()
 
     if (_scripts_path != _prefs.get_scripts_path()) {
         _scripts_path = _prefs.get_scripts_path();
-        delete _yacas_server;
-        _yacas_server = new YacasServer(_scripts_path);
-        delete _yacas2tex;
-        _yacas2tex = new CYacas(_null_stream);
-        _yacas2tex->Evaluate(((std::string("DefaultDirectory(\"") +
-                               _scripts_path.toStdString() + "\");"))
-                                 .c_str());
-        _yacas2tex->Evaluate("Load(\"yacasinit.ys\");");
+        _start_yacas();
     }
+}
+
+void MainWindow::_check_scripts_path(Preferences& prefs, QWidget* parent)
+{
+    const QString path = prefs.get_scripts_path();
+
+    if (prefs.get_scripts_path_default() ||
+        QFile::exists(path + "yacasinit.ys"))
+        return;
+
+    QMessageBox::warning(
+        parent,
+        "Yacas GUI Warning",
+        QString("There are no yacas scripts in \"%1\". The default ones are "
+                "used instead.")
+            .arg(path));
+
+    prefs.set_scripts_path_default(true);
+}
+
+void MainWindow::_start_yacas()
+{
+    delete _yacas_server;
+    _yacas_server = nullptr;
+    delete _yacas2tex;
+    _yacas2tex = nullptr;
+
+    _yacas_server = new YacasServer(_scripts_path);
+
+    connect(_yacas_server,
+            &YacasServer::busy,
+            this,
+            &MainWindow::handle_engine_busy);
+
+    _yacas2tex = new CYacas(_null_stream);
+    _yacas2tex->Evaluate("DefaultDirectory(\"" + _scripts_path.toStdString() +
+                         "\");");
+    _yacas2tex->Evaluate("Load(\"yacasinit.ys\");");
 }
 
 void MainWindow::eval(int idx, QString expr)
 {
-    new CellProxy(
-        _ui->webEngineView->page(), idx, expr, *_yacas_server, *_yacas2tex);
+    // deletes itself when it is done
+    new CellProxy(_ui->webEngineView->page(),
+                  idx,
+                  expr,
+                  *_yacas_server,
+                  *_yacas2tex,
+                  this);
 }
 
 QStringList MainWindow::complete(QString p)
@@ -460,43 +510,40 @@ QStringList MainWindow::complete(QString p)
     return hints;
 }
 
-void MainWindow::help(QString s, int cp)
+void MainWindow::help(QString text, int position)
 {
-    if (s.length() == 0)
+    const QString name = yacastext::name_at(text, position);
+
+    if (name.isEmpty()) {
+        statusBar()->showMessage("There is no symbol at the cursor", 5000);
         return;
+    }
 
-    if (cp >= s.length())
-        cp = s.length() - 1;
+    // the manual can be installed with yacas
+    static const QStringList dirs = {
+        "../share/doc/yacas/singlehtml",
+        "../share/yacas/documentation/singlehtml",
+        // in the application on macOS
+        "../Resources/documentation/singlehtml",
+    };
 
-    static const QRegularExpression non_word_rx("[^a-zA-Z']");
+    const QDir bin_dir(QApplication::applicationDirPath());
 
-    qsizetype b = s.lastIndexOf(non_word_rx, cp);
-    if (b == cp && cp > 0)
-        b = s.lastIndexOf(non_word_rx, cp - 1);
+    for (const QString& d : dirs) {
+        const QFileInfo manual(bin_dir.filePath(d + "/index.html"));
+        if (manual.exists()) {
+            QUrl url = QUrl::fromLocalFile(manual.canonicalFilePath());
+            url.setFragment(name);
+            QDesktopServices::openUrl(url);
+            return;
+        }
+    }
 
-    if (b == -1)
-        b = 0;
-
-    static const QRegularExpression word_rx("[a-zA-Z']+");
-
-    const QRegularExpressionMatch word = word_rx.match(s, b);
-
-    if (!word.hasMatch())
-        return;
-
-    const QString key = word.captured(0);
-
-    QDir doc_dir(QApplication::applicationDirPath());
-#ifdef __APPLE__
-    doc_dir.cd("../Resources/documentation/singlehtml");
-#else
-    doc_dir.cd("../share/yacas/documentation/singlehtml");
-#endif
-
-    const QString ref = QString("file://") + doc_dir.canonicalPath() +
-                        QString("/index.html#") + key;
-
-    QDesktopServices::openUrl(QUrl(ref));
+    QUrl url("https://yacas.readthedocs.io/en/latest/search.html");
+    QUrlQuery query;
+    query.addQueryItem("q", name);
+    url.setQuery(query);
+    QDesktopServices::openUrl(url);
 }
 
 void MainWindow::on_contentsChanged()
@@ -607,7 +654,7 @@ bool MainWindow::_write(const QString& fname, const QByteArray& data)
 
 void MainWindow::_update_title()
 {
-    QString title = QFileInfo(_fname).baseName();
+    QString title = QFileInfo(_fname).completeBaseName();
 
     if (_modified)
         title = "*" + title;

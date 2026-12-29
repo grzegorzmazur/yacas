@@ -37,14 +37,15 @@ public slots:
 
 signals:
     void busy(bool);
+    void processed(YacasRequest*);
     
 private:
+    void _process(YacasRequest*);
     void _update_symbols();
     
     YacasRequestQueue& _requests;
     CYacas* _yacas;
     std::ostringstream _side_effects;
-    unsigned _idx;
     
     QStringList _symbols;
     mutable QMutex _symbols_mtx;

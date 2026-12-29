@@ -30,13 +30,16 @@ public:
     explicit MainWindow(Preferences& prefs, QWidget* parent = 0);
     ~MainWindow();
 
+    // Open a new window. It is deleted when it is closed.
+    static MainWindow* create(Preferences& prefs);
+
     // open a notebook in this window
     void open(const QString& fname);
 
     // called by the page through PageBridge
     QStringList complete(QString);
     void eval(int idx, QString expr);
-    void help(QString, int);
+    void help(QString text, int position);
     void copyToClipboard( QString newText );
     
     void on_initComplete();
@@ -88,6 +91,11 @@ private slots:
     void handle_prefs_changed();
         
 private:
+    // use the default scripts if there are none in the directory chosen by
+    // the user
+    static void _check_scripts_path(Preferences& prefs, QWidget* parent);
+    // start yacas, or start it again
+    void _start_yacas();
     // ask for a name of a file to write, "" if the user cancels
     QString _ask_save_name(const QString& title,
                            const QString& name,

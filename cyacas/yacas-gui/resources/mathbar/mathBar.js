@@ -90,6 +90,8 @@ MathBar.prototype.createSubmitButton = function () {
 };
 
 MathBar.prototype.createFunctionsDiv = function () {
+    const self = this;
+
     if (this.numberOfVIF > this.categories.length)
         this.numberOfVIF = this.categories.length;
 
@@ -118,7 +120,7 @@ MathBar.prototype.createFunctionsDiv = function () {
         $label.append($input).append($span);
 
         $functionsDiv.append($label);
-        $label.dblclick(function (e) { e.stopPropagation(); this.run(); });
+        $label.dblclick(function (e) { e.stopPropagation(); self.run(); });
     }
 
     if (i !== this.categories.length) {
@@ -141,7 +143,7 @@ MathBar.prototype.createFunctionsDiv = function () {
                 return true;
 
             e.stopPropagation();
-            this.run();
+            self.run();
             return false;
         });
         $functionsDiv.append($label.append($functionsSelect));
@@ -204,10 +206,10 @@ MathBar.parseFunctions = function () {
         let func = MathBar.functions[keys[j]];
         if (func["text"] === undefined)
             func["text"] = keys[j];
-        let parameters = func["parameters"];
-        if (parameters === undefined)
+        if (func["parameters"] === undefined)
             func["parameters"] = [];
 
+        const parameters = func["parameters"];
         for (let i = 0; i < parameters.length; i++)
             MathBar.parseParameter(parameters[i]);
 
@@ -230,7 +232,7 @@ MathBar.parseParameter = function (parameter) {
 
     if (parameter["parameterType"] === undefined) {
         parameter["parameterType"] = "edit";
-        console.warning("Lack of type of parameter: " + parameter["parameterName"]);
+        console.warn("Lack of type of parameter: " + parameter["parameterName"]);
     }
 
     if (parameter["defaultValue"] === undefined)
@@ -303,11 +305,9 @@ MathBar.prototype.changeConstToVariables = function (text) {
     if (variables === undefined)
         return text;
 
-    if ($.isArray(text)) {
-        for (let k = 0; k < text.length; k++)
-            text[k] = this.changeConstToVariables(text[k]);
-        return text;
-    }
+    // a new array, because this one is the default for all math bars
+    if (Array.isArray(text))
+        return text.map(t => this.changeConstToVariables(t));
 
     if (variables.length === 1)
         text = text.replace("%VARIABLE%", variables);
@@ -499,11 +499,15 @@ MathBar.prototype.hide = function () {
 
 MathBar.prototype.toggle = function () {
 
-    if (this.visible)
+    if (this.visible) {
         this.hide();
-    else
-        if (!this.drawn) this.drawMathBar();
-    this.show();
+    } else {
+        if (!this.drawn) {
+            this.drawMathBar();
+            this.drawn = true;
+        }
+        this.show();
+    }
 };
 
 

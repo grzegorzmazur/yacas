@@ -6,17 +6,6 @@ var currentExpression = 1;
 var numberOfLines = 1;
 var currentInputCell = null;
 
-//Function stops scrolling event, and just scrool the window
-//Otherwise Code-Mirror editor kept scrolling one line up even if there was no line to scroll
-function scrollListener(e) {
-
-    const dx = e.wheelDeltaX;
-    const dy = -1 * e.wheelDeltaY;
-
-    window.scrollBy(dx, dy);
-    e.preventDefault();
-}
-
 function findPreviousExpression(number) {
     var previous = $("#expression_" + number).prev("tbody");
     if (previous.length === 0)
@@ -79,10 +68,11 @@ function hint(cm) {
         var start = cursor.ch;
         var end = cursor.ch;
 
-        while (start && /\w/.test(line.charAt(start - 1)))
+        // ' is allowed in names
+        while (start && /[\w']/.test(line.charAt(start - 1)))
             --start;
 
-        while (end < line.length && /\w/.test(line.charAt(end)))
+        while (end < line.length && /[\w']/.test(line.charAt(end)))
             ++end;
 
         var word = line.slice(start, end);
@@ -122,11 +112,6 @@ function load() {
     const mathBarReady = MathBar.initializeFunctions("mathbar/functions.json");
 
     defineYacasMode();
-
-    //To keep CodeMirror editor from bad scrolling
-    document.body.addEventListener("mousewheel", function (e) {
-        scrollListener(e);
-    });
 
     $("#inputExpression").autosize();
 
@@ -316,6 +301,10 @@ function printResults(result) {
     var outputID = "output_" + number;
 
     var ExpressionElement = $("#expression_" + number);
+
+    // the cell has been deleted in the meantime
+    if (ExpressionElement.length === 0)
+        return;
 
     if (result.hasOwnProperty("side_effects")) {
         var outRow = ExpressionElement.children(".Out");
@@ -718,6 +707,6 @@ function deleteCurrent() {
 }
 
 function contextHelp() {
-    let e = document.activeElement;
-    yacas.help(e.value, e.selectionStart);
+    const editor = currentInputCell;
+    yacas.help(editor.getValue(), editor.indexFromPos(editor.getCursor()));
 }
