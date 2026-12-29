@@ -97,10 +97,31 @@ function hint(cm) {
     });
 }
 
+// The yacas mode of CodeMirror knows only ASCII letters. It doesn't move past
+// other characters, which stops CodeMirror with an error.
+function defineYacasMode() {
+    CodeMirror.defineMode("yacas-unicode", function (config) {
+        const mode = CodeMirror.getMode(config, "yacas");
+        const token = mode.token;
+
+        mode.token = function (stream, state) {
+            const style = token(stream, state);
+            if (stream.pos > stream.start)
+                return style;
+            stream.next();
+            return "variable-2";
+        };
+
+        return mode;
+    });
+}
+
 // returns a promise, which is fulfilled when expressions can be evaluated
 function load() {
 
     const mathBarReady = MathBar.initializeFunctions("mathbar/functions.json");
+
+    defineYacasMode();
 
     //To keep CodeMirror editor from bad scrolling
     document.body.addEventListener("mousewheel", function (e) {
@@ -124,7 +145,7 @@ function load() {
     });
 
     CodeMirror.defaults["lineNumbers"] = false;
-    CodeMirror.defaults["mode"] = { name: "yacas" };
+    CodeMirror.defaults["mode"] = { name: "yacas-unicode" };
     CodeMirror.defaults["matchBrackets"] = true;
     CodeMirror.defaults["autoCloseBrackets"] = '()[]{}""';
     CodeMirror.defaults["readOnly"] = false;
@@ -159,12 +180,12 @@ function load() {
             { title: "Copy Yacas Expression", cmd: "copyYacasExpression" }
         ],
         select: function (event, ui) {
-            const parents = ui.target.parents(".Expression");
+            const output = ui.target.closest("tbody").find("[id^=output_]")[0];
 
-            if (ui.cmd === "copyTeX")
-                yacas.copyToClipboard($(parents[0]).children("script")[0].textContent);
-            else if (ui.cmd === "copyYacasExpression")
-                yacas.copyToClipboard($(parents)[0].yacasExpression);
+            if (ui.cmd === "copyTeX" && output.texCode !== undefined)
+                yacas.copyToClipboard(output.texCode);
+            else
+                yacas.copyToClipboard(output.yacasExpression);
         },
         preventContextMenuForPopup: true
     });
@@ -208,7 +229,7 @@ function addInputEditor(lineid, number, value, rootElementID) {
 
     var $tdnumber = $("<td>").append("in  " + number + ":");
 
-    var $textarea = $("<textarea>", { class: "InputTextarea" }).append(value);
+    var $textarea = $("<textarea>", { class: "InputTextarea" }).val(value);
     var $tdinput = $("<td>").append($textarea);
 
     $row.append($tdnumber).append($tdinput);
@@ -275,9 +296,12 @@ function addOutput(lineid, number, rootElementID) {
 }
 
 function addSideEffects(number, sideEffects, rootElementID) {
+    // Nl() can be a line break of Windows, if the scripts have them
+    const text = sideEffects.replace(/\r\n/g, "\n");
+
     var row = $("<tr></tr>").insertBefore(rootElementID);
     row.append("<td></td>");
-    row.append("<td><span>" + sideEffects + "</span></td>");
+    row.append($("<td>").append($("<span>", { class: "SideEffects" }).text(text)));
 }
 
 function debounce(func, wait, immediate) {
@@ -305,7 +329,7 @@ function printResults(result) {
 
     if (result.hasOwnProperty("side_effects")) {
         var outRow = ExpressionElement.children(".Out");
-        addSideEffects(number, result["side_effects"].replace(/\n/g, "<br />"), outRow);
+        addSideEffects(number, result["side_effects"], outRow);
     }
 
     var output = $("#" + outputID);
@@ -320,10 +344,19 @@ function printResults(result) {
     if (result["type"] === "Expression") {
 
         output.addClass("outside");
-        output.append("$$" + result["tex_code"] + "$$");
-
-        renderOutput(outputID);
         output[0].yacasExpression = result["expression"];
+        output[0].texCode = result["tex_code"];
+
+        if (result["tex_code"] !== undefined) {
+            const script = document.createElement("script");
+            script.type = "math/tex; mode=display";
+            script.text = result["tex_code"];
+            output.append(script);
+            renderOutput(outputID);
+        } else {
+            output.append($("<span>", { class: "Text" }).text(result["expression"]));
+        }
+
         output[0].lastWidth = $(output).width();
 
         if (MathBar.supportsExpressionType(result["expression_type"], result["variables"].length)) {
@@ -355,7 +388,7 @@ function printResults(result) {
 
     } else if (result["type"] === "Error") {
 
-        output.append(result["error_message"]);
+        output.text(result["error_message"]);
 
     } else if (result["type"] === "Plot2D") {
         let data = [];
@@ -533,8 +566,6 @@ function parseMathBarResult(value, outputID) {
 }
 
 function processChange(value, number) {
-    var decodedValue = $("<div/>").html(value).text();
-
     if ($("#expression_" + number).hasClass("NotToCalculate")) {
         $("#expression_" + number).removeClass("NotToCalculate");
         return;
@@ -542,9 +573,9 @@ function processChange(value, number) {
 
     const expressionClass = $("#expression_" + number).attr("class");
 
-    addExpressionCells(numberOfLines, currentExpression, decodedValue, "#expression_" + number, expressionClass);
+    addExpressionCells(numberOfLines, currentExpression, value, "#expression_" + number, expressionClass);
 
-    yacas.eval(numberOfLines, decodedValue);
+    yacas.eval(numberOfLines, value);
 
     goDown(number);
 

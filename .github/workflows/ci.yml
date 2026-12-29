@@ -288,3 +288,7 @@ jobs:
       - name: Test
         run: ctest --test-dir build -C Release -R yacas-gui --output-on-failure
         timeout-minutes: 20
+
+      - name: Show the results
+        if: failure()
+        run: cat build/cyacas/yacas-gui/test/yacas-gui_test.txt
