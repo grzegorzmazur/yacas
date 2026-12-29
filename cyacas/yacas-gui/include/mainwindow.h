@@ -81,7 +81,13 @@ private slots:
     void handle_prefs_changed();
         
 private:
-    void _save();
+    // ask for a name of a file to write, "" if the user cancels
+    QString _ask_save_name(const QString& title,
+                           const QString& name,
+                           const QString& filter,
+                           const QString& suffix);
+    void _save(const QString& fname);
+    bool _write(const QString& fname, const QByteArray& data);
     void _update_title();
 
     Preferences& _prefs;
@@ -105,6 +111,7 @@ private:
 
     bool _has_file;
     bool _modified;
+    bool _close_when_saved;
     QString _fname;
     
     QString _to_complete;
