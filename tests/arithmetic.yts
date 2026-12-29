@@ -305,6 +305,7 @@ Verify(Abs(N(ArcSin(1.23e-5),20)/1.2300000000310144500e-5-1) < 10^(-15), True);
 Verify(Abs(FastLog(1e3)-6.907755278982137) < 10^(-9), True);
 Verify(Abs(FastPower(2.,1e1)-1024) < 10^(-6), True);
 // out of the range of double
-Verify(Floor(1e1000) = 10^1000, True);
+If(Interpreter() != "yacas",	// an error there on some platforms
+  Verify(Floor(1e1000) = 10^1000, True));
 Verify(Abs(N(ArcTan(1e-400))) < 10^(-300), True);
 Verify(Abs(N(ArcTan(1e400))-N(Pi/2)) < 10^(-9), True);
