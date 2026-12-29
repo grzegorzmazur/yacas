@@ -1,4 +1,7 @@
 
+// Ticket 866: using Rem has to load it, so this has to stay the first command
+Verify(Rem(x+2, x+1), 1);
+
 NextTest("Polynomials");
 TestYacas(Expand((1+x)^2),1+2*x+x^2);
 
