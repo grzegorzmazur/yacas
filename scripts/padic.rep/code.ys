@@ -204,11 +204,12 @@ ChineseRemainderPoly(mlist_IsList,vlist_IsList) <--
 /* Partial fraction expansion of g/f with Degree(g)<Degree(f) */
 PartFracExpand(_g,_f) <--
 [
-  Local(mlist,vlist,res);
+  Local(factors,mlist,vlist,res);
 
 /* Echo({"factors = ",Factors(f)}); */
 
-  mlist:=Map("^",Transpose(Factors(f)));
+  factors:=Factors(f);
+  mlist:=Map("^",Transpose(factors));
 
 /* Echo({"mlist = ",mlist}); */
 
@@ -226,10 +227,10 @@ PartFracExpand(_g,_f) <--
     r := {};
     m := {};
 
-    ForEach(t, Transpose({res,mlist})) [
+    ForEach(t, Transpose({res,factors})) [
       Local(f,p,c,n);
 
-      f := Factors(t[2])[1];
+      f := t[2];
 
       p := f[1];
       c := Sign(t[1])*PAdicExpandInternal(Abs(t[1]), p);
@@ -251,10 +252,10 @@ PartFracExpand(_g,_f) <--
     r := {};
     m := {};
 
-    ForEach(t, Transpose({res,mlist})) [
+    ForEach(t, Transpose({res,factors})) [
       Local(f,p,c,n);
 
-      f := Factors(t[2])[1];
+      f := t[2];
 
       p := f[1];
       c := PAdicExpandInternal(t[1], p);
