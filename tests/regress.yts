@@ -1129,3 +1129,21 @@ Verify(StrictTotalOrder(1e3, 1000), False);
   Verify(Association'Get(a, 1000.), second);
   Verify(Length(Association'Keys(a)), 1);
 ];
+
+// Ticket 858
+// Mod and Rem took the variables from the sum of the arguments, where they
+// can cancel
+Verify(Mod(-x-2, x+1), -1);
+Verify(Rem(-x-2, x+1), -1);
+Verify(Rem(-x, x+1), 1);
+Verify(Rem(-x^2-3, x^2+1), -2);
+Verify(Rem(x+2, x+1), 1);
+Verify(Simplify(Apart(1/(x*(x+1)^2)) - 1/(x*(x+1)^2)), 0);
+Verify(Simplify(Apart(1/(u*(u+1)^2), u) - 1/(u*(u+1)^2)), 0);
+// numerators which are 0
+Verify(Apart(1/(x+1)^2), 1/(x+1)^2);
+Verify(Apart(3/x^3), 3/x^3);
+Verify(Apart((x^2+3*x+1)/(x*(x+1)^2)), 1/(x+1)^2+1/x);
+Verify(Simplify(Apart(1/(2*x*(x+1)^2)) - 1/(2*x*(x+1)^2)), 0);
+Verify(Apart(x^2+1), x^2+1);
+Verify(Apart(0), 0);

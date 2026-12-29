@@ -233,6 +233,8 @@ PartFracExpand(_g,_f) <--
 
       p := f[1];
       c := Sign(t[1])*PAdicExpandInternal(Abs(t[1]), p);
+      // one numerator for each power of p, also for those which are 0
+      c := Concat(c, ZeroVector(f[2] - Length(c)));
 
       r := Concat(r, Reverse(c));
       m := Concat(m, MapSingle({{n}, p^n}, (1 .. f[2])));
@@ -256,6 +258,8 @@ PartFracExpand(_g,_f) <--
 
       p := f[1];
       c := PAdicExpandInternal(t[1], p);
+      // one numerator for each power of p, also for those which are 0
+      c := Concat(c, ZeroVector(f[2] - Length(c)));
 
       r := Concat(r, Reverse(c));
       m := Concat(m, MapSingle({{n}, p^n}, (1 .. f[2])));
@@ -268,8 +272,9 @@ PartFracExpand(_g,_f) <--
 /* Echo({res,mlist});  */
   Local(result,divlist);
 
-
-  divlist:=Map("/",{res,mlist});
+  divlist:={};
+  ForEach(item,Map("/",{res,mlist}))
+    If(Not(IsZero(item)), DestructiveAppend(divlist,item));
 
   If(Length(divlist)<2,
     Add(divlist),
