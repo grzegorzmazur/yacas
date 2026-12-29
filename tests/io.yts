@@ -8,6 +8,13 @@ Testing("Patching");
 
 Verify(PatchString("2 + 2 = <? Echo(2 + 2); ?>"), "2 + 2 = 4 " : Nl());
 
+Testing("Line ends");
+
+// also with scripts which have Windows line ends (#869)
+Verify(Length(Nl()), 1);
+Verify(ToString() NewLine(2), "\n\n");
+Verify(ToString() Echo("a"), "a\n");
+
 Testing("Writing an empty string");
 
 Verify(ToString() WriteString(""), "");

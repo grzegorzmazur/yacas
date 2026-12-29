@@ -44,8 +44,7 @@ bullets["0"]:="ul";
 bullet:={};
 bullet["0"]:="li";
 
-newline:="
-";
+newline:="\n";
 Gt():="&gt;";
 Lt():="&lt;";
 
