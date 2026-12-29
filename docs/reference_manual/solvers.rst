@@ -257,7 +257,7 @@ Numeric Solvers
 
    find the real roots of a polynomial
 
-   :param p: a polynomial in one variable
+   :param p: a polynomial in one variable, with real numbers as coefficients
 
    Return a list with the real roots of :math:`p`. It tries to find the
    real-valued  roots, and thus requires numeric floating point
@@ -282,7 +282,7 @@ Numeric Solvers
 
    return the number of real roots of a polynomial
 
-   :param p: a polynomial in one variable
+   :param p: a polynomial in one variable, with real numbers as coefficients
 
    Returns the number of real roots of a polynomial :math:`p`.
 

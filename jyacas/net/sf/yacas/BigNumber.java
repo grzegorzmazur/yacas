@@ -214,7 +214,7 @@ final class BigNumber
       BigDecimal dY = GetDecimal(aY);
       integer = null;
       decimal = dX.multiply(dY);
-      int newScale = iPrecision;
+      int newScale = iPrecision + LeadingZeros(decimal);
       if (newScale < decimal.scale())
         decimal = decimal.setScale(newScale,BigDecimal.ROUND_HALF_EVEN);
       iTensExp = aX.iTensExp + aY.iTensExp;
@@ -249,6 +249,14 @@ final class BigNumber
       }
       
       decimal = dX.add(dY);
+
+      // A sum has to stop changing when the terms get small enough, or loops
+      // which wait for that don't end
+      int precision = Math.max(aX.GetPrecision(), aY.GetPrecision());
+      int newScale = iPrecision + precision + LeadingZeros(decimal);
+      if (newScale < decimal.scale())
+        decimal = decimal.setScale(newScale, BigDecimal.ROUND_HALF_EVEN);
+      iPrecision = Math.max(iPrecision, precision);
     }
     else
     {
@@ -280,11 +288,15 @@ final class BigNumber
       BigDecimal dX = GetDecimal(aX);
       BigDecimal dY = GetDecimal(aY);
       integer = null;
-      int newScale = aPrecision+aY.GetPrecision();
+      // the zeros after the point that the quotient can have
+      int zeros = 0;
+      if (dX.signum() != 0)
+        zeros = Math.max(0, (dX.scale()-dX.precision())-(dY.scale()-dY.precision()));
+      int newScale = aPrecision+aY.GetPrecision()+zeros;
       if (newScale > dX.scale())
         dX = dX.setScale(newScale);
       decimal = dX.divide(dY,BigDecimal.ROUND_HALF_EVEN);
-      iPrecision = decimal.scale();
+      iPrecision = decimal.scale()-zeros;
       iTensExp = aX.iTensExp-aY.iTensExp;
     }
     else
@@ -351,9 +363,10 @@ final class BigNumber
     iPrecision = aPrecision;
     if (decimal != null)
     {
-      if (decimal.scale() > aPrecision)
+      int newScale = aPrecision + LeadingZeros(decimal);
+      if (decimal.scale() > newScale)
       {
-        decimal = decimal.setScale(aPrecision, BigDecimal.ROUND_HALF_EVEN);
+        decimal = decimal.setScale(newScale, BigDecimal.ROUND_HALF_EVEN);
       }
     }
   }
@@ -460,6 +473,14 @@ final class BigNumber
   int iPrecision;
   int iTensExp;
 
+  /// The number of zeros between the decimal point and the first digit. The precision
+  /// is a number of digits after the point, and these don't count
+  private static int LeadingZeros(BigDecimal aDecimal)
+  {
+    if (aDecimal.signum() == 0)
+      return 0;
+    return Math.max(0, aDecimal.scale()-aDecimal.precision());
+  }
   /// The value including the exponent. GetDecimal leaves the exponent out
   private BigDecimal Value()
   {
