@@ -9,12 +9,43 @@
 #include "yacas/standard.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <sstream>
 
 namespace {
+    // Whether the absolute value of a number written like 1200, -0.12e4 or
+    // 0.0012 is at least 1
+    bool IsAtLeastOne(const std::string& str)
+    {
+        // number of digits in front of the point, negative for zeros behind it
+        long long digits = 0;
+        bool nonzero = false;
+        bool fraction = false;
+
+        for (std::size_t i = 0; i < str.size(); ++i) {
+            const char c = str[i];
+            if (c == 'e') {
+                digits += std::stoll(str.substr(i + 1));
+                break;
+            }
+            if (c == '.') {
+                fraction = true;
+            } else if (c != '-') {
+                nonzero = nonzero || c != '0';
+                if (nonzero && !fraction)
+                    ++digits;
+                else if (!nonzero && fraction)
+                    --digits;
+            }
+        }
+
+        return nonzero && digits > 0;
+    }
+
     static LispObject*
     FloatToString(ANumber& aInt, LispEnvironment& aEnvironment, int aBase = 10)
     {
@@ -415,6 +446,12 @@ double BigNumber::Double() const
     std::istringstream is(str);
     double d;
     is >> d;
+
+    // The value for a number which is too large depends on the C++ library.
+    // Take the largest double, so that the result is always finite
+    if (is.fail() && IsAtLeastOne(str))
+        return std::copysign(std::numeric_limits<double>::max(), Sign());
+
     return d;
 }
 

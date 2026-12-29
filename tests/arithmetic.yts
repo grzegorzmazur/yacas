@@ -305,7 +305,25 @@ Verify(Abs(N(ArcSin(1.23e-5),20)/1.2300000000310144500e-5-1) < 10^(-15), True);
 Verify(Abs(FastLog(1e3)-6.907755278982137) < 10^(-9), True);
 Verify(Abs(FastPower(2.,1e1)-1024) < 10^(-6), True);
 // out of the range of double
-If(Interpreter() != "yacas",	// an error there on some platforms
-  Verify(Floor(1e1000) = 10^1000, True));
+Verify(Floor(1e1000) = 10^1000, True);
 Verify(Abs(N(ArcTan(1e-400))) < 10^(-300), True);
 Verify(Abs(N(ArcTan(1e400))-N(Pi/2)) < 10^(-9), True);
+
+// Ticket 902: numbers too large for double were an error on some platforms
+Verify(Floor(10^400), 10^400);
+Verify(Floor(10^400+1/3), 10^400);
+Verify(FloatIsInt(1e400), True);
+Verify(Mod(1e1000,7) = 4, True);
+Verify(Abs(N(Ln(1e1000))-1000*N(Ln(10))) < 10^(-6), True);
+Verify(Abs(FastLog(1e400)-709.782712893384) < 10^(-9), True);
+Verify(Abs(FastLog(10^400)-709.782712893384) < 10^(-9), True);
+// as small, and with many digits in front of the point and a negative exponent
+Verify(Floor(1e-400), 0);
+Verify(FastArcSin(1e-400) < 10^(-300), True);
+Verify(Floor(10^400*1e-1) = 10^399, True);
+Verify(Abs(FastPower(10^320*1e-20,1)/1e300-1) < 10^(-9), True);
+If(Interpreter() = "yacas",	// off by one in jyacas, as Floor(-1e1)
+[
+  Verify(Floor(-1e1000) = -10^1000, True);
+  Verify(Ceil(1.5e400) = 15*10^399, True);
+]);
