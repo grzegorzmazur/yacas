@@ -39,25 +39,16 @@ MainWindow::MainWindow(Preferences& prefs, QWidget* parent) :
     _null_stream(&_null_buffer),
     _scripts_path(prefs.get_scripts_path()),
     _yacas_server(nullptr),
-    _yacas2tex(new CYacas(_null_stream)),
+    _yacas2tex(nullptr),
     _has_file(false),
     _modified(false),
     _ready(false),
     _close_when_saved(false),
     _fname(QString("Untitled Notebook ") + QString::number(_cntr++))
 {
-    _yacas_server = new YacasServer(_scripts_path);
-
-    connect(_yacas_server,
-            &YacasServer::busy,
-            this,
-            &MainWindow::handle_engine_busy);
-
-    _yacas2tex->Evaluate(((std::string("DefaultDirectory(\"") +
-                           _scripts_path.toStdString() + "\");")));
-    _yacas2tex->Evaluate("Load(\"yacasinit.ys\");");
-
     _ui->setupUi(this);
+
+    _start_yacas();
 
     const qreal scale =
         QGuiApplication::primaryScreen()->logicalDotsPerInch() / 96.0;
@@ -386,10 +377,8 @@ void MainWindow::on_action_Restart_triggered()
     const QMessageBox::StandardButton reply = QMessageBox::question(
         this, "Restart", "Restart Yacas?", QMessageBox::Yes | QMessageBox::No);
 
-    if (reply == QMessageBox::Yes) {
-        delete _yacas_server;
-        _yacas_server = new YacasServer(_scripts_path);
-    }
+    if (reply == QMessageBox::Yes)
+        _start_yacas();
 }
 
 void MainWindow::on_actionYacas_Manual_triggered()
@@ -430,21 +419,39 @@ void MainWindow::handle_prefs_changed()
 
     if (_scripts_path != _prefs.get_scripts_path()) {
         _scripts_path = _prefs.get_scripts_path();
-        delete _yacas_server;
-        _yacas_server = new YacasServer(_scripts_path);
-        delete _yacas2tex;
-        _yacas2tex = new CYacas(_null_stream);
-        _yacas2tex->Evaluate(((std::string("DefaultDirectory(\"") +
-                               _scripts_path.toStdString() + "\");"))
-                                 .c_str());
-        _yacas2tex->Evaluate("Load(\"yacasinit.ys\");");
+        _start_yacas();
     }
+}
+
+void MainWindow::_start_yacas()
+{
+    delete _yacas_server;
+    _yacas_server = nullptr;
+    delete _yacas2tex;
+    _yacas2tex = nullptr;
+
+    _yacas_server = new YacasServer(_scripts_path);
+
+    connect(_yacas_server,
+            &YacasServer::busy,
+            this,
+            &MainWindow::handle_engine_busy);
+
+    _yacas2tex = new CYacas(_null_stream);
+    _yacas2tex->Evaluate("DefaultDirectory(\"" + _scripts_path.toStdString() +
+                         "\");");
+    _yacas2tex->Evaluate("Load(\"yacasinit.ys\");");
 }
 
 void MainWindow::eval(int idx, QString expr)
 {
-    new CellProxy(
-        _ui->webEngineView->page(), idx, expr, *_yacas_server, *_yacas2tex);
+    // deletes itself when it is done
+    new CellProxy(_ui->webEngineView->page(),
+                  idx,
+                  expr,
+                  *_yacas_server,
+                  *_yacas2tex,
+                  this);
 }
 
 QStringList MainWindow::complete(QString p)

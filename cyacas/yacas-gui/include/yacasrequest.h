@@ -3,47 +3,37 @@
 
 #include <QObject>
 
-class YacasRequest : public QObject
-{
+class YacasRequest: public QObject {
     Q_OBJECT
 public:
-    explicit YacasRequest(QString expr, QObject *parent = 0);
-
-    enum State {
-        WAITING,
-        BUSY,
-        READY
-    };
+    explicit YacasRequest(const QString& expr, QObject* parent = nullptr);
 
     enum ResultType {
         EXPRESSION,
         ERROR
     };
 
-    State state() const;
+    QString expr() const;
 
-    QString take();
-    void answer(unsigned idx, ResultType type, QString result, QString side_effects);
+    // called in the thread of the engine, before answered() is emitted
+    void set_answer(ResultType type,
+                    const QString& result,
+                    const QString& side_effects);
 
     ResultType result_type() const;
     QString result() const;
     QString side_effects() const;
 
 signals:
-
-    void state_changed(YacasRequest::State);
-
-public slots:
+    // Emitted by the server in its own thread. The engine doesn't use the
+    // request any more, so that it can be deleted.
+    void answered();
 
 private:
-    QString _expr;
-    State _state;
-    unsigned _idx;
+    const QString _expr;
     ResultType _result_type;
     QString _result;
     QString _side_effects;
 };
-
-Q_DECLARE_METATYPE(YacasRequest::State)
 
 #endif // YACASREQUEST_H
