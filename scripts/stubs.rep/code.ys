@@ -250,6 +250,8 @@ Sqrt(xlist_IsList) <-- MapSingle("Sqrt",xlist);
 
 48 # Gcd((an_IsInteger * c_IsConstant) / ad_IsInteger, (bn_IsInteger * c_IsConstant) / bd_IsInteger) <-- Gcd(an / ad, bn / bd) * c;
 
+// zeros don't change the gcd of a list, but Gcd(0,0) is 1
+49 # Gcd(list_IsList)_(Length(list)>2 And list[1]=0) <-- Gcd(Tail(list));
 50 # Gcd(list_IsList)_(Length(list)>2) <--
     [
       Local(first);
