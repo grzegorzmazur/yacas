@@ -157,6 +157,8 @@ VerifySolve(Solve({x*y==0}, {x, y}), {{x==0,y==y},{x==x,y==0}});
 VerifySolve(Solve({x*y==1}, {x, y}), {{x==1/y,y==y}});
 VerifySolve(Solve({x*y==0,x*z==0}, {x, y, z}), {{x==0,y==y,z==z},{x==x,y==0,z==0}});
 VerifySolve(Solve({x^2==1,0==0}, {x, y}), {{x==1,y==y},{x==(-1),y==y}});
+// this needs the order {y,x} of the variables: with {x,y} there is a polynomial of degree 6
+Verify(Length(Solve({3*x^2-3*y^3+3==0,3*x^2-x*y==0}, {x, y})), 6);
 // the zeros can't be given with roots
 Verify(Solve({x^5-x-1==0,y==x}, {x, y}), {});
 Verify(ClearError("Solve'Fails"), True);
