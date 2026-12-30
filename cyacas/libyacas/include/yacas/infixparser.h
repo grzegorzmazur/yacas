@@ -104,6 +104,7 @@ public:
         LispEnvironment& aEnvironment) override;
 
     void RememberLastChar(char aChar) override;
+    char LastChar() const override;
 
 private:
     void Print(

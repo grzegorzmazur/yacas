@@ -113,3 +113,25 @@ void CYacas::Evaluate(const std::string& aExpression)
     _result = iResultOutput.str();
     _error = env.iErrorOutput.str();
 }
+
+void CYacas::ReportErrors()
+{
+    LispEnvironment& env = environment.getEnv();
+    const std::size_t stackTop = env.iStack.size();
+
+    try {
+        env.iEvalDepth = 0;
+        env.iEvaluator->ResetStack();
+
+        LispPtr result;
+        LispPtr args;
+        InternalApplyString(env,
+                            result,
+                            env.HashTable().LookUp("\"Internal'ReportErrors\""),
+                            args);
+    } catch (const LispError&) {
+        // the result of the calculation is more important
+    }
+
+    env.iStack.resize(stackTop);
+}

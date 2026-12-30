@@ -9,8 +9,14 @@ class LispPrinter
   {
     PrintExpression(aExpression, aOutput, aEnvironment,0);
   }
+  // The last character which has been printed decides if a space is needed
+  // before the next token.
   public void RememberLastChar(char aChar)
   {
+  }
+  public char LastChar()
+  {
+    return 0;
   }
 
    void PrintExpression(LispPtr aExpression, Writer aOutput,

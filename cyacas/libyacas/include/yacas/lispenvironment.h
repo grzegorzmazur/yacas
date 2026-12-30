@@ -314,6 +314,8 @@ private:
 
 public:
   std::ostream* iInitialOutput;
+  // the last character printed there, while another output is in use
+  char iInitialOutputLastChar = 0;
 
 private:
   /// Hash of core commands with associated YacasEvaluator
@@ -530,22 +532,18 @@ private:
 
 
 // LispLocalInput takes ownership over the LispInput class
+// Each output has its own last printed character: the first token of a new one
+// needs no space before it, whatever has been printed elsewhere.
 class LispLocalOutput: NonCopyable
 {
 public:
-  LispLocalOutput(LispEnvironment& aEnvironment, std::ostream& aOutput)
-      : iEnvironment(aEnvironment), iPreviousOutput(&iEnvironment.CurrentOutput())
-  {
-    iEnvironment.SetCurrentOutput(aOutput);
-  };
-  virtual ~LispLocalOutput()
-  {
-    iEnvironment.SetCurrentOutput(*iPreviousOutput);
-  };
+  LispLocalOutput(LispEnvironment& aEnvironment, std::ostream& aOutput);
+  virtual ~LispLocalOutput();
 
 private:
   LispEnvironment& iEnvironment;
   std::ostream* iPreviousOutput;
+  char iPreviousLastChar;
 };
 
 class LispLocalEvaluator: NonCopyable

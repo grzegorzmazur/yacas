@@ -29,6 +29,11 @@ final class InfixPrinter extends LispPrinter
   {
     iPrevLastChar = aChar;
   }
+  @Override
+  public char LastChar()
+  {
+    return iPrevLastChar;
+  }
   void Print(LispPtr aExpression, Writer aOutput, int iPrecedence) throws Exception
   {
     LispError.LISPASSERT(aExpression.Get() != null);

@@ -1065,6 +1065,7 @@ class MathCommands
       LispPrinter printer = new LispPrinter();
       printer.Print(RESULT(aEnvironment, aStackTop), aEnvironment.iCurrentOutput, aEnvironment);
       aEnvironment.iCurrentOutput.write("\n");
+      aEnvironment.iCurrentPrinter.RememberLastChar('\n');
     }
   }
 
@@ -1216,20 +1217,10 @@ class MathCommands
       LispError.CHK_ARG_CORE(aEnvironment,aStackTop,orig != null, 1);
       String oper = LispStandard.InternalUnstringify(orig);
 
-      Writer newOutput = new OutputStreamWriter(new FileOutputStream(new File(oper)), "UTF-8");
-
-      Writer previous = aEnvironment.iCurrentOutput;
-      aEnvironment.iCurrentOutput = newOutput;
-
-      try
+      try (Writer newOutput = new OutputStreamWriter(new FileOutputStream(new File(oper)), "UTF-8");
+           LispLocalOutput localOutput = new LispLocalOutput(aEnvironment, newOutput))
       {
         aEnvironment.iEvaluator.Eval(aEnvironment, RESULT(aEnvironment, aStackTop), ARGUMENT(aEnvironment, aStackTop, 2));
-      }
-      catch (Exception e) { throw e; }
-      finally
-      {
-          newOutput.close();
-          aEnvironment.iCurrentOutput = previous;
       }
     }
   }
@@ -1240,9 +1231,7 @@ class MathCommands
     public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
     {
       StringWriter newOutput = new StringWriter();
-      Writer previous = aEnvironment.iCurrentOutput;
-      aEnvironment.iCurrentOutput = newOutput;
-      try
+      try (LispLocalOutput localOutput = new LispLocalOutput(aEnvironment, newOutput))
       {
         // Evaluate the body
         aEnvironment.iEvaluator.Eval(aEnvironment, RESULT(aEnvironment, aStackTop), ARGUMENT(aEnvironment, aStackTop, 1));
@@ -1252,11 +1241,6 @@ class MathCommands
         //Return the result
         RESULT(aEnvironment, aStackTop).Set(LispAtom.New(aEnvironment,aEnvironment.HashTable().LookUpStringify(newOutput.toString())));
       }
-      catch (Exception e) { throw e; }
-      finally
-      {
-        aEnvironment.iCurrentOutput = previous;
-      }
     }
   }
 
@@ -1265,16 +1249,9 @@ class MathCommands
     @Override
     public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
     {
-      Writer previous = aEnvironment.iCurrentOutput;
-      aEnvironment.iCurrentOutput = aEnvironment.iInitialOutput;
-      try
+      try (LispLocalOutput localOutput = new LispLocalOutput(aEnvironment, aEnvironment.iInitialOutput))
       {
         aEnvironment.iEvaluator.Eval(aEnvironment, RESULT(aEnvironment, aStackTop), ARGUMENT(aEnvironment, aStackTop, 1));
-      }
-      catch (Exception e) { throw e; }
-      finally
-      {
-        aEnvironment.iCurrentOutput = previous;
       }
     }
   }
@@ -4360,7 +4337,10 @@ class MathCommands
 
         StringWriter resultStream = new StringWriter();
 
-        LispStandard.DoPatchString(unpatchedString, resultStream, aEnvironment);
+        try (LispLocalOutput localOutput = new LispLocalOutput(aEnvironment, resultStream))
+        {
+          LispStandard.DoPatchString(unpatchedString, resultStream, aEnvironment);
+        }
 
         aEnvironment.iInputStatus.RestoreFrom(oldStatus);
 

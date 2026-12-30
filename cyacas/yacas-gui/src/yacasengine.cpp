@@ -92,6 +92,7 @@ void YacasEngine::_process(YacasRequest* request)
     _side_effects.clear();
     _side_effects.str("");
     _yacas->Evaluate((request->expr() + ";").toStdString());
+    _yacas->ReportErrors();
 
     _update_symbols();
 

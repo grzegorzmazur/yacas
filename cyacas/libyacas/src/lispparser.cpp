@@ -132,3 +132,8 @@ void LispPrinter::PrintExpression(const LispPtr& aExpression,
 // does nothing in the LispPrinter but is used in derived classes
 
 void LispPrinter::RememberLastChar(char aChar) {}
+
+char LispPrinter::LastChar() const
+{
+    return 0;
+}

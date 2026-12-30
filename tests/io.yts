@@ -27,6 +27,21 @@ Verify(ToString() [WriteString("("); Write(a); WriteString(""); Write(b);],
        "(a b");
 Verify(ToString() [WriteString("("); WriteString(""); Write(a);], "(a");
 
+Testing("Spaces between tokens");
+
+// what has been printed elsewhere doesn't matter (#950)
+Verify({ToString()Write(x), ToString()Write(x)}, {"x", "x"});
+Verify(ToString() [WriteString("("); ToString()Write(a); Write(b);], "(b");
+Verify(ToString() [Write(a); ToString()Write(b); Write(Atom("+"));], "a+");
+// a space which is needed isn't lost
+Verify(ToString() [Write(a); ToString()Write(Atom("+")); Write(b);], "a b");
+Verify(ToString() [Write(a); ToStdout()WriteString(""); Write(b);], "a b");
+Verify(ToString() [Write(a); TrapError(ToString()Check(False, "error"), ""); Write(b);], "a b");
+// text which is written directly
+Verify(PatchString("<? Write(x); ?> and <? Write(y); ?>"), "x and y");
+Verify(PatchString("<? Write(x); ?><? Write(y); ?>"), "x y");
+Verify(ToString() [FullForm(a); Write(b);], "a \nb");
+
 Testing("Verbose mode");
 
 Verify(InVerboseMode(), False);
@@ -110,3 +125,42 @@ Verify(IsError(), False);
 Verify(IsError("testing"), False);
 Verify(IsError("testing1234"), False);
 Verify(ClearError("testing1234"), False);
+
+// interactive sessions print each error once and keep it (#941)
+Verify(Assert("testing") False, False);
+Verify(Assert("warning", "careful") False, False);
+Verify(ToString()Internal'ReportErrors(), "Error: testing
+Warning: careful
+");
+Verify(ToString()Internal'ReportErrors(), "");
+Verify(GetError("warning"), "careful");
+Verify(Assert("testing", 2) False, False);
+Verify(ToString()Internal'ReportErrors(), "Error: testing: 2
+");
+// removing an error which has been printed, and one which hasn't
+Verify(Assert("testing", 3) False, False);
+Verify(ClearError("testing"), True);
+Verify(ToString()Internal'ReportErrors(), "Error: testing: 3
+");
+Verify(Assert("new", 4) False, False);
+Verify(Assert("new", 5) False, False);
+Verify(ClearError("new"), True);
+Verify(ToString()Internal'ReportErrors(), "Error: new: 5
+");
+// DumpErrors prints all of them, and the ones after it are new
+Verify(ToString()DumpErrors(), "Warning: careful
+Error: testing: 2
+Error: testing: 3
+Error: new: 5
+");
+Verify(IsError(), False);
+Verify(Assert("testing") False, False);
+Verify(ToString()Internal'ReportErrors(), "Error: testing
+");
+// attempts which can fail
+Verify(Internal'DropErrors(1), False);
+Verify(Assert("attempt") False, False);
+Verify(Assert("attempt") False, False);
+Verify(Internal'DropErrors(1), True);
+Verify(GetErrorTableau(), {{"testing", True}});
+ClearErrors();

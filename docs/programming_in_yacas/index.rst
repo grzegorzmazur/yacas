@@ -1687,7 +1687,9 @@ The "soft" error reporting is provided by the functions {Assert} and
 
 The error will be reported but execution will continue normally until
 some other function "handles" the error (prints the error message or
-does something else appropriate for that error). Here the string
+does something else appropriate for that error). An interactive session
+prints the errors which haven't been handled when the calculation has
+finished. Here the string
 {"domain"} is the "error type" and {x} will be the information object
 for this error. The error object can be any expression, but it is
 probably a good idea to choose a short and descriptive string for the
@@ -1700,6 +1702,11 @@ their objects should be removed from the list. The utility function
 clears the list.  Other handlers are {GetError} and
 {ClearError}. These functions may be used to handle errors when it is
 safe to do so.
+
+If a function tries something which can fail, and has another way if it
+does, it should remove the errors of this attempt: otherwise they are
+printed, although the result is right. It shouldn't take older errors
+for its own.
 
 The "soft" error reporting facility is safer and more flexible than
 the "hard" facility. However, the disadvantage is that errors are not

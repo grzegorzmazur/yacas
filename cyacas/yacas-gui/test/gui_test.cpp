@@ -371,6 +371,15 @@ void GuiTest::side_effects()
                  .toInt(),
              1);
     QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("3"));
+
+    // errors which don't stop a calculation are printed, but only once
+    const QString message = cell + ".find('span').filter((i, e) => "
+                                   "e.innerText.startsWith('Error: ')).length";
+    calculate("Solve((x-1)*(x^5-x-1), x)");
+    QCOMPARE(js(message).toInt(), 1);
+    QCOMPARE(js(output + "[0].yacasExpression").toString(), QString("{x==1}"));
+    calculate("1+1");
+    QCOMPARE(js(message).toInt(), 0);
 }
 
 void GuiTest::plot2d()

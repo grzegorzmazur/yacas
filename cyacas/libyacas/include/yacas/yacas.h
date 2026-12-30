@@ -96,6 +96,12 @@ public:
     /// Whether an error occured during the last evaluation.
     bool IsError() const;
 
+    /// Print the errors posted with Assert() which haven't been printed yet.
+    /// They don't stop a calculation, so without this the user of an
+    /// interactive session doesn't see, for example, that Solve() hasn't found
+    /// all solutions.
+    void ReportErrors();
+
 private:
 
     /// The underlying Yacas environment
