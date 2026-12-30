@@ -475,26 +475,34 @@ CodeWriter'WriteBlock(w, output, indent) :=
 /// Functions in C and C++
 //////////////////////////////////////////////////
 
-WriteCFunction(name, args, exprs) := CodeWriter'WriteFunction(name, args, exprs, {}, "CForm");
-WriteCFunction(name, args, exprs, options) := CodeWriter'WriteFunction(name, args, exprs, options, "CForm");
-WriteCppFunction(name, args, exprs) := CodeWriter'WriteFunction(name, args, exprs, {}, "CppForm");
-WriteCppFunction(name, args, exprs, options) := CodeWriter'WriteFunction(name, args, exprs, options, "CppForm");
+CodeWriter'FunctionOptions() := {
+    {"order", 0, "IsNonNegativeInteger"},
+    {"variables", Empty, "IsList"},
+    {"type", "double", "IsString"},
+    {"output", "out", "IsString"},
+    {"prefix", "t", "IsString"},
+    {"reserved", {}, "IsList"}
+};
+
+DeclareOptions("WriteCFunction", 3, "WriteCFunction'eval", CodeWriter'FunctionOptions());
+WriteCFunction'eval({_name, _args, _exprs}, _options) <-- CodeWriter'WriteFunction(name, args, exprs, options, "CForm");
+
+DeclareOptions("WriteCppFunction", 3, "WriteCppFunction'eval", CodeWriter'FunctionOptions());
+WriteCppFunction'eval({_name, _args, _exprs}, _options) <-- CodeWriter'WriteFunction(name, args, exprs, options, "CppForm");
 
 CodeWriter'WriteFunction(name, args, exprs, options, form) :=
 [
-    Local(opts, type, out, order, vars, params, known, graph, nodes, outputs, contents, by, w, i, j, k, c, single);
+    Local(type, out, order, vars, params, known, graph, nodes, outputs, contents, by, w, i, j, k, c, single);
 
-    opts := CodeWriter'Options({{"order", 0}, {"variables", Undefined}, {"type", "double"}, {"output", "out"},
-                                {"prefix", "t"}, {"reserved", {}}}, options);
-    type := Association'Get(opts, "type");
-    out := Association'Get(opts, "output");
-    order := Association'Get(opts, "order");
-    vars := Association'Get(opts, "variables");
+    type := options["type"];
+    out := options["output"];
+    order := options["order"];
+    vars := options["variables"];
 
     // the parameters, as {type, name}
     params := {};
     ForEach(i, args) DestructiveAppend(params, If (IsList(i), i, {type, i}));
-    If (vars = Undefined, [
+    If (vars = Empty, [
         vars := {};
         ForEach(i, args) If (IsAtom(i), DestructiveAppend(vars, i));
     ]);
@@ -524,11 +532,11 @@ CodeWriter'WriteFunction(name, args, exprs, options, form) :=
     ];
 
     w := CodeWriter'Create(graph, nodes,
-                           {{"form", form}, {"prefix", Association'Get(opts, "prefix")},
+                           {{"form", form}, {"prefix", options["prefix"]},
                             {"declaration", "const " : type},
-                            {"reserved", Concat({name, out}, known, Association'Get(opts, "reserved"))}});
+                            {"reserved", Concat({name, out}, known, options["reserved"])}});
 
-    ForEach(i, Association'Get(opts, "reserved")) DestructiveAppend(known, CodeWriter'Name(i));
+    ForEach(i, options["reserved"]) DestructiveAppend(known, CodeWriter'Name(i));
     If (order > 0, CodeWriter'WriteContents(out, contents));
     WriteString(If (single, type, "void") : " " : name : "(");
     For (i := 1, i <= Length(params), i++)

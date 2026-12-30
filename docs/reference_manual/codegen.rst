@@ -27,17 +27,16 @@ in full.
 Writing functions
 -----------------
 
-.. function:: WriteCFunction(name, args, exprs)
-              WriteCFunction(name, args, exprs, options)
-              WriteCppFunction(name, args, exprs)
-              WriteCppFunction(name, args, exprs, options)
+.. function:: WriteCFunction(name, args, exprs, [option=value, ...])
+              WriteCppFunction(name, args, exprs, [option=value, ...])
 
    write a C or C++ function which computes expressions and their derivatives
 
    :param name: string, the name of the function
    :param args: list of the arguments of the function
    :param exprs: an expression, or a list of expressions
-   :param options: list of pairs ``{option, value}``
+   :param option: name of an option
+   :param value: value of the option
 
    A single expression without derivatives is the value of the function.
    Otherwise the function has one more argument, an array for the results, with
@@ -48,32 +47,33 @@ Writing functions
 
    The arguments are variables or pairs ``{type, variable}``, where ``type`` is a
    string. The latter are not among the variables of the derivatives, unless
-   they are given in the option ``"variables"``.
+   they are given in the option ``variables``.
 
    The code is written to the current output. The functions return the list of
    the contents of the array, as pairs of the number of the expression and the
    list of the variables with respect to which it is differentiated.
 
-   The options are
+   The options, which can also be given as a list of pairs like
+   ``{{"order", 2}}`` (see :func:`Options`), are
 
-   ``"order"``
+   ``order``
       the highest order of the derivatives, 0 by default
 
-   ``"variables"``
+   ``variables``
       the list of the variables of the derivatives, by default those in ``args``.
       They can be elements of an array, like ``p[0]``.
 
-   ``"type"``
+   ``type``
       the type of the arguments and of the results, ``"double"`` by default
 
-   ``"output"``
+   ``output``
       the name of the array for the results, ``"out"`` by default
 
-   ``"prefix"``
+   ``prefix``
       the variables in the function are named with this prefix and a number. It is
       ``"t"`` by default. Names which are already in use are left out.
 
-   ``"reserved"``
+   ``reserved``
       the list of other names known in the code around the function. The
       expressions can use them, and the variables in the function are not given
       these names.
@@ -92,7 +92,7 @@ Writing functions
           return ( k * pow(x, 2))  / 2.;
       }
       Out> {{1,{}}};
-      In> WriteCppFunction("lj", {r}, 4*(r^(-12) - r^(-6)), {{"order", 2}});
+      In> WriteCppFunction("lj", {r}, 4*(r^(-12) - r^(-6)), order=2);
       // out[0]: f
       // out[1]: df/dr
       // out[2]: d2f/drdr
@@ -107,7 +107,7 @@ Writing functions
    Functions defined piecewise are written with :func:`Conditional`. ``Max``,
    ``Min`` and ``Sign`` are written in the same way::
 
-      In> WriteCFunction("clamp", {x}, {Conditional(x > 0, x^2, 0), Max(x, 1)}, {{"order", 1}});
+      In> WriteCFunction("clamp", {x}, {Conditional(x > 0, x^2, 0), Max(x, 1)}, order=1);
       // out[0]: f1
       // out[1]: df1/dx
       // out[2]: f2
@@ -121,7 +121,8 @@ Writing functions
       }
       Out> {{1,{}},{1,{x}},{2,{}},{2,{x}}};
 
-   .. seealso:: :func:`CForm`, :func:`CppForm`, :func:`Conditional`, :func:`CSE`
+   .. seealso:: :func:`CForm`, :func:`CppForm`, :func:`Conditional`, :func:`CSE`,
+                :func:`Options`
 
 Expression graphs
 -----------------

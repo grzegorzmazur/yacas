@@ -107,7 +107,7 @@ Verify(ToString() WriteCFunction("f", {x, y}, x^2/2 + 2/3*Sin(x)*y),
 }
 ");
 
-Verify(ToString() WriteCppFunction("f", {x, y}, Exp(x*y), {{"order", 2}}),
+Verify(ToString() WriteCppFunction("f", {x, y}, Exp(x*y), order=2),
 "// out[0]: f
 // out[1]: df/dx
 // out[2]: df/dy
@@ -168,6 +168,26 @@ Verify(ToString() WriteCFunction("f", {x}, a*x, {{"reserved", {a}}}),
 }
 ");
 Verify(TrapError([ToString() WriteCFunction("f", {out}, {out}); "none";], "error"), "error");
+
+// options, as names or as a list of pairs
+[
+  Local(n, s);
+  n := 1;
+  s := ToString() WriteCFunction("f", {x, y}, x^2*y, order=n, variables={x}, type="float", output="res", prefix="u", reserved={u1});
+  Verify(s, "// res[0]: f
+// res[1]: df/dx
+void f(float x, float y, float* res)
+{
+    res[0] = pow(x, 2) * y;
+    res[1] = y * 2. * x;
+}
+");
+  Verify(ToString() WriteCFunction("f", {x, y}, x^2*y, {{"order", 1}, {"variables", {x}}, {"type", "float"}, {"output", "res"}, {"prefix", "u"}, {"reserved", {u1}}}), s);
+  Verify(ToString() WriteCFunction("f", {x, y}, x^2*y, Options("WriteCFunction", order=2, variables={x}, type=float, output=res, prefix=u), order=1), s);
+];
+Verify(TrapError([ToString() WriteCFunction("f", {x}, x, ordr=1); "none";], "error"), "error");
+Verify(TrapError([ToString() WriteCFunction("f", {x}, x, order= -1); "none";], "error"), "error");
+Verify(TrapError([ToString() WriteCppFunction("f", {x}, x, type=5); "none";], "error"), "error");
 
 // the names of the variables don't clash with others
 Verify(ToString() WriteCFunction("t1", {t2, x}, t2*Sin(x + 1) + Cos(x + 1), {{"reserved", {t3}}}),
