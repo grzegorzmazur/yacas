@@ -42,7 +42,7 @@ bool small(const ZZ& z)
 
 long toLong(const ZZ& z)
 {
-    return std::stol(z.to_string());
+    return z.to<long>();
 }
 
 // the integer part of n^(1/k), n >= 0, k >= 2

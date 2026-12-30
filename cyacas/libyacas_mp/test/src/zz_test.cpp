@@ -20,6 +20,10 @@
 
 #include <gtest/gtest.h>
 
+#include <limits>
+#include <stdexcept>
+#include <string>
+
 using namespace yacas::mp;
 
 TEST(YMP_ZZTest, construction)
@@ -37,6 +41,40 @@ TEST(YMP_ZZTest, construction)
     ASSERT_THROW(ZZ(""), ZZ::ParseError);
     ASSERT_THROW(ZZ(" "), ZZ::ParseError);
     ASSERT_THROW(ZZ("deadbeef", 15), ZZ::ParseError);
+}
+
+template <class T> void test_integer_type()
+{
+    const T min = std::numeric_limits<T>::min();
+    const T max = std::numeric_limits<T>::max();
+
+    for (T i : {min, static_cast<T>(min + 1), T(0), T(1), T(100), static_cast<T>(max - 1), max}) {
+        ASSERT_EQ(ZZ(i), ZZ(std::to_string(i)));
+        ASSERT_EQ(ZZ(i).to<T>(), i);
+    }
+
+    ZZ below(std::to_string(min));
+    below -= ZZ::ONE;
+    ASSERT_THROW(below.to<T>(), std::out_of_range);
+
+    ZZ above(std::to_string(max));
+    above += ZZ::ONE;
+    ASSERT_THROW(above.to<T>(), std::out_of_range);
+
+    ASSERT_THROW(ZZ("18446744073709551616").to<T>(), std::out_of_range);
+    ASSERT_THROW(ZZ("-18446744073709551616").to<T>(), std::out_of_range);
+}
+
+TEST(YMP_ZZTest, integer_types)
+{
+    test_integer_type<short>();
+    test_integer_type<unsigned short>();
+    test_integer_type<int>();
+    test_integer_type<unsigned>();
+    test_integer_type<long>();
+    test_integer_type<unsigned long>();
+    test_integer_type<long long>();
+    test_integer_type<unsigned long long>();
 }
 
 TEST(YMP_ZZTest, is_zero)

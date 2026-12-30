@@ -242,7 +242,7 @@ std::uint64_t modular(const ZZ& c)
 {
     ZZ r = c;
     r %= ZZ(static_cast<int>(Prime));
-    long long v = r.to_int();
+    long long v = r.to<int>();
     if (v < 0)
         v += static_cast<long long>(Prime);
     return static_cast<std::uint64_t>(v);
@@ -540,7 +540,7 @@ std::optional<std::vector<long long>> divisors(ZZ n)
     n.abs();
     if (n.no_bits() > 40)
         return std::nullopt;
-    long long m = std::stoll(n.to_string());
+    long long m = n.to<long long>();
     std::vector<std::pair<long long, int>> primes;
     for (long long p = 2; p * p <= m; ++p)
         if (m % p == 0) {
@@ -589,7 +589,7 @@ std::vector<RubiPoly> RubiPoly::linearFactors(std::size_t v) const
                     break;
                 if (std::gcd(p, q) != 1)
                     continue;
-                const RubiPoly l = variable(n_, v) * ZZ(std::to_string(q)) - constant(n_, ZZ(std::to_string(sign * p)));
+                const RubiPoly l = variable(n_, v) * ZZ(q) - constant(n_, ZZ(sign * p));
                 if (auto g = f.divide(l)) {
                     out.push_back(l);
                     f = *g;
@@ -888,7 +888,7 @@ Zp toP(const Zx& a, u64 p)
     Zp out;
     const ZZ m(static_cast<int>(p));
     for (const ZZ& c : a)
-        out.push_back(static_cast<u64>(residue(c, m).to_int()));
+        out.push_back(static_cast<u64>(residue(c, m).to<int>()));
     trimmed(out);
     return out;
 }
@@ -917,7 +917,7 @@ std::vector<Zx> lifted(const Zx& f, const std::vector<Zp>& us, u64 p, unsigned k
     if (us.size() == 1) {
         // f lc^-1 modulo top: lc is invertible modulo p, so modulo top
         // (top a power of p): its inverse by Hensel, 1/lc = x with x lc = 1
-        ZZ inv(static_cast<int>(inverseMod(residue(lc, ZZ(static_cast<int>(p))).to_int(), p)));
+        ZZ inv(static_cast<int>(inverseMod(residue(lc, ZZ(static_cast<int>(p))).to<int>(), p)));
         ZZ m(static_cast<int>(p));
         for (unsigned i = 0; i < k; ++i) {
             ZZ m2 = m;
@@ -940,7 +940,7 @@ std::vector<Zx> lifted(const Zx& f, const std::vector<Zp>& us, u64 p, unsigned k
     }
     const std::size_t half = us.size() / 2;
     const std::vector<Zp> left(us.begin(), us.begin() + half), right(us.begin() + half, us.end());
-    Zp gp{static_cast<u64>(residue(lc, ZZ(static_cast<int>(p))).to_int())};
+    Zp gp{static_cast<u64>(residue(lc, ZZ(static_cast<int>(p))).to<int>())};
     for (const Zp& u : left)
         gp = mulP(gp, u, p);
     Zp hp{1};

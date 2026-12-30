@@ -1082,7 +1082,7 @@ std::optional<LispPtr> Builtins::trigValue(const std::string& f, const LispPtr& 
                 q %= m;
                 if (q.is_negative())
                     q += m;
-                const long n = std::stol(q.to_string());
+                const int n = q.to<int>();
                 // f(r + n Pi/2): {function, sign} by f and n
                 static const char* const fn[6][4] = {{"Sin", "Cos", "Sin", "Cos"}, {"Cos", "Sin", "Cos", "Sin"},
                                                      {"Tan", "Cot", "", ""},       {"Cot", "Tan", "", ""},
