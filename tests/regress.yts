@@ -319,9 +319,7 @@ Verify(Floor(100.1),100);
 
 // Bugs discovered by Jonathan:
 Verify(Undefined*0,Undefined);
-// Actually, the following Groebner test is just to check that the program doesn't crash on this,
-// more than on the exact result (which is hopefully correct also ;-) )
-Verify(Groebner({x*(y-1),y*(x-1)}),{x*y-x,x*y-y,y-x,y^2-y});
+Verify(Groebner({x*(y-1),y*(x-1)}),{x-y,y^2-y});
 
 // Reported by Yannick Versley
 Verify((Integrate(x,a,b)Cos(x)^2) - If(Rubi'Available(), (b+Sin(b)*Cos(b))/2-(a+Sin(a)*Cos(a))/2, ((b-Sin((-2)*b)/2)/2-(a-Sin((-2)*a)/2)/2)),0);

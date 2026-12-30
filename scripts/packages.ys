@@ -28,6 +28,7 @@ Defun(DefFileList,{}) {
     "localrules.rep/code.ys",
     "logic.rep/code.ys",
     "multivar.rep/code.ys",
+    "multivar.rep/groebner.ys",
     "multivar.rep/sparsetree.ys",
     "newly.rep/code.ys",
     "nintegrate.rep/code.ys",
