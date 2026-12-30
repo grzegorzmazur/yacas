@@ -1,0 +1,134 @@
+// Permutations: Cycles and the functions on it (permutations.rep)
+
+// the message of the error in evaluating expr, without the name of the file
+// and the number of the line, "" if there was none
+Function("Permutations'Error", {expr})
+[
+  Local(e, i, start);
+  e := "";
+  TrapError(Eval(expr), e := GetCoreError());
+  start := 0;
+  For(i := 1, start = 0 And i + 13 <= Length(e), i++)
+    If(StringMid'Get(i, 13, e) = "permutation: ", start := i + 13);
+  If(start = 0, e, StringMid'Get(start, Length(e) - start, e));
+];
+HoldArg("Permutations'Error", expr);
+
+Testing("Cycles in normal form");
+Verify(Cycles({{3,1,2},{6},{5,4}}), Hold(Cycles({{1,2,3},{4,5}})));
+Verify(Cycles({{4,5},{1,2,3}}), Cycles({{2,3,1},{5,4}}));
+Verify(Cycles({{1},{2}}), Cycles({}));
+Verify(Cycles({{},{2,1}}), Cycles({{1,2}}));
+Verify(Cycles({{1,2,3}}) = Cycles({{1,3,2}}), False);
+// points which aren't known yet
+Verify(Cycles({{a,b}}), Hold(Cycles({{a,b}})));
+Verify(Eval(Subst(b,1) Cycles({{2,b}})), Cycles({{1,2}}));
+
+Testing("Wrong permutations");
+Verify(Permutations'Error(Cycles({{1,2},{2,3}})), "the point 2 occurs twice");
+Verify(Permutations'Error(Cycles({{1},{1,2}})), "the point 1 occurs twice");
+Verify(Permutations'Error(Cycles({{0,1}})), "0 is not a positive integer");
+Verify(Permutations'Error(Cycles({{-1,2}})), "-1 is not a positive integer");
+Verify(Permutations'Error(Cycles({{1.5,2}})), "1.5 is not a positive integer");
+Verify(Permutations'Error(Cycles({{1,2^32}})), "the point 4294967296 is too large");
+Verify(Permutations'Error(Cycles({1,2,3})),
+  "1 is not a cycle, which has to be a list like {1,2,3}");
+Verify(Permutations'Error(PermutationCycles({1,3})), "3 is not between 1 and 2");
+Verify(Permutations'Error(PermutationCycles({2,2})), "the image 2 occurs twice");
+
+Testing("IsPermutation");
+Verify(IsPermutation(Cycles({{2,1}})), True);
+Verify(IsPermutation(Cycles({})), True);
+Verify(IsPermutation(Cycles({{a,b}})), False);
+Verify(IsPermutation({2,1}), False);
+Verify(IsPermutation(a), False);
+
+Testing("Lists of images");
+Verify(PermutationList(Cycles({{1,3},{2,5}})), {3,5,1,4,2});
+Verify(PermutationList(Cycles({{1,3}}), 5), {3,2,1,4,5});
+Verify(PermutationList(Cycles({})), {});
+Verify(PermutationCycles({3,5,1,4,2}), Cycles({{1,3},{2,5}}));
+Verify(PermutationCycles({1,2,3}), Cycles({}));
+Verify(PermutationCycles({}), Cycles({}));
+Verify(PermutationCycles(Cycles({{1,3}})), Cycles({{1,3}}));
+Verify(Permutations'Error(PermutationList(Cycles({{1,5}}), 3)),
+  "it moves the point 5, but only 3 are given");
+Verify(MapSingle("PermutationList", MapSingle("PermutationCycles", {{2,1},{2,3,1},{3,1,2}})),
+  {{2,1},{2,3,1},{3,1,2}});
+
+Testing("Products, the first factor first");
+Verify(PermutationProduct(Cycles({{1,2}}), Cycles({{2,3}})), Cycles({{1,3,2}}));
+Verify(PermutationProduct(Cycles({{2,3}}), Cycles({{1,2}})), Cycles({{1,2,3}}));
+Verify(PermutationProduct(Cycles({{1,2}}), Cycles({{1,2}})), Cycles({}));
+Verify(PermutationProduct(), Cycles({}));
+Verify(PermutationProduct(Cycles({{1,2}})), Cycles({{1,2}}));
+Verify(PermutationProduct(Cycles({{1,2}}), Cycles({{2,3}}), Cycles({{3,4}})),
+  Cycles({{1,4,3,2}}));
+Verify(PermutationProduct({Cycles({{1,2}}), Cycles({{2,3}})}), Cycles({{1,3,2}}));
+Verify(PermutationProduct({}), Cycles({}));
+// the size of the points doesn't matter
+Verify(PermutationProduct(Cycles({{1000000000,4000000000}}), Cycles({{1,4000000000}})),
+  Cycles({{1,4000000000,1000000000}}));
+// the order of the factors is kept until they are known
+Verify(PermutationProduct(a, b, a), Hold(PermutationProduct(a, b, a)));
+Verify(Eval(Subst(a, Cycles({{1,2}})) PermutationProduct(a, Cycles({{2,3}}))),
+  Cycles({{1,3,2}}));
+
+Testing("Inverse and powers");
+Verify(InversePermutation(Cycles({{1,2,3},{4,5}})), Cycles({{1,3,2},{4,5}}));
+Verify(InversePermutation(Cycles({})), Cycles({}));
+Verify(PermutationPower(Cycles({{1,2,3,4,5,6}}), 2), Cycles({{1,3,5},{2,4,6}}));
+Verify(PermutationPower(Cycles({{1,2,3,4,5,6}}), 3), Cycles({{1,4},{2,5},{3,6}}));
+Verify(PermutationPower(Cycles({{1,2,3}}), -1), Cycles({{1,3,2}}));
+Verify(PermutationPower(Cycles({{1,2,3}}), 0), Cycles({}));
+Verify(PermutationPower(Cycles({{1,2,3},{4,5}}), 10^50), Cycles({{1,2,3}}));
+Verify(PermutationPower(Cycles({{1,2,3},{4,5}}), -10^50), Cycles({{1,3,2}}));
+Verify(PermutationPower(Cycles({{1,2}}), n), Hold(PermutationPower(Cycles({{1,2}}), n)));
+
+Testing("Properties");
+Verify(PermutationOrder(Cycles({{1,2,3,4},{5,6,7,8,9,10},{11,12}})), 12);
+Verify(PermutationOrder(Cycles({})), 1);
+Verify(PermutationSign(Cycles({{1,2}})), -1);
+Verify(PermutationSign(Cycles({{1,2,3}})), 1);
+Verify(PermutationSign(Cycles({{1,2},{3,4}})), 1);
+Verify(PermutationSign(Cycles({})), 1);
+Verify(PermutationSupport(Cycles({{2,9},{4,7,5}})), {2,4,5,7,9});
+Verify(PermutationSupport(Cycles({})), {});
+Verify(PermutationCycleType(Cycles({{1,2},{3,4,5}})), {3,2});
+Verify(PermutationCycleType(Cycles({{1,2},{3,4,5}}), 8), {3,2,1,1,1});
+Verify(PermutationCycleType(Cycles({}), 3), {1,1,1});
+Verify(PermutationCycleType(Cycles({})), {});
+
+Testing("Action on points and lists");
+Verify(PermutationReplace(2, Cycles({{1,2,3}})), 3);
+Verify(PermutationReplace(3, Cycles({{1,2,3}})), 1);
+Verify(PermutationReplace(7, Cycles({{1,2,3}})), 7);
+Verify(PermutationReplace({1,{2,3}}, Cycles({{1,2,3}})), {2,{3,1}});
+Verify(Permute({a,b,c}, Cycles({{1,3,2}})), {b,c,a});
+Verify(Permute({a,b,c,d}, Cycles({})), {a,b,c,d});
+Verify(Permute({}, Cycles({})), {});
+Verify(Permutations'Error(Permute({a,b}, Cycles({{1,5}}))),
+  "it moves the point 5, but only 2 are given");
+
+Testing("All permutations of 4 points");
+[
+  Local(all, p, q, product, bad);
+  all := MapSingle("PermutationCycles", Permutations({1,2,3,4}));
+  Verify(Length(RemoveDuplicates(all)), 24);
+  bad := 0;
+  ForEach(p, all)
+  [
+    If(PermutationSign(p) != LeviCivita(PermutationList(p, 4)), bad++);
+    If(PermutationProduct(p, InversePermutation(p)) != Cycles({}), bad++);
+    If(PermutationPower(p, PermutationOrder(p)) != Cycles({}), bad++);
+    ForEach(q, all)
+    [
+      product := PermutationProduct(p, q);
+      If(PermutationReplace({1,2,3,4}, product) !=
+         PermutationReplace(PermutationReplace({1,2,3,4}, p), q), bad++);
+      If(Permute({a,b,c,d}, product) != Permute(Permute({a,b,c,d}, p), q), bad++);
+      If(PermutationSign(product) != PermutationSign(p) * PermutationSign(q), bad++);
+    ];
+  ];
+  Verify(bad, 0);
+];

@@ -47,6 +47,7 @@ the usage of the functions that are useful when doing calculations.
    probability-and-statistics
    special
    number-theory
+   permutations
    numerical-methods
    physics
    programming

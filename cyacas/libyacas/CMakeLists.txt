@@ -45,6 +45,8 @@ set (SOURCES
   src/numbers.cpp
   src/platmath.cpp
   src/lisphash.cpp
+  src/permutation.cpp
+  src/permutationcommands.cpp
   src/rubiform.cpp
   src/rubicanonical.cpp
   src/rubimatch.cpp
@@ -90,6 +92,7 @@ set (HEADERS
   include/yacas/patcher.h
   include/yacas/patternclass.h
   include/yacas/patterns.h
+  include/yacas/permutation.h
   include/yacas/platfileio.h
   include/yacas/platmath.h
   include/yacas/refcount.h

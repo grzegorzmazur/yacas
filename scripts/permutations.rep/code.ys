@@ -1,0 +1,87 @@
+/* Permutations.
+ *
+ * A permutation of the positive integers is Cycles({{1,2,3},{4,5}}), a list
+ * of disjoint cycles in normal form: no cycles of one point, the smallest
+ * point first in each cycle, and the cycles ordered by their first points.
+ * Cycles brings its argument to this form, so equal permutations are equal
+ * expressions.
+ *
+ * Products apply the first factor first: the image of i under the product of
+ * p and q is the image under q of the image of i under p.
+ *
+ * The functions stay unevaluated for arguments which are not permutations
+ * yet, such as variables. The work is done by functions of the kernel
+ * (permutationcommands.cpp), which only cyacas has. In jyacas nothing is
+ * defined here, and all of them stay unevaluated.
+ */
+
+If(Type(Permutation'IsNormal({})) != "Permutation'IsNormal",
+LocalSymbols(cycles, p, n, k, i, list, x)
+[
+
+// the kernel leaves cycles with points which are not numbers as they are
+10 # Cycles(cycles_IsList)_(Not Permutation'IsNormal(cycles)) <--
+  Permutation'Normalize(cycles);
+
+10 # IsPermutation(Cycles(cycles_IsList)) <-- Permutation'IsNormal(cycles);
+20 # IsPermutation(_x) <-- False;
+
+10 # PermutationCycles(p_IsPermutation) <-- p;
+20 # PermutationCycles(list_IsList) <-- Permutation'FromList(list);
+
+10 # PermutationList(p_IsPermutation) <--
+  Permutation'ToList(p, Permutation'Largest(p));
+10 # PermutationList(p_IsPermutation, n_IsInteger) <-- Permutation'ToList(p, n);
+
+// any number of factors, or a list of them; list is a list of the arguments
+// if there are more than one
+RuleBase("PermutationProduct", {});
+Rule("PermutationProduct", 0, 10, True) Cycles({});
+RuleBaseListed("PermutationProduct", {list});
+10 # PermutationProduct(p_IsPermutation) <-- p;
+10 # PermutationProduct(list_IsList)_(Permutation'AreAll(list)) <--
+  Permutation'Product(list);
+20 # PermutationProduct(list_IsList)_(Length(list) > 1) <--
+  UnList(Concat({PermutationProduct}, list));
+
+Permutation'AreAll(list_IsList) <--
+[
+  Local(p, all);
+  all := True;
+  ForEach(p, list) If(Not IsPermutation(p), all := False);
+  all;
+];
+
+// the largest point moved, 0 for the identity
+Permutation'Largest(p_IsPermutation) <--
+[
+  Local(points);
+  points := PermutationSupport(p);
+  If(points = {}, 0, MathNth(points, Length(points)));
+];
+
+10 # InversePermutation(p_IsPermutation) <-- Permutation'Inverse(p);
+10 # PermutationPower(p_IsPermutation, n_IsInteger) <-- Permutation'Power(p, n);
+10 # PermutationOrder(p_IsPermutation) <-- Permutation'Order(p);
+10 # PermutationSign(p_IsPermutation) <-- Permutation'Sign(p);
+10 # PermutationSupport(p_IsPermutation) <-- Permutation'Support(p);
+
+// the lengths of the cycles, the longest first; with n, also those of the
+// points up to n which don't move
+10 # PermutationCycleType(p_IsPermutation) <--
+  BubbleSort(MapSingle("Length", p[1]), ">");
+10 # PermutationCycleType(p_IsPermutation, n_IsNonNegativeInteger) <--
+[
+  Check(n >= Permutation'Largest(p),
+    "PermutationCycleType: the permutation moves larger points");
+  Concat(PermutationCycleType(p), FillList(1, n - Length(PermutationSupport(p))));
+];
+
+10 # PermutationReplace(i_IsPositiveInteger, p_IsPermutation) <--
+  Permutation'Image(i, p);
+10 # PermutationReplace(list_IsList, p_IsPermutation) <--
+  MapSingle({{i}, PermutationReplace(i, p)}, list);
+
+10 # Permute(list_IsList, p_IsPermutation) <-- Permutation'Permute(list, p);
+
+]);
