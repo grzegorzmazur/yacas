@@ -8,213 +8,368 @@ namespace yacas {
 
     namespace {
         using Points = Permutation::Points;
-        using Point = Permutation::Point;
+        using Images = StabilizerChain::Images;
 
-        Points identity(std::size_t n)
+        // a partition of 0, 1, ..., n-1
+        class Partition {
+        public:
+            explicit Partition(std::size_t n) : _parent(n), _parts(n)
+            {
+                std::iota(_parent.begin(), _parent.end(), 0);
+            }
+
+            // the smallest element of the part of i
+            std::size_t part(std::size_t i)
+            {
+                while (_parent[i] != i) {
+                    _parent[i] = _parent[_parent[i]];
+                    i = _parent[i];
+                }
+                return i;
+            }
+
+            // unites the parts of i and j, and gives the first element which
+            // had another smallest element before, if there is one
+            std::optional<std::size_t> unite(std::size_t i, std::size_t j)
+            {
+                const auto [low, high] = std::minmax({part(i), part(j)});
+                if (low == high)
+                    return std::nullopt;
+                _parent[high] = low;
+                --_parts;
+                return high;
+            }
+
+            std::size_t parts() const { return _parts; }
+
+        private:
+            std::vector<std::size_t> _parent;
+            std::size_t _parts;
+        };
+
+        std::vector<Images> images(const MovedPoints& points,
+                                   const std::vector<Permutation>& ps)
         {
-            Points r(n);
-            std::iota(r.begin(), r.end(), 0);
+            std::vector<Images> r;
+            for (const Permutation& p : ps)
+                r.push_back(points.images(p).value());
             return r;
         }
 
-        // the first point which p moves, p.size() if there is none
-        std::size_t first_moved(const Points& p)
+        Partition orbits_of(const std::vector<Images>& generators,
+                            std::size_t n)
         {
-            std::size_t i = 0;
-            while (i < p.size() && p[i] == i)
-                ++i;
-            return i;
+            Partition orbits(n);
+            for (const Images& g : generators)
+                for (std::size_t i = 0; i < n; ++i)
+                    orbits.unite(i, g[i]);
+            return orbits;
         }
 
-        // p, then q
-        Points product(const Points& p, const Points& q)
+        // The finest partition which the group keeps and in which 0 and i are
+        // in the same part (Atkinson 1975): whenever two parts are united, so
+        // are their images.
+        Partition blocks_with(std::size_t i,
+                              const std::vector<Images>& generators,
+                              std::size_t n)
         {
-            Points r(p.size());
-            std::ranges::transform(
-                p, r.begin(), [&q](Point x) { return q[x]; });
-            return r;
+            Partition blocks(n);
+            blocks.unite(0, i);
+            std::vector<std::size_t> changed{i};
+            while (!changed.empty()) {
+                const std::size_t x = changed.back();
+                changed.pop_back();
+                for (const Images& g : generators)
+                    if (const auto high = blocks.unite(g[x], g[blocks.part(x)]))
+                        changed.push_back(*high);
+            }
+            return blocks;
         }
 
-        Points inverse(const Points& p)
+        bool is_prime(std::size_t n)
         {
-            Points r(p.size());
-            for (std::size_t i = 0; i < p.size(); ++i)
-                r[p[i]] = static_cast<Point>(i);
+            for (std::size_t i = 2; i * i <= n; ++i)
+                if (n % i == 0)
+                    return false;
+            return n > 1;
+        }
+
+        // Whether p has a cycle whose length is a prime between n/2 and n-2.
+        // Then a power of p is just this cycle, because the lengths of the
+        // others are smaller.
+        bool has_long_prime_cycle(const Images& p)
+        {
+            const std::size_t n = p.size();
+            std::vector<bool> seen(n);
+            for (std::size_t i = 0; i < n; ++i) {
+                std::size_t length = 0;
+                for (std::size_t j = i; !seen[j]; j = p[j]) {
+                    seen[j] = true;
+                    ++length;
+                }
+                if (2 * length > n)
+                    return length + 2 < n && is_prime(length);
+            }
+            return false;
+        }
+
+        // Smaller groups are found faster by a chain.
+        constexpr std::size_t SmallestGiant = 20;
+
+        // Whether the group is known to contain all even permutations of the n
+        // points. By a theorem of Jordan this is so if it is transitive and
+        // contains a single cycle of prime length between n/2 and n-2. Looks
+        // for one among products of the generators. If the group does contain
+        // all even permutations, about one element in 1.5 ln n has one.
+        bool is_giant(const std::vector<Images>& generators, std::size_t n)
+        {
+            if (n < SmallestGiant || orbits_of(generators, n).parts() != 1)
+                return false;
+
+            // The product replacement algorithm, with a simple sequence of
+            // pseudorandom numbers: it only has to be irregular, and the same
+            // each time. It starts with ten products of generators. They may
+            // generate a smaller group, but that doesn't matter for the proof.
+            std::vector<Images> pool;
+            for (std::size_t i = 0;
+                 i < std::max<std::size_t>(generators.size(), 10);
+                 ++i) {
+                const Images& g = generators[i % generators.size()];
+                if (i < 10)
+                    pool.push_back(g);
+                else
+                    pool[i % 10] = product(pool[i % 10], g);
+            }
+            Images p = pool.front();
+
+            std::uint64_t state = 1;
+            const auto next = [&state](std::size_t bound) {
+                state = state * 6364136223846793005U + 1442695040888963407U;
+                return static_cast<std::size_t>((state >> 33) % bound);
+            };
+
+            constexpr int Tries = 300;
+            for (int k = 0; k < Tries; ++k) {
+                const std::size_t i = next(pool.size());
+                const std::size_t j =
+                    (i + 1 + next(pool.size() - 1)) % pool.size();
+                pool[i] = next(2) == 0 ? product(pool[i], pool[j])
+                                       : product(pool[j], pool[i]);
+                p = product(p, pool[i]);
+                if (has_long_prime_cycle(p))
+                    return true;
+            }
+            return false;
+        }
+
+        // the smallest generators (see StabilizerChain) of the group of all, or
+        // all even, permutations of some points in ascending order
+        std::vector<Permutation> giant_generators(const Points& points,
+                                                  bool odd)
+        {
+            const std::size_t n = points.size();
+            std::vector<Permutation> r;
+            if (odd) {
+                for (std::size_t i = n; i > 1; --i)
+                    r.push_back(Permutation::from_cycles(
+                        {{points[i - 2], points[i - 1]}}));
+            } else if (n > 2) {
+                r.push_back(Permutation::from_cycles(
+                    {{points[n - 3], points[n - 2], points[n - 1]}}));
+                for (std::size_t i = n - 2; i > 1; --i)
+                    r.push_back(Permutation::from_cycles(
+                        {{points[i - 2], points[i - 1]},
+                         {points[n - 2], points[n - 1]}}));
+            }
             return r;
         }
     }
 
-    PermutationGroup::PermutationGroup(std::vector<Permutation> generators,
-                                       const Checkpoint& checkpoint) :
-        _generators(std::move(generators))
+    MovedPoints::MovedPoints(const std::vector<Permutation>& ps)
     {
-        for (const Permutation& p : _generators) {
+        for (const Permutation& p : ps) {
             const Points support = p.support();
             _points.insert(_points.end(), support.begin(), support.end());
         }
         std::ranges::sort(_points);
         const auto [first, last] = std::ranges::unique(_points);
         _points.erase(first, last);
+    }
 
-        // a chain in which each generator is in all levels whose base points
-        // it doesn't move, and in the first one where it does
-        for (const Permutation& p : _generators) {
-            Images g = to_images(p).value();
-            if (first_moved(g) == g.size())
-                continue;
-            std::size_t level = 0;
-            while (level < _levels.size() &&
-                   g[_levels[level].base] == _levels[level].base)
-                ++level;
-            add_generator(std::move(g), 0, level);
-        }
+    std::optional<StabilizerChain::Point>
+    MovedPoints::number(Permutation::Point point) const
+    {
+        const auto i = std::ranges::lower_bound(_points, point);
+        if (i == _points.end() || *i != point)
+            return std::nullopt;
+        return static_cast<StabilizerChain::Point>(i - _points.begin());
+    }
 
-        // Schreier's lemma: a level generates the whole stabilizer of the base
-        // point before it if it contains the Schreier generators of that level
-        for (std::size_t n = _levels.size(); n > 0;) {
-            if (const auto changed = complete_level(n - 1, checkpoint))
-                n = *changed + 1;
-            else
-                --n;
+    std::optional<Images> MovedPoints::images(const Permutation& p) const
+    {
+        Images r(size());
+        std::iota(r.begin(), r.end(), 0);
+        for (const Points& cycle : p.cycles()) {
+            auto from = number(cycle.back());
+            for (Permutation::Point x : cycle) {
+                const auto to = number(x);
+                if (!from || !to)
+                    return std::nullopt;
+                r[*from] = *to;
+                from = to;
+            }
         }
+        return r;
+    }
+
+    Permutation MovedPoints::permutation(const Images& images) const
+    {
+        std::vector<Points> cycles;
+        std::vector<bool> seen(images.size());
+        for (std::size_t i = 0; i < images.size(); ++i) {
+            Points cycle;
+            for (std::size_t j = i; !seen[j]; j = images[j]) {
+                seen[j] = true;
+                cycle.push_back(_points[j]);
+            }
+            if (cycle.size() > 1)
+                cycles.push_back(std::move(cycle));
+        }
+        return Permutation::from_cycles(std::move(cycles));
+    }
+
+    std::vector<Points> orbits(const std::vector<Permutation>& generators)
+    {
+        const MovedPoints points(generators);
+        Partition partition =
+            orbits_of(images(points, generators), points.size());
+
+        std::vector<Points> r;
+        // the index in r of the orbit whose smallest point is i
+        std::vector<std::size_t> index(points.size());
+        for (std::size_t i = 0; i < points.size(); ++i) {
+            const std::size_t part = partition.part(i);
+            if (part == i) {
+                index[i] = r.size();
+                r.emplace_back();
+            }
+            r[index[part]].push_back(points[i]);
+        }
+        return r;
+    }
+
+    bool is_primitive(const std::vector<Permutation>& generators)
+    {
+        const MovedPoints points(generators);
+        const std::size_t n = points.size();
+        const auto gs = images(points, generators);
+        if (n > 0 && orbits_of(gs, n).parts() != 1)
+            return false;
+        for (std::size_t i = 1; i < n; ++i)
+            if (blocks_with(i, gs, n).parts() != 1)
+                return false;
+        return true;
+    }
+
+    PermutationGroup::PermutationGroup(std::vector<Permutation> generators,
+                                       const Checkpoint& checkpoint) :
+        _generators(std::move(generators)),
+        _points(_generators),
+        _odd(std::ranges::any_of(
+            _generators, [](const Permutation& p) { return p.sign() < 0; }))
+    {
+        const auto gs = images(_points, _generators);
+        if (is_giant(gs, _points.size()))
+            return;
+        _chain.emplace(_points.size());
+        _chain->add(gs, checkpoint);
     }
 
     mp::ZZ PermutationGroup::order() const
     {
         mp::ZZ r(1);
-        for (const Level& level : _levels)
-            r *= mp::ZZ(level.orbit.size());
+        for (std::size_t n : choices())
+            r *= mp::ZZ(n);
         return r;
     }
 
     bool PermutationGroup::contains(const Permutation& p) const
     {
-        auto g = to_images(p);
-        return g && sift(*g, 0) == _levels.size() &&
-               first_moved(*g) == g->size();
+        const auto g = _points.images(p);
+        if (!g)
+            return false;
+        return _chain ? _chain->contains(*g) : _odd || p.sign() > 0;
     }
 
-    // nothing if p moves other points than the generators
-    std::optional<PermutationGroup::Images>
-    PermutationGroup::to_images(const Permutation& p) const
+    std::vector<std::size_t> PermutationGroup::choices() const
     {
-        Images images = identity(_points.size());
-        for (const Points& cycle : p.cycles()) {
-            Points numbers;
-            for (Point x : cycle) {
-                const auto i = std::ranges::lower_bound(_points, x);
-                if (i == _points.end() || *i != x)
-                    return std::nullopt;
-                numbers.push_back(static_cast<Index>(i - _points.begin()));
-            }
-            Index from = numbers.back();
-            for (Index to : numbers) {
-                images[from] = to;
-                from = to;
-            }
-        }
-        return images;
+        if (_chain)
+            return _chain->orbit_sizes();
+        // for each point but the last one its image among those left; in an
+        // even permutation the last two are determined by the others
+        std::vector<std::size_t> r;
+        for (std::size_t n = _points.size(); n > (_odd ? 1 : 2); --n)
+            r.push_back(n);
+        return r;
     }
 
-    void PermutationGroup::add_level(Index base)
+    Permutation
+    PermutationGroup::element(const std::vector<std::size_t>& choice) const
     {
-        Level level;
-        level.base = base;
-        level.orbit.push_back({base, 0, 0});
-        level.to_base.resize(_points.size());
-        level.to_base[base] = identity(_points.size());
-        _levels.push_back(std::move(level));
+        if (_chain)
+            return _points.permutation(_chain->element(choice));
+
+        const std::size_t n = _points.size();
+        Images images(n);
+        std::iota(images.begin(), images.end(), 0);
+        for (std::size_t i = 0; i < choice.size(); ++i)
+            std::swap(images[i], images.at(i + choice[i]));
+        Permutation p = _points.permutation(images);
+        if (_odd || p.sign() > 0)
+            return p;
+        std::swap(images[n - 2], images[n - 1]);
+        return _points.permutation(images);
     }
 
-    // The elements in to_base stay as they are when the orbit grows. So a
-    // Schreier generator, which depends on them, has to be checked only once.
-    void PermutationGroup::extend_orbit(Level& level)
+    std::vector<Permutation> PermutationGroup::elements() const
     {
-        for (std::size_t i = 0; i < level.orbit.size(); ++i) {
-            const Index from = level.orbit[i].point;
-            for (std::size_t k = level.orbit[i].extended;
-                 k < level.generators.size();
-                 ++k) {
-                const Generator& g = _strong[level.generators[k]];
-                const Index to = g.images[from];
-                if (level.to_base[to].empty()) {
-                    level.to_base[to] = product(g.inverse, level.to_base[from]);
-                    level.orbit.push_back({to, 0, 0});
-                }
-            }
-            level.orbit[i].extended = level.generators.size();
-        }
+        std::vector<Permutation> r;
+        for (const Images& g : _chain.value().elements())
+            r.push_back(_points.permutation(g));
+        return r;
     }
 
-    void
-    PermutationGroup::add_generator(Images g, std::size_t from, std::size_t to)
+    std::vector<Permutation>
+    PermutationGroup::stabilizer(const Points& points,
+                                 const Checkpoint& checkpoint) const
     {
-        if (to == _levels.size())
-            add_level(static_cast<Index>(first_moved(g)));
-
-        const std::size_t index = _strong.size();
-        Images g_inverse = inverse(g);
-        _strong.push_back({std::move(g), std::move(g_inverse)});
-
-        for (std::size_t i = from; i <= to; ++i) {
-            _levels[i].generators.push_back(index);
-            extend_orbit(_levels[i]);
-        }
-    }
-
-    std::size_t PermutationGroup::sift(Images& g, std::size_t from) const
-    {
-        for (std::size_t i = from; i < _levels.size(); ++i) {
-            const Level& level = _levels[i];
-            const Index to = g[level.base];
-            if (to == level.base)
-                continue;
-            const Images& back = level.to_base[to];
-            if (back.empty())
-                return i;
-            for (Index& x : g)
-                x = back[x];
-        }
-        return _levels.size();
-    }
-
-    std::optional<std::size_t>
-    PermutationGroup::complete_level(std::size_t n,
-                                     const Checkpoint& checkpoint)
-    {
-        Level& level = _levels[n];
-
-        // the orbit doesn't change here: only later levels get generators
-        for (auto& [point, extended, checked] : level.orbit) {
-            if (checked == level.generators.size())
-                continue;
-
-            const Images from_base = inverse(level.to_base[point]);
-            while (checked < level.generators.size()) {
-                checkpoint();
-
-                // from the base to the point, on by the generator, and back
-                const Images& g = _strong[level.generators[checked]].images;
-                const Images& back = level.to_base[g[point]];
-                ++checked;
-
-                Images schreier(from_base);
-                for (Index& x : schreier)
-                    x = back[g[x]];
-                if (first_moved(schreier) == schreier.size())
-                    continue;
-
-                const std::size_t last = sift(schreier, n + 1);
-                if (last == _levels.size() &&
-                    first_moved(schreier) == schreier.size())
-                    continue;
-
-                // can move the levels in memory: nothing of this one is used
-                // any more
-                add_generator(std::move(schreier), n + 1, last);
-                return last;
+        const std::size_t n = _points.size();
+        std::vector<bool> fixed(n);
+        Images base;
+        for (Permutation::Point x : points) {
+            const auto i = _points.number(x);
+            if (i && !fixed[*i]) {
+                fixed[*i] = true;
+                base.push_back(*i);
             }
         }
-        return std::nullopt;
+
+        if (!_chain) {
+            Points others;
+            for (std::size_t i = 0; i < n; ++i)
+                if (!fixed[i])
+                    others.push_back(_points[i]);
+            return giant_generators(others, _odd);
+        }
+
+        StabilizerChain chain(n, base);
+        chain.add(images(_points, _generators), checkpoint);
+        StabilizerChain subgroup = StabilizerChain::with_all_points(n);
+        subgroup.add(chain.generators(base.size()), checkpoint);
+
+        std::vector<Permutation> r;
+        for (const Images& g : subgroup.smallest_generators(checkpoint))
+            r.push_back(_points.permutation(g));
+        return r;
     }
 }

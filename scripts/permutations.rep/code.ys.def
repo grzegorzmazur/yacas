@@ -1,12 +1,20 @@
+AlternatingGroup
 Cycles
+CyclicGroup
+DihedralGroup
+GroupElements
 GroupGenerators
+GroupOrbits
 GroupOrder
+GroupStabilizer
 InversePermutation
 IsGroupElement
 IsPermutation
 IsPermutationGroup
+IsPrimitive
 IsSameGroup
 IsSubgroup
+IsTransitive
 PermutationCycles
 PermutationCycleType
 PermutationGroup
@@ -18,4 +26,6 @@ PermutationReplace
 PermutationSign
 PermutationSupport
 Permute
+RandomPermutation
+SymmetricGroup
 }

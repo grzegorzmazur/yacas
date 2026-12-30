@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <concepts>
 #include <format>
 #include <list>
 #include <numeric>
@@ -183,6 +184,17 @@ namespace {
         return ps;
     }
 
+    // ends a long calculation when the user interrupts it
+    PermutationGroup::Checkpoint InterruptCheck(LispEnvironment& env)
+    {
+        return [&env] {
+            if (env.stop_evaluation) {
+                env.stop_evaluation = false;
+                throw LispErrUserInterrupt();
+            }
+        };
+    }
+
     // the groups used last, the last one first, because finding out about a
     // group takes much longer than any question about it
     struct RecentGroups {
@@ -201,12 +213,7 @@ namespace {
             i != groups.end()) {
             groups.splice(groups.begin(), groups, i);
         } else {
-            groups.emplace_front(generators, [&env] {
-                if (env.stop_evaluation) {
-                    env.stop_evaluation = false;
-                    throw LispErrUserInterrupt();
-                }
-            });
+            groups.emplace_front(generators, InterruptCheck(env));
             if (groups.size() > RecentGroups::MaxSize)
                 groups.pop_back();
         }
@@ -219,7 +226,7 @@ namespace {
         return LispPtr(new LispNumber(number));
     }
 
-    LispPtr Integer(Point x)
+    template <std::integral T> LispPtr Integer(T x)
     {
         return Integer(yacas::mp::ZZ(x));
     }
@@ -255,6 +262,23 @@ namespace {
             env, "Cycles", List(env, p.cycles(), [&env](const Points& c) {
                 return List(env, c);
             }));
+    }
+
+    LispPtr Expression(LispEnvironment& env, const std::vector<Permutation>& ps)
+    {
+        return List(env, ps, [&env](const Permutation& p) {
+            return Expression(env, p);
+        });
+    }
+
+    // the list of positive integers which is the argument nr
+    Points
+    PointsArgument(LispEnvironment& env, int top, int nr, const LispPtr& x)
+    {
+        CheckArgIsList(nr, env, top);
+        const auto points = ToPoints(env, x);
+        CheckArg(points.has_value(), nr, env, top);
+        return points.value();
     }
 
     // p has to move only the points 1, 2, ..., n
@@ -422,4 +446,88 @@ void LispPermutationGroupContains(LispEnvironment& aEnvironment, int aStackTop)
     const bool all = std::ranges::all_of(
         ps, [&group](const Permutation& p) { return group.contains(p); });
     InternalBoolean(aEnvironment, RESULT, all);
+}
+
+// the orbits of the points which a group moves
+void LispPermutationGroupOrbits(LispEnvironment& aEnvironment, int aStackTop)
+{
+    const auto generators =
+        PermutationsArgument(aEnvironment, aStackTop, 1, ARGUMENT(1));
+    RESULT = List(aEnvironment,
+                  yacas::orbits(generators),
+                  [&aEnvironment](const Points& orbit) {
+                      return List(aEnvironment, orbit);
+                  });
+}
+
+// whether a group is primitive on the points which it moves
+void LispPermutationGroupIsPrimitive(LispEnvironment& aEnvironment,
+                                     int aStackTop)
+{
+    InternalBoolean(aEnvironment,
+                    RESULT,
+                    yacas::is_primitive(PermutationsArgument(
+                        aEnvironment, aStackTop, 1, ARGUMENT(1))));
+}
+
+// generators of the subgroup which doesn't move the points of a list
+void LispPermutationGroupStabilizer(LispEnvironment& aEnvironment,
+                                    int aStackTop)
+{
+    const auto generators =
+        PermutationsArgument(aEnvironment, aStackTop, 1, ARGUMENT(1));
+    const Points points =
+        PointsArgument(aEnvironment, aStackTop, 2, ARGUMENT(2));
+    RESULT = Expression(aEnvironment,
+                        Group(aEnvironment, generators)
+                            .stabilizer(points, InterruptCheck(aEnvironment)));
+}
+
+// all elements of a group, if there aren't more than the second argument,
+// which can be at most a million
+void LispPermutationGroupElements(LispEnvironment& aEnvironment, int aStackTop)
+{
+    constexpr int MaxLimit = 1000000;
+    const auto generators =
+        PermutationsArgument(aEnvironment, aStackTop, 1, ARGUMENT(1));
+    const int limit = GetShortIntegerArgument(aEnvironment, aStackTop, 2);
+    CheckArg(limit <= MaxLimit, 2, aEnvironment, aStackTop);
+
+    const PermutationGroup& group = Group(aEnvironment, generators);
+    const yacas::mp::ZZ order = group.order();
+    if (order > yacas::mp::ZZ(limit))
+        throw LispErrGeneric(std::format(
+            "permutation: the group has {} elements, which is more than {}",
+            order.to_string(),
+            limit));
+    RESULT = Expression(aEnvironment, group.elements());
+}
+
+// the list of numbers n1, n2, ... for which LispPermutationGroupElement gives
+// each element once if its numbers are from 1 to n1, 1 to n2, ...
+void LispPermutationGroupChoices(LispEnvironment& aEnvironment, int aStackTop)
+{
+    const auto generators =
+        PermutationsArgument(aEnvironment, aStackTop, 1, ARGUMENT(1));
+    RESULT = List(aEnvironment,
+                  Group(aEnvironment, generators).choices(),
+                  [](std::size_t n) { return Integer(n); });
+}
+
+void LispPermutationGroupElement(LispEnvironment& aEnvironment, int aStackTop)
+{
+    const auto generators =
+        PermutationsArgument(aEnvironment, aStackTop, 1, ARGUMENT(1));
+    const Points numbers =
+        PointsArgument(aEnvironment, aStackTop, 2, ARGUMENT(2));
+
+    const PermutationGroup& group = Group(aEnvironment, generators);
+    const std::vector<std::size_t> choices = group.choices();
+    CheckArg(numbers.size() == choices.size(), 2, aEnvironment, aStackTop);
+    std::vector<std::size_t> choice;
+    for (std::size_t i = 0; i < choices.size(); ++i) {
+        CheckArg(numbers[i] <= choices[i], 2, aEnvironment, aStackTop);
+        choice.push_back(numbers[i] - 1);
+    }
+    RESULT = Expression(aEnvironment, group.element(choice));
 }

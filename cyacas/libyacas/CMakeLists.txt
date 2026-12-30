@@ -48,6 +48,7 @@ set (SOURCES
   src/permutation.cpp
   src/permutationcommands.cpp
   src/permutationgroup.cpp
+  src/stabilizerchain.cpp
   src/rubiform.cpp
   src/rubicanonical.cpp
   src/rubimatch.cpp
@@ -95,6 +96,7 @@ set (HEADERS
   include/yacas/patterns.h
   include/yacas/permutation.h
   include/yacas/permutationgroup.h
+  include/yacas/stabilizerchain.h
   include/yacas/platfileio.h
   include/yacas/platmath.h
   include/yacas/refcount.h
