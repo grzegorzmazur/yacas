@@ -1,8 +1,15 @@
 Cycles
+GroupGenerators
+GroupOrder
 InversePermutation
+IsGroupElement
 IsPermutation
+IsPermutationGroup
+IsSameGroup
+IsSubgroup
 PermutationCycles
 PermutationCycleType
+PermutationGroup
 PermutationList
 PermutationOrder
 PermutationPower

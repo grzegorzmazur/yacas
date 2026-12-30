@@ -1,4 +1,4 @@
-/* Permutations.
+/* Permutations and groups of permutations.
  *
  * A permutation of the positive integers is Cycles({{1,2,3},{4,5}}), a list
  * of disjoint cycles in normal form: no cycles of one point, the smallest
@@ -9,14 +9,18 @@
  * Products apply the first factor first: the image of i under the product of
  * p and q is the image under q of the image of i under p.
  *
- * The functions stay unevaluated for arguments which are not permutations
- * yet, such as variables. The work is done by functions of the kernel
+ * A group is PermutationGroup({p,q,...}) with the permutations which generate
+ * it. They are kept as they are given, so two of these expressions can be the
+ * same group without being equal.
+ *
+ * The functions stay unevaluated for arguments which are not permutations or
+ * groups yet, such as variables. The work is done by functions of the kernel
  * (permutationcommands.cpp), which only cyacas has. In jyacas nothing is
  * defined here, and all of them stay unevaluated.
  */
 
 If(Type(Permutation'IsNormal({})) != "Permutation'IsNormal",
-LocalSymbols(cycles, p, n, k, i, list, x)
+LocalSymbols(cycles, p, n, k, i, list, x, g, h)
 [
 
 // the kernel leaves cycles with points which are not numbers as they are
@@ -43,14 +47,6 @@ RuleBaseListed("PermutationProduct", {list});
   Permutation'Product(list);
 20 # PermutationProduct(list_IsList)_(Length(list) > 1) <--
   UnList(Concat({PermutationProduct}, list));
-
-Permutation'AreAll(list_IsList) <--
-[
-  Local(p, all);
-  all := True;
-  ForEach(p, list) If(Not IsPermutation(p), all := False);
-  all;
-];
 
 // the largest point moved, 0 for the identity
 Permutation'Largest(p_IsPermutation) <--
@@ -83,5 +79,35 @@ Permutation'Largest(p_IsPermutation) <--
   MapSingle({{i}, PermutationReplace(i, p)}, list);
 
 10 # Permute(list_IsList, p_IsPermutation) <-- Permutation'Permute(list, p);
+
+// generators can also be given as lists of images
+10 # PermutationGroup(list_IsList)_(Permutation'HasLists(list)) <--
+  PermutationGroup(MapSingle("Permutation'FromGenerator", list));
+
+Permutation'HasLists(list_IsList) <--
+[
+  Local(p, has);
+  has := False;
+  ForEach(p, list) If(IsList(p), has := True);
+  has;
+];
+
+10 # Permutation'FromGenerator(list_IsList) <-- PermutationCycles(list);
+20 # Permutation'FromGenerator(_x) <-- x;
+
+10 # IsPermutationGroup(PermutationGroup(list_IsList)) <--
+  Permutation'AreAll(list);
+20 # IsPermutationGroup(_x) <-- False;
+
+10 # GroupGenerators(g_IsPermutationGroup) <-- g[1];
+10 # GroupOrder(g_IsPermutationGroup) <-- Permutation'GroupOrder(g[1]);
+10 # IsGroupElement(p_IsPermutation, g_IsPermutationGroup) <--
+  Permutation'GroupContains(g[1], {p});
+
+// a group is in another one if its generators are
+10 # IsSubgroup(h_IsPermutationGroup, g_IsPermutationGroup) <--
+  Permutation'GroupContains(g[1], h[1]);
+10 # IsSameGroup(g_IsPermutationGroup, h_IsPermutationGroup) <--
+  (IsSubgroup(g, h) And IsSubgroup(h, g));
 
 ]);

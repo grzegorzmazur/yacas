@@ -1,5 +1,6 @@
 // The kernel functions behind scripts/permutations.rep. They take and return
-// permutations as Cycles({{1,2,3},{4,5}}).
+// permutations as Cycles({{1,2,3},{4,5}}), and take groups as the lists of
+// their generators.
 
 #include "yacas/arggetter.h"
 #include "yacas/errors.h"
@@ -9,10 +10,13 @@
 #include "yacas/mathcommands.h"
 #include "yacas/numbers.h"
 #include "yacas/permutation.h"
+#include "yacas/permutationgroup.h"
 #include "yacas/standard.h"
 
+#include <algorithm>
 #include <charconv>
 #include <format>
+#include <list>
 #include <numeric>
 #include <optional>
 #include <stdexcept>
@@ -25,6 +29,7 @@
 
 namespace {
     using yacas::Permutation;
+    using yacas::PermutationGroup;
     using Point = Permutation::Point;
     using Points = Permutation::Points;
 
@@ -111,9 +116,8 @@ namespace {
         }
     }
 
-    // the permutation Cycles({...}), nothing for any other expression
-    std::optional<Permutation> ToPermutation(const LispEnvironment& env,
-                                             const LispPtr& x)
+    // the argument of Cycles(x), nothing for any other expression
+    std::optional<LispPtr> CyclesArgument(const LispPtr& x)
     {
         const LispPtr* sub = x->SubList();
         if (!sub || !*sub)
@@ -124,10 +128,36 @@ namespace {
         const LispPtr& list = head->Nixed();
         if (!list || list->Nixed())
             return std::nullopt;
-        auto cycles = ToCycles(env, list);
+        return list;
+    }
+
+    // the permutation Cycles({...}), nothing for any other expression
+    std::optional<Permutation> ToPermutation(const LispEnvironment& env,
+                                             const LispPtr& x)
+    {
+        const auto list = CyclesArgument(x);
+        if (!list)
+            return std::nullopt;
+        auto cycles = ToCycles(env, *list);
         if (!cycles)
             return std::nullopt;
         return Checked(Permutation::from_cycles, std::move(*cycles));
+    }
+
+    // whether x is a list of disjoint cycles in normal form
+    bool IsNormalForm(const LispEnvironment& env, const LispPtr& x)
+    {
+        try {
+            const auto cycles = ToCycles(env, x);
+            return cycles &&
+                   Permutation::from_cycles(*cycles).cycles() == *cycles;
+        } catch (const LispError&) {
+            // something in it isn't a cycle or a point
+            return false;
+        } catch (const std::invalid_argument&) {
+            // a point occurs twice
+            return false;
+        }
     }
 
     // the permutation x, which is or is in the argument nr
@@ -139,6 +169,50 @@ namespace {
         return p.value();
     }
 
+    // the permutations in the list which is the argument nr
+    std::vector<Permutation> PermutationsArgument(LispEnvironment& env,
+                                                  int top,
+                                                  int nr,
+                                                  const LispPtr& x)
+    {
+        CheckArgIsList(nr, env, top);
+        const auto elements = Elements(env, x).value();
+        std::vector<Permutation> ps;
+        for (const LispPtr& p : elements)
+            ps.push_back(PermutationArgument(env, top, nr, p));
+        return ps;
+    }
+
+    // the groups used last, the last one first, because finding out about a
+    // group takes much longer than any question about it
+    struct RecentGroups {
+        static constexpr std::size_t MaxSize = 8;
+        std::list<PermutationGroup> groups;
+    };
+
+    // the group with these generators; the reference is good until the next
+    // call
+    const PermutationGroup& Group(LispEnvironment& env,
+                                  const std::vector<Permutation>& generators)
+    {
+        auto& groups = env.State<RecentGroups>().groups;
+        if (const auto i = std::ranges::find(
+                groups, generators, &PermutationGroup::generators);
+            i != groups.end()) {
+            groups.splice(groups.begin(), groups, i);
+        } else {
+            groups.emplace_front(generators, [&env] {
+                if (env.stop_evaluation) {
+                    env.stop_evaluation = false;
+                    throw LispErrUserInterrupt();
+                }
+            });
+            if (groups.size() > RecentGroups::MaxSize)
+                groups.pop_back();
+        }
+        return groups.front();
+    }
+
     LispPtr Integer(const yacas::mp::ZZ& n)
     {
         const RefPtr<BigNumber> number(new BigNumber(n));
@@ -147,7 +221,7 @@ namespace {
 
     LispPtr Integer(Point x)
     {
-        return Integer(yacas::mp::ZZ(yacas::mp::NN(x)));
+        return Integer(yacas::mp::ZZ(x));
     }
 
     // {f(x), ...} for the elements x of xs
@@ -197,19 +271,21 @@ namespace {
 // whether the argument is a list of disjoint cycles in normal form
 void LispPermutationIsNormal(LispEnvironment& aEnvironment, int aStackTop)
 {
-    bool normal;
-    try {
-        const auto cycles = ToCycles(aEnvironment, ARGUMENT(1));
-        normal =
-            cycles && Permutation::from_cycles(*cycles).cycles() == *cycles;
-    } catch (const LispError&) {
-        // something in it isn't a cycle or a point
-        normal = false;
-    } catch (const std::invalid_argument&) {
-        // a point occurs twice
-        normal = false;
-    }
-    InternalBoolean(aEnvironment, RESULT, normal);
+    InternalBoolean(
+        aEnvironment, RESULT, IsNormalForm(aEnvironment, ARGUMENT(1)));
+}
+
+// whether all elements of a list are permutations
+void LispPermutationAreAll(LispEnvironment& aEnvironment, int aStackTop)
+{
+    CheckArgIsList(1, aEnvironment, aStackTop);
+    const auto elements = Elements(aEnvironment, ARGUMENT(1)).value();
+    const bool all =
+        std::ranges::all_of(elements, [&aEnvironment](const LispPtr& x) {
+            const auto list = CyclesArgument(x);
+            return list && IsNormalForm(aEnvironment, *list);
+        });
+    InternalBoolean(aEnvironment, RESULT, all);
 }
 
 // Cycles with the argument in normal form, or as it is if not all points are
@@ -256,12 +332,9 @@ void LispPermutationToList(LispEnvironment& aEnvironment, int aStackTop)
 // the product of a list of permutations
 void LispPermutationProduct(LispEnvironment& aEnvironment, int aStackTop)
 {
-    CheckArgIsList(1, aEnvironment, aStackTop);
-    const auto elements = Elements(aEnvironment, ARGUMENT(1)).value();
-    std::vector<Permutation> factors;
-    for (const LispPtr& x : elements)
-        factors.push_back(PermutationArgument(aEnvironment, aStackTop, 1, x));
-    RESULT = Expression(aEnvironment, Permutation::product(factors));
+    RESULT = Expression(aEnvironment,
+                        Permutation::product(PermutationsArgument(
+                            aEnvironment, aStackTop, 1, ARGUMENT(1))));
 }
 
 void LispPermutationInverse(LispEnvironment& aEnvironment, int aStackTop)
@@ -328,4 +401,25 @@ void LispPermutationPermute(LispEnvironment& aEnvironment, int aStackTop)
     RESULT = List(aEnvironment, moved, [](const LispPtr& x) {
         return LispPtr(x->Copy());
     });
+}
+
+// the number of elements of a group
+void LispPermutationGroupOrder(LispEnvironment& aEnvironment, int aStackTop)
+{
+    const auto generators =
+        PermutationsArgument(aEnvironment, aStackTop, 1, ARGUMENT(1));
+    RESULT = Integer(Group(aEnvironment, generators).order());
+}
+
+// whether all permutations of a list, the second argument, are in a group
+void LispPermutationGroupContains(LispEnvironment& aEnvironment, int aStackTop)
+{
+    const auto generators =
+        PermutationsArgument(aEnvironment, aStackTop, 1, ARGUMENT(1));
+    const auto ps =
+        PermutationsArgument(aEnvironment, aStackTop, 2, ARGUMENT(2));
+    const PermutationGroup& group = Group(aEnvironment, generators);
+    const bool all = std::ranges::all_of(
+        ps, [&group](const Permutation& p) { return group.contains(p); });
+    InternalBoolean(aEnvironment, RESULT, all);
 }
