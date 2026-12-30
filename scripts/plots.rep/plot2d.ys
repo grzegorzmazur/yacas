@@ -16,114 +16,68 @@ Plot2D'<backend> on that data.
 	3) concatenate resulting lists and return
 */
 
-	// range and options are evaluated where the local variables of the caller are
+	// the functions are evaluated where the local variables of the caller are
 	// visible, so the variables of Plot2D have to be local symbols
-	LocalSymbols(var, func, func'list, range, option, options, options'list, delta, options'hash, c, fc, all'values, dummy)
+	LocalSymbols(args, options'hash, var, vars, v, func, func'list, ranges, range, axes, delta, c, fc, all'values, dummy)
 [
 
-// declaration of Plot2D with variable number of arguments
-Function() Plot2D(func);
-Function() Plot2D(func, range);
-Function() Plot2D(func, range, options, ...);
-
-/// interface routines
-1 # Plot2D(_func) <-- ("Plot2D" @ {func, -5:5});
-2 # Plot2D(_func, _range) <-- ("Plot2D" @ {func, range, {}});
-3 # Plot2D(_func, _range, option_IsFunction) _ (Type(option) = "=" Or Type(option) = "==") <-- ("Plot2D" @ {func, range, {option}});
+DeclareOptions("Plot2D", 2, "Plot2D'plot", {
+	{"points", 23, "IsPositiveInteger"},
+	{"depth", 5, "IsNonNegativeInteger"},
+	{"precision", 0.0001, "IsNonNegativeNumber"},
+	{"yrange", Empty, "Plot'IsRange"},
+	{"output", "default", "Plot2D'outputs"},
+	{"filename", Empty, "IsString"}
+});
 
 /// Plot a single function
-5 # Plot2D(_func, _range, options'list_IsList)_(Not IsList(func)) <-- ("Plot2D" @ {{func}, range, options'list});
+10 # Plot2D'plot(args_IsList, _options'hash)_(Length(args) > 0 And Not IsList(args[1])) <--
+	Plot2D'plot(Concat({{args[1]}}, Tail(args)), options'hash);
 
 /// Top-level 2D plotting routine:
 /// plot several functions sharing the same xrange and other options
-4 # Plot2D(func'list_IsList, _range, options'list_IsList) <--
+20 # Plot2D'plot(args_IsList, _options'hash)_(Length(args) > 0) <--
 [
-	Local(var, func, delta, options'hash, c, fc, all'values, dummy);
+	Local(var, vars, v, func, func'list, ranges, range, axes, delta, c, fc, all'values, dummy);
 	all'values := {};
-	options'hash := "ListToHash" @ {options'list};
+	func'list := args[1];
+	ranges := Tail(args);
+	// the functions can have different variables. The axis has the one with the
+	// range, or the first one.
+	vars := {};
+	var := {};
+	ForEach(func, func'list)
+	[
+		v := Plot'variables(func, ranges);
+		Check(Length(v) <= 1,
+			"Plot2D: Error: expression is not a function of one variable: "
+			:(ToString()Write(func))
+		);
+		DestructiveAppend(vars, v);
+		If(v != {} And (var = {} Or ranges != {} And Type(ranges[1]) = "==" And v[1] = ranges[1][1]), var := v);
+	];
+	axes := Plot'axes("Plot2D", var, ranges, 1);
+	range := axes[1][2];
 	// this will be a string - name of independent variable
-	options'hash["xname"] := "";
+	options'hash["xname"] := If(axes[1][1] = Empty, "", String(axes[1][1]));
 	// this will be a list of strings - printed forms of functions being plotted
 	options'hash["yname"] := {};
-	// parse range
-	If (
-		Type(range) = "=" Or Type(range) = "==",	// variable also specified -- ignore for now, store in options
-		[
-			// store alternative variable name
-			options'hash["xname"] := String(range[1]);
-			range := range[2];
-		]
-	);
-	range := Plot'range(range);
+	options'hash["xrange"] := range;
 	If(
 		options'hash["yrange"] != Empty,
 		options'hash["yrange"] := Plot'range(options'hash["yrange"])
 	);
-	// set default option values
-	If(
-		options'hash["points"] = Empty,
-		options'hash["points"] := 23
-	);
-	If(
-		options'hash["depth"] = Empty,
-		options'hash["depth"] := 5
-	);
-	If(
-		options'hash["precision"] = Empty,
-		options'hash["precision"] := 0.0001
-	);
-	options'hash["output"] := Option'name(options'hash["output"], Plot2D'outputs());
-	If(
-		options'hash["output"] = Empty Or IsString(options'hash["output"]) And Plot2D'outputs()[options'hash["output"]] = Empty,
-		options'hash["output"] := Plot2D'outputs()["default"]
-	);
-	// a name in quotes can't be told from a variable, but an expression is evaluated
-	If(
-		options'hash["filename"] != Empty And Not IsString(options'hash["filename"]),
-		options'hash["filename"] := Eval(options'hash["filename"])
-	);
-	// a "filename" parameter is required when using data file
-	If(
-		options'hash["output"] = "datafile" And options'hash["filename"] = Empty,
-		options'hash["filename"] := "output.data"
-	);
 	// we will divide each subinterval in 4 parts, so divide number of points by 4 now
-	// the options can be variables or unevaluated expressions
-	options'hash["points"] := N(Eval(Div(Option'value(options'hash["points"])+3, 4)));
-	options'hash["depth"] := N(Option'value(options'hash["depth"]));
-	options'hash["precision"] := N(Option'value(options'hash["precision"]));
-	// store range in options
-	options'hash["xrange"] := {range[1], range[2]};
+	options'hash["points"] := Div(options'hash["points"]+3, 4);
 	// compute the separation between grid points
 	delta := N(Eval( (range[2] - range[1]) / (options'hash["points"]) ));
-	// check that the input parameters are valid (all numbers)
-	Check(IsNumber(range[1]) And IsNumber(range[2]) And IsNumber(options'hash["points"]) And IsNumber(options'hash["depth"]) And IsNumber(options'hash["precision"]),
-		"Plot2D: Error: plotting range '"
-		:(ToString()Write(range))
-		:"' and/or the number of points '"
-		:(ToString()Write(options'hash["points"]))
-		:"' and/or depth '"
-		:(ToString()Write(options'hash["depth"]))
-		:"' and/or precision '"
-		:(ToString()Write(options'hash["precision"]))
-		:"' is not numeric"
-	);
 	// loop over functions in the list
 	ForEach(func, func'list)
 	[
 		// obtain name of variable
-		var := VarList(func);        // variable name in a one-element list
-    	Check(Length(var)<=1,
-			"Plot2D: Error: expression is not a function of one variable: "
-			:(ToString()Write(func))
-		);
+		var := PopFront(vars);        // variable name in a one-element list
 		// Allow plotting of constant functions
 		If(Length(var)=0, var:={dummy});
-		// store variable name if not already done so
-		If(
-			options'hash["xname"] = "",
-			options'hash["xname"] := String(VarList(var)[1])
-		);
 		// store function name in options
 		DestructiveAppend(options'hash["yname"], ToString()Write(func));
 		// compute the first point to see if it's okay
@@ -142,18 +96,12 @@ Function() Plot2D(func, range, options, ...);
 		DestructiveAppend(all'values, Plot2D'get'data(func, var, c, fc, delta, options'hash));
 		If(InVerboseMode(), Echo({"Plot2D: using ", Length(all'values[Length(all'values)]), " points for function ", func}), True);
 	];
+	If(options'hash["output"] = "default", options'hash["output"] := Plot2D'outputs()["default"]);
 	// call the specified output backend
 	Plot2D'outputs()[options'hash["output"]] @ {all'values, options'hash};
 ];
 
-//HoldArg("Plot2D", range);
-//HoldArg("Plot2D", options);
-HoldArgNr("Plot2D", 2, 2);
-HoldArgNr("Plot2D", 3, 2);
-HoldArgNr("Plot2D", 3, 3);
-UnFence("Plot2D", 1);
-UnFence("Plot2D", 2);
-UnFence("Plot2D", 3);
+UnFence("Plot2D'plot", 2);
 
 /// this is the middle-level plotting routine; it generates the initial
 /// grid, calls the adaptive routine, and gathers data points.

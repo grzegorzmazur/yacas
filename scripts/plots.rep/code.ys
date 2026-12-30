@@ -23,8 +23,8 @@ ListToHash(list) :=
 
 HoldArgNr("ListToHash", 1, 1);
 
-/// utility functions: the value of an option from ListToHash() that is a number, or one of several names, and of a plotting range. They can be given by a variable, of which ListToHash() has made a string, or by an expression. These functions are not fenced, so that it can be a local variable of the caller.
-LocalSymbols(value, names, range)
+/// utility functions: the value of an option from ListToHash() that is a number, or one of several names. They can be given by a variable, of which ListToHash() has made a string, or by an expression. These functions are not fenced, so that it can be a local variable of the caller.
+LocalSymbols(value, names)
 [
 Function("Option'value", {value}) Eval(If(IsString(value), Atom(value), value));
 UnFence("Option'value", 1);
@@ -42,16 +42,55 @@ Function("Option'name", {value, names})
 	value;
 ];
 UnFence("Option'name", 2);
+];
 
-/// the result is a list {from, to} of numbers
-Function("Plot'range", {range})
+/// utility functions: a plotting range is from:to or {from, to}
+Plot'IsRange(range) :=
+	(Type(range) = ":" Or IsList(range) And Length(range) = 2) And IsNumericList(Plot'range(range));
+
+/// the ends of a range as numbers
+Plot'range(range) := N(Eval({range[1], range[2]}));
+
+/// utility function: the variables of an expression. VarList() leaves out a
+/// variable which has a value, but it can be in one of the ranges x==0:1.
+Plot'variables(expr, ranges) :=
 [
-	If(Type(range) != ":" And Not IsList(range), range := Option'value(range));
-	If(Type(range) = ":" Or IsList(range), N(Eval({range[1], range[2]})), range);
-];
-UnFence("Plot'range", 1);
+	Local(result, range);
+	result := VarList(expr);
+	ForEach(range, ranges)
+		If(Type(range) = "==" And HasExpr(expr, range[1]), result := Union(result, {range[1]}));
+	result;
 ];
 
+/// utility function: the axes {{variable, {from, to}}, ...} of a plot. The given
+/// ranges are range or variable==range. One without a name belongs to the next
+/// variable which isn't in the others. A missing range is -5:5, and a missing
+/// variable, for a constant function, is Empty.
+Plot'axes(function, variables, ranges, count) :=
+[
+	Local(names, rest, unknown, range, name, axes);
+	Check(Length(variables) <= count, function : ": too many variables " : Options'Text(variables));
+	names := {};
+	ForEach(range, ranges) If(Type(range) = "==", DestructiveAppend(names, range[1]));
+	unknown := Difference(names, variables);
+	rest := Difference(variables, names);
+	// a function which doesn't depend on x can be plotted for x=0:1, too
+	Check(Length(rest) + Length(names) <= count,
+		function : ": " : String(unknown[1]) : " is neither a variable of the function nor an option" : Options'Known(function));
+	axes := {};
+	ForEach(range, ranges)
+	[
+		name := Empty;
+		If(Type(range) = "==",
+			[ name := range[1]; range := range[2]; ],
+			If(rest != {}, name := PopFront(rest)));
+		Check(Plot'IsRange(range), function : ": not a range: " : Options'Text(range));
+		DestructiveAppend(axes, {name, Plot'range(range)});
+	];
+	While(Length(axes) < count)
+		DestructiveAppend(axes, {If(rest = {}, Empty, PopFront(rest)), {-5, 5}});
+	axes;
+];
 
 /// utility function: check whether the derivative changes sign in given 3 numbers, return 0 or 1. Also return 1 when one of the arguments is not a number.
 sign'change(x,y,z) :=
