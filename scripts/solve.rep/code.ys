@@ -5,7 +5,7 @@
  * 20.  Check arguments.
  * 30.  Get rid of "==" in 'expr'.
  * 40.  Special cases.
- * 50.  If 'expr' is a polynomial in 'x', try to use PSolve.
+ * 50.  If 'expr' is a polynomial in 'x', solve for its irreducible factors.
  * 60.  If 'expr' is a product, solve for either factor.
  * 70.  If 'expr' is a quotient, solve for the denominator.
  * 80.  If 'expr' is a sum and one of the terms is free of 'x',
@@ -75,95 +75,35 @@ LocalSymbols(res)
 
 /********** Solve'Poly **********/
 
-/* Tries to solve by calling PSolve */
-/* Returns Failed if this doesn't work, and the solution otherwise */
+/* Solves an equation which is a polynomial in 'var'. Zeros with a multiplicity
+   are repeated. Returns Failed if this doesn't work. If only some of the factors
+   can be solved, these are the result, with the error "Solve'Fails". */
 
 /* CanBeUni is not documented, but defined in univar.rep/code.ys */
 /* It returns True iff 'expr' is a polynomial in 'var' */
 
 10 # Solve'Poly(_expr, _var)_(Not CanBeUni(var, expr)) <-- Failed;
 
-15 # Solve'Poly(_expr, _var)_IsZero(ConstantTerm(expr, var)) <--
-[
-    Local(r);
-    r := Solve'Poly(NormalForm(Div(MakeUni(expr, var), MakeUni(var, var))), var);
-
-    If (Not IsList(r), r, Concat({var == 0}, r));
-];
-
-LocalSymbols(u, x) [
-    16 # Solve'Poly(_expr, _var)_([u := MakeUni(expr, var); Degree(u) > 1 And ConstantTerm(u) != 0 And Coef(u, 1 .. Degree(u) - 1) = ZeroVector(Degree(u) - 1);]) <-- [
-        MapSingle({{x},var==x}, PSolve(u));
+LocalSymbols(expr, var, uni, coefs, item, zero, i, solved, result) [
+    20 # Solve'Poly(_expr, _var) <-- [
+        Local(uni, coefs, item, zero, i, solved, result);
+        uni := MakeUni(expr, var);
+        coefs := If (IsUniVar(uni), Concat(ZeroVector(uni[2]), uni[3]), {uni});
+        // the terms can cancel each other
+        DropEndZeroes(coefs);
+        result := {};
+        solved := True;
+        If (coefs = {}, result := {var == var});
+        If (Length(coefs) > 1,
+            ForEach (item, Solve'Factors(coefs))
+                If (item[1] = Failed, solved := False,
+                    For (i := 1, i <= item[2], i++)
+                        ForEach (zero, item[1]) DestructiveAppend(result, var == zero)));
+        If (Not solved,
+            If (result = {}, result := Failed,
+                Assert("Solve'Fails", "cannot find all solutions of equation ":(ToString() Write(expr)):" for ":ToString() Write(var)) False));
+        result;
     ];
-];
-
-Solve'Poly'Divisors(n_IsInteger) <-- [
-    Local(f, nf, p, d, i, divisors);
-    f := Factors(n);
-    nf := Length(f);
-
-    p := ZeroVector(nf + 1);
-
-    divisors := {};
-
-    While (p[nf + 1] = 0) [
-        Local(d, i, t, divisor);
-        d := ("^" @ {Transpose(f)[1], p[1 .. nf]});
-        divisor := 1;
-        ForEach (t, d) divisor := divisor * t;
-        DestructiveAppend(divisors, divisor);
-        DestructiveReplace(p, 1, p[1] + 1);
-        i := 1;
-        While (i <= nf And p[i] > f[i][2]) [
-            DestructiveReplace(p, i, 0);
-            i := i + 1;
-            DestructiveReplace(p, i, p[i] + 1);
-        ];
-    ];
-    divisors;
-];
-
-20 # Solve'Poly(_expr, _var) <--
-LocalSymbols(x)
-[
-  Local(rational'roots, p, q);
-  rational'roots := {};
-  If (("And" @ (MapSingle(Hold({{x},IsInteger(Eval(x))}), MakeUni(expr, var)[3]))), [
-    ForEach (p, Solve'Poly'Divisors(ConstantTerm(expr, var))) [
-        ForEach (q, Solve'Poly'Divisors(LeadingCoef(expr, var))) [
-            If (Eval(Subst(var, p / q) expr) = 0, [
-                DestructiveAppend(rational'roots, p / q);
-                expr := NormalForm(Div(MakeUni(expr, var), MakeUni(var - p / q, var)));
-            ]);
-            If (Eval(Subst(var, -p / q) expr) = 0, [
-                DestructiveAppend(rational'roots, -p / q);
-                expr := NormalForm(Div(MakeUni(expr, var), MakeUni(var + p / q, var)));
-            ]);
-        ];
-    ];
-  ]);
-
-  rational'roots := MapSingle({{x}, var==x}, rational'roots);
-
-  If (Degree(expr, var) < 1, [
-      // all roots are rational, and we've already found them
-      rational'roots;
-  ], [
-      // there are some not yet found roots, pass to PSolve
-
-      // The call to PSolve can have three kind of results
-      //   1) PSolve returns a single root
-      //   2) PSolve returns a list of roots
-      //   3) PSolve remains unevaluated
-      //
-      Local(roots);
-      roots := PSolve(expr, var);
-      If(Type(roots) = "PSolve",
-        Failed,                              // Case 3
-        If(Type(roots) = "List",
-          Concat(rational'roots, MapSingle({{x},var==x}, roots)), // Case 2
-          Concat(rational'roots, {var == roots})));               // Case 1
-  ]);
 ];
 
 /********** Solve'Reduce **********/
@@ -645,111 +585,110 @@ LocalSymbols(t, solutions, vars, s, i, same, result) [
     ];
 ];
 
-/* The different zeros of a polynomial with the given coefficients, from the
-   constant one on, or Failed. */
-LocalSymbols(coefs, x, f, roots, r, rest, i) [
-    // rational coefficients: first the rational zeros, each only once
-    10 # Solve'Roots(coefs_IsList)_(Select({{x}, Not IsRational(x)}, coefs) = {}) <-- [
-        Local(f, roots, r, rest, i);
-        f := SquareFree(Add(coefs * x^(0 .. (Length(coefs) - 1))));
-        f := Coef(f, x, 0 .. Degree(f, x));
-        f := f * Lcm(MapSingle("Denom", f));
-        roots := Solve'RationalRoots(f);
-        ForEach (r, roots) [
-            // f / (x - r)
-            rest := {Head(Reverse(f))};
-            For (i := Length(f) - 1, i > 1, i--)
-                DestructiveInsert(rest, 1, f[i] + r * Head(rest));
-            f := rest;
-        ];
-        If (Length(f) = 1, roots, [
-            rest := Solve'RootsOfFactor(f);
-            If (rest = Failed, Failed, Concat(roots, rest));
+/* The zeros of a polynomial with the given coefficients, from the constant one on:
+   {{zeros, multiplicity}, ...}, where zeros is Failed if they can't be given with
+   roots. For rational or decimal coefficients, there is one element for each
+   irreducible factor, the ones of low degree first. If there are only powers of
+   x^g, the polynomial in y = x^g is factorized first: x^10+31*x^5-32 is
+   (y-1)*(y+32), and x^5 == 1 is easier to solve than its factor of degree 4. */
+LocalSymbols(coefs, exact, numbers, decimal, g, i, item, part, factors, zeros, result) [
+    Solve'Factors(_coefs) <-- [
+        Local(exact, numbers, decimal, g, i, item, part, factors, zeros, result);
+        result := {};
+        i := 0;
+        While (coefs[i + 1] = 0) i++;
+        If (i > 0, [
+            result := {{{0}, i}};
+            coefs := Drop(coefs, i);
         ]);
+        // the zeros of numbers are calculated exactly, and converted at the end
+        numbers := True;
+        decimal := InNumericMode();
+        ForEach (item, coefs) [
+            numbers := numbers And IsRationalOrNumber(item);
+            decimal := decimal Or Not IsRational(item);
+        ];
+        If (Length(coefs) > 1,
+            If (Not numbers,
+                DestructiveAppend(result, {Solve'RootsOfFactor(coefs), 1}),
+            [
+                exact := NonN(Rationalize(coefs));
+                g := Solve'PowerStep(exact);
+                factors := {};
+                ForEach (item, NonN(Factors'Exact(exact[1 + g * (0 .. Div(Length(exact) - 1, g))], False))) [
+                    part := Solve'WithPowers(item[1], g);
+                    If (g = 1 Or Length(item[1]) < 3,
+                        DestructiveAppend(factors, {part, item[2]}),
+                        ForEach (part, NonN(Factors'Exact(part, False)))
+                            DestructiveAppend(factors, {part[1], item[2]}));
+                ];
+                // without the constant factor
+                For (i := 2, i <= Length(exact), i++)
+                    ForEach (item, factors) If (Length(item[1]) = i, [
+                        zeros := NonN(Solve'RootsOfFactor(item[1]));
+                        If (decimal And zeros != Failed, zeros := N(Eval(zeros)));
+                        DestructiveAppend(result, {zeros, item[2]});
+                    ]);
+            ]));
+        result;
     ];
-    20 # Solve'Roots(coefs_IsList)_(Head(coefs) = 0) <-- [
-        Local(roots);
-        roots := If (Length(coefs) = 2, {}, Solve'Roots(Tail(coefs)));
-        If (roots = Failed Or Contains(roots, 0), roots, 0 : roots);
+
+    // the different zeros, or Failed
+    Solve'Roots(_coefs) <-- [
+        Local(item, result);
+        result := {};
+        ForEach (item, Solve'Factors(coefs))
+            result := If (result = Failed Or item[1] = Failed, Failed,
+                          Concat(result, If (Length(item[1]) = 1, {Simplify(Head(item[1]))}, item[1])));
+        result;
     ];
-    30 # Solve'Roots(coefs_IsList) <-- Solve'RootsOfFactor(coefs);
 ];
 
-/* The rational zeros of a polynomial with integer coefficients and without
-   multiple zeros. They are zeros modulo a prime number p, too. These are found
-   by trying, and then calculated modulo p^2, p^4, ... with Newton's method. With
-   the leading coefficient c, c times a rational zero is an integer below a known
-   bound, so it is known once the modulus is large enough. */
-Solve'RationalRoots(_coefs) <-- [
-    Local(p, m, c, bound, zeros, r, s, d, i, t, result, simple);
-    c := Head(Reverse(coefs));
-    d := {};
-    For (i := 2, i <= Length(coefs), i++) DestructiveAppend(d, (i - 1) * coefs[i]);
-    bound := 2 * (Abs(c) + Max(Abs(coefs)));
+// the largest g for which this is a polynomial in x^g
+Solve'PowerStep(_coefs) <-- [
+    Local(g, i);
+    g := 0;
+    For (i := 2, i <= Length(coefs) And g != 1, i++) If (coefs[i] != 0, g := Gcd(g, i - 1));
+    g;
+];
 
-    // a prime number for which the zeros {zero, 1 / derivative} are simple
-    p := 7;
-    simple := False;
-    While (Not simple) [
-        p := NextPrime(p);
-        simple := (Mod(c, p) != 0);
-        zeros := {};
-        For (r := 0, r < p And simple, r++)
-            If (Solve'ValueMod(coefs, r, p) = 0, [
-                t := Solve'ValueMod(d, r, p);
-                simple := (t != 0);
-                If (simple, [
-                    s := 1;
-                    While (Mod(s * t, p) != 1) s++;
-                    DestructiveAppend(zeros, {r, s});
-                ]);
-            ]);
-    ];
-
-    result := {};
-    ForEach (t, zeros) [
-        {r, s} := t;
-        m := p;
-        While (m <= bound) [
-            m := m^2;
-            r := Mod(r - s * Solve'ValueMod(coefs, r, m), m);
-            s := Mod(s * (2 - s * Solve'ValueMod(d, r, m)), m);
-        ];
-        r := Mod(c * r, m);
-        If (2 * r > m, r := r - m);
-        r := r / c;
-        t := 0;
-        ForEach (i, Reverse(coefs)) t := t * r + i;
-        If (t = 0, DestructiveAppend(result, r));
-    ];
+// the coefficients of p(x^g) from the ones of p(x)
+Solve'WithPowers(_coefs, _g) <-- [
+    Local(result, c);
+    result := {Head(coefs)};
+    ForEach (c, Tail(coefs)) result := Concat(result, ZeroVector(g - 1), {c});
     result;
 ];
 
-Solve'ValueMod(_coefs, _r, _m) <-- [
-    Local(value, c);
-    value := 0;
-    ForEach (c, Reverse(coefs)) value := Mod(value * r + c, m);
-    value;
-];
+// about the number of terms after expanding the expression; sums of quotients
+// have many
+10 # Solve'Terms(_a + _b) <-- Solve'Terms(a) + Solve'Terms(b);
+10 # Solve'Terms(_a - _b) <-- Solve'Terms(a) + Solve'Terms(b);
+10 # Solve'Terms(- _a) <-- Solve'Terms(a);
+10 # Solve'Terms(_a * _b) <-- Solve'Terms(a) * Solve'Terms(b);
+10 # Solve'Terms(_a / _b) <-- Solve'Terms(a) * Solve'Terms(b) * If (VarList(b) = {}, 1, 5);
+10 # Solve'Terms(_a ^ n_IsPositiveInteger) <-- Solve'Terms(a)^n;
+20 # Solve'Terms(_a) <-- 1;
 
-LocalSymbols(coefs, x, n, g, i, r, root, result) [
-    10 # Solve'RootsOfFactor({_a, _b}) <-- {Simplify(-a / b)};
+LocalSymbols(coefs, x, n, g, r, root, result) [
+    10 # Solve'RootsOfFactor({_a, _b}) <-- {-a / b};
     20 # Solve'RootsOfFactor({_a, 0, _b}) <-- [
         Local(r);
-        r := Sqrt(Simplify(-a / b));
+        r := Simplify(-a / b);
+        r := If (IsRationalOrNumber(r) And r < 0, Complex(0, PSolve'Root(-r, 2)), PSolve'Root(r, 2));
         {r, -r};
     ];
     30 # Solve'RootsOfFactor({_a, _b, _c}) <-- [
         Local(r);
-        r := Sqrt(Simplify(b^2 - 4*a*c));
+        r := b^2 - 4*c*a;
+        // Simplify needs seconds for large expressions
+        r := Sqrt(If (Solve'Terms(r) < 200, Simplify(r), r));
         {(-b + r) / (2*c), (-b - r) / (2*c)};
     ];
     40 # Solve'RootsOfFactor(coefs_IsList) <-- [
-        Local(n, g, i, r, root, result);
+        Local(n, g, r, root, result);
         n := Length(coefs) - 1;
-        // a polynomial in x^g
-        g := 0;
-        For (i := 1, i <= n, i++) If (coefs[i + 1] != 0, g := Gcd(g, i));
+        g := Solve'PowerStep(coefs);
         If (g > 1 And g < n, [
             result := {};
             ForEach (r, Solve'Roots(coefs[1 + g * (0 .. (n / g))])) If (result != Failed, [

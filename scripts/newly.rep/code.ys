@@ -83,9 +83,12 @@ EigenVectors(matrix_IsMatrix,_eigenvalues) <--
 Function("RationalizeNumber",{x})
 [
   Check(IsNumber(x),"RationalizeNumber: Error: " : (ToString()Write(x)) :" is not a number");
-  Local(n,i);
+  Local(n,i,negative);
   n:=1;
   i:=0;
+  // rounding by adding 0.5 would lose the last digit of a negative number
+  negative:=(x < 0);
+  If(negative, x:=-x);
   // FloatIsInt takes small numbers for 0, so a number less than 1 is multiplied
   // by 10 until it has a digit before the point
   If(x != 0, While(Abs(x) < 1)
@@ -99,7 +102,8 @@ Function("RationalizeNumber",{x})
     i:=i+1;
 //Echo(x,"/",n);
   ];
-  Floor(x+0.5)/n; //FIXME forced thunking to string representation
+  x:=Floor(x+0.5)/n; //FIXME forced thunking to string representation
+  If(negative, -x, x);
 ];
 
 Function("Rationalize",{a'number})

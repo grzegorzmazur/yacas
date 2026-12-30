@@ -614,7 +614,8 @@ LocalSymbols(p,var,uni,coefs,exact) [
       UnList({Hold(Factors),p}),
     If(Length(exact) = 1,
       If(IsInteger(coefs[1]), Factors(coefs[1]), {{coefs[1],1}}),
-      Factors'ToPolynomials(NonN(Factors'Exact(exact,exact != Take(coefs,Length(exact)))),var))));
+      // 5. is a decimal number, too
+      Factors'ToPolynomials(NonN(Factors'Exact(exact,Contains(MapSingle("IsRational",coefs),False))),var))));
   ];
 ];
 
