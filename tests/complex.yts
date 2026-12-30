@@ -21,3 +21,10 @@ Verify(Ln(3+4*I), Ln(5)+I*ArcTan(4/3));
 Verify(Re(2*I-4), -4);
 Verify(Im(2*I-4), 2);
 
+
+// square roots of negative constants which aren't integers
+Verify(Sqrt(-9/4),Complex(0,3/2));
+Verify(Sqrt(-1/2),Complex(0,Sqrt(1/2)));
+Verify(Sqrt(-1/2)*Sqrt(-1/2),-1/2);
+Verify(Sqrt(1-Sqrt(2)),Complex(0,Sqrt(Sqrt(2)-1)));
+Verify(Sqrt(2-Sqrt(2)),Hold(Sqrt(2-Sqrt(2))));
