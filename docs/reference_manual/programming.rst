@@ -841,6 +841,110 @@ and ``*/`` may delimit a multi-line comment.
                 :func:`Backquoting`, :func:`DefMacroRuleBase`
 
 
+.. function:: DeclareOptions(function, positional, worker, options)
+
+   define a function with named options
+
+   :param function: string, name of the function
+   :param positional: largest number of arguments which aren't options
+   :param worker: string, name of the function which does the work
+   :param options: list of ``{name, default, check}``
+
+   After :func:`DeclareOptions`, ``function`` can be called with options of the
+   form ``name=value`` after its other arguments. The call is evaluated by
+   ``worker(arguments, options)``, where ``arguments`` is the list of the
+   arguments which aren't options, and ``options`` an association list, so
+   ``options["name"]`` is the value of an option.
+
+   Each option has
+
+   * a name, which is a string,
+   * a default value. If it is ``Empty``, the option isn't in the list unless it
+     is given, and ``options["name"]`` is ``Empty``.
+   * a check of its value. This is either the name of a predicate, or a list of
+     the possible names, or the name of a function without arguments which returns
+     the possible names, as a list or as the keys of an association list.
+
+   For the caller, the following rules hold:
+
+   * The values are evaluated. Only if the possible names are known, one of them
+     stands for itself: ``style=steps`` doesn't depend on a variable ``steps``.
+     A variable without a value can be used in place of a string.
+   * If an option is given more than once, the last one counts.
+   * An exact number is converted if the option needs a decimal one.
+   * ``x=0:1``, where ``x`` isn't an option, is the range of the variable ``x``,
+     and one of the other arguments. The worker gets it as ``x==0:1``. In the
+     arguments without a name, ``x`` is then a variable without a value.
+   * A list like the result of :func:`Options` can be used in place of options.
+   * Unknown options, wrong values, and arguments for which the worker has no
+     rule are errors.
+
+   If ``function`` has been declared before, the new declaration replaces the old
+   one.
+
+   :Example:
+
+   ::
+
+      In> DeclareOptions("Power",1,"Power'eval",{{"exponent",2,"IsInteger"}})
+      Out> True
+      In> Power'eval({_x},_options) <-- x^options["exponent"]
+      Out> True
+      In> Power(a)
+      Out> a^2
+      In> Power(a,exponent=1+2)
+      Out> a^3
+
+   .. seealso:: :func:`Options`, :func:`SetOptions`
+
+.. function:: Options(function)
+              Options(function, option=value, ...)
+
+   options of a function
+
+   :param function: name of a function which has options
+   :param option: name of an option
+   :param value: value of the option
+
+   With one argument, :func:`Options` returns the default values of the options of
+   the function, except those which have none.
+
+   Otherwise it returns a list of the given options. Their values are checked like
+   in a call of the function. The list can be assigned to a variable and used in
+   calls of the function in place of options. ``{points=50}`` can't be used for
+   this, because it evaluates to ``{False}``.
+
+   :Example:
+
+   ::
+
+      In> DeclareOptions("Power",1,"Power'eval",{{"exponent",2,"IsInteger"}})
+      Out> True
+      In> Power'eval({_x},_options) <-- x^options["exponent"]
+      Out> True
+      In> Options("Power")
+      Out> {{"exponent",2}}
+      In> cube:=Options("Power",exponent=3)
+      Out> {{"exponent",3}}
+      In> Power(a,cube)
+      Out> a^3
+
+   .. seealso:: :func:`SetOptions`, :func:`DeclareOptions`
+
+.. function:: SetOptions(function, option=value, ...)
+
+   change the default values of options
+
+   :param function: name of a function which has options
+   :param option: name of an option
+   :param value: new default value of the option
+
+   The new values are used in all the following calls of the function in which the
+   option isn't given.
+
+   .. seealso:: :func:`Options`, :func:`DeclareOptions`
+
+
 .. function:: ExtraInfo'Set(expr,tag)
               ExtraInfo'Get(expr)
 

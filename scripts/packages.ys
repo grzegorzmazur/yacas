@@ -38,6 +38,7 @@ Defun(DefFileList,{}) {
     "numbers.rep/nthroot.ys",
     "odesolver.rep/code.ys",
     "openmath.rep/code.ys",
+    "options.rep/code.ys",
     "orthopoly.rep/code.ys",
     "padic.rep/code.ys",
     "patterns.rep/code.ys",

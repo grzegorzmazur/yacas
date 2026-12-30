@@ -1,0 +1,102 @@
+// functions with named options (DeclareOptions)
+
+Testing("Options");
+
+// the message of an error in expr
+Macro("opterror",{expr}) TrapError([@expr; "no error";],
+  [Local(text, from); text := GetCoreError(); from := 1; While(StringMid'Get(from, 1, text) != "\"") from++;
+   text := StringMid'Get(from + 1, Length(text) - from, text);
+   StringMid'Get(1, [Local(to); to := 1; While(StringMid'Get(to, 1, text) != "\"") to++; to - 1;], text);]);
+
+optstyles() := {{"bars", 1}, {"steps", 2}};
+DeclareOptions("optf", 2, "optf'eval", {
+  {"bins", 10, "IsPositiveInteger"},
+  {"style", "bars", "optstyles"},
+  {"color", Empty, {"red", "blue"}},
+  {"title", Empty, "IsString"},
+  {"width", 0.5, "IsPositiveNumber"},
+  {"yrange", Empty, "IsList"}
+});
+// as text, so that nothing is evaluated again
+optf'eval({_x}, _options) <-- {Options'Text(x), options["bins"], options["style"], options["color"], options["title"], options["width"]};
+optf'eval({_x, _y}, _options) <-- {Options'Text(x), Options'Text(y), options["bins"]};
+
+Verify(optf(a), {"a", 10, "bars", Empty, Empty, 0.5});
+Verify(optf(a, b), {"a", "b", 10});
+Verify(optf(a, {b, c}), {"a", "{b,c}", 10});
+Verify(optf(a, title="abc", style=steps, bins=2+3), {"a", 5, "steps", Empty, "abc", 0.5});
+Verify(optf(a, b, bins=4, style=steps), {"a", "b", 4});
+Verify(optf(a, b, bins=4, style=steps, color=red, bins=6), {"a", "b", 6});
+
+// a literal list of options, an empty list, the old spelling, a name in quotes
+Verify(optf(a, b, {bins=4, style=steps}), {"a", "b", 4});
+Verify(optf(a, b, {}), {"a", "b", 10});
+Verify(optf(a, bins==4)[2], 4);
+Verify(optf(a, "bins"=4)[2], 4);
+
+// values are evaluated, but one of the names isn't a variable
+[
+  Local(n, steps, x, args, options, value, result, item);
+  n := 7;
+  steps := 8;
+  Verify(optf(a*n, bins=2*n, style=steps), {"7*a", 14, "steps", Empty, Empty, 0.5});
+  Verify(optf(a, title=abc)[5], "abc");
+  Verify(optf(a, bins=steps)[2], 8);
+  {args, options, value, result, item} := {1, 2, 3, 4, 5};
+  Verify(optf(args+options, bins=value+result, title=String(item)), {"3", 7, "bars", Empty, "5", 0.5});
+];
+optvalue := "blue";
+Verify(optf(a, color=optvalue)[4], "blue");
+Verify(optf(a, width=1/4)[6], 0.25);
+
+// the range of a variable, which can have a value
+x := 3;
+Verify(optf(x^2), {"9", 10, "bars", Empty, Empty, 0.5});
+Verify(optf(x^2, x=0:x), {"x^2", "x==0:3", 10});
+Clear(x);
+
+// errors
+Verify(opterror(optf(a, bin=4)), "optf: unknown option bin. Options: bins, style, color, title, width, yrange");
+Verify(opterror(optf(a, bins=-4)), "optf: invalid value bins=-4. Must satisfy IsPositiveInteger");
+Verify(opterror(optf(a, bins=b)), "optf: invalid value bins=b. Must satisfy IsPositiveInteger");
+Verify(opterror(optf(a, style=lines)), "optf: invalid value style=lines. Possible values: bars, steps");
+Verify(opterror(optf(a, color=green)), "optf: invalid value color=green. Possible values: red, blue");
+Verify(opterror(optf(a, b, xrange=0:1)), "optf: too many arguments, not an option: xrange=0:1. Options: bins, style, color, title, width, yrange");
+Verify(opterror(optf(a, b, c, d)), "optf: too many arguments, not an option: c. Options: bins, style, color, title, width, yrange");
+Verify(opterror(optf()), "optf: wrong arguments {}");
+Verify(opterror(DeclareOptions("optg", 1, "optg'eval", {{"bins", 1}})), "DeclareOptions: not of the form {name, default, check}: {");
+
+// Options and SetOptions
+Verify(Options("optf"), {{"bins", 10}, {"style", "bars"}, {"width", 0.5}});
+Verify(Options(optf), Options("optf"));
+Verify(Options("optf", bins=2+3, style=steps), {{"bins", 5}, {"style", "steps"}});
+Verify(opterror(Options("optf", bin=4)), "optf: unknown option bin. Options: bins, style, color, title, width, yrange");
+Verify(opterror(Options("optf", a)), "optf: not an option: a. Options: bins, style, color, title, width, yrange");
+Verify(opterror(Options("optnone")), "optnone has no options");
+[
+  Local(o, function, pass);
+  function := "optf";
+  optlist := Options(function, bins=5, style=steps);
+  Verify(optf(a, optlist), {"a", 5, "steps", Empty, Empty, 0.5});
+  Verify(optf(a, bins=6, optlist)[2], 5);
+  Verify(optf(a, optlist, bins=6)[2], 6);
+  Verify(optf(a, {{"bins", 6}})[2], 6);
+  optpass(x, options) := optf(x, bins=3, options);
+  Verify(optpass(b, Options("optf", style=steps)), {"b", 3, "steps", Empty, Empty, 0.5});
+  Verify(MapSingle(Lambda({n}, optf(a, bins=n)[2]), {1, 2}), {1, 2});
+  Verify(("optf" @ {a, optlist})[2], 5);
+];
+Verify(SetOptions("optf", bins=20, style=steps), True);
+Verify(optf(a), {"a", 20, "steps", Empty, Empty, 0.5});
+SetOptions("optf", bins=10, style=bars);
+Verify(optf(a), {"a", 10, "bars", Empty, Empty, 0.5});
+
+// a declaration replaces the earlier one. Its lists aren't changed.
+optdecl := {{"values", {1}, "IsList"}};
+DeclareOptions("optf", 0, "optg", optdecl);
+DeclareOptions("opth", 0, "optg", optdecl);
+optg({}, _options) <-- DestructiveAppend(options["values"], 2);
+Verify({optf(), optf()}, {{1, 2}, {1, 2}});
+Verify(opterror(optf(a)), "optf: too many arguments, not an option: a. Options: values");
+SetOptions("optf", values={});
+Verify({Options("optf"), Options("opth"), optdecl}, {{{"values", {}}}, {{"values", {1}}}, {{"values", {1}, "IsList"}}});

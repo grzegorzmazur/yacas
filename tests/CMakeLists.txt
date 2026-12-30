@@ -38,6 +38,7 @@ set (YACAS_TESTS
   nummethods.yts
   ode.yts
   openmath.yts
+  options.yts
   orthopoly.yts
   outer.yts
   padic.yts
