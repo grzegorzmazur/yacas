@@ -113,6 +113,8 @@ set (YACAS_SCRIPTS
     scripts/logic.rep/om.ys
     scripts/multivar.rep/code.ys
     scripts/multivar.rep/code.ys.def
+    scripts/multivar.rep/groebner.ys
+    scripts/multivar.rep/groebner.ys.def
     scripts/multivar.rep/makemulti.ys
     scripts/multivar.rep/sparsenomial.ys
     scripts/multivar.rep/sparsetree.ys

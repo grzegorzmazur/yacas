@@ -1,0 +1,671 @@
+/* Groebner bases
+
+   Groebner(polynomials,variables) is the reduced basis for the lexicographic
+   order: each variable is higher than all powers of the ones after it.
+
+   Buchberger's algorithm can take very long with this order. So the basis is
+   first calculated for the order by degree, with which it is fast. Then it is
+   converted in small steps, each of them with an order that is a bit closer to
+   the lexicographic one: the "Groebner walk" (Collart, Kalkbrener and Mall,
+   1997).
+
+   In this file a polynomial is a list {m1,c1,m2,c2,...} with integer
+   coefficients and falling monomials. A monomial is an integer with one field
+   of bits for the exponent of each variable, the first variable in the highest
+   bits. These integers are added to multiply monomials, and comparing them is
+   the lexicographic order. For another order, the bits above contain the weight
+   q*d+p*e, where d is the sum of the exponents and e the integer with the
+   exponents. p = 0 is the order by degree; the larger p/q is, the closer is
+   the order to the lexicographic one. The weight is linear, so monomials are
+   still multiplied by adding.
+
+   An exponent never needs the highest bit of its field. If these bits (guard)
+   are added to a monomial and another one is subtracted, a field doesn't borrow
+   from the next one, and its highest bit stays set if the exponent was large
+   enough: BitAnd(b+guard-a,guard) = guard means that a divides b.
+
+   ring = {guard, ones: one field of 1 bits, mask: the fields of all exponents,
+           width: bits of a field, size: bits of all fields, q, p}
+
+   An element of a basis is {monomial, coefficient, rest, exponents}: the leading
+   term, the other terms, and the leading monomial without its weight.
+*/
+
+Groebner'Ring(_n,_width) <--
+[
+  Local(low);
+  // MathDiv: integers in numeric mode, too
+  low:=MathDiv(ShiftLeft(1,n*width)-1,ShiftLeft(1,width)-1);
+  {ShiftLeft(low,width-1), ShiftLeft(1,width)-1, ShiftLeft(1,n*width)-1, width, n*width, 1, 0};
+];
+
+// The sum of the exponents. 2^width is 1 modulo 2^width-1.
+Groebner'Degree(_e,_ring) <-- MathMod(e,MathNth(ring,2));
+
+// the monomial with the given exponents
+Groebner'Monomial(_e,_ring) <--
+  MathAdd(ShiftLeft(
+    MathAdd(MathMultiply(MathNth(ring,6),Groebner'Degree(e,ring)),MathMultiply(MathNth(ring,7),e)),
+    MathNth(ring,5)),e);
+
+Groebner'Divides(_a,_b,_guard) <--
+  Equals(BitAnd(MathSubtract(MathAdd(b,guard),a),guard),guard);
+
+// the larger exponent of each variable; t has all bits set but the highest in
+// the fields in which a isn't smaller
+Groebner'Lcm(_a,_b,_ring) <--
+[
+  Local(t);
+  Set(t,BitAnd(MathSubtract(MathAdd(a,MathNth(ring,1)),b),MathNth(ring,1)));
+  Set(t,MathSubtract(t,ShiftRight(t,MathSubtract(MathNth(ring,4),1))));
+  MathAdd(BitAnd(a,t),MathSubtract(b,BitAnd(b,t)));
+];
+
+// a*p+b*m*q for numbers a, b and a monomial m. mp and mq are -1 at the end.
+Groebner'Combine(_p,_a,_q,_b,_m) <--
+[
+  Local(r,mp,mq,c);
+  Set(r,{});
+  Set(mp,If(Equals(p,{}),-1,Head(p)));
+  Set(mq,If(Equals(q,{}),-1,MathAdd(Head(q),m)));
+  While(Not(Equals(mq,-1)))
+    If(LessThan(mq,mp),
+    [
+      Set(p,Tail(p));
+      DestructiveInsert(r,1,mp);
+      DestructiveInsert(r,1,MathMultiply(a,Head(p)));
+      Set(p,Tail(p));
+      Set(mp,If(Equals(p,{}),-1,Head(p)));
+    ],
+    [
+      Set(q,Tail(q));
+      Set(c,MathMultiply(b,Head(q)));
+      Set(q,Tail(q));
+      If(Equals(mp,mq),
+      [
+        Set(p,Tail(p));
+        Set(c,MathAdd(c,MathMultiply(a,Head(p))));
+        Set(p,Tail(p));
+        Set(mp,If(Equals(p,{}),-1,Head(p)));
+      ]);
+      If(Not(Equals(c,0)), [ DestructiveInsert(r,1,mq); DestructiveInsert(r,1,c); ]);
+      Set(mq,If(Equals(q,{}),-1,MathAdd(Head(q),m)));
+    ]);
+  Concat(DestructiveReverse(r),If(Equals(a,1),p,Groebner'Times(p,a)));
+];
+
+Groebner'Times(_p,_c) <--
+[
+  Local(r);
+  Set(r,{});
+  While(Not(Equals(p,{})))
+  [
+    DestructiveInsert(r,1,Head(p));
+    Set(p,Tail(p));
+    DestructiveInsert(r,1,MathMultiply(c,Head(p)));
+    Set(p,Tail(p));
+  ];
+  DestructiveReverse(r);
+];
+
+// p/c, if c divides all coefficients
+Groebner'DivideBy(_p,_c) <-- If(Equals(c,1), p,
+[
+  Local(r);
+  Set(r,{});
+  While(Not(Equals(p,{})))
+  [
+    DestructiveInsert(r,1,Head(p));
+    Set(p,Tail(p));
+    DestructiveInsert(r,1,MathDiv(Head(p),c));
+    Set(p,Tail(p));
+  ];
+  DestructiveReverse(r);
+]);
+
+// the greatest common divisor of c and the coefficients of p
+Groebner'Content(_p,_c) <--
+[
+  While(Not(Equals(c,1) Or Equals(p,{})))
+  [
+    Set(p,Tail(p));
+    Set(c,MathGcd(c,Head(p)));
+    Set(p,Tail(p));
+  ];
+  c;
+];
+
+// without a common factor, the leading coefficient positive
+Groebner'Primitive(_p) <-- If(Equals(p,{}), p,
+  Groebner'DivideBy(p,If(LessThan(Head(Tail(p)),0),
+    MathNegate(Groebner'Content(p,0)), Groebner'Content(p,0))));
+
+/* {q,d} with d*p = q modulo the basis, for a number d. No monomial of q is
+   divisible by a leading monomial of the basis. */
+Groebner'Reduce(_p,_basis,_ring) <--
+[
+  Local(done,d,m,b,cp,cg,c,e,guard,mask);
+  Set(guard,MathNth(ring,1));
+  Set(mask,MathNth(ring,3));
+  Set(done,{});
+  Set(d,1);
+  While(Not(Equals(p,{})))
+  [
+    Set(m,Head(p));
+    Set(e,MathAdd(BitAnd(m,mask),guard));
+    Set(b,basis);
+    While(Not(Equals(b,{})) And
+          Not(Equals(BitAnd(MathSubtract(e,MathNth(Head(b),4)),guard),guard)))
+      Set(b,Tail(b));
+    Set(p,Tail(p));
+    If(Equals(b,{}),
+    [
+      DestructiveInsert(done,1,m);
+      DestructiveInsert(done,1,Head(p));
+      Set(p,Tail(p));
+    ],
+    [
+      Set(b,Head(b));
+      Set(cp,Head(p));
+      Set(cg,MathNth(b,2));
+      Set(c,MathGcd(cp,cg));
+      Set(cg,MathDiv(cg,c));
+      Set(p,Groebner'Combine(Tail(p),cg,MathNth(b,3),MathNegate(MathDiv(cp,c)),MathSubtract(m,Head(b))));
+      If(Not(Equals(cg,1)),
+      [
+        Set(d,MathMultiply(d,cg));
+        // done is reversed: {c,m,...}
+        If(Not(Equals(done,{})),
+          Set(done,DestructiveReverse(Groebner'Times(DestructiveReverse(done),cg))));
+      ]);
+    ]);
+  ];
+  {DestructiveReverse(done),d};
+];
+
+// the element of a basis for p
+Groebner'Element(_p,_ring) <--
+  {Head(p),Head(Tail(p)),Tail(Tail(p)),BitAnd(Head(p),MathNth(ring,3))};
+
+Groebner'Polynomial(_b) <-- Concat({Head(b),MathNth(b,2)},MathNth(b,3));
+
+// inserts item into a list of lists which is sorted by their first elements
+Groebner'Insert(_list,_item) <--
+[
+  Local(i,l,key);
+  Set(i,1);
+  Set(l,list);
+  Set(key,Head(item));
+  While(Not(Equals(l,{})) And LessThan(Head(Head(l)),key))
+  [
+    Set(i,MathAdd(i,1));
+    Set(l,Tail(l));
+  ];
+  DestructiveInsert(list,i,item);
+];
+
+/* {basis,pairs} with the new element h. A pair {monomial,exponents,f,g} stands
+   for the S-polynomial of f and g, which has to be reduced to 0; the monomial is
+   the lcm of their leading monomials, and the smallest one comes first. Most
+   pairs aren't needed (Gebauer and Moeller, 1988): the ones without common
+   variables in the leading monomials, and the ones whose lcm is a multiple of
+   the leading monomial of another element, if the pairs of f and g with that
+   element are done. */
+Groebner'Update(_basis,_pairs,_h,_ring) <--
+[
+  Local(eh,guard,rest,new,chosen,p,q,g,l,needed);
+  Set(eh,MathNth(h,4));
+  Set(guard,MathNth(ring,1));
+
+  Set(rest,{});
+  ForEach(p,pairs)
+  [
+    Set(l,MathNth(p,2));
+    If(Not(Groebner'Divides(eh,l,guard))
+       Or Equals(Groebner'Lcm(MathNth(MathNth(p,3),4),eh,ring),l)
+       Or Equals(Groebner'Lcm(MathNth(MathNth(p,4),4),eh,ring),l),
+      DestructiveInsert(rest,1,p));
+  ];
+  Set(pairs,DestructiveReverse(rest));
+
+  // {lcm, no common variable, element}
+  Set(new,{});
+  ForEach(g,basis)
+  [
+    Set(l,Groebner'Lcm(MathNth(g,4),eh,ring));
+    DestructiveInsert(new,1,{l,Equals(l,MathAdd(MathNth(g,4),eh)),g});
+  ];
+  Set(chosen,{});
+  ForEach(p,new)
+  If(Not(MathNth(p,2)),
+  [
+    Set(l,Head(p));
+    Set(needed,True);
+    Set(rest,new);
+    While(needed And Not(Equals(rest,{})))
+    [
+      Set(q,Head(rest));
+      Set(rest,Tail(rest));
+      If(Groebner'Divides(Head(q),l,guard) And (MathNth(q,2) Or Not(Equals(Head(q),l))),
+        Set(needed,False));
+    ];
+    // one of the pairs with the same lcm
+    Set(rest,chosen);
+    While(needed And Not(Equals(rest,{})))
+    [
+      If(Equals(Head(Head(rest)),l), Set(needed,False));
+      Set(rest,Tail(rest));
+    ];
+    If(needed, DestructiveInsert(chosen,1,p));
+  ]);
+  // the S-polynomial of two monomials is 0
+  ForEach(p,chosen) If(MathNth(h,3) != {} Or MathNth(MathNth(p,3),3) != {},
+    Set(pairs,Groebner'Insert(pairs,
+      {Groebner'Monomial(Head(p),ring),Head(p),MathNth(p,3),h})));
+
+  // elements which h makes superfluous
+  Set(rest,{});
+  ForEach(g,basis)
+    If(Not(Groebner'Divides(eh,MathNth(g,4),guard)), DestructiveInsert(rest,1,g));
+  {Groebner'Insert(DestructiveReverse(rest),h),pairs};
+];
+
+// the S-polynomial of a pair: the leading terms cancel
+Groebner'SPolynomial(_pair) <--
+[
+  Local(f,g,m,c);
+  Set(m,Head(pair));
+  Set(f,MathNth(pair,3));
+  Set(g,MathNth(pair,4));
+  Set(c,MathGcd(MathNth(f,2),MathNth(g,2)));
+  Groebner'Combine(
+    Groebner'Combine({},1,MathNth(f,3),MathDiv(MathNth(g,2),c),MathSubtract(m,Head(f))),1,
+    MathNth(g,3),MathNegate(MathDiv(MathNth(f,2),c)),MathSubtract(m,Head(g)));
+];
+
+// Buchberger's algorithm: the reduced basis, the smallest leading monomial first
+Groebner'Buchberger(_polynomials,_ring) <--
+[
+  Local(todo,basis,pairs,p);
+  // {leading monomial, polynomial}
+  todo:={};
+  ForEach(p,polynomials) If(p != {}, todo:=Groebner'Insert(todo,{Head(p),p}));
+  basis:={};
+  pairs:={};
+  While(todo != {} Or pairs != {})
+  [
+    If(todo != {},
+      [ p:=Head(todo)[2]; todo:=Tail(todo); ],
+      [ p:=Groebner'SPolynomial(Head(pairs)); pairs:=Tail(pairs); ]);
+    p:=Groebner'Primitive(Groebner'Reduce(p,basis,ring)[1]);
+    If(p != {},
+      If(Head(p) = 0,
+        // a number
+        [ basis:={Groebner'Element(p,ring)}; todo:={}; pairs:={}; ],
+        {basis,pairs}:=Groebner'Update(basis,pairs,Groebner'Element(p,ring),ring)));
+  ];
+  Groebner'Reduced(basis,ring);
+];
+
+// the reduced basis from a sorted one without superfluous elements
+Groebner'Reduced(_basis,_ring) <--
+[
+  Local(result,b);
+  result:={};
+  ForEach(b,basis)
+    DestructiveAppend(result,Groebner'Element(
+      Groebner'Primitive(Groebner'Reduce(Groebner'Polynomial(b),result,ring)[1]),ring));
+  result;
+];
+
+// p with its monomials for another order. The terms are nearly sorted, so most
+// of them are inserted at the front.
+Groebner'Reorder(_p,_ring) <--
+[
+  Local(terms,m,result);
+  Set(terms,{});
+  While(Not(Equals(p,{})))
+  [
+    Set(m,Groebner'Monomial(BitAnd(Head(p),MathNth(ring,3)),ring));
+    Set(p,Tail(p));
+    Set(terms,Groebner'Insert(terms,{m,Head(p)}));
+    Set(p,Tail(p));
+  ];
+  Set(result,{});
+  While(Not(Equals(terms,{})))
+  [
+    DestructiveInsert(result,1,MathNth(Head(terms),2));
+    DestructiveInsert(result,1,Head(Head(terms)));
+    Set(terms,Tail(terms));
+  ];
+  result;
+];
+
+/* {q,p} of the next order at which the basis changes, or {} if there is none and
+   the order is as good as the lexicographic one: the smallest p/q for which
+   another term of an element has the same weight as the leading one. */
+Groebner'NextOrder(_basis,_ring) <--
+[
+  Local(q,p,b,d,e,terms,dd,de);
+  Set(q,0);
+  Set(p,1);
+  ForEach(b,basis)
+  [
+    Set(e,MathNth(b,4));
+    Set(d,Groebner'Degree(e,ring));
+    Set(terms,MathNth(b,3));
+    While(Not(Equals(terms,{})))
+    [
+      Set(de,BitAnd(Head(terms),MathNth(ring,3)));
+      If(LessThan(e,de),
+      [
+        Set(dd,MathSubtract(d,Groebner'Degree(de,ring)));
+        Set(de,MathSubtract(de,e));
+        If(Equals(q,0) Or LessThan(MathMultiply(dd,q),MathMultiply(p,de)),
+          [ Set(q,de); Set(p,dd); ]);
+      ]);
+      Set(terms,Tail(Tail(terms)));
+    ];
+  ];
+  If(q = 0, {}, {q,p});
+];
+
+/* The basis for the order ring2, up to which the leading terms stay the same.
+   With this order, more than one term of an element can have the highest
+   weight. A basis is calculated for these terms only, which is easy: most
+   elements have just one. If its element f is d*f = r modulo the old basis,
+   d*f-r is an element of the new one. Most of the time f are the terms of an old
+   element, which stays the same then. */
+Groebner'Step(_basis,_ring,_ring2) <--
+[
+  Local(b,p,highest,weight,initial,old,result,f,r);
+  initial:={};
+  // leading monomial -> {terms with the highest weight, element}
+  old:=Association'Create();
+  ForEach(b,basis)
+  [
+    Set(p,Groebner'Reorder(Groebner'Polynomial(b),ring2));
+    Set(f,p);
+    Set(weight,ShiftRight(Head(p),MathNth(ring,5)));
+    Set(highest,{});
+    While(Not(Equals(p,{})) And Equals(ShiftRight(Head(p),MathNth(ring,5)),weight))
+    [
+      DestructiveInsert(highest,1,Head(p));
+      Set(p,Tail(p));
+      DestructiveInsert(highest,1,Head(p));
+      Set(p,Tail(p));
+    ];
+    Set(highest,Groebner'Primitive(DestructiveReverse(highest)));
+    DestructiveAppend(initial,highest);
+    Association'Set(old,Head(f),{highest,f});
+  ];
+  result:={};
+  ForEach(f,Groebner'Buchberger(initial,ring2))
+  [
+    p:=Groebner'Polynomial(f);
+    If(Association'Contains(old,Head(p)) And Association'Get(old,Head(p))[1] = p,
+      p:=Association'Get(old,Head(p))[2],
+    [
+      p:=Groebner'Reorder(p,ring);
+      r:=Groebner'Reduce(p,basis,ring);
+      p:=Groebner'Reorder(Groebner'Combine(p,r[2],r[1],-1,0),ring2);
+    ]);
+    DestructiveAppend(result,Groebner'Element(p,ring2));
+  ];
+  Groebner'Reduced(result,ring2);
+];
+
+// the lexicographic basis of polynomials in n variables, with the exponents in
+// fields of the given width; the smallest leading monomial first
+Groebner'Lex(_polynomials,_n,_width) <--
+[
+  Local(ring,ring2,basis,p,next,sorted,result);
+  ring:=Groebner'Ring(n,width);
+  basis:={};
+  ForEach(p,polynomials) DestructiveAppend(basis,Groebner'Reorder(p,ring));
+  basis:=Groebner'Buchberger(basis,ring);
+  next:=Groebner'NextOrder(basis,ring);
+  While(next != {})
+  [
+    ring2:=Concat(Take(ring,5),next);
+    basis:=Groebner'Step(basis,ring,ring2);
+    ring:=ring2;
+    next:=Groebner'NextOrder(basis,ring);
+  ];
+  // without the weights, and sorted without them
+  ring2:=Concat(Take(ring,5),{0,0});
+  sorted:={};
+  ForEach(p,basis)
+  [
+    p:=Groebner'Reorder(Groebner'Polynomial(p),ring2);
+    sorted:=Groebner'Insert(sorted,{Head(p),p});
+  ];
+  result:={};
+  ForEach(p,sorted) DestructiveAppend(result,p[2]);
+  result;
+];
+
+/* Coefficients
+
+   Decimal numbers are converted to fractions first. A number like Sqrt(2)
+   becomes one more variable, the lowest one, with its equation s^2-2 as one more
+   polynomial. So only integers have to be calculated with, and 0 is always
+   recognized. An inverse such as 1/(1+Sqrt(2)) gets the equation
+   t*(1+s)-1. Other numbers, such as Exp(1), have no equation. */
+
+// constants is a list of {symbol, number, equation}, which is changed
+LocalSymbols(a,b,n,q,c,constants,item,found,s,equation,result) [
+  10 # Groebner'Number(c_IsRational,_constants) <-- c;
+  20 # Groebner'Number(_a + _b,_constants) <-- Groebner'Number(a,constants)+Groebner'Number(b,constants);
+  20 # Groebner'Number(_a - _b,_constants) <-- Groebner'Number(a,constants)-Groebner'Number(b,constants);
+  20 # Groebner'Number(- _a,_constants) <-- -Groebner'Number(a,constants);
+  20 # Groebner'Number(_a * _b,_constants) <-- Groebner'Number(a,constants)*Groebner'Number(b,constants);
+  20 # Groebner'Number(_a / _b,_constants) <--
+    Groebner'Number(a,constants)
+      *Groebner'Symbol(1/b,{{s},s*Groebner'Number(b,constants)-1},constants);
+  20 # Groebner'Number(Complex(_a,_b),_constants) <--
+    Groebner'Number(a,constants)
+      +Groebner'Number(b,constants)*Groebner'Symbol(Complex(0,1),{{s},s^2+1},constants);
+  20 # Groebner'Number(Sqrt(_a),_constants) <-- Groebner'Root(a,2,constants);
+  20 # Groebner'Number(_a ^ n_IsPositiveInteger,_constants) <-- Groebner'Number(a,constants)^n;
+  25 # Groebner'Number(_a ^ q_IsRational,_constants)_(q > 0) <-- Groebner'Root(a,Denom(q),constants)^Numer(q);
+  30 # Groebner'Number(_a ^ q_IsRational,_constants) <-- Groebner'Number(1/a^(-q),constants);
+  40 # Groebner'Number(_c,_constants) <-- Groebner'Symbol(c,{{s},0},constants);
+
+  // Roots are taken of prime numbers, because Sqrt(2)*Sqrt(3)-Sqrt(6) and
+  // Sqrt(8)-2*Sqrt(2) have to be 0. A fraction needs only the root of an integer.
+  10 # Groebner'Root(a_IsRational,_n,_constants)_(Denom(a) != 1) <--
+    Groebner'Root(Numer(a)*Denom(a)^(n-1),n,constants)/Denom(a);
+  15 # Groebner'Root(a_IsPositiveInteger,_n,_constants)_(a < 10^12 And Not IsPrime(a)) <--
+  [
+    Local(result,item);
+    result:=1;
+    If(a != 1, ForEach(item,Factors(a)) result:=result*Groebner'Root(item[1],n,constants)^item[2]);
+    result;
+  ];
+  20 # Groebner'Root(_a,_n,_constants) <--
+    Groebner'Symbol(a^(1/n),{{s},s^n-Groebner'Number(a,constants)},constants);
+
+  Groebner'Symbol(_c,_equation,_constants) <--
+  [
+    Local(item,found);
+    found:=False;
+    ForEach(item,constants) If(item[2] = c, found:=item[1]);
+    If(found = False,
+    [
+      found:=Atom(ConcatStrings("Groebner'",String(Length(constants)+1)));
+      DestructiveInsert(constants,1,{found,c,Apply(equation,{found})});
+    ]);
+    found;
+  ];
+];
+
+/* {monomial,coefficient} of the terms of a multivariate polynomial, falling.
+   m is the monomial of the variables before this level of the tree. */
+10 # Groebner'Terms(_tree,0,_m,_width) <-- If(tree = 0, {}, {{m,tree}});
+20 # Groebner'Terms(_tree,_depth,_m,_width) <--
+[
+  Local(result,branch);
+  result:={};
+  ForEach(branch,tree)
+    result:=Concat(result,Groebner'Terms(branch[2],depth-1,ShiftLeft(m,width)+branch[1],width));
+  result;
+];
+
+// {m1,c1,m2,c2,...} with integer coefficients
+Groebner'FromTerms(_terms) <--
+[
+  Local(d,t,result);
+  d:=1;
+  ForEach(t,terms) d:=Lcm(d,Denom(t[2]));
+  result:={};
+  ForEach(t,terms) [ DestructiveInsert(result,1,t[1]); DestructiveInsert(result,1,t[2]*d); ];
+  Groebner'Primitive(DestructiveReverse(result));
+];
+
+// the expression for p, whose coefficients are divided by c
+LocalSymbols(p,c,variables,width,sum,m,e,i,term) [
+  Groebner'ToExpression(_p,_c,_variables,_width) <--
+  [
+    Local(sum,m,e,i,term);
+    sum:=0;
+    variables:=Reverse(variables);
+    While(p != {})
+    [
+      m:=Head(p);
+      p:=Tail(p);
+      term:=1;
+      i:=1;
+      While(m != 0)
+      [
+        e:=BitAnd(m,ShiftLeft(1,width)-1);
+        If(e != 0, term:=variables[i]^e*term);
+        m:=ShiftRight(m,width);
+        i++;
+      ];
+      sum:=sum+If(c = 1,Head(p),N(Head(p)/c))*term;
+      p:=Tail(p);
+    ];
+    sum;
+  ];
+];
+
+// True if p, which has no variables but numbers like Sqrt(2), is 0
+Groebner'IsZeroNumber(_p,_numbers,_width) <--
+[
+  Local(sum,size,value);
+  sum:=0;
+  size:=0;
+  While(p != {})
+  [
+    value:=N(Groebner'ToExpression({p[1],p[2]},1,numbers,width),20);
+    sum:=sum+value;
+    size:=size+N(Abs(value));
+    p:=Tail(Tail(p));
+  ];
+  N(Abs(sum)) < size*10^(-10);
+];
+
+LocalSymbols(polynomials,variables,p,q,t,v,c,found,others,numbers,multis,width,decimal,constants,symbols,basis,result,leading,k,n,given) [
+  Groebner(polynomials_IsList) <-- Groebner(polynomials,{});
+
+  Groebner(polynomials_IsList,variables_IsList) <--
+  [
+    Local(p,q,t,v,c,found,others,numbers,multis,width,decimal,constants,symbols,basis,result,leading,k,n,given);
+
+    given:=variables;
+    // the given variables which occur, the others, numbers like Pi
+    found:={};
+    ForEach(p,polynomials) found:=Concat(found,MultiExpressionList(p));
+    found:=RemoveDuplicates(found);
+    others:={};
+    numbers:={};
+    ForEach(v,found) If(Not Contains(variables,v),
+      If(IsConstant(v), DestructiveAppend(numbers,v), DestructiveAppend(others,v)));
+    result:={};
+    ForEach(v,RemoveDuplicates(variables)) If(Contains(found,v), DestructiveAppend(result,v));
+    variables:=Concat(result,others,numbers);
+
+    multis:=If(Contains(found,Infinity) Or Contains(found,Undefined), Failed, {});
+    width:=32;
+    ForEach(p,polynomials) If(multis != Failed,
+    [
+      q:=MM(p,variables);
+      If(IsMulti(q),
+      [
+        width:=Max(width,32+MathBitCount(Add(MultiMaxDegrees(q))));
+        DestructiveAppend(multis,q);
+      ],
+        // a quotient
+        multis:=Failed);
+    ]);
+    If(multis = Failed,
+      UnList(If(given = {}, {Hold(Groebner),polynomials}, {Hold(Groebner),polynomials,given})),
+    [
+      For(n:=1,n<=Length(multis),n++)
+        multis[n]:=Groebner'Terms(multis[n][2],Length(variables),0,width);
+
+      decimal:=False;
+      constants:={};
+      ForEach(p,multis) ForEach(t,p) If(Not IsRational(t[2]),
+      [
+        c:=Rationalize(t[2]);
+        If(c != t[2], decimal:=True);
+        t[2]:=Groebner'Number(c,constants);
+      ]);
+      symbols:={};
+      ForEach(c,constants) DestructiveAppend(symbols,c[1]);
+      k:=Length(symbols);
+      result:={};
+      ForEach(p,multis)
+      [
+        q:={};
+        ForEach(t,p)
+          q:=Concat(q,If(IsRational(t[2]),{{ShiftLeft(t[1],k*width),t[2]}},
+                         Groebner'Terms(MM(t[2],symbols)[2],k,t[1],width)));
+        If(q != {}, DestructiveAppend(result,Groebner'FromTerms(q)));
+      ];
+      If(result = {}, If(polynomials = {}, {}, {0}),
+      [
+        ForEach(c,constants) If(c[3] != 0,
+          DestructiveAppend(result,Groebner'FromTerms(Groebner'Terms(MM(c[3],symbols)[2],k,0,width))));
+        n:=Length(variables)+k;
+        basis:=Groebner'Lex(result,n,width);
+
+        // An element without variables is a number: with one that isn't 0, 1 is
+        // in the ideal. Leading terms are compared without the numbers.
+        k:=k+Length(numbers);
+        ForEach(c,constants)
+        [
+          DestructiveAppend(numbers,c[2]);
+          DestructiveAppend(variables,c[2]);
+        ];
+        result:={};
+        leading:={};
+        While(basis != {})
+        [
+          p:=Head(basis);
+          basis:=Tail(basis);
+          t:=ShiftRight(Head(p),k*width);
+          If(t = 0,
+            If(Not Groebner'IsZeroNumber(p,numbers,width), [ result:={1}; basis:={}; ]),
+            If(Not Groebner'HasDivisor(leading,t,Groebner'Ring(n-k,width)[1]),
+            [
+              DestructiveInsert(leading,1,t);
+              DestructiveInsert(result,1,
+                Groebner'ToExpression(p,If(decimal,p[2],1),variables,width));
+            ]));
+        ];
+        result;
+      ]);
+    ]);
+  ];
+];
+
+// True if one of the monomials divides m
+Groebner'HasDivisor(_monomials,_m,_guard) <--
+[
+  While(Not(Equals(monomials,{})) And Not(Groebner'Divides(Head(monomials),m,guard)))
+    Set(monomials,Tail(monomials));
+  monomials != {};
+];

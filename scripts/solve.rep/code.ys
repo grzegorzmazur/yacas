@@ -445,21 +445,20 @@ Solve'System(_eqns, _vars) <-- [
    A variable which can have any value has itself as its value, and an arbitrary
    number. */
 
-LocalSymbols(polys, vars, order, result, s, i, v, values, exact, decimal) [
+LocalSymbols(polys, vars, order, result, s, i, values, exact, decimal) [
     Solve'Polynomials(_polys, _vars) <-- [
-        Local(order, result, s, i, v, values, exact, decimal);
+        Local(order, result, s, i, values, exact, decimal);
         // decimal numbers would make it impossible to see what is 0
         exact := NonN(Rationalize(polys));
         decimal := InNumericMode() Or exact != polys;
 
-        // the order Groebner takes the variables in
-        order := {};
-        ForEach (v, VarList(exact))
-            If (Contains(vars, v), DestructiveAppend(order, v));
-        ForEach (v, vars)
-            If (Not Contains(order, v), DestructiveAppend(order, v));
-
+        // if a polynomial can't be solved, it can be possible with another order
+        order := vars;
         s := NonN(Solve'Zeros(exact, order));
+        For (i := 1, i < Length(vars) And s = Failed, i++) [
+            order := Append(Tail(order), Head(order));
+            s := NonN(Solve'Zeros(exact, order));
+        ];
         If (s = Failed, [
             Assert("Solve'Fails", "cannot solve system ":(ToString() Write(polys)):" for ":ToString() Write(vars)) False;
             {};
@@ -481,7 +480,7 @@ LocalSymbols(polys, vars, order, result, s, i, v, values, exact, decimal) [
 LocalSymbols(polys, vars, basis, terms, solutions, next, special, level, s, k, p, new, t) [
     Solve'Zeros(_polys, _vars) <-- [
         Local(basis, terms, solutions, next, special, level, s, k, p, new, t);
-        basis := Groebner(polys);
+        basis := Groebner(polys, vars);
         terms := {};
         ForEach (p, basis)
             If (p != 0, DestructiveAppend(terms, Solve'System'Terms(p, vars)));
