@@ -337,6 +337,8 @@ final class LispEnvironment
 
   Writer iCurrentOutput = null;
   Writer iInitialOutput = null;
+  // the last character printed there, while another output is in use
+  char iInitialOutputLastChar = 0;
 
   LispPrinter iCurrentPrinter = null;
   LispInput   iCurrentInput   = null;

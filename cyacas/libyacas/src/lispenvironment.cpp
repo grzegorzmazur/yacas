@@ -3,6 +3,7 @@
 #include "yacas/errors.h"
 #include "yacas/lispatom.h"
 #include "yacas/lispeval.h"
+#include "yacas/lispparser.h"
 #include "yacas/lispuserfunc.h"
 #include "yacas/mathuserfunc.h"
 #include "yacas/standard.h"
@@ -368,6 +369,39 @@ std::ostream& LispEnvironment::CurrentOutput()
 void LispEnvironment::SetCurrentOutput(std::ostream& aOutput)
 {
     iCurrentOutput = &aOutput;
+}
+
+LispLocalOutput::LispLocalOutput(LispEnvironment& aEnvironment,
+                                 std::ostream& aOutput) :
+    iEnvironment(aEnvironment),
+    iPreviousOutput(&aEnvironment.CurrentOutput()),
+    iPreviousLastChar(aEnvironment.CurrentPrinter().LastChar())
+{
+    const std::ostream* initial = iEnvironment.iInitialOutput;
+
+    if (iPreviousOutput == initial)
+        iEnvironment.iInitialOutputLastChar = iPreviousLastChar;
+
+    iEnvironment.SetCurrentOutput(aOutput);
+
+    // ToStdout() in ToString() goes on where the initial output has stopped
+    iEnvironment.CurrentPrinter().RememberLastChar(
+        &aOutput == initial ? iEnvironment.iInitialOutputLastChar : 0);
+}
+
+LispLocalOutput::~LispLocalOutput()
+{
+    const std::ostream* initial = iEnvironment.iInitialOutput;
+
+    if (&iEnvironment.CurrentOutput() == initial)
+        iEnvironment.iInitialOutputLastChar =
+            iEnvironment.CurrentPrinter().LastChar();
+
+    iEnvironment.SetCurrentOutput(*iPreviousOutput);
+
+    iEnvironment.CurrentPrinter().RememberLastChar(
+        iPreviousOutput == initial ? iEnvironment.iInitialOutputLastChar
+                                   : iPreviousLastChar);
 }
 
 LispUserFunction* LispEnvironment::UserFunction(LispPtr& aArguments)

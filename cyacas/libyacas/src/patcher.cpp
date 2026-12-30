@@ -2,6 +2,7 @@
 
 #include "yacas/lisperror.h"
 #include "yacas/lispio.h"
+#include "yacas/lispparser.h"
 #include "yacas/standard.h"
 
 #include <algorithm>
@@ -21,7 +22,13 @@ void PatchLoad(const std::string& content,
 
         const bool found_start_marker = (p != std::string::npos);
 
-        out << content.substr(i, std::min(p, content.length()) - i);
+        const std::string text =
+            content.substr(i, std::min(p, content.length()) - i);
+
+        out << text;
+
+        if (!text.empty())
+            env.CurrentPrinter().RememberLastChar(text.back());
 
         if (!found_start_marker)
             break;
