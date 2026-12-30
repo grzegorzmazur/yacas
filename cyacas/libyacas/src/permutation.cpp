@@ -115,13 +115,16 @@ namespace yacas {
 
     Permutation Permutation::power(const mp::ZZ& n) const
     {
+        mp::ZZ size(n);
+        size.abs();
+
         std::vector<Points> cycles;
         for (const Points& c : _cycles) {
             const std::size_t length = c.size();
 
             // the step, n modulo the length, which fits a limb because the
             // points are different
-            mp::NN rest(n.to_NN());
+            mp::NN rest(size.to_NN());
             rest %= static_cast<mp::NN::Limb>(length);
             std::size_t step = rest.to_unsigned();
             if (n.is_negative() && step != 0)
