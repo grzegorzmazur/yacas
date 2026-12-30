@@ -15,28 +15,29 @@
   Local(xxnames, xxtable, xxvalue, xxfailures);
 
   xxnames := Hold({
-    Catalan, EulerGamma, GoldenRatio, Pi, gamma,
-    A, a, a'item, aCount, aFunc, aindex, aLeft, aLeftAssign, alist, all,
-    all'values, ans, aNumberBody, applyargs, applyoper, arg, arg'list, arglist,
-    args, aRight, aRightAssign, arity, array, as, aVar, b, body, by, c, change,
-    cols, compare, count'from, count'to, countfrom, countto, cx, cy, d, data,
-    delta, depth, diff, dig, digits, dummy, elements, else, errorString, ex,
+    Catalan, EulerGamma, GoldenRatio, Pi, gamma, given, A, a, a'item, aCount,
+    aFunc, aindex, aLeft, aLeftAssign, alist, all, all'values, ans,
+    aNumberBody, applyargs, applyoper, arg, arg'list, arglist, args, aRight,
+    aRightAssign, arity, array, as, aVar, axes, b, body, by, c, change, cols,
+    compare, count'from, count'to, countfrom, countto, cx, cy, d, data, delta,
+    depth, diff, dig, digits, dummy, elements, else, errorString, ex,
     exact'digits, exp, expr, expr1, expr2, expression, f, f1, f2, factor, fc,
     filter, first, foreachtail, from, frst, func, func'list, g, graph, h, head,
     i, identity, ifthen, ii, ileft, increment, index, initial'tries, int'part,
-    iright, item, j, k, key, last, last'power, left, length, list, lists, lst,
-    m, mapsingleitem, mapsingleresult, message, mid, n, n'terms, name, names,
-    new'name, next'term'factor, nFactors, nr, nth'term'func, numeric'result,
-    old, old'name, oldPrec, oldresult, op, oper, option, options, options'hash,
-    options'list, order, orig, otherwise, output, p, pat, patterns, pbody,
-    pfrom, pi, pleft, points, post, pp, prec, prec0, precision, pred,
-    predicate, prev'digits, prev'Numeric, previous, prevVerbose, pto, pvar, Q,
-    q, r, range, res, rest, result, rfail, right, rows, rows'tmp, S, s, scnd,
-    seed, setlistindex, setlistresult, setlistterm, start, step, string, sum,
-    sumbody, sumfrom, sumi, sumsum, sumto, sumvar, t, tail, temp, term,
-    term'tmp, then, tl, tmplist, to, todo, tr, u, unity, v, val, value, var,
-    variable, vars, vertices, x, x'init, x'power, x0, x1, xdelta, xrange, y,
-    ydelta, yrange
+    iright, item, items, j, k, key, last, last'power, left, length, list,
+    lists, lst, m, mapsingleitem, mapsingleresult, message, mid, n, n'terms,
+    name, names, new'name, next'term'factor, nFactors, nr, nth'term'func,
+    numeric'result, old, old'name, oldPrec, oldresult, op, oper, option,
+    options, options'hash, options'list, order, orig, otherwise, output, p,
+    params, pat, patterns, pbody, pfrom, pi, pleft, points, positional, post,
+    pp, prec, prec0, precision, pred, predicate, prev'digits, prev'Numeric,
+    previous, prevVerbose, pto, pvar, Q, q, r, range, ranges, res, rest,
+    result, rfail, right, rows, rows'tmp, S, s, scnd, seed, setlistindex,
+    setlistresult, setlistterm, start, step, string, sum, sumbody, sumfrom,
+    sumi, sumsum, sumto, sumvar, t, tail, temp, term, term'tmp, then, tl,
+    tmplist, to, todo, tr, u, unity, v, val, value, var, variable, vars,
+    vertices, worker, x, x'init, x'power, x0, x1, xdelta, xrange, y, ydelta,
+    yrange
   });
 
   xxtable := Hold({
@@ -97,6 +98,7 @@
     {Plot2D(xx1, 0:xx0, output=data, points=xx0 + 1, depth=xx0 - 3)[1][5][2] = 3, True},
     {Length(Plot2D(xx1, 0:1, output=data, points=xx0, depth=0)[1]), 5},
     {Plot3DS(xx1, 0:xx0, 0:xx0, output=data, points=xx0 - 2, depth=xx0 - 3)[1][4][3] = 3, True},
+    {Plot2D(xx1, xx1=0:xx0, Options("Plot2D", output=data, points=xx0 + 1), depth=xx0 - 3)[1][5][2] = 3, True},
     {RngCreate(xx0)[3], {3}},
     {RngCreate(seed=xx0)[3], {3}},
 

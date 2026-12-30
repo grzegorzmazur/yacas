@@ -16,158 +16,60 @@ Plot3DS'<backend> on that data.
     3) concatenate resulting lists and return
 */
 
-    // ranges and options are evaluated where the local variables of the caller are
+    // the functions are evaluated where the local variables of the caller are
     // visible, so the variables of Plot3DS have to be local symbols
-    LocalSymbols(var, v, func, func'list, xrange, yrange, option, options, options'list, xdelta, ydelta, options'hash, cx, cy, fc, all'values, dummy)
+    LocalSymbols(args, options'hash, var, v, func, func'list, axes, xrange, yrange, xdelta, ydelta, cx, cy, fc, all'values, dummy)
 [
 
-// declaration of Plot3DS with variable number of arguments
-Function() Plot3DS(func);
-Function() Plot3DS(func, xrange, yrange);
-Function() Plot3DS(func, xrange, yrange, options, ...);
-
-
-/// interface routines
-1 # Plot3DS(_func) <-- ("Plot3DS" @ {func, -5:5, -5:5});
-2 # Plot3DS(_func, _xrange, _yrange) <-- ("Plot3DS" @ {func, xrange, yrange, {}});
-3 # Plot3DS(_func, _xrange, _yrange, option_IsFunction) _ (Type(option) = "=" Or Type(option) = "==") <-- ("Plot3DS" @ {func, xrange, yrange, {option}});
+DeclareOptions("Plot3DS", 3, "Plot3DS'plot", {
+    {"points", 10, "IsPositiveInteger"},        // along each axis
+    {"xpoints", Empty, "IsPositiveInteger"},    // default: points
+    {"ypoints", Empty, "IsPositiveInteger"},
+    {"depth", 2, "IsNonNegativeInteger"},
+    {"precision", 0.0001, "IsNonNegativeNumber"},
+    {"zrange", Empty, "Plot'IsRange"},
+    {"hidden", True, "IsBoolean"},
+    {"output", "default", "Plot3DS'outputs"},
+    {"filename", Empty, "IsString"}
+});
 
 /// Plot a single function
-5 # Plot3DS(_func, _xrange, _yrange, options'list_IsList)_(Not IsList(func)) <-- ("Plot3DS" @ {{func}, xrange, yrange, options'list});
+10 # Plot3DS'plot(args_IsList, _options'hash)_(Length(args) > 0 And Not IsList(args[1])) <--
+    Plot3DS'plot(Concat({{args[1]}}, Tail(args)), options'hash);
 
 /// Top-level 3D plotting routine:
 /// plot several functions sharing the same ranges and other options
-4 # Plot3DS(func'list_IsList, _xrange, _yrange, options'list_IsList) <--
+20 # Plot3DS'plot(args_IsList, _options'hash)_(Length(args) > 0) <--
 [
-    Local(var, func, xdelta, ydelta, options'hash, cx, cy, fc, all'values, dummy);
+    Local(var, func, func'list, axes, xrange, yrange, xdelta, ydelta, cx, cy, fc, all'values, dummy);
     // this will be a list of all computed values
     all'values := {};
-    options'hash := "ListToHash" @ {options'list};
-    // this will be a string - name of independent variable
-    options'hash["xname"] := "";
-    options'hash["yname"] := "";
+    func'list := args[1];
+    var := {};
+    ForEach(func, func'list) var := Union(var, Plot'variables(func, Tail(args)));
+    axes := Plot'axes("Plot3DS", var, Tail(args), 2);
+    xrange := axes[1][2];
+    yrange := axes[2][2];
+    var := MapSingle(Lambda({v}, If(v[1] = Empty, dummy, v[1])), axes);
+    options'hash["xname"] := String(var[1]);
+    options'hash["yname"] := String(var[2]);
     // this will be a list of strings - printed forms of functions being plotted
     options'hash["zname"] := {};
-    // parse range
-    If (
-        Type(xrange) = "=" Or Type(xrange) = "==",  // variable also specified -- ignore for now, store in options
-        [
-            // store alternative variable name
-            options'hash["xname"] := String(xrange[1]);
-            xrange := xrange[2];
-        ]
-    );
-    If (
-        Type(yrange) = "=" Or Type(yrange) = "==",  // variable also specified -- ignore for now, store in options
-        [
-            // store alternative variable name
-            options'hash["yname"] := String(yrange[1]);
-            yrange := yrange[2];
-        ]
-    );
-    xrange := Plot'range(xrange);
-    yrange := Plot'range(yrange);
+    options'hash["xrange"] := xrange;
+    options'hash["yrange"] := yrange;
     If(
         options'hash["zrange"] != Empty,
         options'hash["zrange"] := Plot'range(options'hash["zrange"])
     );
-    // set default option values
-    If(
-        options'hash["points"] = Empty,
-        options'hash["points"] := 10    // default # of points along each axis
-    );
-    If(
-        options'hash["xpoints"] = Empty,
-        options'hash["xpoints"] := options'hash["points"]
-    );
-    If(
-        options'hash["ypoints"] = Empty,
-        options'hash["ypoints"] := options'hash["points"]
-    );
-
-    If(
-        options'hash["depth"] = Empty,
-        options'hash["depth"] := 2
-    );
-    If(
-        options'hash["precision"] = Empty,
-        options'hash["precision"] := 0.0001
-    );
-    If(
-        options'hash["hidden"] = Empty Or Not IsBoolean(options'hash["hidden"]),
-        options'hash["hidden"] := True
-    );
-    options'hash["output"] := Option'name(options'hash["output"], Plot3DS'outputs());
-    If(
-        options'hash["output"] = Empty Or IsString(options'hash["output"]) And Plot3DS'outputs()[options'hash["output"]] = Empty,
-        options'hash["output"] := Plot3DS'outputs()["default"]
-    );
-    // a name in quotes can't be told from a variable, but an expression is evaluated
-    If(
-        options'hash["filename"] != Empty And Not IsString(options'hash["filename"]),
-        options'hash["filename"] := Eval(options'hash["filename"])
-    );
-    // a "filename" parameter is required when using data file
-    If(
-        options'hash["output"] = "datafile" And options'hash["filename"] = Empty,
-        options'hash["filename"] := "output.data"
-    );
-    // the options can be variables or unevaluated expressions
-    options'hash["depth"] := N(Option'value(options'hash["depth"]));
+    If(options'hash["xpoints"] = Empty, options'hash["xpoints"] := options'hash["points"]);
+    If(options'hash["ypoints"] = Empty, options'hash["ypoints"] := options'hash["points"]);
     options'hash["used depth"] := options'hash["depth"];
     // we will divide each subsquare in 4 parts, so divide number of points by 2 now
-    options'hash["xpoints"] := N(Eval(Div(Option'value(options'hash["xpoints"])+1, 2)));
-    options'hash["ypoints"] := N(Eval(Div(Option'value(options'hash["ypoints"])+1, 2)));
-    options'hash["precision"] := N(Option'value(options'hash["precision"]));
-    // store range in options
-    options'hash["xrange"] := {xrange[1], xrange[2]};
-    options'hash["yrange"] := {yrange[1], yrange[2]};
+    options'hash["xpoints"] := Div(options'hash["xpoints"]+1, 2);
+    options'hash["ypoints"] := Div(options'hash["ypoints"]+1, 2);
     // compute the separation between grid points
     xdelta := N(Eval( (xrange[2] - xrange[1]) / (options'hash["xpoints"]) ) );
     ydelta := N(Eval( (yrange[2] - yrange[1]) / (options'hash["ypoints"]) ) );
-    // check that the input parameters are valid (all numbers)
-    Check(IsNumericList({xrange[1], xrange[2], options'hash["xpoints"], options'hash["ypoints"], options'hash["depth"], options'hash["precision"]}),
-        "Plot3DS: Error: plotting ranges '"
-        :(ToString()Write(xrange, yrange))
-        :"' and/or the number of points '"
-        :(ToString()Write(options'hash["xpoints"], options'hash["ypoints"]))
-        :"' and/or depth '"
-        :(ToString()Write(options'hash["depth"]))
-        :"' and/or precision '"
-        :(ToString()Write(options'hash["precision"]))
-        :"' is not numeric"
-    );
-
-    var := {};
-    ForEach(func, func'list)
-    [
-        Local(v);
-        // obtain name of variables
-        v := VarList(func);
-        Check(Length(v)<=2,
-            "Plot3DS: Error: expression is not a function of at most two variables: "
-            :(ToString()Write(func))
-        );
-        var := Union(var, v);
-    ];
-
-    Check(Length(var)<=2,
-        "Plot3DS: Error: list of expressions depend on more than two variables: "
-        :(ToString()Write(func'list))
-    );
-
-    // Allow plotting of constant functions
-    If(Length(var)=0, var:={dummy, dummy});
-    If(Length(var)=1, var:={var[1], dummy});
-    // store variable name if not already done so
-    If(
-        options'hash["xname"] = "",
-        options'hash["xname"] := String(var[1])
-    );
-    If(
-        options'hash["yname"] = "",
-        options'hash["yname"] := String(var[2])
-    );
 
     ForEach(func, func'list)
     [
@@ -190,18 +92,12 @@ Function() Plot3DS(func, xrange, yrange, options, ...);
         If(InVerboseMode(), Echo({"Plot3DS: using ", Length(all'values[Length(all'values)]), " points for function ", func}), True);
         If(InVerboseMode(), Echo({"Plot3DS: max. used ", 2^(options'hash["depth"] - options'hash["used depth"]), "subdivisions for ", func}), True);
     ];
+    If(options'hash["output"] = "default", options'hash["output"] := Plot3DS'outputs()["default"]);
     // call the specified output backend
     Plot3DS'outputs()[options'hash["output"]] @ {all'values, options'hash};
 ];
 
-HoldArgNr("Plot3DS", 3, 2);
-HoldArgNr("Plot3DS", 3, 3);
-HoldArgNr("Plot3DS", 4, 2);
-HoldArgNr("Plot3DS", 4, 3);
-HoldArgNr("Plot3DS", 4, 4);
-UnFence("Plot3DS", 1);
-UnFence("Plot3DS", 3);
-UnFence("Plot3DS", 4);
+UnFence("Plot3DS'plot", 2);
 
 /// this is the middle-level plotting routine; it generates the initial
 /// grid, calls the adaptive routine, and gathers data points.

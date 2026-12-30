@@ -101,3 +101,52 @@ NumericEqual(RoundTo(f1(3),Builtin'Precision'Get()), 0.6666666667,Builtin'Precis
   Retract("xxplot", 2);
   Retract("xxplot3", 3);
 ];
+
+// ranges (#944)
+[
+  Local(xxf, xxg);
+  xxf := Plot2D(x^2, -5:5, output=data, points=4, depth=0);
+  Verify(Plot2D(x^2, output=data, points=4, depth=0), xxf);
+  Verify(Plot2D(x^2, x= -5:5, output=data, points=4, depth=0), xxf);
+  Verify(Plot2D({x^2, t}, t= -5:5, output=data, points=4, depth=0)[1], xxf[1]);
+  // a name of an option can be a variable
+  Verify(Plot2D(depth^2, depth= -5:5, output=data, points=4, depth=0), xxf);
+  // a function which doesn't depend on x
+  Verify(Plot2D(1, x=0:4, output=data, points=4, depth=0), {{{0, 1}, {1., 1}, {2., 1}, {3., 1}, {4., 1}}});
+
+  // the ranges of Plot3DS go by the names of the variables, not by their order
+  xxg := Plot3DS(x-10*y, x=5:6, y=0:1, output=data, points=2, depth=0)[1];
+  Verify(xxg, {{5., 0, 5}, {5., 1., -5.}, {6., 0, 6.}, {6., 1., -4.}});
+  Verify(Plot3DS(x-10*y, y=0:1, x=5:6, output=data, points=2, depth=0)[1], {{0, 5., 5}, {0, 6., 6.}, {1., 5., -5.}, {1., 6., -4.}});
+  Verify(Plot3DS(x-10*y, y=0:1, 5:6, output=data, points=2, depth=0), Plot3DS(x-10*y, y=0:1, x=5:6, output=data, points=2, depth=0));
+  Verify(Plot3DS(x-10*y, y=0:1, output=data, points=2, depth=0), Plot3DS(x-10*y, y=0:1, x= -5:5, output=data, points=2, depth=0));
+  Verify(Plot3DS(x-10*y, output=data, points=2, depth=0), Plot3DS(x-10*y, -5:5, -5:5, output=data, points=2, depth=0));
+];
+
+// the variable of a range can have a value
+x := 3;
+Verify(Plot2D(x^2, x=0:x+1, output=data, points=4, depth=0), {{{0, 0}, {1., 1}, {2., 4.}, {3., 9.}, {4., 16.}}});
+Verify(Plot3DS(x-10*y, x=5:6, y=0:1, output=data, points=2, depth=0)[1][4], {6., 1., -4.});
+Clear(x);
+
+// mistakes
+Verify(TrapError(Plot2D(x, 0:1, output=data, point=4), "error"), "error");
+Verify(TrapError(Plot2D(x, 0:1, output=dta), "error"), "error");
+Verify(TrapError(Plot2D(x, 0:1, output=data, points= -4), "error"), "error");
+Verify(TrapError(Plot2D(x, t=0:1, output=data), "error"), "error");
+Verify(TrapError(Plot2D(x, 0:t, output=data), "error"), "error");
+Verify(TrapError(Plot2D(x*y, 0:1, output=data), "error"), "error");
+Verify(TrapError(Plot3DS(x*y, x=0:1, t=0:1, output=data), "error"), "error");
+Verify(TrapError(Plot3DS(x*y*z, output=data), "error"), "error");
+Verify(TrapError(Plot3DS(x*y, 0:1, 0:1, zrange=0:1, xrange=0:1, output=data), "error"), "error");
+
+// options kept in a variable, and default values
+[
+  Local(xxoptions);
+  xxoptions := Options("Plot2D", output=data, points=4, depth=0);
+  Verify(Plot2D(x, 0:1, xxoptions), Plot2D(x, 0:1, output=data, points=4, depth=0));
+  Verify(Length(Plot2D(x, 0:1, xxoptions, points=8)[1]), 9);
+  SetOptions("Plot2D", output=data, points=8, depth=0);
+  Verify(Length(Plot2D(x)[1]), 9);
+  SetOptions("Plot2D", output=default, points=23, depth=5);
+];
