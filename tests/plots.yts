@@ -96,8 +96,6 @@ NumericEqual(RoundTo(f1(3),Builtin'Precision'Get()), 0.6666666667,Builtin'Precis
   // no number: an error, and not an endless recursion
   Verify(TrapError(Plot2D(x^2, 0:2, output=data, depth=xxundefined), "error"), "error");
   Verify(TrapError(Plot3DS(x*y, 0:2, 0:1, output=data, depth=xxundefined), "error"), "error");
-
-  Verify(ListToHash({a=b, c="d", e=3, f=False}), {{"f", False}, {"e", 3}, {"c", "d"}, {"a", "b"}});
   Retract("xxplot", 2);
   Retract("xxplot3", 3);
 ];

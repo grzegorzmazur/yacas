@@ -137,7 +137,16 @@ Verify(Rng(r3), x3);    // reproducible number
   options := 6;
   Verify(RngCreate(seed), RngCreate(5));
   Verify(RngCreate(seed=options), RngCreate(6));
-  Verify(RngCreate(xxseed), Hold(RngCreate(xxseed)));
+  // no number, misspelled options and unknown names are errors
+  Verify(TrapError(RngCreate(xxseed), "error"), "error");
+  Verify(TrapError(RngCreate(sed=5), "error"), "error");
+  Verify(TrapError(RngCreate(seed=5, engine=advnced), "error"), "error");
+  Verify(TrapError(RngCreate(seed=5, dist=gaus), "error"), "error");
+  // the default seed
+  Verify(RngCreate(), RngCreate(seed= -1));
+  SetOptions("RngCreate", seed=7);
+  Verify(RngCreate(), RngCreate(7));
+  SetOptions("RngCreate", seed=0);
   Retract("xxrng", 3);
 ];
 Verify(PartitionsP(1),1);

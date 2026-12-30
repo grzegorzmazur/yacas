@@ -26,13 +26,17 @@ Advanced interface
 .. function:: RngCreate()
               RngCreate(seed)
               RngCreate([seed=seed], [engine=engine], [dist=dist])
-              RngCreate({seed, engine, dist})
 
    create a pseudo-random generator
 
    :func:`RngCreate` returns a list which is a well-formed RNG object.  Its
    value should be saved in a variable and used to call :func:`Rng` and
    :func:`RngSeed`.
+
+   ``seed`` is an integer. If it isn't positive or isn't given, a default seed is
+   used, always the same. ``seed``, ``engine`` and ``dist`` are options, see
+   :func:`Options` and :func:`SetOptions`. An unknown option, engine or
+   distribution is an error.
 
    Engines:
 
@@ -45,7 +49,14 @@ Advanced interface
     * ``flat`` (uniform)
     * ``gauss`` (normal)
 
-.. seealso:: :func:`Rng`, :func:`RngSeed`
+   :Example:
+
+   ::
+
+      In> r:=RngCreate(seed=5, dist=gauss)
+      Out> {"GaussianRNGDist","RNGEngine'LCG'2",{5}}
+
+.. seealso:: :func:`Rng`, :func:`RngSeed`, :func:`Options`
 
 .. function:: RngSeed(r, seed)
 

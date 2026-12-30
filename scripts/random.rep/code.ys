@@ -12,7 +12,7 @@ New interface allows creating many RNG objects:
 
 	r1:=RngCreate();	// create a default RNG object, assign structure to r1
 	r2:=RngCreate(12345);	// create RNG object with given seed
-	r3:=RngCreate(seed==0, engine==advanced, dist==gauss); 	// extended options: specify seed, type of RNG engine and the type of statistical distribution
+	r3:=RngCreate(seed=0, engine=advanced, dist=gauss); 	// extended options: specify seed, type of RNG engine and the type of statistical distribution
 	Rng(r1); Rng(r1); Rng(r2);	// generate some floating-point numbers
 	RngSeed(r1, 12345);	// r1 is re-initialized with given seed, r2 is unaffected
 
@@ -28,11 +28,11 @@ and state is a "RNG state object", e.g. a list of all numbers that specify the c
 RngSeed(r1, seed) expects an integer seed.
 It will re-initialize the RNG object r1 with the given seed.
 
-The "RNG engine API": calling RngCreate with engine==SomeEngine expects that:
+The "RNG engine API": calling RngCreate with engine=SomeEngine expects that:
 	SomeEngine(seed_IsInteger) will create and initialize a state object with given seed and return the new state object (a list). SomeEngine can assume that "seed" is a positive integer.
 	SomeEngine(state1_IsList) will update the RNG state object state1 and return the pair {new state object, new number}.
 
-The "RNG distribution adaptor API": calling RngCreate with distribution==SomeDist expects that:
+The "RNG distribution adaptor API": calling RngCreate with dist=SomeDist expects that:
 	SomeDist(r1) will update the RNG object r1 and return the pair {new state object, new number}. r1 is a full RNG object, not just a state object.
 
 
@@ -68,54 +68,23 @@ LocalSymbols(knownRNGEngines, knownRNGDists) [
 /// RNG object API
 //////////////////////////////////////////////////
 
-// the seed can be a variable or an expression, which is evaluated where the local variables of the caller are visible, so the variables of RngCreate have to be local symbols
-LocalSymbols(seed, a'seed, key, value, options)
+DeclareOptions("RngCreate", 1, "RngCreate'eval", {
+	{"seed", 0, "IsInteger"},	// replaced with a default seed if it isn't positive
+	{"engine", "default", "KnownRNGEngines"},
+	{"dist", "default", "KnownRNGDists"}
+});
+
+// RngCreate(5) is RngCreate(seed=5)
+10 # RngCreate'eval({seed_IsInteger}, _options) <-- [ options["seed"] := seed; RngCreate'eval({}, options); ];
+
+// a RNG object has the form {"SomeDist", "SomeEngine", {state}}
+10 # RngCreate'eval({}, _options) <--
 [
-Function() RngCreate();
-Function() RngCreate(seed, ...);
-HoldArg("RngCreate", seed);	// this is needed to prevent evaluation of = and also to prevent substitution of variables, e.g. if "seed" is defined
-UnFence("RngCreate", 1);
-
-RngCreate() <-- RngCreate(0);
-
-10 # RngCreate(a'seed_IsInteger) <-- ("RngCreate" @ {Atom("seed") == a'seed});
-
-// a single option given: convert explicitly to a list
-20 # RngCreate(_key == _value) <-- ("RngCreate" @ {{key == value}});
-20 # RngCreate(_key = _value) <-- ("RngCreate" @ {{key == value}});
-
-// expect a list of options
-30 # RngCreate(options_IsList) <--
-[
-	options := "ListToHash" @ {options};
-	// check options and assign defaults
-	options["seed"] := Option'value(options["seed"]);
-	options["engine"] := Option'name(options["engine"], KnownRNGEngines());
-	options["dist"] := Option'name(options["dist"], KnownRNGDists());
-	If(
-		options["seed"] = Empty Or options["seed"] <= 0,
-		options["seed"] := 76544321	// some default seed out of the blue sky
-	);
-	If(
-		options["engine"] = Empty Or Not (Assert("warning", {"RngCreate: invalid engine", options["engine"]}) KnownRNGEngines()[options["engine"] ] != Empty),
-		options["engine"] := "default"
-	);
-	If(
-		options["dist"] = Empty Or Not (Assert("warning", {"RngCreate: invalid distribution", options["dist"]}) KnownRNGDists()[options["dist"] ] != Empty),
-		options["dist"] := "default"
-	);
-	
-	// construct a new RNG object
-	// a RNG object has the form {"SomeDist", "SomeEngine", {state}}
-	{
-		KnownRNGDists()[options["dist"] ], KnownRNGEngines()[options["engine"] ], 
-		// initialize object with given seed using "SomeEngine"(seed)
-		KnownRNGEngines()[options["engine"] ] @ { options["seed"] }
-	};
-];
-
-// a variable or an expression for the seed
-40 # RngCreate(_a'seed)_(IsInteger(Eval(a'seed))) <-- ("RngCreate" @ {Eval(a'seed)});
+	Local(seed, engine);
+	seed := If(options["seed"] > 0, options["seed"], 76544321);	// some default seed out of the blue sky
+	engine := KnownRNGEngines()[options["engine"]];
+	// initialize object with given seed using "SomeEngine"(seed)
+	{KnownRNGDists()[options["dist"]], engine, engine @ {seed}};
 ];
 
 Function() RngSeed(r, seed);
