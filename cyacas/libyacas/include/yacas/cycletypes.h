@@ -56,10 +56,9 @@ namespace yacas {
     /// There are formulas for cyclic and dihedral groups and for all, or all
     /// even, permutations of some points. If generators move different points,
     /// the group is a product of smaller ones.
-    CycleTypes cycle_types(
-        const std::vector<Permutation>& generators,
-        const CycleTypesLimits& limits,
-        const PermutationGroup::Checkpoint& checkpoint = [] {});
+    CycleTypes cycle_types(const std::vector<Permutation>& generators,
+                           const CycleTypesLimits& limits,
+                           const PermutationGroup::Checkpoint& checkpoint);
 }
 
 #endif

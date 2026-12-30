@@ -7,7 +7,6 @@
 #include <cstdint>
 #include <format>
 #include <optional>
-#include <set>
 #include <stdexcept>
 #include <utility>
 
@@ -53,8 +52,12 @@ namespace yacas {
         {
             std::map<std::size_t, std::size_t> numbers;
             for (const auto& [length, number] : type) {
-                const auto parts = gcd(ZZ(length), k).to<std::size_t>();
-                numbers[length / parts] += parts * number;
+                // the cycle falls apart into this many shorter ones
+                const ZZ parts = gcd(ZZ(length), k);
+                ZZ shorter(length);
+                shorter /= parts;
+                numbers[shorter.to<std::size_t>()] +=
+                    parts.to<std::size_t>() * number;
             }
             return to_type(numbers);
         }
@@ -81,8 +84,10 @@ namespace yacas {
                 std::size_t rest = c.length;
                 for (std::size_t p = 2; p * p <= rest; ++p) {
                     unsigned exponent = 0;
-                    for (; rest % p == 0; rest /= p)
+                    while (rest % p == 0) {
+                        rest /= p;
                         ++exponent;
+                    }
                     if (exponent > 0)
                         add(p, exponent);
                 }
@@ -161,7 +166,7 @@ namespace yacas {
         class AllTypes {
         public:
             AllTypes(std::size_t n, bool odd, const CycleTypesLimits& limits) :
-                _n(n), _odd(odd), _limits(limits), _factorials{ZZ(1)}
+                _n(n), _odd(odd), _limits(limits)
             {
                 for (std::size_t i = 1; i <= n; ++i) {
                     _factorials.push_back(_factorials.back());
@@ -216,7 +221,7 @@ namespace yacas {
                 }
                 ZZ elements(_factorials[_n]);
                 elements /= same;
-                _types.emplace(_type, std::move(elements));
+                _types.try_emplace(_type, std::move(elements));
                 check_number_of_types(_types.size(), _limits);
             }
 
@@ -224,7 +229,7 @@ namespace yacas {
             bool _odd;
             CycleTypesLimits _limits;
             // of 0, 1, ..., n
-            std::vector<ZZ> _factorials;
+            std::vector<ZZ> _factorials{ZZ(1)};
             CycleType _type;
             CycleTypes _types;
         };
@@ -257,7 +262,7 @@ namespace yacas {
             {
                 CycleTypes r;
                 for (const auto& [type, number] : _elements)
-                    r.emplace(type, ZZ(number));
+                    r.try_emplace(type, number);
                 return r;
             }
 
@@ -291,7 +296,8 @@ namespace yacas {
             if (order == all)
                 return AllTypes(n, true, limits).find();
             // no other group has half of the permutations
-            if (all /= 2; order == all)
+            all /= 2;
+            if (order == all)
                 return AllTypes(n, false, limits).find();
 
             if (order > ZZ(limits.elements))
@@ -318,7 +324,7 @@ namespace yacas {
         connected_sets(const std::vector<Permutation>& generators)
         {
             struct Set {
-                std::set<Point> points;
+                Permutation::Points points;
                 std::vector<Permutation> generators;
             };
             std::vector<Set> sets;
@@ -326,19 +332,24 @@ namespace yacas {
                 const Permutation::Points support = p.support();
                 if (support.empty())
                     continue;
-                Set united{{support.begin(), support.end()}, {}};
-                std::erase_if(sets, [&support, &united](Set& set) {
+                Set united{support, {}};
+                std::erase_if(sets, [&support, &united](const Set& set) {
                     if (std::ranges::none_of(support, [&set](Point x) {
-                            return set.points.contains(x);
+                            return std::ranges::binary_search(set.points, x);
                         }))
                         return false;
-                    united.points.merge(set.points);
+                    united.points.insert(united.points.end(),
+                                         set.points.begin(),
+                                         set.points.end());
                     united.generators.insert(united.generators.end(),
                                              set.generators.begin(),
                                              set.generators.end());
                     return true;
                 });
                 united.generators.push_back(p);
+                std::ranges::sort(united.points);
+                const auto [first, last] = std::ranges::unique(united.points);
+                united.points.erase(first, last);
                 sets.push_back(std::move(united));
             }
 

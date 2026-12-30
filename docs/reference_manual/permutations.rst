@@ -645,7 +645,7 @@ group moves, unless others are given.
    more than 8000 terms. Groups with more than 10000000 elements are possible if
    they are cyclic or dihedral, if they consist of all, or all even, permutations
    of some points, or if they are products of such groups which move different
-   points.
+   points, and each generator belongs to one of them.
 
    :Example:
 
