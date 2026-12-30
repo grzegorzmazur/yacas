@@ -168,8 +168,32 @@ Rule(":=",2,0,IsAtom(aLeftAssign))
 // assign lists
 Rule(":=",2,0,IsList(aLeftAssign))
 [
-  Map(":=",{aLeftAssign,Eval(aRightAssign)});
+  Local(lst);
+  Set(lst,Eval(aRightAssign));
+  Check(And(IsList(lst),Not(LessThan(Length(lst),Length(aLeftAssign)))),
+        "Can't assign " : (ToString()Write(lst)) : " to " : (ToString()Write(aLeftAssign)));
+  // more values than variables are allowed
+  If(GreaterThan(Length(lst),Length(aLeftAssign)), Set(lst,Take(lst,Length(aLeftAssign))));
+  Map("AssignElement",{aLeftAssign,lst});
 ];
+
+// auxiliary function to assign one element of a list. aRightAssign has been
+// evaluated already, and isn't evaluated again.
+RuleBase("AssignElement",{aLeftAssign,aRightAssign});
+UnFence("AssignElement",2);
+HoldArg("AssignElement",aLeftAssign);
+HoldArg("AssignElement",aRightAssign);
+Rule("AssignElement",2,1,IsAtom(aLeftAssign))
+[
+  MacroSet(aLeftAssign,aRightAssign);
+  aRightAssign;
+];
+// a[x] or a list
+Rule("AssignElement",2,2,Or(IsList(aLeftAssign),Equals(Type(aLeftAssign),"Nth")))
+  Eval(UnList({Atom(":="),aLeftAssign,UnList({Hold,aRightAssign})}));
+// f(x), the body of a function
+Rule("AssignElement",2,3,True)
+  Eval(UnList({Atom(":="),aLeftAssign,aRightAssign}));
 
 // auxiliary function to help assign arrays using :=
 RuleBase("AssignArray",{setlistterm,setlistindex,setlistresult});
