@@ -1516,6 +1516,66 @@ The "symbolic" function usually has multiple rules while the
 number-crunching code.
 
 
+Functions with options
+----------------------
+
+If a function has many parameters which are rarely needed, make them options,
+which are given by name: ``Plot2D(Sin(x), x=0:10, points=50)``. An ordinary
+function can't do this, because ``points=50`` is a comparison and evaluates to
+:data:`False`. :func:`DeclareOptions` takes care of it::
+
+  DeclareOptions("Histogram", 1, "Histogram'draw", {
+    {"bins",  10,     "IsPositiveInteger"},
+    {"style", "bars", {"bars", "steps"}},
+    {"title", Empty,  "IsString"}
+  });
+
+  Histogram'draw({data_IsList}, _options) <--
+    {Length(data), options["bins"], options["style"], options["title"]};
+
+``Histogram`` has one argument which isn't an option, and three options, each
+with a default value and a check. The work is done by another function,
+``Histogram'draw``. It gets the list of the arguments which aren't options, and
+all the options, also those which weren't given::
+
+  In> Histogram({1,2,3})
+  Out> {3,10,"bars",Empty}
+  In> n:=4
+  Out> 4
+  In> Histogram({1,2,3},style=steps,bins=2*n)
+  Out> {3,8,"steps",Empty}
+
+``Histogram'draw`` can have several rules, with patterns for the arguments, but
+it doesn't have to check the options. A misspelled option or a wrong value is an
+error, and so are arguments for which there is no rule::
+
+  In> Histogram({1,2,3},bin=4)
+  CommandLine(1) : "Histogram: unknown option bin. Options: bins, style, title"
+  In> Histogram({1,2,3},style=lines)
+  CommandLine(1) : "Histogram: invalid value style=lines. Possible values: bars, steps"
+  In> Histogram(5)
+  CommandLine(1) : "Histogram: wrong arguments {5}"
+
+The user can keep options in a variable, and change the default values. This
+works for all functions with options::
+
+  In> h:=Options("Histogram",bins=4,style=steps)
+  Out> {{"bins",4},{"style","steps"}}
+  In> Histogram({1,2,3},h,bins=5)
+  Out> {3,5,"steps",Empty}
+  In> SetOptions("Histogram",bins=20)
+  Out> True
+  In> Histogram({1,2,3})
+  Out> {3,20,"bars",Empty}
+
+A function of your own can pass options on in the same way::
+
+  In> Steps(data,options) := Histogram(data,style=steps,options)
+  Out> True
+  In> Steps({1,2,3},Options("Histogram",title="Three"))
+  Out> {3,20,"steps","Three"}
+
+
 Using :func:`N` and :func:`InNumericMode` in scripts
 ----------------------------------------------------
 

@@ -135,6 +135,8 @@ set (YACAS_SCRIPTS
     scripts/odesolver.rep/code.ys.def
     scripts/openmath.rep/code.ys
     scripts/openmath.rep/code.ys.def
+    scripts/options.rep/code.ys
+    scripts/options.rep/code.ys.def
     scripts/orthopoly.rep/code.ys
     scripts/orthopoly.rep/code.ys.def
     scripts/packages.ys

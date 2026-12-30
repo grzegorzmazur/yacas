@@ -1,0 +1,286 @@
+/// Functions with named options: f(x, points=50, output=data)
+///
+/// DeclareOptions(function, positional, worker, options) makes a macro of the
+/// function. A macro, because "points=50" would evaluate to False. It takes the
+/// call apart before anything is evaluated, then the values are evaluated once,
+/// where the call is written. f(Sin(x), x=0:n, points=2*n) becomes
+///    Options'Call("f", {{"", [Local(x); Sin(x);]}, {"x", 0:n}, {"points", 2*n}})
+/// and the value of this is the call of the worker,
+///    worker({Sin(x), x==0:3}, {{"points", 6}, ...})
+/// with the arguments which aren't options, and all the options.
+
+LocalSymbols(declared, worker, positional, function, options, option, args, arg, items, item, given, named, name, value, check, names, listed, set, result, params, body, text, n, x)
+[
+
+// {{function, {worker, positional, options}}, ...}
+declared := {};
+
+DeclareOptions(function_IsString, positional_IsNonNegativeInteger, worker_IsString, options_IsList) <--
+[
+    Local(n, option);
+    ForEach(option, options)
+        Check(IsList(option) And Length(option) = 3 And IsString(option[1]),
+              "DeclareOptions: not of the form {name, default, check}: " : Options'Text(option));
+
+    // a declaration replaces an earlier one
+    If(declared[function] != Empty,
+       For(n := 0, n <= declared[function][2] + 2, n++) Retract(function, n));
+    If(declared[function] = Empty Or Not RuleBaseDefined(worker, 2),
+    [
+        If(Not RuleBaseDefined(worker, 2), MacroRuleBase(worker, Hold({args, options})));
+        // after all the rules of the worker
+        `(Rule(@worker, 2, 60000, True) Options'NoRule(@function, args));
+    ]);
+    // copies, because SetOptions() changes them
+    declared[function] := {worker, positional, MapSingle("FlatCopy", options)};
+
+    // A macro with a variable number of arguments can't tell f(x, {a,b}) from
+    // f(x, a, b). So there is one macro for each number of arguments up to one
+    // more than positional, which can be a list of options, and one for all the
+    // larger numbers.
+    For(n := 0, n <= positional + 1, n++) Options'DefineMacro(function, n, False);
+    Options'DefineMacro(function, positional + 2, True);
+    True;
+];
+
+// Eval(Eval(Options'Expand(function, Hold({@options'arg1, ...}), listed)))
+Options'DefineMacro(function, n, listed) :=
+[
+    Local(params, args, body);
+    params := MapSingle(Lambda({x}, Atom("options'arg" : String(x))), If(n = 0, {}, 1 .. n));
+    args := MapSingle(Lambda({x}, UnList({Atom("@"), x})), params);
+    body := UnList({Atom("Options'Expand"), function, UnList({Hold, args}), listed});
+    body := UnList({Atom("Eval"), UnList({Atom("Eval"), body})});
+    Retract(function, n);
+    If(listed,
+       `DefMacroRuleBaseListed(@function, @params),
+       `DefMacroRuleBase(@function, @params));
+    MacroRule(function, n, 1025, True) body;
+];
+
+Options'NoRule(function, args) := Check(False, function : ": wrong arguments " : Options'Text(args));
+
+Options'Declaration(function) :=
+[
+    // the declaration can be in a file which isn't loaded yet
+    If(declared[function] = Empty, DefLoadFunction(function));
+    Check(declared[function] != Empty, function : " has no options");
+    declared[function];
+];
+
+Options'Find(function, name) := Builtin'Assoc(name, Options'Declaration(function)[3]);
+
+// Write() puts a space in front of some expressions
+Options'Text(expr) :=
+[
+    Local(text);
+    text := ToString() Write(expr);
+    If(StringMid'Get(1, 1, text) = " ", StringMid'Get(2, Length(text) - 1, text), text);
+];
+
+Options'Join(names) :=
+[
+    Local(result, name);
+    result := "";
+    ForEach(name, names) result := result : If(result = "", "", ", ") : name;
+    result;
+];
+
+Options'Known(function) := ". Options: " : Options'Join(MapSingle("Head", Options'Declaration(function)[3]));
+
+//////////////////////////////////////////////////
+/// Before the evaluation
+//////////////////////////////////////////////////
+
+Options'IsNamed(arg) := Type(arg) = "=" And Length(arg) = 2 And IsAtom(arg[1]) And Not IsNumber(arg[1]);
+
+// Select() would evaluate the elements
+Options'AreNamed(args) :=
+[
+    Local(result, arg);
+    result := True;
+    ForEach(arg, args) If(Not Options'IsNamed(arg), result := False);
+    result;
+];
+
+Options'Name(arg) := If(IsString(arg[1]), arg[1], String(arg[1]));
+
+Options'Expand(function, args, listed) :=
+[
+    Local(items, arg, option, names, result);
+    If(listed And IsList(args[Length(args)]),
+       args := Concat(Take(args, Length(args) - 1), args[Length(args)]));
+    items := {};
+    ForEach(arg, args)
+        If(IsList(arg) And Length(arg) > 0 And Options'AreNamed(arg),
+           ForEach(option, arg) DestructiveAppend(items, option),
+           // name==value is accepted for the sake of old programs
+           If(Type(arg) = "==" And IsAtom(arg[1]) And Options'Find(function, Options'Name(arg)) != Empty,
+              DestructiveAppend(items, UnList({Atom("="), arg[1], arg[2]})),
+              DestructiveAppend(items, arg)));
+    // the x of x=0:1 is a variable in the other arguments, even if it has a value
+    names := {};
+    ForEach(arg, items)
+        If(Options'IsNamed(arg) And Not IsString(arg[1]) And Options'Find(function, Options'Name(arg)) = Empty,
+           DestructiveAppend(names, arg[1]));
+    result := {};
+    ForEach(arg, items)
+        DestructiveAppend(result,
+            If(Options'IsNamed(arg),
+               {Options'Name(arg), Options'Literal(Options'Find(function, Options'Name(arg)), arg[2])},
+               {"", If(names = {}, arg, UnList({Atom("Prog"), UnList(Concat({Local}, names)), arg}))}));
+    UnList({Atom("Options'Call"), function, result});
+];
+
+// One of the possible names stands for itself, even if there is a variable with
+// this name: output=data. Everything else is evaluated.
+Options'Literal(option, value) :=
+    If(option != Empty And Options'Names(option) != Empty, Options'Quoted(option, value), value);
+
+// an atom whose name is a valid value, as a string
+Options'Quoted(option, value) :=
+    If(IsAtom(value) And Not IsString(value) And Not IsNumber(value) And Not IsBoolean(value)
+       And Options'IsValid(option, String(value)),
+       String(value), value);
+
+//////////////////////////////////////////////////
+/// The check of a value
+//////////////////////////////////////////////////
+
+// The names if the third element of a declaration is a list of them, or a
+// function without arguments which returns such a list or an association list.
+// Otherwise Empty, then it is a predicate.
+Options'Names(option) :=
+[
+    Local(names, x);
+    names := option[3];
+    If(IsString(names), names := If(RuleBaseDefined(names, 0), ApplyPure(names, {}), Empty));
+    If(names = Empty, Empty, MapSingle(Lambda({x}, If(IsList(x), x[1], x)), names));
+];
+
+Options'IsValid(option, value) :=
+[
+    Local(names);
+    names := Options'Names(option);
+    If(names != Empty,
+       Contains(names, value),
+       Eval(UnList({Atom(option[3]), UnList({Hold, value})})) = True);
+];
+
+// the value of an option, or an error
+Options'Checked(function, name, value) :=
+[
+    Local(option, names);
+    option := Options'Find(function, name);
+    Check(option != Empty, function : ": unknown option " : name : Options'Known(function));
+    // an atom which is the value of a variable, or a variable without a value
+    value := Options'Quoted(option, value);
+    // an exact number, where a decimal one is needed
+    If(Not Options'IsValid(option, value) And IsNumber(N(Eval(value))) And Options'IsValid(option, N(Eval(value))),
+       value := N(Eval(value)));
+    names := Options'Names(option);
+    Check(Options'IsValid(option, value),
+          function : ": invalid value " : name : "=" : Options'Text(value) : ". " :
+          If(names != Empty, "Possible values: " : Options'Join(names), "Must satisfy " : option[3]));
+    value;
+];
+
+//////////////////////////////////////////////////
+/// After the evaluation
+//////////////////////////////////////////////////
+
+Options'IsRange(x) := Type(x) = ":" Or IsList(x) And Length(x) = 2;
+
+// a list {{"points", 50}, ...} of options of the function
+Options'IsList(function, x) :=
+[
+    Local(result, item);
+    result := IsList(x) And Length(x) > 0;
+    If(result, ForEach(item, x)
+        If(Not (IsList(item) And Length(item) = 2 And IsString(item[1]) And Options'Find(function, item[1]) != Empty),
+           result := False));
+    result;
+];
+
+// {the arguments which aren't options, the given options}
+Options'Split(function, items) :=
+[
+    Local(args, given, positional, item, name, value, option);
+    args := {};
+    given := {};
+    positional := Options'Declaration(function)[2];
+    ForEach(item, items) [
+        name := item[1];
+        value := item[2];
+        option := Options'Find(function, name);
+        If(name != "",
+           If(Options'IsRange(value) And (option = Empty Or Not Options'IsValid(option, value)),
+              // The range of a variable. The worker gets variable==range,
+              // because variable=range would evaluate to False.
+              DestructiveAppend(args, UnList({Atom("=="), Atom(name), value})),
+              given[name] := Options'Checked(function, name, value)),
+           If(Options'IsList(function, value),
+              ForEach(option, value) given[option[1]] := Options'Checked(function, option[1], option[2]),
+              // an empty list after the other arguments has no options
+              If(value != {} Or Length(args) < positional, DestructiveAppend(args, value))));
+    ];
+    If(Length(args) > positional,
+    [
+        value := args[positional + 1];
+        If(Type(value) = "==", value := UnList({Atom("="), value[1], value[2]}));
+        Check(False, function : ": too many arguments, not an option: " : Options'Text(value) : Options'Known(function));
+    ]);
+    {args, DestructiveReverse(given)};
+];
+
+// new lists each time, so that the caller can change them
+Options'Defaults(function) :=
+[
+    Local(result, option);
+    result := {};
+    ForEach(option, Options'Declaration(function)[3])
+        If(option[2] != Empty,
+           DestructiveAppend(result, {option[1], If(IsList(option[2]), FlatCopy(option[2]), option[2])}));
+    result;
+];
+
+// the call of the worker
+Options'Call(function, items) :=
+[
+    Local(result, options, item);
+    result := Options'Split(function, items);
+    options := Options'Defaults(function);
+    ForEach(item, result[2]) options[item[1]] := item[2];
+    UnList({Atom(Options'Declaration(function)[1]), UnList({Hold, result[1]}), UnList({Hold, options})});
+];
+
+//////////////////////////////////////////////////
+/// Options and SetOptions
+//////////////////////////////////////////////////
+
+// the name of a function, given as a string or as an atom
+Options'Function(function) := If(IsString(function), function, Options'Text(function));
+
+Options'ExpandGiven(function, options, set) :=
+    UnList({Atom("Options'Given"), Options'Function(function),
+            Options'Expand(Options'Function(function), {options}, True)[2], set});
+
+Options'Given(function, items, set) :=
+[
+    Local(result, item);
+    result := Options'Split(function, items);
+    Check(result[1] = {}, function : ": not an option: " : Options'Text(result[1][1]) : Options'Known(function));
+    result := result[2];
+    If(set,
+    [
+        ForEach(item, result) DestructiveReplace(Options'Find(function, item[1]), 2, item[2]);
+        True;
+    ],
+    result);
+];
+
+Options(function) := Options'Defaults(Options'Function(function));
+];
+
+Macro("Options", {function, options, ...}) Eval(Options'ExpandGiven(@function, Hold(@options), False));
+Macro("SetOptions", {function, options, ...}) Eval(Options'ExpandGiven(@function, Hold(@options), True));
