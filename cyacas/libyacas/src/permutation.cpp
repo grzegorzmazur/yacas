@@ -4,16 +4,8 @@
 #include <format>
 #include <numeric>
 #include <stdexcept>
-#include <string>
 
 namespace yacas {
-
-    namespace {
-        mp::ZZ to_zz(std::size_t n)
-        {
-            return mp::ZZ(std::to_string(n));
-        }
-    }
 
     Permutation::Permutation(std::vector<Points> cycles) :
         _cycles(std::move(cycles))
@@ -127,12 +119,13 @@ namespace yacas {
         for (const Points& c : _cycles) {
             const std::size_t length = c.size();
 
-            // the step, n modulo the length
-            mp::ZZ m(n);
-            m %= to_zz(length);
-            if (m.is_negative())
-                m += to_zz(length);
-            const std::size_t step = std::stoull(m.to_string());
+            // the step, n modulo the length, which fits a limb because the
+            // points are different
+            mp::NN rest(n.to_NN());
+            rest %= static_cast<mp::NN::Limb>(length);
+            std::size_t step = rest.to_unsigned();
+            if (n.is_negative() && step != 0)
+                step = length - step;
 
             // the cycle falls apart into gcd(length, step) shorter ones
             const std::size_t parts = std::gcd(length, step);
@@ -148,13 +141,13 @@ namespace yacas {
 
     mp::ZZ Permutation::order() const
     {
-        mp::ZZ r(1);
+        mp::NN r(1);
         for (const Points& c : _cycles) {
-            mp::ZZ length = to_zz(c.size());
+            mp::NN length(static_cast<mp::NN::Limb>(c.size()));
             length /= gcd(r, length);
             r *= length;
         }
-        return r;
+        return mp::ZZ(r);
     }
 
     int Permutation::sign() const

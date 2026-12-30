@@ -147,7 +147,7 @@ namespace {
 
     LispPtr Integer(Point x)
     {
-        return Integer(yacas::mp::ZZ(std::to_string(x)));
+        return Integer(yacas::mp::ZZ(yacas::mp::NN(x)));
     }
 
     // {f(x), ...} for the elements x of xs
