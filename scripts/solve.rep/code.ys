@@ -25,12 +25,12 @@ LocalSymbols(res)
         MapSingle("List", Solve(Head(expr), Head(var)));
   10  # Solve(expr_IsList, var_IsList) <-- Solve'System(expr, var);
   20  # Solve(_expr, _var)_(Not IsAtom(var) Or IsNumber(var) Or IsString(var)) <--
-        [ Assert("Solve'TypeError", "Second argument, ":(ToString() Write(var)):", is not the name of a variable") False; {}; ];
+        [ Assert("Solve'TypeError", "Second argument,":Solve'Text(var):", is not the name of a variable") False; {}; ];
   30  # Solve(_lhs == _rhs, _var) <-- Solve(lhs - rhs, var);
   40  # Solve(0, _var) <-- {var == var};
   41  # Solve(a_IsConstant, _var) <-- {};
   42  # Solve(_expr, _var)_(Not HasExpr(expr,var)) <--
-        [ Assert("Solve", "expression ":(ToString() Write(expr)):" does not depend on ":ToString() Write(var)) False; {}; ];
+        [ Assert("Solve", "expression":Solve'Text(expr):" does not depend on":Solve'Text(var)) False; {}; ];
   50  # Solve(_expr, _var)_((res := Solve'Poly(expr, var)) != Failed) <-- res;
   60  # Solve(_e1 * _e2, _var) <-- [
       Local(t,u,s);
@@ -65,8 +65,12 @@ LocalSymbols(res)
   95  # Solve(_expr, _var)_((res := Solve'Divide(expr, var)) != Failed) <-- res;
   100 # Solve(_expr, _var)_((res := Solve'NormalForm(expr)) != expr) <-- Solve(res, var);
   110 # Solve(_expr, _var) <--
-        [ Assert("Solve'Fails", "cannot solve equation ":(ToString() Write(expr)):" for ":ToString() Write(var)) False; {}; ];
+        [ Assert("Solve'Fails", "cannot solve equation":Solve'Text(expr):" for":Solve'Text(var)) False; {}; ];
 ];
+
+// a space and the expression. Without the space, Write itself could add one,
+// depending on what was printed before.
+Solve'Text(_expr) <-- (ToString() [ WriteString(" "); Write(expr); ]);
 
 // the normal form (as Simplify gives it for its input, without choosing the
 // smaller): retrying with it can make an equation solvable
@@ -101,7 +105,7 @@ LocalSymbols(expr, var, uni, coefs, item, zero, i, solved, result) [
                         ForEach (zero, item[1]) DestructiveAppend(result, var == zero)));
         If (Not solved,
             If (result = {}, result := Failed,
-                Assert("Solve'Fails", "cannot find all solutions of equation ":(ToString() Write(expr)):" for ":ToString() Write(var)) False));
+                Assert("Solve'Fails", "cannot find all solutions of equation":Solve'Text(expr):" for":Solve'Text(var)) False));
         result;
     ];
 ];
@@ -117,7 +121,7 @@ LocalSymbols(var2)
 [
 10 # Solve'Reduce(_expr, _var) <--
 [
-  Local(context, expr2, var2, res, sol, sol2, i);
+  Local(context, expr2, var2, res, sol, sol2, i, errors);
   context := Solve'Context(expr, var);
   If(context = False,
      res := Failed,
@@ -126,28 +130,17 @@ LocalSymbols(var2)
        If(CanBeUni(var2, expr2) And (Degree(expr2, var2) < 1 Or (Degree(expr2, var2) = 1 And Coef(expr2, var2, 1) = 1)),
           res := Failed, /* to prevent infinite recursion */
           [
-            ClearError("Solve'Fails");
+            // only the errors of these attempts, not older ones
+            errors := Length(GetErrorTableau());
             sol2 := Solve(expr2, var2);
-        If(IsError("Solve'Fails"),
-           [
-             ClearError("Solve'Fails");
-         res := Failed;
-               ],
-               [
-             res := {};
-             i := 1;
-             While(i <= Length(sol2) And res != Failed) [
-               sol := Solve(context == (var2 Where sol2[i]), var);
-               If(IsError("Solve'Fails"),
-              [
-                ClearError("Solve'Fails");
-                res := Failed;
-                      ],
-                  res := Union(res, sol));
-               i++;
-             ];
-               ]);
-           ]);
+            res := If(Internal'DropErrors(errors), Failed, {});
+            i := 1;
+            While(res != Failed And i <= Length(sol2)) [
+              sol := Solve(context == (var2 Where sol2[i]), var);
+              res := If(Internal'DropErrors(errors), Failed, Union(res, sol));
+              i++;
+            ];
+          ]);
      ]);
   res;
 ];
@@ -400,7 +393,7 @@ LocalSymbols(polys, vars, order, result, s, i, values, exact, decimal) [
             s := NonN(Solve'Zeros(exact, order));
         ];
         If (s = Failed, [
-            Assert("Solve'Fails", "cannot solve system ":(ToString() Write(polys)):" for ":ToString() Write(vars)) False;
+            Assert("Solve'Fails", "cannot solve system":Solve'Text(polys):" for":Solve'Text(vars)) False;
             {};
         ], [
             result := {};

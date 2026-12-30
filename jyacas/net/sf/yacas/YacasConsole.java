@@ -191,6 +191,7 @@ public class YacasConsole extends Thread
             }
         } else {
             rs = yacas.Evaluate(input);
+            yacas.ReportErrors();
         }
 
         out.write("Out> " + rs + "\n");

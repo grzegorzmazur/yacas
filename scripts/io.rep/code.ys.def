@@ -4,6 +4,8 @@ Assert
 GetErrorTableau
 ClearErrors
 DumpErrors
+Internal'ReportErrors
+Internal'DropErrors
 ClearError
 PrettyForm
 EvalFormula

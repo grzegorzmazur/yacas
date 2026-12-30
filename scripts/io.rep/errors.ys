@@ -2,14 +2,21 @@
 /// ErrorTableau, Assert, IsError --- global error reporting
 //////////////////////////////////////////////////
 
-LocalSymbols(ErrorTableau) [
+LocalSymbols(ErrorTableau, ErrorsShown) [
 
   /// global error tableau. Its entries do not have to be lists.
   Set(ErrorTableau, {});
 
+  /// how many of them Internal'ReportErrors has printed, from the first one on
+  Set(ErrorsShown, 0);
+
   GetErrorTableau() := ErrorTableau;
 
-  ClearErrors() <-- Set(ErrorTableau, {});
+  ClearErrors() <--
+  [
+    Set(ErrorsShown, 0);
+    Set(ErrorTableau, {});
+  ];
 
   /// aux function to check for corrupt tableau
   CheckErrorTableau() <--
@@ -18,7 +25,46 @@ LocalSymbols(ErrorTableau) [
     Set(ErrorTableau, {{"general", "corrupted ErrorTableau"}})
   );
 
-]; // LocalSymbols(ErrorTableau)
+  /// print the errors which haven't been printed yet. Interactive sessions call
+  /// this after each command. The errors stay, so IsError and GetError can be
+  /// used in the next command.
+  Internal'ReportErrors() <--
+  [
+    CheckErrorTableau();
+    Set(ErrorsShown, Min(ErrorsShown, Length(ErrorTableau)));
+    While(ErrorsShown < Length(ErrorTableau))
+    [
+      Set(ErrorsShown, ErrorsShown + 1);
+      Internal'PrintError(ErrorTableau[ErrorsShown]);
+    ];
+    True;
+  ];
+
+  /// delete error
+  ClearError(error'class_IsString) <--
+  [
+    Local(index);
+    If(ErrorsShown > 0,
+    [
+      index := Find(ErrorTableau, Builtin'Assoc(error'class, ErrorTableau));
+      If(index > 0 And index <= ErrorsShown, Set(ErrorsShown, ErrorsShown - 1));
+    ]);
+    AssocDelete(ErrorTableau, error'class);
+  ];
+
+]; // LocalSymbols(ErrorTableau, ErrorsShown)
+
+/// For an attempt that may fail: delete the errors posted after the first n.
+/// Returns whether there were any.
+Internal'DropErrors(_n) <--
+[
+	Local(result);
+	CheckErrorTableau();
+	result := (Length(GetErrorTableau()) > n);
+	While(Length(GetErrorTableau()) > n)
+		DestructiveDelete(GetErrorTableau(), Length(GetErrorTableau()));
+	result;
+];
 
 /// check for errors
 IsError() <--
@@ -53,38 +99,43 @@ IsError(error'class_IsString) <--
 /// interface
 (Assert() _predicate) <-- Assert("generic", True) predicate;
 
+/// print one error; error'object might be e.g. {"critical", {"bad bad", -1000}}
+Internal'PrintError(_error'object) <--
+[
+	Local(error'word);
+	If(
+		IsList(error'object),
+		[
+			If( // special case: error class "warning"
+				Length(error'object) > 0 And error'object[1] = "warning",
+				[
+					error'word := "Warning";
+					// don't print the word "warning" again
+					error'object := "" : Tail(error'object);
+				],
+				error'word := "Error: "	// important hack: insert ": " here but not after "Warning"
+			);
+
+			If(	// special case: {"error'class", True}
+				Length(error'object)=2 And error'object[2]=True,
+				Echo(error'word, error'object[1]),
+				[
+					Echo(error'word, error'object[1], ": ",
+						PrintList(Tail(error'object)));
+				]
+			);
+		],
+		// error'object is not a list: just print it
+		Echo("Error: ", error'object)
+	);
+];
+
 /// print all errors and clear the tableau
 DumpErrors() <--
 [
-	Local(error'object, error'word);
+	Local(error'object);
 	CheckErrorTableau();
-	ForEach(error'object, GetErrorTableau())
-	[	// error'object might be e.g. {"critical", {"bad bad", -1000}}
-		If(
-			IsList(error'object),
-			[
-				If( // special case: error class "warning"
-					Length(error'object) > 0 And error'object[1] = "warning",
-					[
-						error'word := "Warning";
-						error'object[1] := "";	// don't print the word "warning" again
-					],
-					error'word := "Error: "	// important hack: insert ": " here but not after "Warning"
-				);
-
-				If(	// special case: {"error'class", True}
-					Length(error'object)=2 And error'object[2]=True,
-					Echo(error'word, error'object[1]),
-					[
-						Echo(error'word, error'object[1], ": ",
-							PrintList(Tail(error'object)));
-					]
-				);
-			],
-			// error'object is not a list: just print it
-			Echo("Error: ", error'object)
-		);
-	];
+	ForEach(error'object, GetErrorTableau()) Internal'PrintError(error'object);
 	ClearErrors();
 ];
 
@@ -99,9 +150,6 @@ GetError(error'class_IsString) <--
 		False
 	);
 ];
-
-/// delete error
-ClearError(error'class_IsString) <-- AssocDelete(GetErrorTableau(), error'class);
 
 
 //////////////////////////////////////////////////

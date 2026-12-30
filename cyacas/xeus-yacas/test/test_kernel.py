@@ -160,6 +160,15 @@ class KernelTest(unittest.TestCase):
     def test_output(self):
         self.assertEqual(self.execute('Echo("hello")')["stdout"].strip(), "hello")
 
+    def test_soft_errors(self):
+        """Errors which don't stop a calculation are printed, but only once."""
+        output = self.execute("Solve((x-1)*(x^5-x-1), x)")
+        self.assertEqual(output["text/plain"], "{x==1}")
+        self.assertIn("cannot find all solutions", output["stdout"])
+        output = self.execute("IsError(\"Solve'Fails\")")
+        self.assertEqual(output["text/plain"], "True")
+        self.assertNotIn("stdout", output)
+
     def test_error(self):
         reply, _ = self.finish(self.client.execute("Sin(1"))
         self.assertEqual(reply["status"], "error")

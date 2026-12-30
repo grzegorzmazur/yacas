@@ -115,6 +115,7 @@ nl::json YacasInterpreter::evaluate(int execution_counter,
     m_yacas->getDefEnv().getEnv().stop_evaluation = false;
 
     m_yacas->Evaluate(code_block);
+    m_yacas->ReportErrors();
 
     const std::string side_effects{m_side_effects->str()};
 

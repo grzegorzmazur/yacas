@@ -30,8 +30,8 @@ Symbolic Solvers
    the zeros of all its irreducible factors, including the complex ones.
    Each zero occurs as often as its multiplicity. If the zeros of some of
    the factors can't be given with roots, the result has only the other
-   ones, and ``IsError("Solve'Fails")`` is {True}. With decimal
-   coefficients, the solutions are decimal numbers, too.
+   ones, a message is printed, and ``IsError("Solve'Fails")`` is {True}.
+   With decimal coefficients, the solutions are decimal numbers, too.
 
    A system of equations is solved if "eq" and "var" are lists. Then the
    result is a list of solutions, and each of them is a list with an
@@ -41,7 +41,8 @@ Symbolic Solvers
    For systems of linear equations and of polynomial equations with rational
    coefficients, these are all solutions, including the complex ones. If the
    solutions of polynomial equations can't be given with roots, the result
-   is an empty list, and ``IsError("Solve'Fails")`` is {True}.
+   is an empty list, a message is printed, and
+   ``IsError("Solve'Fails")`` is {True}.
 
    :Example:
 
@@ -53,6 +54,9 @@ Symbolic Solvers
       Out> {x==Sqrt(2),x== -Sqrt(2),x==Sqrt(3),x== -Sqrt(3)};
       In> Solve(x^2==2.25,x)
       Out> {x==1.5,x==(-1.5)};
+      In> Solve((x-1)*(x^5-x-1),x)
+      Error: Solve'Fails: cannot find all solutions of equation (x-1)*(x^5-x-1) for x
+      Out> {x==1};
       In> Solve({x+y==3,x-y==1},{x,y})
       Out> {{x==2,y==1}};
       In> Solve({x+y==3},{x,y})
