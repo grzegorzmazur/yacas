@@ -280,6 +280,7 @@ CORE_KERNEL_FUNCTION("DebugLine",LispDebugLine,1,YacasEvaluator::Function | Yaca
 // Permutations
 //
 CORE_KERNEL_FUNCTION("Permutation'IsNormal",LispPermutationIsNormal,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("Permutation'AreAll",LispPermutationAreAll,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
 CORE_KERNEL_FUNCTION("Permutation'Normalize",LispPermutationNormalize,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
 CORE_KERNEL_FUNCTION("Permutation'FromList",LispPermutationFromList,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
 CORE_KERNEL_FUNCTION("Permutation'ToList",LispPermutationToList,2,YacasEvaluator::Function | YacasEvaluator::Fixed)
@@ -291,6 +292,8 @@ CORE_KERNEL_FUNCTION("Permutation'Sign",LispPermutationSign,1,YacasEvaluator::Fu
 CORE_KERNEL_FUNCTION("Permutation'Support",LispPermutationSupport,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
 CORE_KERNEL_FUNCTION("Permutation'Image",LispPermutationImage,2,YacasEvaluator::Function | YacasEvaluator::Fixed)
 CORE_KERNEL_FUNCTION("Permutation'Permute",LispPermutationPermute,2,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("Permutation'GroupOrder",LispPermutationGroupOrder,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("Permutation'GroupContains",LispPermutationGroupContains,2,YacasEvaluator::Function | YacasEvaluator::Fixed)
 
 //
 // Rubi integration engine (issue #421)

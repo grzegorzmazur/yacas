@@ -1,4 +1,4 @@
-// Permutations: Cycles and the functions on it (permutations.rep)
+// Permutations and groups of permutations (permutations.rep)
 
 // the message of the error in evaluating expr, without the name of the file
 // and the number of the line, "" if there was none
@@ -132,3 +132,95 @@ Testing("All permutations of 4 points");
   ];
   Verify(bad, 0);
 ];
+
+Testing("Groups");
+Verify(PermutationGroup({Cycles({{2,1}}), {2,3,1}}),
+  Hold(PermutationGroup({Cycles({{1,2}}), Cycles({{1,2,3}})})));
+Verify(GroupGenerators(PermutationGroup({Cycles({{1,2}}), Cycles({{1,2,3}})})),
+  {Cycles({{1,2}}), Cycles({{1,2,3}})});
+Verify(IsPermutationGroup(PermutationGroup({Cycles({{1,2}})})), True);
+Verify(IsPermutationGroup(PermutationGroup({})), True);
+Verify(IsPermutationGroup(PermutationGroup({a})), False);
+Verify(IsPermutationGroup(Cycles({{1,2}})), False);
+Verify(IsPermutationGroup(a), False);
+Verify(Permutations'Error(PermutationGroup({{1,1}})), "the image 1 occurs twice");
+
+Testing("Orders of groups");
+Verify(GroupOrder(PermutationGroup({})), 1);
+Verify(GroupOrder(PermutationGroup({Cycles({}), Cycles({})})), 1);
+Verify(GroupOrder(PermutationGroup({Cycles({{1,2,3},{4,5}})})), 6);
+Verify(GroupOrder(PermutationGroup({Cycles({{1,2}}), Cycles({{1,2,3,4,5,6,7,8,9,10}})})), 10!);
+// the size of the points doesn't matter
+Verify(GroupOrder(PermutationGroup({Cycles({{7,4000000000}}), Cycles({{7,1000000000}})})), 6);
+[
+  Local(n);
+  n := 30;
+  Verify(GroupOrder(PermutationGroup(
+    {Cycles({{1,2}}), PermutationCycles(Concat(2 .. n, {1}))})), n!);
+];
+// the Mathieu groups M11, M12 and M24
+Verify(GroupOrder(PermutationGroup({
+  Cycles({1 .. 11}), Cycles({{3,7,11,8},{4,10,5,6}})})), 7920);
+Verify(GroupOrder(PermutationGroup({
+  Cycles({1 .. 11}), Cycles({{3,7,11,8},{4,10,5,6}}),
+  Cycles({{1,12},{2,11},{3,6},{4,8},{5,9},{7,10}})})), 95040);
+Verify(GroupOrder(PermutationGroup({
+  Cycles({1 .. 23}),
+  Cycles({{3,17,10,7,9},{4,13,14,19,5},{8,18,11,12,23},{15,20,22,21,16}}),
+  Cycles({{1,24},{2,23},{3,12},{4,16},{5,18},{6,10},{7,20},{8,14},{9,21},
+    {11,17},{13,22},{15,19}})})), 244823040);
+
+Testing("Rubik's cube");
+[
+  Local(cube, flip);
+  cube := PermutationGroup({
+    Cycles({{1,3,8,6},{2,5,7,4},{9,33,25,17},{10,34,26,18},{11,35,27,19}}),
+    Cycles({{9,11,16,14},{10,13,15,12},{1,17,41,40},{4,20,44,37},{6,22,46,35}}),
+    Cycles({{17,19,24,22},{18,21,23,20},{6,25,43,16},{7,28,42,13},{8,30,41,11}}),
+    Cycles({{25,27,32,30},{26,29,31,28},{3,38,43,19},{5,36,45,21},{8,33,48,24}}),
+    Cycles({{33,35,40,38},{34,37,39,36},{3,9,46,32},{2,12,47,29},{1,14,48,27}}),
+    Cycles({{41,43,48,46},{42,45,47,44},{14,22,30,38},{15,23,31,39},{16,24,32,40}})});
+  Verify(GroupOrder(cube), 43252003274489856000);
+  // one edge can't be turned over alone, two can
+  flip := Cycles({{7,18}});
+  Verify(IsGroupElement(flip, cube), False);
+  Verify(IsGroupElement(PermutationProduct(flip, Cycles({{5,26}})), cube), True);
+];
+
+Testing("Elements and subgroups");
+[
+  Local(s4, a4, v4, s4b, all);
+  s4 := PermutationGroup({Cycles({{1,2}}), Cycles({{1,2,3,4}})});
+  s4b := PermutationGroup({Cycles({{1,2}}), Cycles({{2,3}}), Cycles({{3,4}})});
+  a4 := PermutationGroup({Cycles({{1,2,3}}), Cycles({{2,3,4}})});
+  v4 := PermutationGroup({Cycles({{1,2},{3,4}}), Cycles({{1,3},{2,4}})});
+
+  all := MapSingle("PermutationCycles", Permutations({1,2,3,4}));
+  Verify(Length(Select({{p}, IsGroupElement(p, s4)}, all)), 24);
+  Verify(Select({{p}, IsGroupElement(p, a4)}, all),
+    Select({{p}, PermutationSign(p) = 1}, all));
+  Verify(Length(Select({{p}, IsGroupElement(p, v4)}, all)), 4);
+  Verify(IsGroupElement(Cycles({{1,5}}), s4), False);
+  Verify(IsGroupElement(Cycles({}), PermutationGroup({})), True);
+
+  Verify({IsSubgroup(v4, a4), IsSubgroup(a4, s4), IsSubgroup(s4, a4)}, {True, True, False});
+  Verify(IsSubgroup(PermutationGroup({}), v4), True);
+  Verify(IsSameGroup(s4, s4b), True);
+  Verify(s4 = s4b, False);
+  Verify(IsSameGroup(s4, a4), False);
+  // not comparable
+  Verify({IsSubgroup(PermutationGroup({Cycles({{1,2}})}), PermutationGroup({Cycles({{1,3}})})),
+          IsSubgroup(PermutationGroup({Cycles({{1,3}})}), PermutationGroup({Cycles({{1,2}})}))},
+    {False, False});
+];
+// more groups than are remembered, twice
+Verify(Table(GroupOrder(PermutationGroup({Cycles({1 .. n})})), n, 2, 13, 1), 2 .. 13);
+Verify(Table(GroupOrder(PermutationGroup({Cycles({1 .. n})})), n, 2, 13, 1), 2 .. 13);
+
+Testing("Groups which aren't known yet");
+Verify(GroupOrder(a), Hold(GroupOrder(a)));
+Verify(IsGroupElement(a, PermutationGroup({})), Hold(IsGroupElement(a, PermutationGroup({}))));
+Verify(IsSubgroup(a, b), Hold(IsSubgroup(a, b)));
+Verify(IsSameGroup(a, b), Hold(IsSameGroup(a, b)));
+Verify(MapSingle({{h}, IsSubgroup(h, PermutationGroup({Cycles({{1,2}})}))},
+    {PermutationGroup({}), PermutationGroup({Cycles({{1,3}})})}), {True, False});
