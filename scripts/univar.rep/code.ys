@@ -646,12 +646,34 @@ Rule("PSolve", 1, 10, IsUniVar(uni) And Degree(uni) = 2)
      ]);
     ];
 
+// the numeric value; x can contain variables named like the local ones of PSolve
+LocalSymbols(x) [
+    PSolve'Number(_x) <-- N(Eval(x));
+];
+
+// the real cube root of a real number
+PSolve'RealRoot3(_x) <-- If(PSolve'Number(x) < 0, -(-x)^(1/3), x^(1/3));
+
+// T times the third root of unity for which S*T = -Q
+PSolve'OtherRoot3(_S, _T, _Q) <--
+[
+    Local(root, best, distance, d);
+    best := 1;
+    distance := Infinity;
+    ForEach(root, {1, Complex(-1/2, Sqrt(3)/2), Complex(-1/2, -Sqrt(3)/2)}) [
+        d := N(Abs(PSolve'Number(S)*PSolve'Number(T)*root + PSolve'Number(Q)));
+        If (IsNumber(d), If (d < distance, [ best := root; distance := d; ]));
+    ];
+    // with symbols, it can't be seen which one
+    If (distance = Infinity And S != 0, -Q / S, best * T);
+];
+
 // Use Cardano's formula to solve cubic polynomial.
 // See http://www.proofwiki.org/wiki/Cardano's_Formula
 // for details
 Rule("PSolve", 1, 20, IsUniVar(uni) And Degree(uni) = 3)
 [
-    Local(a, b, c, d, Q, R, D, shift);
+    Local(a, b, c, d, Q, R, D, nD, shift);
 
     a := Coef(uni, 3);
     b := Coef(uni, 2);
@@ -665,10 +687,16 @@ Rule("PSolve", 1, 20, IsUniVar(uni) And Degree(uni) = 3)
 
     shift := -b / (3 * a);
 
-    If (IsRationalOrNumber(D),
+    // real coefficients, also ones like Sqrt(2)
+    nD := PSolve'Number(D);
+    If (IsNumber(nD) And IsNumber(PSolve'Number(Q)) And IsNumber(PSolve'Number(R)),
         If (D = 0,
-            {2 * R^(1/3) + shift, -R^(1/3) + shift, -R^(1/3) + shift},
-            If (D < 0, [
+            [
+                Local(S);
+                S := PSolve'RealRoot3(R);
+                {2 * S + shift, -S + shift, -S + shift};
+            ],
+            If (nD < 0, [
                 Local(theta);
                 theta := ArcCos(R / Sqrt(-Q^3));
                 {
@@ -678,8 +706,9 @@ Rule("PSolve", 1, 20, IsUniVar(uni) And Degree(uni) = 3)
                 };
             ], [
                 Local(S, T);
-                S := (R + Sqrt(D))^(1/3);
-                T := (R - Sqrt(D))^(1/3);
+                // the real roots: the ones of negative numbers would be complex
+                S := PSolve'RealRoot3(R + Sqrt(D));
+                T := PSolve'RealRoot3(R - Sqrt(D));
                 {
                     S + T + shift,
                     Complex(-(S + T) / 2 + shift,  Sqrt(3) / 2 * (S - T)),
@@ -689,7 +718,7 @@ Rule("PSolve", 1, 20, IsUniVar(uni) And Degree(uni) = 3)
         ), [
             Local(S, T);
             S := (R + Sqrt(D))^(1/3);
-            T := (R - Sqrt(D))^(1/3);
+            T := PSolve'OtherRoot3(S, (R - Sqrt(D))^(1/3), Q);
 
             {
                 S + T + shift,
@@ -735,7 +764,7 @@ factor plus the two roots of the second quadratic factor.
 
 Rule("PSolve", 1, 20, IsUniVar(uni) And Degree(uni) = 4 )
 [
-    Local(coef4,a1,a2,a3,a4,y,y1,z,t,s);
+    Local(coef4,a1,a2,a3,a4,y,y1,z,t,s,nt,ns);
 
     coef4:=Coef(uni,4);
     a1:=Coef(uni,3)/coef4;
@@ -746,8 +775,15 @@ Rule("PSolve", 1, 20, IsUniVar(uni) And Degree(uni) = 4 )
     /* y1 = 2q, with q as above. */
     y1:=Head(PSolve(y^3-a2*y^2+(a1*a3-4*a4)*y+(4*a2*a4-a3^2-a1^2*a4),y));
     //y1:=Head(Solve(y^3-a2*y^2+(a1*a3-4*a4)*y+(4*a2*a4-a3^2-a1^2*a4),y))[2];
+    // s*t = (a1*y1-2*a3)/4. One of them can be 0 without looking like it, e.g. for
+    // x^4-2*x^2+1, so the smaller one is calculated from the larger one.
     t := Sqrt(y1^2/4-a4);
-    If(t=0, s:=Sqrt(y1+a1^2/4-a2), s:=(a1*y1-2*a3)/(4*t));
+    s := Sqrt(y1+a1^2/4-a2);
+    nt := N(Abs(PSolve'Number(t)));
+    ns := N(Abs(PSolve'Number(s)));
+    If (IsNumber(nt) And IsNumber(ns) And nt < ns,
+        t := (a1*y1-2*a3)/(4*s),
+        If (t != 0, s := (a1*y1-2*a3)/(4*t)));
     Concat(PSolve(z^2+(a1/2+s)*z+y1/2+t,z),
            PSolve(z^2+(a1/2-s)*z+y1/2-t,z));
 ];
