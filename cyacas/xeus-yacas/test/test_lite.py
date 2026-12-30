@@ -13,10 +13,13 @@ import json
 import os
 import sys
 import threading
+import time
 import unittest
 import urllib.parse
 
 from selenium import webdriver
+from selenium.common.exceptions import WebDriverException
+from selenium.webdriver.safari.service import Service as SafariService
 from selenium.webdriver.support.ui import WebDriverWait
 
 # seconds, much more than needed even on a busy machine
@@ -26,10 +29,24 @@ SITE = None
 BROWSER = None
 
 
+def start_safari(attempts=5):
+    """Start Safari, whose driver sometimes ends before it does anything."""
+    while True:
+        attempts -= 1
+        try:
+            # another port each time, and what the driver says goes to the log
+            return webdriver.Safari(service=SafariService(log_output=sys.stderr))
+        except WebDriverException as error:
+            if attempts == 0:
+                raise
+            print(f"trying again: {error.msg}", file=sys.stderr, flush=True)
+            time.sleep(1)
+
+
 def start_browser():
     binary = os.environ.get("BROWSER_BINARY")
     if BROWSER == "safari":
-        return webdriver.Safari()
+        return start_safari()
     if BROWSER == "chrome":
         options = webdriver.ChromeOptions()
         options.add_argument("--headless=new")
