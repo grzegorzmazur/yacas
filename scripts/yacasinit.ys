@@ -132,12 +132,17 @@ Rule("REP",0,1,True)
       Protect(%);
       Input'Append(input);
       Output'Append(result);
+      // some pretty printers print the errors themselves
       If(PrettyPrinter'Get()="",
       [
+        Internal'ReportErrors();
         Write(Atom(outprompt),result);
         NewLine();
       ],
-      Apply(PrettyPrinter'Get(),{result}));
+      [
+        Apply(PrettyPrinter'Get(),{result});
+        Internal'ReportErrors();
+      ]);
     ]);
   ];
 ];

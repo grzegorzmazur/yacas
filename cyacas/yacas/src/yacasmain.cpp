@@ -308,6 +308,8 @@ void my_exit()
 
 void ShowResult(const std::string& prompt)
 {
+    engine->ReportErrors();
+
     if (use_texmacs_out)
         std::cout << TEXMACS_DATA_BEGIN << "latex:";
 

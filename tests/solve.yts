@@ -135,12 +135,23 @@ Verify(Solve(item^2-zero*item, item), {item==0,item==zero});
 Verify(IsError(), False);
 // one factor can't be solved
 Verify(Solve((x-1)*(x^5-x-1), x), {x==1});
+Verify(GetError("Solve'Fails"), "cannot find all solutions of equation (x-1)*(x^5-x-1) for x");
 Verify(ClearError("Solve'Fails"), True);
 Verify(Solve(64*x^7+23*x^6-114*x^5-57*x^4+72*x^3+36*x^2-16*x-8, x), {x==1});
 Verify(ClearError("Solve'Fails"), True);
 Verify(Solve(x^5-x-1, x), {});
 Verify(ClearError("Solve'Fails"), True);
 Verify(IsError(), False);
+
+// old errors don't disturb: with some of them, this was {} (#941)
+For(i:=1,i<=8,i++) Solve(x^5-x-1, x);
+VerifySolve(Solve(Cos(x)+Cos(x)^2==0, x), {x==Pi/2,x== -Pi/2,x==Pi});
+Verify(Length(GetErrorTableau()), 8);
+ClearErrors();
+// the errors of attempts which fail are only given for the whole equation
+Verify(Solve(Sin(x)^5-Sin(x)-1, x), {});
+Verify(GetErrorTableau(), {{"Solve'Fails", "cannot solve equation Sin(x)^5-Sin(x)-1 for x"}});
+ClearErrors();
 
 VerifySolve(Solve({x*(y-1)==0,y*(x-1)==0}, {x, y}), {{x==1,y==1},{x==0,y==0}});
 // an equation which is always true, and terms which cancel each other

@@ -106,6 +106,20 @@ public class CYacas
     }
     return rs;
   }
+  /** Prints the errors posted with Assert() which haven't been printed yet. */
+  public void ReportErrors()
+  {
+    try
+    {
+      env.iEvalDepth=0;
+      env.iEvaluator.ResetStack();
+      LispStandard.InternalApplyString(env, new LispPtr(), "\"Internal'ReportErrors\"", new LispPtr());
+    }
+    catch (Exception e)
+    {
+      // the result of the calculation is more important
+    }
+  }
   public LispEnvironment env = null;
   LispTokenizer tokenizer = null;
   LispPrinter printer = null;

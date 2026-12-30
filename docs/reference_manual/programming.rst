@@ -1820,18 +1820,19 @@ This chapter contains commands useful for reporting errors to the user.
    the code that is able to handle a certain class of errors. The
    functions {IsError}, {GetError} and {ClearError} can be used.
 
-   Normally, all errors posted to the error tableau during evaluation
-   of an expression should be eventually printed to the screen. This
-   is the behavior of prettyprinters {DefaultPrint}, {Print},
-   {PrettyForm} and {TeXForm} (but not of the inline prettyprinter,
-   which is enabled by default); they call {DumpErrors} after
-   evaluating the expression.
+   In an interactive session, the errors posted during the evaluation of
+   an expression are printed before its result. Each error is printed only
+   once, but it stays in the error tableau, so {IsError} and {GetError} can
+   be used in the next command. The prettyprinters {DefaultPrint},
+   {Print}, {PrettyForm} and {TexForm} call {DumpErrors} after evaluating
+   the expression, which also clears the error tableau.
 
    :Example:
 
    ::
 
       In> Assert("bad value", "must be zero") 1=0
+      Error: bad value: must be zero
       Out> False;
       In> Assert("bad value", "must be one") 1=1
       Out> True;
@@ -1926,6 +1927,7 @@ This chapter contains commands useful for reporting errors to the user.
       In> x:=1
       Out> 1;
       In> Assert("bad value", {x,"must be zero"}) x=0
+      Error: bad value: {1, must be zero}
       Out> False;
       In> GetError("bad value")
       Out> {1, "must be zero"};
