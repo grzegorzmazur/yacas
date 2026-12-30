@@ -27,6 +27,21 @@ Verify(ToString() [WriteString("("); Write(a); WriteString(""); Write(b);],
        "(a b");
 Verify(ToString() [WriteString("("); WriteString(""); Write(a);], "(a");
 
+Testing("Spaces between tokens");
+
+// what has been printed elsewhere doesn't matter (#950)
+Verify({ToString()Write(x), ToString()Write(x)}, {"x", "x"});
+Verify(ToString() [WriteString("("); ToString()Write(a); Write(b);], "(b");
+Verify(ToString() [Write(a); ToString()Write(b); Write(Atom("+"));], "a+");
+// a space which is needed isn't lost
+Verify(ToString() [Write(a); ToString()Write(Atom("+")); Write(b);], "a b");
+Verify(ToString() [Write(a); ToStdout()WriteString(""); Write(b);], "a b");
+Verify(ToString() [Write(a); TrapError(ToString()Check(False, "error"), ""); Write(b);], "a b");
+// text which is written directly
+Verify(PatchString("<? Write(x); ?> and <? Write(y); ?>"), "x and y");
+Verify(PatchString("<? Write(x); ?><? Write(y); ?>"), "x y");
+Verify(ToString() [FullForm(a); Write(b);], "a \nb");
+
 Testing("Verbose mode");
 
 Verify(InVerboseMode(), False);

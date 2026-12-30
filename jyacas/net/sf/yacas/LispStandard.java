@@ -593,6 +593,8 @@ class LispStandard
                 String[] tag = tags[x].split("\\<\\?");
                 if (tag.length > 1) {
                     aOutput.write(tag[0]);
+                    if (!tag[0].isEmpty())
+                        aEnvironment.iCurrentPrinter.RememberLastChar(tag[0].charAt(tag[0].length() - 1));
                     String scriptCode = tag[1].trim();
                     StringBuffer scriptCodeBuffer =
                         new StringBuffer(scriptCode);

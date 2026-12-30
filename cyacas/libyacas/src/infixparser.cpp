@@ -356,6 +356,11 @@ void InfixPrinter::RememberLastChar(char aChar)
     iPrevLastChar = aChar;
 }
 
+char InfixPrinter::LastChar() const
+{
+    return iPrevLastChar;
+}
+
 void InfixPrinter::Print(const LispPtr& aExpression,
                          std::ostream& aOutput,
                          LispEnvironment& aEnvironment)

@@ -212,6 +212,7 @@ void LispFullForm(LispEnvironment& aEnvironment, int aStackTop)
     LispPrinter printer;
     printer.Print(RESULT, aEnvironment.CurrentOutput(), aEnvironment);
     aEnvironment.CurrentOutput().put('\n');
+    aEnvironment.CurrentPrinter().RememberLastChar('\n');
 }
 
 void LispHead(LispEnvironment& aEnvironment, int aStackTop)

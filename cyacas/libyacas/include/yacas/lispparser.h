@@ -37,7 +37,10 @@ public:
         std::ostream& aOutput,
         LispEnvironment& aEnvironment);
 
+    // The last character which has been printed decides if a space is needed
+    // before the next token.
     virtual void RememberLastChar(char aChar);
+    virtual char LastChar() const;
 
 private:
     void PrintExpression(

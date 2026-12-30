@@ -57,6 +57,7 @@ set (JYACAS_SRCS
     net/sf/yacas/LispUserFunction.java
     net/sf/yacas/LispPtrArray.java
     net/sf/yacas/LispLocalFrame.java
+    net/sf/yacas/LispLocalOutput.java
     net/sf/yacas/LispIterator.java
     net/sf/yacas/InfixPrinter.java
     net/sf/yacas/LispEnvironment.java
