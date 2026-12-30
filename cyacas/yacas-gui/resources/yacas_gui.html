@@ -10,33 +10,17 @@
         <link rel="stylesheet" href="codemirror/addon/hint/show-hint.css" />
         <link rel="stylesheet" href="yacas_gui/yacas_gui.css" />
         <link rel="stylesheet" href="mathbar/mathbar.css" />
-        <link rel="stylesheet" href="jquery/jquery-ui.min.css" />
-        <link rel="stylesheet" href="vis/vis.min.css" />
+        <link rel="stylesheet" href="jquery-ui/jquery-ui.min.css" />
+        <link rel="stylesheet" href="vis-network/vis-network.min.css" />
 
-        <script type="text/x-mathjax-config">
-            MathJax.Hub.Config({
-                        tex2jax: {
-                            inlineMath: [["$","$"],["\\(","\\)"]],
-                            displayMath: [["$$","$$"], ["\[","\]"]]
-                        },
-                        CommonHTML: {
-                            linebreaks: { automatic: true },
-                            scale: 80
-                        },
-                        showMathMenu: false,
-                        displayAlign: "left"
-            });
-        </script>
-
-        <script type="text/javascript" src="yacas_gui/yacas_gui.js"></script>
         <script type="text/javascript" src="jquery/jquery.min.js"></script>
-        <script type="text/javascript" src="jquery/jquery-ui.min.js"></script>
-        <script type="text/javascript" src="jquery/jquery.jeditable.js"></script>
-        <script type="text/javascript" src="jquery/jquery.jeditable.autogrow.js"></script>
-        <script type="text/javascript" src="jquery/jquery.autosize.min.js"></script>
-        <script type="text/javascript" src="jquery/jquery.ui-contextmenu.min.js"></script>
-        <script type="text/javascript" src="mathjax/unpacked/MathJax.js?config=TeX-AMS_CHTML"></script>
-        <script type="text/javascript" src="plotly-1.49.0.min.js"></script>
+        <script type="text/javascript" src="jquery-ui/jquery-ui.min.js"></script>
+        <script type="text/javascript" src="yacas_gui/yacas_gui.js"></script>
+        <script type="text/javascript">
+            MathJax.loader.paths.fonts = new URL("mathjax/fonts", location.href).href;
+        </script>
+        <script type="text/javascript" src="mathjax/startup.js"></script>
+        <script type="text/javascript" src="plotly/plotly-gl3d.min.js"></script>
         <script type="text/javascript" src="mathbar/mathBar.js"></script>
         <script type="text/javascript" src="mathbar/functions_parser.js"></script>
         <script type="text/javascript" src="codemirror/lib/codemirror.js"></script>
@@ -44,7 +28,7 @@
         <script type="text/javascript" src="codemirror/addon/edit/matchbrackets.js"></script>
         <script type="text/javascript" src="codemirror/addon/edit/closebrackets.js"></script>
         <script type="text/javascript" src="codemirror/addon/hint/show-hint.js"></script>
-        <script type="text/javascript" src="vis/vis.min.js"></script>
+        <script type="text/javascript" src="vis-network/vis-network.min.js"></script>
         <script type="text/javascript" src="qrc:///qtwebchannel/qwebchannel.js"></script>
         <script>
             var channel;

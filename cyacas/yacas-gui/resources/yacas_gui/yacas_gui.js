@@ -1,6 +1,39 @@
-/* global CodeMirror, MathBar, MathJax, Plotly, vis, yacas */
+/* global $, CodeMirror, MathBar, MathJax, Plotly, vis, yacas */
 
 "use strict";
+
+// vis-network needs these functions, which Qt WebEngine has since 6.6
+[["toReversed", "reverse"], ["toSorted", "sort"]].forEach(function ([name, inPlace]) {
+    if (Array.prototype[name] === undefined)
+        Object.defineProperty(Array.prototype, name, {
+            value: function () {
+                return Array.from(this)[inPlace](...arguments);
+            },
+            configurable: true,
+            writable: true
+        });
+});
+
+// MathJax takes its configuration from here when it is loaded
+window.MathJax = {
+    loader: {
+        load: ["input/tex", "output/chtml"],
+        paths: {}
+    },
+    tex: {
+        packages: ["base", "ams", "newcommand", "noundefined"]
+    },
+    output: {
+        font: "mathjax-newcm",
+        scale: 0.8,
+        displayAlign: "left",
+        displayIndent: "0",
+        displayOverflow: "linebreak"
+    },
+    startup: {
+        typeset: false
+    }
+};
 
 var currentExpression = 1;
 var numberOfLines = 1;
@@ -113,8 +146,6 @@ function load() {
 
     defineYacasMode();
 
-    $("#inputExpression").autosize();
-
     $(window).on("resize", function () {
 
         var w = $("body").width() - $("#Elements>tbody>tr>td:first-child").innerWidth() - 10; //10 is for padding in the td.Out element
@@ -128,6 +159,15 @@ function load() {
 
         return true;
     });
+
+    // long expressions are broken into lines that fit
+    let width = $("#Elements").width();
+    $(window).on("resize", debounce(function () {
+        if ($("#Elements").width() !== width) {
+            width = $("#Elements").width();
+            typesetAll();
+        }
+    }, 250));
 
     CodeMirror.defaults["lineNumbers"] = false;
     CodeMirror.defaults["mode"] = { name: "yacas-unicode" };
@@ -157,45 +197,123 @@ function load() {
 
     currentInputCell = editor;    
 
-    $(document).contextmenu({
-        delegate: ".Expression>.Out",
-        menu: [
-            { title: "Copy TeX", cmd: "copyTeX" },
-            { title: "Copy Yacas Expression", cmd: "copyYacasExpression" }
-        ],
-        select: function (event, ui) {
-            const output = ui.target.closest("tbody").find("[id^=output_]")[0];
-
-            if (ui.cmd === "copyTeX" && output.texCode !== undefined)
-                yacas.copyToClipboard(output.texCode);
-            else
-                yacas.copyToClipboard(output.yacasExpression);
-        },
-        preventContextMenuForPopup: true
-    });
+    $("#Elements").on("contextmenu", ".Expression > .Out", showOutputMenu);
 
     return mathBarReady;
 }
 
 
-function changeMathJaxScale(newScale) {
-    MathJax.Hub.Config({
-        CommonHTML: {
-            scale: newScale
-        }
-    });
-    MathJax.Hub.Queue(["Rerender", MathJax.Hub]);
+// the menu of an output, opened with the right mouse button
+function showOutputMenu(event) {
+    const output = $(event.currentTarget).closest("tbody").find("[id^=output_]")[0];
 
+    const menu = $("<ul>", { class: "OutputMenu" });
+    const close = function (e) {
+        if (e.type === "keydown" ? e.key === "Escape" : !$.contains(menu[0], e.target)) {
+            $(document).off("mousedown keydown", close);
+            menu.remove();
+        }
+    };
+    const add = function (title, text) {
+        $("<li>").append($("<div>").text(title)).appendTo(menu).on("click", function () {
+            yacas.copyToClipboard(text);
+            $(document).off("mousedown keydown", close);
+            menu.remove();
+        });
+    };
+
+    if (output.texCode !== undefined)
+        add("Copy TeX", output.texCode);
+    add("Copy Yacas Expression", output.yacasExpression);
+
+    menu.appendTo("body").menu().position({ my: "left top", at: "left top", of: event, collision: "fit" });
+    $(document).on("mousedown keydown", close);
+
+    event.preventDefault();
 }
 
-function changeMathJaxFont(newFont) {
-    MathJax.Hub.Config({
-        CommonHTML: {
-            preferredFont: newFont
-        }
-    });
-    MathJax.Hub.Queue(["Rerender", MathJax.Hub]);
+// Expressions are typeset one after another, because MathJax loads parts of
+// its fonts when they are needed.
+let mathQueue = Promise.resolve();
 
+function typeset(output) {
+    mathQueue = mathQueue.then(function () {
+        return MathJax.startup.promise;
+    }).then(function () {
+        return showMath(output);
+    }).catch(function (error) {
+        console.error("MathJax: " + error);
+        $(output).children(".Math").text(output.yacasExpression);
+    });
+}
+
+async function showMath(output) {
+    const element = $(output).children(".Math");
+    const options = MathJax.getMetricsFor(output);
+    options.display = true;
+    // MathJax breaks lines before it scales them
+    const scale = MathJax.config.chtml.scale;
+    options.containerWidth /= scale;
+
+    // On the screen, lines with many powers are a bit wider than MathJax
+    // reckons. If they don't fit, they are broken again for a smaller width.
+    for (let attempt = 0; attempt < 5; ++attempt) {
+        const math = await MathJax.tex2chtmlPromise(output.texCode, options);
+        if ($(math).find("mjx-merror").length > 0) {
+            element.empty().append($("<span>", { class: "Text" }).text(output.yacasExpression));
+            return;
+        }
+
+        element.empty().append(math);
+        // adds the styles for new characters
+        MathJax.startup.document.clear();
+        MathJax.startup.document.updateDocument();
+
+        const width = element[0].clientWidth;
+        const excess = () => element[0].scrollWidth - width;
+        // the browser loads the fonts when it needs the widths
+        if (excess() >= 0)
+            await document.fonts.ready;
+        // much more means that there is no place for a break
+        if (excess() <= 0 || excess() > width / 20)
+            return;
+
+        options.containerWidth -= (excess() + 1) / scale;
+    }
+}
+
+function typesetAll() {
+    $("[id^=output_]").each(function () {
+        if (this.texCode !== undefined)
+            typeset(this);
+    });
+}
+
+// font is the name of a MathJax font, and scale is in percent
+function changeMathFont(font, scale) {
+    mathQueue = mathQueue.then(function () {
+        return MathJax.startup.promise;
+    }).then(function () {
+        MathJax.config.loader.paths[font] = "[fonts]/" + font + "-font";
+        return MathJax.loader.load("[" + font + "]/chtml");
+    }).then(function () {
+        const config = MathJax.config.chtml;
+        if (config.font === font && config.scale === scale / 100)
+            return;
+
+        const resolvePath = MathJax._.components.package.Package.resolvePath;
+
+        config.font = font;
+        config.fontData = Object.values(MathJax._.output.fonts[font].chtml_ts)[0];
+        config.fontURL = resolvePath("[" + font + "]/chtml/woff2", false);
+        config.dynamicPrefix = "[" + font + "]/chtml/dynamic";
+        config.scale = scale / 100;
+
+        MathJax.startup.getComponents();
+        typesetAll();
+    }).catch(function (error) {
+        console.error("MathJax: " + error);
+    });
 }
 
 function updateInputNumber(updatedNumber) {
@@ -322,21 +440,14 @@ function printResults(result) {
 
     if (result["type"] === "Expression") {
 
-        output.addClass("outside");
+        output.addClass("outside").append($("<div>", { class: "Math" }));
         output[0].yacasExpression = result["expression"];
         output[0].texCode = result["tex_code"];
 
-        if (result["tex_code"] !== undefined) {
-            const script = document.createElement("script");
-            script.type = "math/tex; mode=display";
-            script.text = result["tex_code"];
-            output.append(script);
-            renderOutput(outputID);
-        } else {
-            output.append($("<span>", { class: "Text" }).text(result["expression"]));
-        }
-
-        output[0].lastWidth = $(output).width();
+        if (result["tex_code"] !== undefined)
+            typeset(output[0]);
+        else
+            output.children(".Math").append($("<span>", { class: "Text" }).text(result["expression"]));
 
         if (MathBar.supportsExpressionType(result["expression_type"], result["variables"].length)) {
 
@@ -356,14 +467,6 @@ function printResults(result) {
             });
 
         }
-
-        $(output).resize(debounce(function () {
-            var w = $(this)[0].lastWidth;
-            if ($(this).width() !== w) {
-                MathJax.Hub.Rerender(this);
-                $(this)[0].lastWidth = $(this).width();
-            }
-        }, 250));
 
     } else if (result["type"] === "Error") {
 
@@ -415,7 +518,6 @@ function printResults(result) {
             minWidth: 200,
             minHeight: 200,
             resize: function (e, info) {
-                window.console.log("resize", info);
                 Plotly.relayout(output[0], { height: info["size"]["height"] });
                 return true;
             }
@@ -510,10 +612,6 @@ function printResults(result) {
         output.resizable({ maxWidth: width, minWidth: 200, minHeight: 200 });
         output.addClass("resizable");
     }
-}
-
-function renderOutput(outputID) {
-    MathJax.Hub.Queue(["Typeset", MathJax.Hub, outputID]);
 }
 
 function removeOldResults(number) {

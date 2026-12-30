@@ -76,6 +76,7 @@ yacas.files:
 
     SetOutPath $INSTDIR\share\yacas
     File yacas.ico
+    File /r share\yacas\resources
     File /r share\yacas\scripts
     File /r share\yacas\tests
 

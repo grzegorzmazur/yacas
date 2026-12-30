@@ -143,6 +143,9 @@ private slots:
     void import_script();
     void import_line_ends();
     void math_bar();
+    void math_font();
+    void line_breaks();
+    void output_menu();
     void context_menu();
     void webgl();
     void scripts_path();
@@ -173,9 +176,6 @@ private:
     QVariant js(const QString& code);
     // wait until a JavaScript expression is true
     bool wait_for(const QString& condition, int timeout = 30000);
-    // MathJax 2 loads its files when it needs them, and throws errors if the
-    // page is deleted before they are there
-    void wait_for_mathjax();
     // type an expression in the last cell and evaluate it
     void calculate(const QString& expression);
     // a JavaScript expression for the last evaluated cell and its output
@@ -221,13 +221,6 @@ bool GuiTest::wait_for(const QString& condition, int timeout)
     return true;
 }
 
-void GuiTest::wait_for_mathjax()
-{
-    js("window.mathJaxDone = false; "
-       "MathJax.Hub.Queue(() => { window.mathJaxDone = true; }); 0");
-    QVERIFY(wait_for("window.mathJaxDone"));
-}
-
 void GuiTest::calculate(const QString& expression)
 {
     js("$('#inputExpression')[0].editor.setValue(" + quoted(expression) +
@@ -258,6 +251,8 @@ void GuiTest::init()
     page_errors.clear();
     watchers = std::make_unique<QObject>();
 
+    // an earlier test may have failed before it restored the preferences
+    QSettings().clear();
     _prefs = std::make_unique<Preferences>(SCRIPTS_PATH, RESOURCES_PATH);
     _window = std::make_unique<MainWindow>(*_prefs);
     QSignalSpy ready(_window.get(), &MainWindow::ready);
@@ -272,8 +267,6 @@ void GuiTest::init()
 void GuiTest::cleanup()
 {
     watchers.reset();
-    if (_window)
-        wait_for_mathjax();
     _window.reset();
     _prefs.reset();
 
@@ -309,7 +302,7 @@ void GuiTest::evaluate()
 
     if (type == "Expression") {
         QCOMPARE(js(output + "[0].yacasExpression").toString(), result);
-        QVERIFY(wait_for(output + ".find('.MathJax_CHTML').length > 0"));
+        QVERIFY(wait_for(output + ".find('mjx-container').length > 0"));
     } else {
         QVERIFY(js(output + ".text()").toString().contains("closing bracket"));
     }
@@ -571,7 +564,6 @@ void GuiTest::open_second()
     QSignalSpy ready(second, &MainWindow::ready);
     QVERIFY(ready.wait(30000));
 
-    wait_for_mathjax();
     std::unique_ptr<MainWindow> first = std::move(_window);
     _window.reset(second);
     QTRY_COMPARE(inputs(), QStringList("2+2"));
@@ -712,6 +704,92 @@ void GuiTest::math_bar()
     QTRY_COMPARE(inputs().last(), QString("D(y)Sin(y)"));
 }
 
+void GuiTest::math_font()
+{
+    const auto fonts = [this] {
+        return js("[...document.fonts].filter(f => f.status == 'loaded')"
+                  ".map(f => f.family).join()")
+            .toString();
+    };
+    const QString math = output + ".find('mjx-container')";
+    const auto width = [this, math] {
+        return js(math + ".find('mjx-math').width()").toDouble();
+    };
+
+    calculate("x^2+1");
+    QVERIFY(wait_for(math + ".length === 1"));
+    QTRY_VERIFY(fonts().contains("MJX-NCM"));
+    const double normal = width();
+
+    _prefs->set_math_font("STIX");
+    QTRY_VERIFY(fonts().contains("MJX-STX"));
+
+    _prefs->set_math_font("TeX");
+    QTRY_VERIFY(fonts().contains("MJX-TEX"));
+
+    _prefs->set_math_font("Default");
+    _prefs->set_math_font_scale(160);
+    QTRY_VERIFY(width() > 1.9 * normal);
+    QCOMPARE(js(math + ".length").toInt(), 1);
+
+    _prefs->set_math_font_scale(80);
+    QTRY_COMPARE(width(), normal);
+}
+
+// long results are broken into lines, again if the window is resized
+void GuiTest::line_breaks()
+{
+    const QString math = output + ".find('mjx-container')";
+    const QString fits = output + ".find('.Math')[0].scrollWidth <= " +
+                         output + ".find('.Math')[0].clientWidth";
+
+    _window->resize(1100, _window->height());
+    calculate("Expand((x+1)^30)");
+    QVERIFY(wait_for(math + ".length === 1"));
+    QVERIFY(wait_for(fits));
+    const double height = js(math + ".height()").toDouble();
+
+    // at some of these widths MathJax alone makes lines that are too long
+    js("$(window).on('resize', () => { window.resized = true; }); 0");
+    for (int width : {1000, 937, 849, 816, 717}) {
+        js("window.resized = false");
+        _window->resize(width, _window->height());
+        QVERIFY2(wait_for("window.resized"),
+                 qPrintable(QString("window %1, page %2")
+                                .arg(_window->width())
+                                .arg(js("innerWidth").toInt())));
+        // the page breaks the lines when its size hasn't changed for a while
+        QTest::qWait(400);
+        QVERIFY(wait_for(fits));
+    }
+    QVERIFY(js(math + ".height()").toDouble() > height);
+}
+
+void GuiTest::output_menu()
+{
+    calculate("x/2");
+
+    const auto choose = [this](const QString& item) {
+        js(cell + ".find('.Out > td').last().trigger($.Event('contextmenu', "
+                  "{pageX: 100, pageY: 100}))");
+        QCOMPARE(js("$('.OutputMenu li').length").toInt(), 2);
+        js("$('.OutputMenu li:contains(" + item + ")').click()");
+        QCOMPARE(js("$('.OutputMenu').length").toInt(), 0);
+    };
+
+    QGuiApplication::clipboard()->clear();
+    choose("TeX");
+    QTRY_COMPARE(QGuiApplication::clipboard()->text().simplified(),
+                 QString("\\frac{x}{2}"));
+    choose("Yacas");
+    QTRY_COMPARE(QGuiApplication::clipboard()->text(), QString("x/2"));
+
+    // a click elsewhere closes it
+    js(cell + ".find('.Out > td').last().trigger($.Event('contextmenu', "
+              "{pageX: 100, pageY: 100})); $('#Elements').mousedown()");
+    QCOMPARE(js("$('.OutputMenu').length").toInt(), 0);
+}
+
 void GuiTest::context_menu()
 {
     QWebEngineView* view = _window->findChild<QWebEngineView*>("webEngineView");
@@ -850,7 +928,6 @@ void GuiTest::close_while_busy()
 {
     js("calculate('While(True) 1'); calculate('1+1')");
     QTRY_VERIFY(_window->findChild<QAction*>("action_Stop")->isEnabled());
-    wait_for_mathjax();
     _window.reset();
     QTest::qWait(200);
 }

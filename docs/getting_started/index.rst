@@ -41,9 +41,6 @@ Common build options
 `ENABLE_CYACAS_GUI_PRIVATE_CODEMIRROR`
    Use bundled copy of CodeMirror. Enabled by default.
 
-`ENABLE_CYACAS_GUI_PRIVATE_MATHJAX`
-   Use bundled copy of MathJax. Enabled by default.
-
 `ENABLE_CYACAS_XEUS`
    Build native yacas kernel for Jupyter. Requires Boost, xeus 6,
    xeus-zmq 4 and xtl. Disabled by default. Jupyter finds the

@@ -290,5 +290,5 @@ jobs:
         timeout-minutes: 20
 
       - name: Show the results
-        if: failure()
+        if: ${{ !cancelled() }}
         run: cat build/cyacas/yacas-gui/test/yacas-gui_test.txt

@@ -1,7 +1,7 @@
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
-#include <QtCore/QJsonValue>
+#include <QtCore/QJsonArray>
 #include <QtCore/QMap>
 #include <QtCore/QStringList>
 #include <QtCore/QVariant>
@@ -106,7 +106,7 @@ private:
     std::optional<QByteArray> _read(const QString& fname);
     bool _write(const QString& fname, const QByteArray& data);
     // call a JavaScript function of the page
-    void _call_page(const QString& function, const QJsonValue& argument);
+    void _call_page(const QString& function, const QJsonArray& arguments);
     void _evaluate_inputs();
     void _update_title();
 
