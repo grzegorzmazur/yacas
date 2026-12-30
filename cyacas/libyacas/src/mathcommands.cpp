@@ -2195,7 +2195,7 @@ void LispDefLoadFunction(LispEnvironment& aEnvironment, int aStackTop)
             LispDefFile* def = multiUserFunc->iFileToOpen;
             if (!def->IsLoaded()) {
                 multiUserFunc->iFileToOpen = nullptr;
-                // InternalUse(aEnvironment, def->FileName());
+                InternalUse(aEnvironment, def->FileName());
             }
         }
     }
