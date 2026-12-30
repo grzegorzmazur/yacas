@@ -202,10 +202,26 @@ MultiVars(MultiNomial(_vars,_terms)) <-- vars;
   Basically quotient and remainder after division by a group of
   polynomials.
 **************************************************************/
+// The variables of all polynomials in the list. Their sum isn't enough, because
+// terms can cancel in it.
+LocalSymbols(polynomials,result,p) [
+  MultiCommonVars(polynomials_IsList) <--
+  [
+    Local(result,p);
+    result:={};
+    ForEach(p,polynomials) result:=Concat(result,MultiExpressionList(p));
+    RemoveDuplicates(result);
+  ];
+];
+
+// MapSingle evaluates the elements of the list again, and the variables of the
+// polynomials can have the names of these ones
+LocalSymbols(f,g,i,v,q,r,nr,p,finished,plt,glt,glts,ff,ltbefore,ltafter) [
+
 20 # MultiDivide(_f,g_IsList) <--
 [
   Local(i,v,q,r,nr);
-  v:=MultiExpressionList(f+Add(g));
+  v:=MultiCommonVars(Concat({f},g));
   // constants: any variable will do
   If(v={}, v:=LocalSymbols(x){x});
   f:=MakeMultiNomial(f,v);
@@ -275,6 +291,8 @@ MultiVars(MultiNomial(_vars,_terms)) <-- vars;
   {q,r};
 ];
 
+]; // LocalSymbols
+
 
 //TODO optimize this! keeps on converting to and from internal format!
 
@@ -284,7 +302,7 @@ MultiVars(MultiNomial(_vars,_terms)) <-- vars;
 20 # MultiGcd(_f,_g) <--
 [
   Local(v);
-  v:=MultiExpressionList(f+g);  //hier
+  v:=MultiCommonVars({f,g});
   NormalForm(MultiGcd(MakeMultiNomial(f,v),MakeMultiNomial(g,v)));
 ];
 

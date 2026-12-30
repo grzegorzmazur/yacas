@@ -89,6 +89,18 @@ NextTest("Long and deeply nested expressions");
   Verify(Together(e) = NormalForm(m),True);
 ];
 
+NextTest("Names of variables, terms which cancel");
+
+// variables with the names of internal ones
+Verify(MultiDivide(i*q+r*v+1,{i,r}),{{q,v},1});
+Verify(MultiDivide(nr^2-g^2,{nr-g}),{{nr+g},0});
+Verify(NormalForm(MultiDivide(MM(nr*x,{x}),{MM(nr,{x})})[1][1]),x);
+// terms cancel in the sum of all polynomials
+Verify(MultiDivide(-x*y,{x*y,y}),{{-1,0},0});
+Verify(MultiDivide(y-x,{x}),{{-1},y});
+Verify(MultiGcd(-x*y,x*y),x*y);
+Verify(MultiGcd(-x,x),x);
+
 NextTest("Test Groebner");
 
 Verify(Groebner({x,0}),{x});
