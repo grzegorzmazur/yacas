@@ -130,6 +130,7 @@ Verify(Factors(-x^2/2-1/3), {{(-1)/6,1},{3*x^2+2,1}});
 Verify(Factors((x-3)*x*(x-1)^2*(x+2)*(x^2+1)), {{x^2+1,1},{x+2,1},{x-1,2},{x-3,1},{x,1}});
 // decimal numbers
 Verify(Factors(x^2-2.25), {{x+1.5,1},{x-1.5,1}});
+Verify(Factors(2*x-5.), {{2,1},{x-2.5,1}});
 Verify(Factors(0.5*x^2-0.5), {{0.5,1},{x+1,1},{x-1,1}});
 Verify(N(Factors(x^2-1/4)), {{x+0.5,1},{x-0.5,1}});
 Verify(N(Factor(6*x^2-9*x+3)), Hold(6*(x-0.5)*(x-1)));

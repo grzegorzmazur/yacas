@@ -177,3 +177,6 @@ NextTest("Rationalize");
 Verify(Rationalize(1.5e-12),3/2000000000000);
 Verify(Rationalize(-1.0e-30),-1/10^30);
 Verify(Rationalize({1.2,3.123,-0.5,0.}),{6/5,3123/1000,-1/2,0});
+// the last of ten digits was lost for negative numbers
+Verify(Rationalize(-1371.534381),-1371534381/1000000);
+Verify(Rationalize(-0.3512973157),-3512973157/10000000000);
