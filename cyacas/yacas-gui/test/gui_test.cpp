@@ -750,21 +750,17 @@ void GuiTest::line_breaks()
     const double height = js(math + ".height()").toDouble();
 
     // at some of these widths MathJax alone makes lines that are too long
-    const auto* view = _window->findChild<QWebEngineView*>();
-    js("window.addEventListener('resize', () => { window.resized = Date.now(); }); 0");
+    js("$(window).on('resize', () => { window.resized = true; }); 0");
     for (int width : {1000, 937, 849, 816, 717}) {
-        js("window.resized = 0; window.start = Date.now(); 0");
+        js("window.resized = false");
         _window->resize(width, _window->height());
-        QVERIFY(wait_for(QString("innerWidth === %1").arg(view->width())));
-        const QString size = js("Date.now() - start").toString();
-        QVERIFY(wait_for(fits));
-        const QString fit = js("Date.now() - start").toString();
-        QVERIFY(wait_for("resized"));
-        qInfo().noquote() << "width" << width << "new size after" << size << "fits after" << fit
-                << "event after" << js("resized - start").toString() << js("document.visibilityState").toString();
+        QVERIFY2(wait_for("window.resized"),
+                 qPrintable(QString("window %1, page %2")
+                                .arg(_window->width())
+                                .arg(js("innerWidth").toInt())));
+        // the page breaks the lines when its size hasn't changed for a while
         QTest::qWait(400);
         QVERIFY(wait_for(fits));
-        qInfo().noquote() << "   at the end after" << js("Date.now() - start").toString();
     }
     QVERIFY(js(math + ".height()").toDouble() > height);
 }
