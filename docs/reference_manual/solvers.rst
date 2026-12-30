@@ -28,9 +28,13 @@ Symbolic Solvers
 
    A system of equations is solved if "eq" and "var" are lists. Then the
    result is a list of solutions, and each of them is a list with an
-   equation for every variable. If a system of linear equations has more
-   than one solution, a variable which can have any value is in the form
-   {var == var}.
+   equation for every variable. A variable which can have any value is in
+   the form {var == var}.
+
+   For systems of linear equations and of polynomial equations with rational
+   coefficients, these are all solutions, including the complex ones. If the
+   solutions of polynomial equations can't be given with roots, the result
+   is an empty list, and ``IsError("Solve'Fails")`` is {True}.
 
    :Example:
 
@@ -44,6 +48,10 @@ Symbolic Solvers
       Out> {{x==3-y,y==y}};
       In> Solve({x+y==3,x+y==4},{x,y})
       Out> {};
+      In> Solve({x^2+y^2==5,x*y==2},{x,y})
+      Out> {{x==2,y==1},{x==1,y==2},{x==(-1),y==(-2)},{x==(-2),y==(-1)}};
+      In> Solve({x*y==0},{x,y})
+      Out> {{x==0,y==y},{x==x,y==0}};
 
 
 .. function:: OldSolve(eq, var)

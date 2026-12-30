@@ -140,6 +140,30 @@ VerifySolve(Solve({(x*y)/2-3*a == 0, x^2/4-(3*a)/2 == 0, 45-(3*x+(3*y)/2) == 0},
 
 VerifySolve(Solve({(-2)*(1-x)-400*x*(y-x^2), 200*(y-x^2)}, {x, y}), {{x==1,y==1}});
 
+// systems of polynomial equations: all solutions
+VerifySolve(Solve({x^2==1,y^2==1}, {x, y}), {{x==1,y==1},{x==1,y==(-1)},{x==(-1),y==1},{x==(-1),y==(-1)}});
+VerifySolve(Solve({x^2+y^2==2,x*y==1}, {x, y}), {{x==1,y==1},{x==(-1),y==(-1)}});
+VerifySolve(Solve({x^2+y^2==5,x*y==2}, {x, y}), {{x==1,y==2},{x==2,y==1},{x==(-1),y==(-2)},{x==(-2),y==(-1)}});
+VerifySolve(Solve({x^2+x*y+y^2==3,x+y==1}, {x, y}), {{x==2,y==(-1)},{x==(-1),y==2}});
+VerifySolve(Solve({x^2==2,y^2==2*x^2}, {x, y}),
+            {{x==Sqrt(2),y==2},{x==Sqrt(2),y==(-2)},{x== -Sqrt(2),y==2},{x== -Sqrt(2),y==(-2)}});
+VerifySolve(Solve({x^2+1==0,y==x^2}, {x, y}), {{x==Complex(0,1),y==(-1)},{x==Complex(0,-1),y==(-1)}});
+Verify(Length(Solve({x^2+y^2+z^2==1,x+y+z==0,x*y*z==0}, {x, y, z})), 6);
+Verify(Length(Solve({x^2-y==0,y^2-x==0}, {x, y})), 4);
+VerifySolve(Solve({x^2==0.25,x*y==1}, {x, y}), {{x==0.5,y==2.},{x==(-0.5),y==(-2.)}});
+// infinitely many solutions
+VerifySolve(Solve({x^2+y==1}, {x, y}), {{x==Sqrt(1-y),y==y},{x== -Sqrt(1-y),y==y}});
+VerifySolve(Solve({x*y==0}, {x, y}), {{x==0,y==y},{x==x,y==0}});
+VerifySolve(Solve({x*y==1}, {x, y}), {{x==1/y,y==y}});
+VerifySolve(Solve({x*y==0,x*z==0}, {x, y, z}), {{x==0,y==y,z==z},{x==x,y==0,z==0}});
+VerifySolve(Solve({x^2==1,0==0}, {x, y}), {{x==1,y==y},{x==(-1),y==y}});
+// the zeros can't be given with roots
+Verify(Solve({x^5-x-1==0,y==x}, {x, y}), {});
+Verify(ClearError("Solve'Fails"), True);
+// rational zeros, also for a leading coefficient with many factors 2
+Verify(Solve'RationalRoots({-8,-16,36,72,-57,-114,23,64}), {1});
+VerifySolve(Solve'RationalRoots({-7,-16,1,10}), {7/5,-1/2,-1});
+
 // The last equation is y1/l+y2/l-1 == 0, with l in it twice (#281)
 Verify(Solve({l-y1/p1==0,l-y2/p2==0,p1+p2==1}, {p1, p2, l}), {{p1==y1/l,p2==y2/l,l==y1+y2}});
 Verify(Solve({l-y1/p1==0,l-y2/p2==0,p1+p2-1==0}, {p1, p2, l}), {{p1==y1/l,p2==y2/l,l==y2+y1}});
