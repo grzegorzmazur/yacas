@@ -327,6 +327,29 @@ Testing("Loops");
   Verify({ForEach(x, {}) 1, For(i := 0, i < 2, i++) 1, Until(True) 1}, {True, True, True});
 ];
 
+// {a,b} := list: the elements aren't evaluated again
+[
+  Local(a, b, c, l);
+  xxvalue := 3;
+  {a, b} := {Hold(xxvalue^2), 1};
+  Verify(Type(a), "^");
+  l := {1, 2};
+  {l[2], {b, c}} := {Hold(xxvalue^2), {Hold(xxvalue+1), 5}};
+  Verify({Type(l[2]), Type(b), c}, {"^", "+", 5});
+  Verify({a, b, c} := {1, 2, 3}, {1, 2, 3});
+  {a, b} := {b, a};
+  Verify({a, b}, {2, 1});
+  {xxassigned(x), b} := {x^2, 4};
+  Verify({xxassigned(5), b}, {25, 4});
+  Retract("xxassigned", 1);
+  // more values than variables, and fewer
+  Verify({a, b} := {5, 6, 7}, {5, 6});
+  Verify({a, b}, {5, 6});
+  Verify(TrapError({a, b} := {5}, "error"), "error");
+  Verify(TrapError({a, b} := 5, "error"), "error");
+  Verify({} := {}, {});
+];
+
 // loops in a function which calls itself in the loop (#820)
 [
   xxtree(n) := [Local(r, i); r := {n}; For(i := 1, i < n, i++) r := Concat(r, xxtree(i)); r;];
