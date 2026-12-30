@@ -75,8 +75,8 @@ set (YACAS_SCRIPTS
     scripts/deriv.rep/code.ys.def
     scripts/example.rep/code.ys
     scripts/example.rep/code.ys.def
-    scripts/factors.rep/binaryfactors.ys
-    scripts/factors.rep/binaryfactors.ys.def
+    scripts/factors.rep/polynomials.ys
+    scripts/factors.rep/polynomials.ys.def
     scripts/factors.rep/code.ys
     scripts/factors.rep/code.ys.def
     scripts/functional.rep/code.ys
