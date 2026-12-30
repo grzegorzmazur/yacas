@@ -335,3 +335,13 @@ Testing("Loops");
   Verify(xxtree(4), {4, 1, 2, 1, 3, 1, 2, 1});
   Retract("xxtree", 1);
 ];
+
+// a rule for a library function which isn't loaded yet doesn't replace the
+// library's rules
+Verify(FindFunction("CatalanNumber") = "", False);
+UnProtect(CatalanNumber);
+CatalanNumber(xxn) <-- xxresult;
+Verify({CatalanNumber(xxn), CatalanNumber(3)}, {xxresult, 5});
+Verify(FindFunction("Easter") = "", False);
+DefLoadFunction("Easter");
+Verify({FindFunction("Easter"), Easter(2027)}, {"", {3, 28}});
