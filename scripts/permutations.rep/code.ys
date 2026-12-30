@@ -20,7 +20,7 @@
  */
 
 If(Type(Permutation'IsNormal({})) != "Permutation'IsNormal",
-LocalSymbols(cycles, p, n, k, i, list, x, g, h)
+LocalSymbols(cycles, p, n, k, i, list, x, g, h, points)
 [
 
 // the kernel leaves cycles with points which are not numbers as they are
@@ -109,5 +109,88 @@ Permutation'HasLists(list_IsList) <--
   Permutation'GroupContains(g[1], h[1]);
 10 # IsSameGroup(g_IsPermutationGroup, h_IsPermutationGroup) <--
   (IsSubgroup(g, h) And IsSubgroup(h, g));
+
+// named groups; SymmetricGroup(1) and so on have no generators
+10 # SymmetricGroup(0) <-- PermutationGroup({});
+10 # SymmetricGroup(1) <-- PermutationGroup({});
+10 # SymmetricGroup(2) <-- PermutationGroup({Cycles({{1,2}})});
+20 # SymmetricGroup(n_IsPositiveInteger) <--
+  PermutationGroup({Cycles({{1,2}}), Cycles({1 .. n})});
+
+10 # AlternatingGroup(3) <-- PermutationGroup({Cycles({{1,2,3}})});
+20 # AlternatingGroup(n_IsNonNegativeInteger)_(n < 3) <-- PermutationGroup({});
+30 # AlternatingGroup(n_IsPositiveInteger) <--
+  PermutationGroup({Cycles({{1,2,3}}), Cycles({If(IsOdd(n), 1, 2) .. n})});
+
+10 # CyclicGroup(1) <-- PermutationGroup({});
+20 # CyclicGroup(n_IsPositiveInteger) <-- PermutationGroup({Cycles({1 .. n})});
+
+// the symmetries of a polygon with n corners, 2 n elements; for n < 3 these
+// can't be told apart by what they do to the corners
+10 # DihedralGroup(1) <-- PermutationGroup({Cycles({{1,2}})});
+10 # DihedralGroup(2) <-- PermutationGroup({Cycles({{1,2}}), Cycles({{3,4}})});
+20 # DihedralGroup(n_IsPositiveInteger) <--
+  PermutationGroup({Cycles({1 .. n}), PermutationCycles(n .. 1)});
+
+Permutation'ArePoints(list_IsList) <--
+[
+  Local(x, all);
+  all := True;
+  ForEach(x, list) If(Not IsPositiveInteger(x), all := False);
+  all;
+];
+
+10 # GroupOrbits(g_IsPermutationGroup) <-- Permutation'GroupOrbits(g[1]);
+// the orbits of these points, also if the group doesn't move them
+10 # GroupOrbits(g_IsPermutationGroup, points_IsList)_(Permutation'ArePoints(points)) <--
+[
+  Local(x, orbit, orbits, found);
+  orbits := {};
+  ForEach(x, points)
+  [
+    found := False;
+    ForEach(orbit, orbits) If(Contains(orbit, x), found := True);
+    If(Not found,
+    [
+      found := {x};
+      ForEach(orbit, GroupOrbits(g)) If(Contains(orbit, x), found := orbit);
+      DestructiveAppend(orbits, found);
+    ]);
+  ];
+  orbits;
+];
+
+10 # GroupStabilizer(g_IsPermutationGroup, i_IsPositiveInteger) <--
+  GroupStabilizer(g, {i});
+10 # GroupStabilizer(g_IsPermutationGroup, points_IsList)_(Permutation'ArePoints(points)) <--
+  PermutationGroup(Permutation'GroupStabilizer(g[1], points));
+
+10 # IsTransitive(g_IsPermutationGroup) <-- (Length(GroupOrbits(g)) <= 1);
+10 # IsTransitive(g_IsPermutationGroup, points_IsList)_(Permutation'ArePoints(points)) <--
+[
+  Local(orbits);
+  orbits := GroupOrbits(g, points);
+  (orbits = {} Or
+   Length(orbits) = 1 And Length(orbits[1]) = Length(RemoveDuplicates(points)));
+];
+
+10 # IsPrimitive(g_IsPermutationGroup) <-- Permutation'GroupIsPrimitive(g[1]);
+10 # IsPrimitive(g_IsPermutationGroup, points_IsList)_(Permutation'ArePoints(points)) <--
+  (IsTransitive(g, points) And
+   (Length(RemoveDuplicates(points)) <= 1 Or IsPrimitive(g)));
+
+10 # GroupElements(g_IsPermutationGroup) <--
+  Permutation'GroupElements(g[1], 100000);
+
+10 # RandomPermutation(n_IsNonNegativeInteger) <--
+  RandomPermutation(SymmetricGroup(n));
+10 # RandomPermutation(g_IsPermutationGroup) <--
+[
+  Local(n, choice);
+  choice := {};
+  ForEach(n, Permutation'GroupChoices(g[1]))
+    DestructiveAppend(choice, MathFloor(Random() * n) + 1);
+  Permutation'GroupElement(g[1], choice);
+];
 
 ]);

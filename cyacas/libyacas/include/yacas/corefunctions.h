@@ -294,6 +294,12 @@ CORE_KERNEL_FUNCTION("Permutation'Image",LispPermutationImage,2,YacasEvaluator::
 CORE_KERNEL_FUNCTION("Permutation'Permute",LispPermutationPermute,2,YacasEvaluator::Function | YacasEvaluator::Fixed)
 CORE_KERNEL_FUNCTION("Permutation'GroupOrder",LispPermutationGroupOrder,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
 CORE_KERNEL_FUNCTION("Permutation'GroupContains",LispPermutationGroupContains,2,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("Permutation'GroupOrbits",LispPermutationGroupOrbits,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("Permutation'GroupIsPrimitive",LispPermutationGroupIsPrimitive,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("Permutation'GroupStabilizer",LispPermutationGroupStabilizer,2,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("Permutation'GroupElements",LispPermutationGroupElements,2,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("Permutation'GroupChoices",LispPermutationGroupChoices,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("Permutation'GroupElement",LispPermutationGroupElement,2,YacasEvaluator::Function | YacasEvaluator::Fixed)
 
 //
 // Rubi integration engine (issue #421)

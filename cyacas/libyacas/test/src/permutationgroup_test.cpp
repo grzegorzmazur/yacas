@@ -101,6 +101,95 @@ TEST(PermutationGroup, checkpoint_can_end_the_calculation)
     EXPECT_EQ(calls, 5);
 }
 
+// Groups of 20 and more points which contain all even permutations have no
+// chain; compared with the chain
+TEST(PermutationGroup, symmetric_and_alternating_groups_are_recognized)
+{
+    const Permutation::Point n = 21;
+    for (const bool odd : {true, false}) {
+        std::vector<Permutation> generators;
+        for (Permutation::Point i = 1; i + (odd ? 1 : 2) <= n; ++i)
+            generators.push_back(odd ? P({{i, i + 1}})
+                                     : P({{i, i + 1, i + 2}}));
+        const PermutationGroup group(generators);
+
+        yacas::StabilizerChain chain(n);
+        std::vector<yacas::StabilizerChain::Images> images;
+        const yacas::MovedPoints points(generators);
+        for (const Permutation& p : generators)
+            images.push_back(points.images(p).value());
+        chain.add(images, [] {});
+        ZZ order(1);
+        for (std::size_t size : chain.orbit_sizes())
+            order *= ZZ(size);
+
+        EXPECT_EQ(group.order(), order);
+        EXPECT_EQ(group.contains(P({{3, 20}})), odd);
+        EXPECT_TRUE(group.contains(P({{3, 20}, {4, 5}})));
+
+        // the subgroup which moves only the last 6 points, both ways
+        Points first;
+        for (Permutation::Point i = 1; i <= n - 6; ++i)
+            first.push_back(i);
+        yacas::StabilizerChain all = yacas::StabilizerChain::with_all_points(n);
+        all.add(chain.generators(0), [] {});
+        std::vector<Permutation> expected;
+        for (const auto& g : all.smallest_generators([] {})) {
+            const Permutation p = points.permutation(g);
+            if (p.support().front() > n - 6)
+                expected.push_back(p);
+        }
+        EXPECT_EQ(group.stabilizer(first), expected);
+    }
+}
+
+// transitive groups of 20 and more points which are not recognized, because
+// they are smaller
+TEST(PermutationGroup, smaller_groups_are_not_taken_for_symmetric_ones)
+{
+    const Permutation cycle = Symmetric(24).back();
+    EXPECT_EQ(PermutationGroup({cycle}).order(), ZZ(24));
+    // keeps the pairs {i, i+12}
+    EXPECT_EQ(PermutationGroup({cycle, P({{1, 13}})}).order(), ZZ(4096 * 12));
+}
+
+TEST(PermutationGroup, each_choice_is_another_element)
+{
+    const PermutationGroup group({P({{1, 2}}), P({{1, 2, 3, 4}}), P({{5, 6}})});
+    const std::vector<Permutation> elements = group.elements();
+    ASSERT_EQ(elements.size(), 48u);
+    EXPECT_EQ(elements.front(), Permutation());
+
+    const std::vector<std::size_t> choices = group.choices();
+    std::vector<Permutation> chosen;
+    for (std::size_t k = 0; k < 48; ++k) {
+        // k in the mixed radix system of the choices
+        std::vector<std::size_t> choice;
+        std::size_t rest = k;
+        for (std::size_t size : choices) {
+            choice.push_back(rest % size);
+            rest /= size;
+        }
+        ASSERT_EQ(rest, 0u);
+        chosen.push_back(group.element(choice));
+    }
+    ASSERT_EQ(chosen.size(), 48u);
+    for (const Permutation& p : elements)
+        EXPECT_EQ(std::ranges::count(chosen, p), 1);
+}
+
+TEST(PermutationGroup, orbits_and_blocks)
+{
+    using Orbits = std::vector<Points>;
+    EXPECT_EQ(yacas::orbits({P({{7, 2}}), P({{9, 4, 7}}), P({{1, 3}})}),
+              (Orbits{{1, 3}, {2, 4, 7, 9}}));
+    EXPECT_EQ(yacas::orbits({}), Orbits());
+    EXPECT_TRUE(yacas::is_primitive({P({{1, 2, 3, 4, 5}})}));
+    EXPECT_FALSE(yacas::is_primitive({P({{1, 2, 3, 4, 5, 6}})}));
+    EXPECT_FALSE(yacas::is_primitive({P({{1, 2}, {3, 4}})}));
+    EXPECT_TRUE(yacas::is_primitive({}));
+}
+
 namespace {
     // gives its argument, and the user presses Ctrl-C at the same time
     void InterruptAnd(LispEnvironment& env, int top)

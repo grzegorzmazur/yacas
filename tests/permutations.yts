@@ -224,3 +224,102 @@ Verify(IsSubgroup(a, b), Hold(IsSubgroup(a, b)));
 Verify(IsSameGroup(a, b), Hold(IsSameGroup(a, b)));
 Verify(MapSingle({{h}, IsSubgroup(h, PermutationGroup({Cycles({{1,2}})}))},
     {PermutationGroup({}), PermutationGroup({Cycles({{1,3}})})}), {True, False});
+
+Testing("Named groups");
+Verify(SymmetricGroup(4), Hold(PermutationGroup({Cycles({{1,2}}), Cycles({{1,2,3,4}})})));
+Verify(Table(GroupOrder(SymmetricGroup(n)), n, 0, 7, 1), {1,1,2,6,24,120,720,5040});
+Verify(Table(GroupOrder(AlternatingGroup(n)), n, 0, 7, 1), {1,1,1,3,12,60,360,2520});
+Verify(Table(GroupOrder(CyclicGroup(n)), n, 1, 7, 1), 1 .. 7);
+Verify(Table(GroupOrder(DihedralGroup(n)), n, 1, 7, 1), {2,4,6,8,10,12,14});
+Verify(IsSubgroup(CyclicGroup(6), DihedralGroup(6)), True);
+Verify(IsSubgroup(AlternatingGroup(6), SymmetricGroup(6)), True);
+Verify(SymmetricGroup(n), Hold(SymmetricGroup(n)));
+// all permutations of many points are recognized, without a stabilizer chain
+Verify(GroupOrder(SymmetricGroup(300)), 300!);
+Verify(GroupOrder(AlternatingGroup(300)), 300!/2);
+Verify(IsGroupElement(Cycles({{5,250}}), SymmetricGroup(300)), True);
+Verify(IsGroupElement(Cycles({{5,250}}), AlternatingGroup(300)), False);
+Verify(IsGroupElement(Cycles({{5,250},{7,8}}), AlternatingGroup(300)), True);
+Verify(IsGroupElement(Cycles({{300,301}}), SymmetricGroup(300)), False);
+Verify(IsSameGroup(SymmetricGroup(30),
+    PermutationGroup(Table(Cycles({{i,i+1}}), i, 1, 29, 1))), True);
+
+Testing("Orbits");
+[
+  Local(g);
+  g := PermutationGroup({Cycles({{1,5}}), Cycles({{2,3}}), Cycles({{3,4}})});
+  Verify(GroupOrbits(g), {{1,5},{2,3,4}});
+  Verify(GroupOrbits(g, {6,5,4,3}), {{6},{1,5},{2,3,4}});
+  Verify(GroupOrbits(PermutationGroup({})), {});
+  Verify({IsTransitive(g), IsTransitive(g, {5,1}), IsTransitive(g, {1,2}), IsTransitive(g, {9})},
+    {False, True, False, True});
+];
+Verify(IsTransitive(SymmetricGroup(4)), True);
+Verify(IsTransitive(SymmetricGroup(4), 1 .. 4), True);
+Verify(IsTransitive(SymmetricGroup(4), 1 .. 5), False);
+Verify(IsTransitive(PermutationGroup({})), True);
+
+Testing("Primitive groups");
+Verify(Table(IsPrimitive(CyclicGroup(n)), n, 2, 13, 1), Table(IsPrime(n), n, 2, 13, 1));
+Verify(IsPrimitive(PermutationGroup({Cycles({1 .. 11}), Cycles({{3,7,11,8},{4,10,5,6}})})), True);
+Verify(IsPrimitive(DihedralGroup(6)), False);
+Verify(IsPrimitive(PermutationGroup({Cycles({{1,2}}), Cycles({{3,4}})})), False);
+Verify(IsPrimitive(SymmetricGroup(5), 1 .. 6), False);
+
+Testing("Stabilizers");
+Verify(GroupStabilizer(SymmetricGroup(5), 1),
+  PermutationGroup({Cycles({{4,5}}), Cycles({{3,4}}), Cycles({{2,3}})}));
+Verify(GroupStabilizer(SymmetricGroup(5), {3,1}),
+  PermutationGroup({Cycles({{4,5}}), Cycles({{2,4}})}));
+Verify(GroupStabilizer(AlternatingGroup(5), 1),
+  PermutationGroup({Cycles({{3,4,5}}), Cycles({{2,3},{4,5}})}));
+Verify(GroupStabilizer(CyclicGroup(5), 2), PermutationGroup({}));
+// the same generators, whatever the group was made of
+Verify(GroupStabilizer(PermutationGroup({{2,3,4,1},{1,2,4,3}}), 2) =
+  GroupStabilizer(SymmetricGroup(4), 2), True);
+// 20 and more points: with and without a stabilizer chain
+Verify(GroupStabilizer(SymmetricGroup(21), 2 .. 17),
+  PermutationGroup({Cycles({{20,21}}), Cycles({{19,20}}), Cycles({{18,19}}), Cycles({{1,18}})}));
+Verify(GroupStabilizer(AlternatingGroup(21), 2 .. 17),
+  PermutationGroup({Cycles({{19,20,21}}), Cycles({{18,19},{20,21}}), Cycles({{1,18},{20,21}})}));
+// a point that isn't moved
+Verify(IsSameGroup(GroupStabilizer(DihedralGroup(5), 9), DihedralGroup(5)), True);
+
+Testing("Elements");
+Verify(GroupElements(SymmetricGroup(3)),
+  {Cycles({}), Cycles({{2,3}}), Cycles({{1,2}}), Cycles({{1,2,3}}), Cycles({{1,3,2}}), Cycles({{1,3}})});
+Verify(GroupElements(PermutationGroup({})), {Cycles({})});
+Verify(MapSingle("PermutationSign", GroupElements(AlternatingGroup(5))), FillList(1, 60));
+Verify(Length(RemoveDuplicates(GroupElements(DihedralGroup(12)))), 24);
+Verify(Permutations'Error(GroupElements(SymmetricGroup(9))),
+  "the group has 362880 elements, which is more than 100000");
+
+Testing("Random elements");
+[
+  Local(k, p, bad, m11, same);
+  bad := 0;
+  m11 := PermutationGroup({Cycles({1 .. 11}), Cycles({{3,7,11,8},{4,10,5,6}})});
+  For(k := 1, k <= 50, k++)
+  [
+    If(Not IsGroupElement(RandomPermutation(m11), m11), bad++);
+    If(PermutationSign(RandomPermutation(AlternatingGroup(25))) != 1, bad++);
+    If(Not IsGroupElement(RandomPermutation(6), SymmetricGroup(6)), bad++);
+  ];
+  Verify(bad, 0);
+  // all of them come up
+  same := {};
+  For(k := 1, k <= 200, k++) same := RemoveDuplicates(Append(same, RandomPermutation(3)));
+  Verify(Length(same), 6);
+  RandomSeed(7);
+  p := RandomPermutation(20);
+  RandomSeed(7);
+  Verify(RandomPermutation(20), p);
+];
+Verify({RandomPermutation(0), RandomPermutation(1)}, {Cycles({}), Cycles({})});
+
+Testing("Unknown groups and points");
+Verify(GroupOrbits(a), Hold(GroupOrbits(a)));
+Verify(GroupElements(a), Hold(GroupElements(a)));
+Verify(IsPrimitive(a), Hold(IsPrimitive(a)));
+Verify(RandomPermutation(a), Hold(RandomPermutation(a)));
+Verify(GroupStabilizer(PermutationGroup({}), a), Hold(GroupStabilizer(PermutationGroup({}), a)));
