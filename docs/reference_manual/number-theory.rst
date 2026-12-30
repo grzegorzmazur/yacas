@@ -87,6 +87,32 @@ functions work quite slowly.
 
    :param x: integer or univariate polynomial
 
+   The result is a list of pairs ``{factor, multiplicity}``.
+
+   A polynomial with rational coefficients is decomposed into all its
+   irreducible factors over the rational numbers. The first one is the constant
+   factor, if it isn't 1. A linear factor is written as :math:`x-a`, and the
+   other ones have integer coefficients without a common factor. If there are
+   decimal coefficients, each factor has the leading coefficient 1.
+
+   If the coefficients aren't rational or decimal numbers, or if there is more
+   than one variable, the result is unevaluated.
+
+   :Example:
+
+   ::
+
+      In> Factors(24)
+      Out> {{2,3},{3,1}}
+      In> Factors(x^6-1)
+      Out> {{x^2+x+1,1},{x^2-x+1,1},{x+1,1},{x-1,1}}
+      In> Factors(6*(x^2-2)^2*(x-1/3))
+      Out> {{6,1},{x^2-2,2},{x-1/3,1}}
+      In> Factors(x^2-2.25)
+      Out> {{x+1.5,1},{x-1.5,1}}
+
+   .. seealso:: :func:`Factor`, :func:`SquareFreeFactorize`
+
 
 
 .. function:: IsAmicablePair(m,n)
@@ -103,6 +129,19 @@ functions work quite slowly.
    factorization, in pretty form
 
    :param x: integer or univariate polynomial
+
+   The product of the factors which :func:`Factors` finds.
+
+   :Example:
+
+   ::
+
+      In> Factor(24)
+      Out> 2^3*3
+      In> Factor(x^4+4)
+      Out> (x^2+2*x+2)*(x^2-2*x+2)
+
+   .. seealso:: :func:`Factors`
 
 
 

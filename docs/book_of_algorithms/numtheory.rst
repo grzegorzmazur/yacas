@@ -647,52 +647,32 @@ factors by first factoring its norm :math:`N(z)` and then computing the
 exponent of each of the factors of :math:`N(z)` in the decomposition of
 :math:`z`.
 
-A simple factorization algorithm for univariate polynomials
------------------------------------------------------------
+Factorization of univariate polynomials
+---------------------------------------
 
-This section discusses factoring polynomials using arithmetic modulo
-prime numbers. Information was used from
+This section discusses factoring polynomials in one variable with rational
+coefficients, using arithmetic modulo prime numbers. The algorithm is the one
+of Zassenhaus, as described in
 :cite:`knuth1997:acp_seminumerical_algorithms` and
-:cite:`davenport1988:computer_algebra`.
+:cite:`gathen1999:modern_computer_algebra`. It is implemented in
+:func:`Factors`, and finds all irreducible factors::
 
-A simple factorization algorithm is developed for univariate
-polynomials. This algorithm is implemented as the function
-:func:`BinaryFactors`. The algorithm was named the binary factoring
-algorithm since it determines factors to a polynomial modulo :math:`2^n` for
-successive values of :math:`n`, effectively adding one binary digit to the
-solution in each iteration. No reference to this algorithm has been
-found so far in literature.
+  In> Factors(x^6-1)
+  Out> {{x^2+x+1,1},{x^2-x+1,1},{x+1,1},{x-1,1}}
+  In> Factors((x+1)^4*(x^2-3)^2)
+  Out> {{x^2-3,2},{x+1,4}}
+  In> Factors((x-1/5)*(2*x+1/3))
+  Out> {{2,1},{x+1/6,1},{x-1/5,1}}
+  In> Factors(x^4+1)
+  Out> {{x^4+1,1}}
 
-Berlekamp showed that polynomials can be efficiently factored when
-arithmetic is done modulo a prime. The `Berlekamp algorithm`_ is only
-efficient for small primes, but after that `Hensel lifting`_ can be used
-to determine the factors modulo larger numbers.
+A factorization modulo a small prime number is found with the
+`Berlekamp algorithm`_. With `Hensel lifting`_, it becomes a factorization
+modulo a high power of this prime number. The true factors are products of
+these factors.
 
 .. _Berlekamp algorithm: https://en.wikipedia.org/wiki/Berlekamp%27s_algorithm
 .. _Hensel lifting: https://en.wikipedia.org/wiki/Hensel%27s_lemma
-
-The algorithm presented here is similar in approach to applying the
-Berlekamp algorithm to factor modulo a small prime, and then factoring
-modulo powers of this prime (using the solutions found modulo the
-small prime by the Berlekamp algorithm) by applying Hensel lifting.
-However it is simpler in set up. It factors modulo 2, by trying all
-possible factors modulo 2 (two possibilities, if the polynomial is
-monic). This performs the same action usually left to the Berlekamp
-step. After that, given a solution modulo :math:`2^n`, it will test for a
-solution :math:`f_i` modulo :math:`2^n` if :math:`f_i` or :math:`f_i + 2^n`
-are a solution modulo :math:`2^{n+1}`.
-
-This scheme raises the precision of the solution with one digit in
-binary representation. This is similar to the linear Hensel lifting
-algorithm, which factors modulo :math:`p^n` for some prime :math:`p`, where
-:math:`n` increases by one after each iteration. There is also a quadratic
-version of Hensel lifting which factors modulo :math:`p^{2^n}`, in effect
-doubling the number of digits (in :math:`p`-adic expansion) of the solution
-after each iteration. However, according to Davenport, the quadratic
-algorithm is not necessarily faster.
-
-The algorithm here thus should be equivalent in complexity to Hensel
-lifting linear version. This has not been verified yet.
 
 
 Modular arithmetic
@@ -758,70 +738,35 @@ This follows from writing it out and using Fermat's little theorem to replace
 :math:`a^p` with :math:`a` where appropriate (the coefficients to the
 polynomial when written out, on the left hand side).
 
-Factoring using modular arithmetic
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-The task is to factor a polynomial 
-
-.. math:: p(x) = a_nx^n + \ldots + a_0
-
-into a form 
-
-.. math p(x) = Cg(x)f_1(x)^p_1f_2(x)^p_2\ldots f_m(x)^p_m
-
-Where :math:`f_i(x)` are irreducible polynomials of the form:
-
-.. math:: f_i(x) = x+c_i
-
-The part that could not be factorized is returned as :math:`g(x)`,
-with a possible constant factor :math:`C`.
-
-The factors :math:`f_i(x)` and :math:`g(x)` are determined uniquely by
-requiring them to be monic. The constant :math:`C` accounts for a common factor.
-
-The :math:`c_i` constants in the resulting solutions :math:`f_i(x)` can be 
-rational numbers (or even complex numbers, if Gaussian integers
-are used).
-
 Preparing the polynomial for factorization
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The final factoring algorithm needs the input polynomial to be monic
-with integer coefficients (a polynomial is monic if its leading
-coefficient is one). Given a non-monic polynomial with rational
-coefficients, the following steps are performed:
+First the polynomial is multiplied by the least common multiple of the
+denominators of its coefficients, and divided by the greatest common
+divisor of the resulting integers. According to a lemma of Gauss, if such a
+polynomial has factors with rational coefficients, it also has factors with
+integer coefficients. A power of :math:`x` is divided out, too, so the
+constant coefficient isn't zero.
 
-Convert polynomial with rational coefficients to polynomial with integer coefficients
+The next steps need a *square-free* polynomial, one in which no factor occurs
+more than once. If
 
-First the least common multiple :math:`lcm` of the denominators of the
-coefficients :math:`p(x)` has to be found, and the polynomial is multiplied
-by this number.  Afterwards, the :math:`C` constant in the result should
-have a factor :math:`\frac{1}{lcm}`.
+.. math:: p(x) = f_1(x)f_2(x)^2f_3(x)^3\ldots
 
-The polynomial now only has integer coefficients.
+where :math:`f_i(x)` is the product of all factors which occur :math:`i`
+times, then :math:`p(x)` and its derivative have the common divisor
 
+.. math:: \gcd\left(p(x),\frac{d}{dx}p(x)\right) = f_2(x)f_3(x)^2\ldots
 
-Convert polynomial to a monic polynomial
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+The quotient of both is :math:`f_1(x)f_2(x)f_3(x)\ldots`, and the greatest
+common divisor of these two polynomials is :math:`f_2(x)f_3(x)\ldots`, so
+one more division gives :math:`f_1(x)`. The other ones follow in the same way.
 
-The next step is to convert the polynomial to one where the leading
-coefficient is one. In order to do so, following "Davenport", the
-following steps have to be taken:
-
-1. Multiply the polynomial by :math:`a_n^{n-1}`
-2. Perform the substitution :math:`x=\frac{y}{a_n}`
-
-The polynomial is now a monic polynomial in :math:`y`.
-
-After factoring, the irreducible factors of :math:`p(x)`  can be obtained by
-multiplying :math:`C` with :math:`\frac{1}{a_n^{n-1}}`, and replacing
-:math:`y` with :math:`a_nx`. The irreducible solutions :math:`a_nx+c_i`
-can be replaced by :math:`x+\frac{c_i}{a_i}` after multiplying :math:`C`
-by :math:`a_n`, converting the factors to monic factors.
-
-After the steps described here the polynomial is now monic with
-integer coefficients, and the factorization of this polynomial can be
-used to determine the factors of the original polynomial :math:`p(x)`.
+These divisors are calculated modulo a large prime number, because the
+coefficients in Euclid's algorithm would grow quickly otherwise. The degree
+of the divisor modulo a prime number can only be too large, not too small.
+So if the result divides both polynomials, it is the right one, and
+otherwise a larger prime number is taken.
 
 
 Definition of division of polynomials
@@ -837,9 +782,8 @@ for some polymomial :math:`d(x)` to be divided by, modulo some integer
 :math:`p`. :math:`d(x)` is said to divide :math:`p(x)` (modulo :math:`p`)
 if :math:`r(x)` is zero.  It is then a factor modulo :math:`p`.
 
-For binary factoring algorithm it is important that if some monic
-:math:`d(x)` divides :math:`p(x)`, then it also divides :math:`p(x)` modulo
-some integer :math:`p`.
+If some monic :math:`d(x)` divides :math:`p(x)`, then it also divides
+:math:`p(x)` modulo any integer :math:`p`.
 
 Define :math:`\mathrm{deg}(f(x))` to be the `degree`_ of :math:`f(x)` and
 :math:`\mathrm{lc}(f(x))` to be the leading coefficient of :math:`f(x)`.
@@ -886,199 +830,110 @@ A full division algorithm for arbitrary integer :math:`p>1` with
 	      r(x) = r(x) - term*d(x) mod p
 	   return (q(x),r(x))
 
-The reason we can get away with factoring modulo :math:`2^n` as opposed to
-factoring modulo some prime :math:`p` in later sections is that the divisor
-:math:`d(x)` is monic. Its leading coefficient is one and thus :math:`q(x)` and
-:math:`r(x)` can be uniquely determined. If :math:`p` is not prime and
-:math:`\mathrm{lc}(d(x))` is not equal to one, there might be multiple
-combinations for which :math:`p(x) = q(x)d(x)+r(x)`, and we are interested
-in the combinations where :math:`r(x)` is zero. This can be costly to determine
-unless :math:`(q(x),r(x))` is unique.  This is the case here because we are
-factoring a monic polynomial, and are thus only interested in cases where
-:math:`\mathrm{lc}(d(x)) = 1`.
+Because :math:`d(x)` is monic, :math:`q(x)` and :math:`r(x)` are unique, even
+if :math:`p` isn't prime. This is needed below, where :math:`p` is a power of
+a prime number.
 
 
-Determining possible factors modulo 2
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Factors modulo a prime number
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-We start with a polynomial :math:`p(x)` which is monic and has integer
-coefficients.
+Let :math:`f(x)` be monic and square-free modulo a prime number :math:`p`, with
+the irreducible factors :math:`f_1(x),\ldots,f_r(x)`. According to the Chinese
+remainder theorem, there is a polynomial :math:`v(x)` with
+:math:`\mathrm{deg}(v(x)) < \mathrm{deg}(f(x))` for each choice of numbers
+:math:`c_1,\ldots,c_r` such that
 
-It will be factored into a form:
+.. math:: v(x) = c_i\pmod{f_i(x), p}
 
-.. math:: p(x) = g(x)f_1(x)^{p_1}f_2(x)^{p_2}\ldots f_m(x)^{p_m}
+These polynomials are just the solutions of
 
-where all factors :math:`f_i(x)` are monic also.
+.. math:: v(x)^p = v(x)\pmod{f(x), p}
 
-The algorithm starts by setting up a test polynomial, :math:`p_{test}(x)`
-which divides :math:`p(x)`, but has the property that
+because of :math:`c^p = c`, and because a polynomial of degree :math:`p`,
+:math:`y^p-y`, has no more than these :math:`p` zeros modulo an irreducible
+polynomial. The left hand side is :math:`v(x^p)`, so this is a system of linear
+equations for the coefficients of :math:`v(x)`. Its rows are the coefficients
+of :math:`x^{pi}-x^i \bmod f(x)`. The number of independent solutions is the
+number of factors :math:`r`; one of them is the constant polynomial.
 
-.. math:: p_{test}(x) = g(x)f_1(x)f_2(x)\ldots f_m(x)
+If :math:`v(x)` is one of the other solutions, :math:`\gcd(f(x),v(x)-c)` for
+:math:`c=0,1,\ldots,p-1` is the product of all factors with :math:`c_i = c`. This
+is repeated with the next solution, until there are :math:`r` factors.
 
-Such a polynomial is said to be *square-free*.  It has the same
-factors as the original polynomial, but the original might have
-multiple of each factor, where :math:`p_{test}(x)` does not.
-
-The square-free part of a polynomial can be obtained as follows:
-
-.. math:: p_{test}(x) = \frac{p(x)}{\gcd(p(x),\frac{d}{dx}p(x))}
-
-It can be seen by simply writing this out that :math:`p(x)` and
-:math:`\frac{d}{dx}p(x)` will have factors :math:`f_i(x)^{p_i-1}` in common.
-these can thus be divided out.
-
-It is not a requirement of the algorithm that the algorithm being
-worked with is square-free, but it speeds up computations to work with
-the square-free part of the polynomial if the only thing sought after
-is the set of factors. The multiplicity of the factors can be
-determined using the original :math:`p(x)`.
-
-Binary factoring then proceeds by trying to find potential solutions
-modulo :math:`p=2` first. There can only be two such solutions: :math:`x+0`
-and :math:`x+1`.
-
-A list of possible solutions :math:`L` is set up with potential solutions.
+All prime numbers can be used which don't divide the leading coefficient, and
+modulo which the polynomial is still square-free. Some of them are tried, and
+the one with the smallest number of factors is taken. If there is only one
+factor, the polynomial is irreducible, and nothing else has to be done.
 
 
-Determining factors modulo :math:`2^n` given a factorization modulo 2
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Factors modulo a power of the prime number
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-At this point there is a list :math:`L` with solutions modulo :math:`2^n` for
-some :math:`n`. The solutions will be of the form: :math:`x+a`. The first step
-is to determine if any of the elements in :math:`L` divides :math:`p(x)` (not
-modulo any integer).  Since :math:`x+a` divides :math:`p_{test}(x)` modulo
-:math:`2^n`, both :math:`x+a` and :math:`x+a-2^n` have to be checked.
+Suppose that :math:`f = gh\pmod m`, where :math:`h` is monic, and that there are
+polynomials :math:`s` and :math:`t` with :math:`sg+th = 1\pmod m`. At first,
+:math:`m` is the prime number :math:`p`, and Euclid's algorithm gives
+:math:`s` and :math:`t`. With the error :math:`e = f-gh`, which is a
+multiple of :math:`m`, and the quotient :math:`q` and remainder :math:`r` of
+:math:`se` divided by :math:`h`,
 
-If an element in :math:`L` divides :math:`p_{test}(x)`, :math:`p_{test}(x)`
-is divided by it, and a loop is entered to test how often it divides
-:math:`p(x)` to determine the multiplicity :math:`p_i` of the factor.
-The found factor :math:`f_i(x) = x+c_i` is added as a combination
-:math:`(x+c_i, p_i)`. :math:`p(x)` is divided by :math:`f_i(x)^p_i`.
+.. math:: g^* = g+te+qg
 
-At this point there is a list :math:`L` of factors that divide
-:math:`p_{test}(x)` modulo :math:`2^n`. This implies that for each of the
-elements :math:`u` in :math:`L`, either :math:`u` or :math:`u+2^n` should
-divide :math:`p_{test}(x)` modulo :math:`2^{n+1}`. The following step is thus
-to set up a new list with new elements that divide :math:`p_{test}(x)`
-modulo :math:`2^{n+1}`.
+.. math:: h^* = h+r
 
-The loop is re-entered, this time doing the calculation modulo
-:math:`2^{n+1}` instead of modulo :math:`2^n`.
+are factors modulo :math:`m^2`: the terms of first order of :math:`g^*h^*-gh` are
+:math:`teh+qgh+gr = teh+gse = e`, and the other ones are multiples of
+:math:`m^2`. A similar step gives the new :math:`s` and :math:`t`. This is
+Newton's method (see below), so the number of digits doubles with each step.
 
-The loop is terminated if the number of factors found equals
-:math:`\mathrm{deg}(p_{test}(x))`, or if :math:`2^n` is larger than the
-smallest non-zero coefficient of :math:`p_test(x)` as this smallest non-zero
-coefficient is the product of all the smallest non-zero coefficients of the
-factors, or if the list of potential factors is zero.
-
-The polynomial :math:`p(x)` can not be factored any further, and is added as
-a factor :math:`(p(x), 1)`.
-
-The function :func:`BinaryFactors`, yields the following interaction in yacas::
-
-  In> BinaryFactors((x+1)^4*(x-3)^2)
-  Out> {{x-3,2},{x+1,4}}
-  In> BinaryFactors((x-1/5)*(2*x+1/3))
-  Out> {{2,1},{x-1/5,1},{x+1/6,1}}
-  In> BinaryFactors((x-1123125)*(2*x+123233))
-  Out> {{2,1},{x-1123125,1},{x+123233/2,1}}
-
-The binary factoring algorithm starts with a factorization modulo 2,
-and then each time tries to guess the next bit of the solution,
-maintaining a list of potential solutions.  This list can grow
-exponentially in certain instances.  For instance, factoring
-:math:`(x-a)(x-2a)(x-3a)\ldots(x-na)` implies a that the roots have common
-factors. There are inputs where the number of potential solutions
-(almost) doubles with each iteration.  For these inputs the algorithm
-becomes exponential. The worst-case performance is therefore
-exponential. The list of potential solutions while iterating will
-contain a lot of false roots in that case.
-
-Efficiently deciding if a polynomial divides another
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-Given the polynomial :math:`p(x)`, and a potential divisor
-
-.. math:: f_i(x) = x-p
-
-modulo some :math:`q=2^n` an expression for the remainder after division
-is
-
-.. math:: \mathrm{rem}(p)=\sum_{i=0}^n a_ip^i
-
-For the initial solutions modulo 2, where the possible solutions are
-:math:`x` and :math:`x-1`. For :math:`p=0`, :math:`\mathrm{rem}(0) = a_0`.
-For :math:`p=1`, :math:`\mathrm{rem}(1) = \sum_{i=0}^na_i`.
-
-Given a solution :math:`x-p` modulo :math:`q=2^n`, we consider the possible
-solutions :math:`x-p\bmod 2^{n+1}` and :math:`x-(p+2^n)\bmod 2^{n+1}`.
-
-:math:`x-p` is a possible solution if :math:`\mathrm{rem}(p)\bmod 2^{n+1} = 0`.
-
-:math:`x-(p+q)` is a possible solution if 
-:math:`\mathrm{rem}(p+q)\bmod 2^{n+1} = 0`. Expanding
-:math:`\mathrm{rem}(p+q)\bmod 2q` yields:
-
-.. math:: \mathrm{rem}(p+q) = \mathrm{rem}(p) + \mathrm{extra}(p,q)\pmod{2q}
-
-When expanding this expression, some terms grouped under
-:math:`\mathrm{extra}(p,q)` have factors like :math:`2q` or :math:`q^2`.
-Since :math:`q=2^n`, these terms vanish if the calculation is done modulo
-:math:`2^{n+1}`.
-
-The expression for :math:`\mathrm{extra}(p,q)` then becomes
-
-.. math:: \mathrm{extra}(p,q) = q\sum_{i=1}^{\frac{n}{2}} (2i-1)a(2i)p^{2i-2}
-
-An efficient approach to determining if :math:`x-p` or :math:`x-(p+q)` divides
-:math:`p(x)` modulo :math:`2^{n+1}` is then to first calculate
-:math:`\mathrm{rem}(p)\bmod 2q`. If this is zero, :math:`x-p` divides
-:math:`p(x)`. In addition, if
-:math:`\mathrm{rem}(p)+\mathrm{extra}(p,q)\bmod 2q` is zero, :math:`x-(p+q)`
-is a potential candidate.
-
-Other efficiencies are derived from the fact that the operations are
-done in binary. Eg. if :math:`q=2^n`, then :math:`q_{next}=2^{n+1} = 2q = q<<1`
-is used in the next iteration. Also, calculations modulo :math:`2^n` are
-equivalent to performing a bitwise and with :math:`2^n-1`. These operations
-can in general be performed efficiently on todays hardware which is
-based on binary representations.
+For more than two factors, the first :math:`g` and :math:`h` are the products of
+one half of them each, and then the same is done with the two results.
 
 
-Extending the algorithm
-^^^^^^^^^^^^^^^^^^^^^^^
+Finding the factors
+^^^^^^^^^^^^^^^^^^^
 
-Only univariate polynomials with rational coefficients have been
-considered so far. This could be extended to allow for roots that are
-complex numbers :math:`a+b\imath` where both :math:`a` and :math:`b` are
-rational numbers.
+A coefficient modulo :math:`m` determines an integer if its absolute value is
+known to be less than :math:`\frac{m}{2}`. For a factor :math:`g` of degree
+:math:`d` of :math:`f = gh`, Mignotte's bound says that the coefficients
+of :math:`\mathrm{lc}(h)g` are at most
 
-For this to work the division algorithm would have to be extended to
-handle complex numbers with integer :math:`a` and :math:`b` modulo some
-integer, and the initial setup of the potential solutions would have to be
-extended to try :math:`x+1+\imath` and :math:`x+\imath` also. The step
-where new potential solutions modulo :math:`2^{n+1}` are determined should
-then also test for :math:`x+2^n\imath` and :math:`x+2^n+2^n\imath`.
+.. math:: 2^{d-1}\sum_i|a_i|
 
-The same extension could be made for multivariate polynomials,
-although setting up the initial irreducible polynomials that divide
-:math:`p_{test}(x)` modulo 2 might become expensive if done on a polynomial
-with many variables (:math:`2^{2^m-1}` trials for :math:`m` variables).
+where :math:`a_i` are the coefficients of :math:`f`. One of the factors :math:`g`
+and :math:`h` has a degree of at most :math:`\frac{\mathrm{deg}(f)}{2}`, and the
+other one is a quotient, so it is sufficient to have :math:`m` large enough for
+this degree.
 
-Lastly, polynomials with real-valued coefficients *could* be
-factored, if the coefficients were first converted to rational
-numbers. However, for real-valued coefficients there exist other
-methods (Sturm sequences).
+Then the products of one, two, three, and more of the factors modulo :math:`m`
+are tried. The product, times :math:`\mathrm{lc}(f)`, is
+:math:`\mathrm{lc}(h)g` if it belongs to a true factor :math:`g`. Without a
+common factor of the coefficients, it is :math:`g`, and the division of
+:math:`f` by it shows if it is one. If no product of at most one half of
+the factors is a true factor, the polynomial is irreducible.
+
+Two coefficients are known without a multiplication of polynomials, and most
+products are excluded by them:
+
+* the constant coefficient of :math:`\mathrm{lc}(h)g` divides
+  :math:`\mathrm{lc}(f)f(0)`,
+* the coefficient of :math:`x^{d-1}` is a sum of :math:`d` zeros of :math:`f`,
+  times :math:`\mathrm{lc}(h)\mathrm{lc}(g)`, so its absolute value is at most
+  :math:`d\sum_i|a_i|`.
+
+The number of products can grow exponentially with the number of factors
+modulo :math:`p`. There are irreducible polynomials with
+:math:`\frac{\mathrm{deg}(f)}{2}` or more factors modulo every prime number,
+for example :math:`x^4+1` and :math:`x^8-40x^6+352x^4-960x^2+576`. In
+practice, this is only a problem for large degrees.
+
 
 Newton iteration
 ^^^^^^^^^^^^^^^^
 
-What the :func:`BinaryFactor` algorithm effectively does is finding a set of
-potential solutions modulo :math:`2^{n+1}` when given a set of potential
-solutions modulo :math:`2^n`.  There is a better algorithm that does
-something similar: Hensel lifting. Hensel lifting is a generalized
-form of Newton iteration, where given a factorization modulo :math:`p`, each
-iteration returns a factorization modulo :math:`p^2`.
+Hensel lifting is a generalized form of Newton iteration, where given a
+factorization modulo :math:`m`, each iteration returns a factorization modulo
+:math:`m^2`.
 
 Newton iteration is based on the following idea: when one takes a
 Taylor series expansion of a function:

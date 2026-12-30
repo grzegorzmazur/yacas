@@ -1,0 +1,662 @@
+/* Factorization of polynomials in one variable with rational coefficients
+
+   A square-free polynomial with integer coefficients is factorized in three
+   steps (Zassenhaus, 1969):
+   1. modulo a small prime number p, with Berlekamp's algorithm,
+   2. the factors modulo p are lifted to factors modulo p^2, p^4, ..., until the
+      modulus is larger than twice the largest possible coefficient of a factor
+      (Hensel),
+   3. each factor is now the product of one or more of the factors modulo p^k,
+      so these products are tried.
+
+   In this file, coefs is the list of the coefficients of a polynomial, the
+   constant one first. A polynomial modulo m is one integer instead, with a field
+   of bits for each coefficient, the constant one in the lowest bits. A field has
+   room for more than m, so polynomials can be added, multiplied by a number and
+   multiplied by each other with one operation for integers, before the
+   coefficients are reduced modulo m.
+
+   ring = {m, width: bits of a field, mask: one field of 1 bits, zero: a
+           polynomial with all coefficients m, for subtraction}
+*/
+
+Factors'Ring(_m,_n,_width) <--
+  {m, width, ShiftLeft(1,width)-1,
+   m*MathDiv(ShiftLeft(1,(2*n+1)*width)-1,ShiftLeft(1,width)-1)};
+
+// the coefficients reduced modulo m
+Factors'Mod(_f,_ring) <--
+[
+  Local(m,width,mask,shift,c,result);
+  Set(m,MathNth(ring,1));
+  Set(width,MathNth(ring,2));
+  Set(mask,MathNth(ring,3));
+  Set(shift,0);
+  Set(result,0);
+  While(Not(Equals(f,0)))
+  [
+    Set(c,MathMod(BitAnd(f,mask),m));
+    If(Not(Equals(c,0)), Set(result,MathAdd(result,ShiftLeft(c,shift))));
+    Set(f,ShiftRight(f,width));
+    Set(shift,MathAdd(shift,width));
+  ];
+  result;
+];
+
+Factors'FromList(_coefs,_ring) <--
+[
+  Local(result,c);
+  Set(result,0);
+  ForEach(c,Reverse(coefs))
+    Set(result,MathAdd(ShiftLeft(result,MathNth(ring,2)),Mod(c,MathNth(ring,1))));
+  result;
+];
+
+// coefficients between -m/2 and m/2
+Factors'ToList(_f,_ring) <--
+[
+  Local(m,c,result);
+  Set(m,MathNth(ring,1));
+  Set(result,{});
+  While(Not(Equals(f,0)))
+  [
+    Set(c,BitAnd(f,MathNth(ring,3)));
+    DestructiveInsert(result,1,If(LessThan(m,MathMultiply(2,c)),MathSubtract(c,m),c));
+    Set(f,ShiftRight(f,MathNth(ring,2)));
+  ];
+  DestructiveReverse(result);
+];
+
+// the degree of a reduced polynomial, 0 for the polynomial 0
+Factors'Degree(_f,_ring) <--
+  If(Equals(f,0), 0, MathDiv(MathSubtract(MathBitCount(f),1),MathNth(ring,2)));
+
+// {quotient, remainder} for a reduced g with the leading coefficient 1; the
+// coefficients of f can be the ones of a product, without reduction
+Factors'Divide(_f,_g,_ring) <--
+[
+  Local(m,width,d,i,rest,top,quotient);
+  Set(m,MathNth(ring,1));
+  Set(width,MathNth(ring,2));
+  Set(d,Factors'Degree(g,ring));
+  // g without its leading term
+  Set(rest,MathSubtract(g,ShiftLeft(1,MathMultiply(d,width))));
+  Set(quotient,0);
+  Set(i,MathSubtract(Factors'Degree(f,ring),d));
+  While(Not(LessThan(i,0)))
+  [
+    Set(top,ShiftRight(f,MathMultiply(MathAdd(i,d),width)));
+    If(Not(Equals(top,0)),
+    [
+      Set(f,MathSubtract(f,ShiftLeft(top,MathMultiply(MathAdd(i,d),width))));
+      Set(top,MathMod(top,m));
+      If(Not(Equals(top,0)),
+      [
+        Set(quotient,MathAdd(quotient,ShiftLeft(top,MathMultiply(i,width))));
+        Set(f,MathAdd(f,ShiftLeft(MathMultiply(MathSubtract(m,top),rest),MathMultiply(i,width))));
+      ]);
+    ]);
+    Set(i,MathSubtract(i,1));
+  ];
+  {quotient,Factors'Mod(f,ring)};
+];
+
+Factors'Multiply(_f,_g,_ring) <-- Factors'Mod(MathMultiply(f,g),ring);
+
+// f-g for reduced polynomials
+Factors'Subtract(_f,_g,_ring) <--
+  Factors'Mod(MathSubtract(MathAdd(f,MathNth(ring,4)),g),ring);
+
+// the inverse of a modulo m
+Factors'Inverse(_a,_m) <--
+[
+  Local(b,q,x,y,t);
+  Set(a,Mod(a,m));
+  Set(b,m);
+  Set(x,1);
+  Set(y,0);
+  While(Not(Equals(a,0)))
+  [
+    Set(q,MathDiv(b,a));
+    Set(t,MathSubtract(b,MathMultiply(q,a)));
+    Set(b,a);
+    Set(a,t);
+    Set(t,MathSubtract(y,MathMultiply(q,x)));
+    Set(y,x);
+    Set(x,t);
+  ];
+  Mod(y,m);
+];
+
+// f with the leading coefficient 1
+Factors'Monic(_f,_ring) <--
+[
+  Local(top);
+  Set(top,ShiftRight(f,MathMultiply(Factors'Degree(f,ring),MathNth(ring,2))));
+  If(Equals(top,1), f, Factors'Mod(MathMultiply(f,Factors'Inverse(top,MathNth(ring,1))),ring));
+];
+
+Factors'Gcd(_f,_g,_ring) <--
+[
+  Local(r);
+  While(Not(Equals(g,0)))
+  [
+    Set(g,Factors'Monic(g,ring));
+    Set(r,MathNth(Factors'Divide(f,g,ring),2));
+    Set(f,g);
+    Set(g,r);
+  ];
+  Factors'Monic(f,ring);
+];
+
+// {s,t} with s*f+t*g = 1 modulo a prime number, for f and g without a common
+// factor
+Factors'Bezout(_f,_g,_ring) <--
+[
+  Local(s,s2,t,t2,q,r,c);
+  s:=1; t:=0;
+  s2:=0; t2:=1;
+  While(Factors'Degree(f,ring) > 0)
+  [
+    // f and g are s*f+t*g and s2*f+t2*g for the first f and g
+    c:=Factors'Inverse(ShiftRight(g,Factors'Degree(g,ring)*ring[2]),ring[1]);
+    g:=Factors'Mod(c*g,ring);
+    s2:=Factors'Mod(c*s2,ring);
+    t2:=Factors'Mod(c*t2,ring);
+    r:=Factors'Divide(f,g,ring);
+    q:=r[1];
+    f:=g; g:=r[2];
+    r:=Factors'Subtract(s,Factors'Multiply(q,s2,ring),ring);
+    s:=s2; s2:=r;
+    r:=Factors'Subtract(t,Factors'Multiply(q,t2,ring),ring);
+    t:=t2; t2:=r;
+  ];
+  c:=Factors'Inverse(f,ring[1]);
+  {Factors'Mod(c*s,ring),Factors'Mod(c*t,ring)};
+];
+
+/* Berlekamp's algorithm. The polynomials v of a degree less than n with
+   v(x)^p = v(x) modulo f are a vector space, whose dimension is the number of
+   factors of f. This is the basis of it, without the constant polynomials.
+   Because of v(x)^p = v(x^p), the equations are linear: the i-th row of the
+   matrix is x^(p*i)-x^i modulo f. In the bits above, a row has the combination
+   of rows which it is. */
+Factors'Berlekamp(_f,_n,_ring) <--
+[
+  Local(p,width,mask,power,rest,top,i,j,row,rows,r,c,size,result);
+  Set(p,MathNth(ring,1));
+  Set(width,MathNth(ring,2));
+  Set(mask,MathNth(ring,3));
+  Set(size,MathMultiply(n,width));
+  Set(rest,MathSubtract(f,ShiftLeft(1,size)));
+  Set(power,1);
+  Set(rows,{});
+  Set(result,{});
+  For(Set(i,1),LessThan(i,n),Set(i,MathAdd(i,1)))
+  [
+    For(Set(j,0),LessThan(j,p),Set(j,MathAdd(j,1)))
+    [
+      Set(power,ShiftLeft(power,width));
+      Set(top,ShiftRight(power,size));
+      If(Not(Equals(top,0)),
+        Set(power,MathAdd(MathSubtract(power,ShiftLeft(top,size)),
+                          MathMultiply(MathSubtract(p,MathMod(top,p)),rest))));
+    ];
+    Set(power,Factors'Mod(power,ring));
+    Set(row,MathAdd(MathAdd(power,ShiftLeft(MathSubtract(p,1),MathMultiply(i,width))),
+                    ShiftLeft(1,MathAdd(size,MathMultiply(i,width)))));
+    // rows: {lowest bit of a field, row with 1 in this field}
+    ForEach(r,rows)
+    [
+      Set(c,MathMod(BitAnd(ShiftRight(row,Head(r)),mask),p));
+      If(Not(Equals(c,0)),
+        Set(row,MathAdd(row,MathMultiply(MathSubtract(p,c),MathNth(r,2)))));
+    ];
+    Set(row,Factors'Mod(row,ring));
+    Set(c,BitAnd(row,MathSubtract(ShiftLeft(1,size),1)));
+    If(Equals(c,0),
+      DestructiveAppend(result,ShiftRight(row,size)),
+    [
+      Set(j,MathMultiply(Factors'Degree(c,ring),width));
+      Set(c,Factors'Inverse(ShiftRight(c,j),p));
+      DestructiveAppend(rows,{j,Factors'Mod(MathMultiply(row,c),ring)});
+    ]);
+  ];
+  result;
+];
+
+/* The factors of f from the result of Berlekamp's algorithm. Modulo each factor
+   of f, v is a number, so the greatest common divisors of f and v-c for all
+   numbers c separate factors for which it isn't the same. */
+Factors'Split(_f,_vectors,_ring) <--
+[
+  Local(p,count,factors,new,v,g,r,c,h);
+  p:=ring[1];
+  count:=Length(vectors)+1;
+  factors:={f};
+  While(Length(factors) < count)
+  [
+    v:=Head(vectors);
+    vectors:=Tail(vectors);
+    new:={};
+    ForEach(g,factors)
+    [
+      r:=Factors'Divide(v,g,ring)[2];
+      If(Factors'Degree(r,ring) > 0,
+        For(c:=0,c<p And Factors'Degree(g,ring)>0,c++)
+        [
+          h:=Factors'Gcd(g,Factors'Mod(r+(p-c),ring),ring);
+          If(h != 1, [ DestructiveInsert(new,1,h); g:=Factors'Divide(g,h,ring)[1]; ]);
+        ]);
+      If(g != 1, DestructiveInsert(new,1,g));
+    ];
+    factors:=new;
+  ];
+  factors;
+];
+
+/* The factors of f modulo the modulus of the last ring, from the ones modulo a
+   prime number. The moduli of rings are its square, the square of that and so
+   on. The factors are separated into two products g and h, and with s*g+t*h = 1
+   the step from a modulus to its square is Newton's method. All polynomials have
+   the leading coefficient 1. */
+Factors'Lift(_f,_factors,_ring,_rings) <--
+If(Length(factors) = 1, {f},
+[
+  Local(half,first,g,h,s,t,e,r,b,item,last);
+  half:=Div(Length(factors),2);
+  first:=Take(factors,half);
+  factors:=Drop(factors,half);
+  g:=1;
+  ForEach(item,first) g:=Factors'Multiply(g,item,ring);
+  h:=1;
+  ForEach(item,factors) h:=Factors'Multiply(h,item,ring);
+  r:=Factors'Bezout(g,h,ring);
+  s:=r[1]; t:=r[2];
+  last:=rings[Length(rings)][1];
+  ForEach(item,rings)
+  [
+    // e is the error of g*h, and b the one of s*g+t*h
+    e:=Factors'Subtract(Factors'Mod(f,item),Factors'Multiply(g,h,item),item);
+    r:=Factors'Divide(Factors'Multiply(s,e,item),h,item);
+    g:=Factors'Mod(g+t*e+r[1]*g,item);
+    h:=Factors'Mod(h+r[2],item);
+    If(item[1] != last,
+    [
+      b:=Factors'Subtract(Factors'Mod(s*g+t*h,item),1,item);
+      r:=Factors'Divide(Factors'Multiply(s,b,item),h,item);
+      s:=Factors'Subtract(s,r[2],item);
+      t:=Factors'Subtract(t,Factors'Mod(t*b+r[1]*g,item),item);
+    ]);
+  ];
+  Concat(Factors'Lift(g,first,ring,rings),Factors'Lift(h,factors,ring,rings));
+]);
+
+// the quotient of polynomials with integer coefficients, or Failed if g doesn't
+// divide f. The constant coefficient of g isn't 0.
+Factors'Quotient(_f,_g) <--
+[
+  Local(result,q,n,c,rest,new,item);
+  Set(result,{});
+  Set(c,Head(g));
+  Set(g,Tail(g));
+  Set(n,MathSubtract(Length(f),Length(g)));
+  While(LessThan(0,n) And Equals(MathMod(Abs(Head(f)),Abs(c)),0))
+  [
+    Set(q,MathDiv(Head(f),c));
+    DestructiveInsert(result,1,q);
+    Set(rest,Tail(f));
+    Set(new,{});
+    ForEach(item,g)
+    [
+      DestructiveInsert(new,1,MathSubtract(Head(rest),MathMultiply(q,item)));
+      Set(rest,Tail(rest));
+    ];
+    Set(f,Concat(DestructiveReverse(new),rest));
+    Set(n,MathSubtract(n,1));
+  ];
+  If(Equals(n,0) And Equals(f,ZeroVector(Length(f))), DestructiveReverse(result), Failed);
+];
+
+// without a common factor of the coefficients, and the last one positive
+Factors'Primitive(_coefs) <--
+[
+  Local(c,a,result);
+  c:=Gcd(coefs);
+  If(coefs[Length(coefs)] < 0, c:=-c);
+  If(c = 1, coefs,
+  [
+    result:={};
+    ForEach(a,coefs) DestructiveInsert(result,1,MathDiv(a,c));
+    DestructiveReverse(result);
+  ]);
+];
+
+/* The greatest common divisor d of two polynomials without a common factor of
+   the coefficients: {d,f/d,g/d}. The one modulo a large prime number has at
+   least the same degree, and if the prime number is large enough, the
+   coefficients are the same, up to a factor. */
+Factors'CommonFactor(_f,_g) <--
+[
+  Local(exponents,m,top,ring,d,q,r,n);
+  top:=Gcd(f[Length(f)],g[Length(g)]);
+  n:=Max(Length(f),Length(g));
+  // 2^e-1 is prime for these numbers e
+  exponents:={61,127,521,1279,2203,4423,9689,19937,44497,86243,216091,756839};
+  r:=Failed;
+  While(r = Failed)
+  [
+    Check(exponents != {}, "Factors: the coefficients are too large");
+    m:=2^Head(exponents)-1;
+    exponents:=Tail(exponents);
+    If(Mod(top,m) != 0,
+    [
+      ring:=Factors'Ring(m,n,2*MathBitCount(m)+MathBitCount(n)+2);
+      d:=Factors'Gcd(Factors'FromList(f,ring),Factors'FromList(g,ring),ring);
+      If(d = 1, [ d:={1}; q:=f; r:=g; ],
+      [
+        d:=Factors'Primitive(Factors'ToList(Factors'Mod(top*d,ring),ring));
+        q:=Factors'Quotient(f,d);
+        If(q != Failed, r:=Factors'Quotient(g,d));
+      ]);
+    ]);
+  ];
+  {d,q,r};
+];
+
+/* {{part, multiplicity}, ...}: each part is the product of all irreducible
+   factors with this multiplicity (Musser, 1971) */
+Factors'SquareFree(_coefs) <--
+[
+  Local(parts,part,rest,common,i,result);
+  result:={};
+  // parts is the product of all of them, each one once
+  common:=Factors'CommonFactor(coefs,Factors'Primitive(Tail(coefs)*(1 .. (Length(coefs)-1))));
+  rest:=common[1];
+  parts:=common[2];
+  i:=1;
+  While(Length(parts) > 1)
+  [
+    common:=Factors'CommonFactor(parts,rest);
+    part:=common[2];
+    If(Length(part) > 1, DestructiveAppend(result,{part,i}));
+    parts:=common[1];
+    rest:=common[3];
+    i++;
+  ];
+  result;
+];
+
+/* {ring, f, vectors} for a prime number p modulo which f, the polynomial with
+   the given coefficients, is square-free and has few factors; vectors is the
+   result of Berlekamp's algorithm. Or Failed if f isn't square-free for the
+   first two prime numbers, and it isn't known if it is square-free. */
+Factors'Prime(_coefs,_known) <--
+[
+  Local(n,p,tries,failed,ring,f,vectors,result,derivative);
+  n:=Length(coefs)-1;
+  derivative:=Tail(coefs)*(1 .. n);
+  result:={};
+  tries:=0;
+  failed:=0;
+  p:=2;
+  // more of them if there are many factors
+  While((tries < 3 Or (tries < 8 And Length(result[3]) > 7)) And (known Or failed < 2))
+  [
+    p:=NextPrime(p);
+    If(Mod(coefs[n+1],p) != 0,
+    [
+      ring:=Factors'Ring(p,n,3*MathBitCount(p)+MathBitCount(n)+2);
+      f:=Factors'Monic(Factors'FromList(coefs,ring),ring);
+      If(Factors'Gcd(f,Factors'FromList(derivative,ring),ring) != 1, failed++,
+      [
+        known:=True;
+        tries++;
+        vectors:=Factors'Berlekamp(f,n,ring);
+        If(result = {} Or Length(vectors) < Length(result[3]), result:={ring,f,vectors});
+        If(Length(vectors) < 2, tries:=8);
+      ]);
+    ]);
+  ];
+  If(result = {}, Failed, result);
+];
+
+/* The irreducible factors of a square-free polynomial, given by its coefficients:
+   they are integers without a common factor, the first one isn't 0, and the last
+   one is positive. prime is the result of Factors'Prime. */
+Factors'Irreducible(_coefs,_prime) <--
+If(prime[3] = {}, {coefs},
+[
+  Local(n,p,m,norm,width,ring,rings,factors,f,g,q,i,c,top,size,indices,others,result,
+        degree);
+  n:=Length(coefs)-1;
+  p:=prime[1][1];
+
+  // If f = g*h, the coefficients of g times the leading one of h are at most
+  // norm*2^(d-1), where d is the degree of g (Mignotte). Only the factors with
+  // d <= n/2 are needed, because the other one is the quotient.
+  norm:=Add(Abs(coefs));
+  m:=p^2;
+  While(m <= norm*2^Div(n,2)) m:=m^2;
+  width:=2*MathBitCount(m)+MathBitCount(n)+3;
+  rings:={};
+  c:=p;
+  While(c < m)
+  [
+    c:=c^2;
+    DestructiveAppend(rings,Factors'Ring(c,n,width));
+  ];
+
+  // the factors modulo p, with wider fields
+  ring:=Factors'Ring(p,n,width);
+  factors:={};
+  ForEach(f,Factors'Split(prime[2],prime[3],prime[1]))
+    DestructiveAppend(factors,Factors'FromList(Factors'ToList(f,prime[1]),ring));
+
+  f:=Factors'FromList(coefs,rings[Length(rings)]);
+  factors:=Factors'Lift(Factors'Monic(f,rings[Length(rings)]),factors,ring,rings);
+  ring:=rings[Length(rings)];
+
+  // {factor, degree, lowest coefficient, second highest coefficient}
+  For(i:=1,i<=Length(factors),i++)
+  [
+    f:=factors[i];
+    degree:=Factors'Degree(f,ring);
+    factors[i]:={f,degree,BitAnd(f,ring[3]),
+                 BitAnd(ShiftRight(f,(degree-1)*width),ring[3])};
+  ];
+
+  // Try the products of 1, 2, ... of them, up to half of them
+  result:={};
+  size:=1;
+  indices:={1};
+  While(2*size <= Length(factors))
+  [
+    top:=coefs[Length(coefs)];
+    If(Factors'IsPossible(factors,indices,top,top*Head(coefs),n*norm,m),
+    [
+      // the product, or the one of all others if its degree is smaller
+      n:=Length(coefs)-1;
+      degree:=0;
+      ForEach(i,indices) degree:=degree+factors[i][2];
+      others:=(2*degree > n);
+      g:=top;
+      For(i:=1,i<=Length(factors),i++)
+        If(Contains(indices,i) != others, g:=Factors'Multiply(g,factors[i][1],ring));
+      g:=Factors'Primitive(Factors'ToList(g,ring));
+      q:=Factors'Quotient(coefs,g);
+    ],
+      q:=Failed);
+    If(q = Failed,
+    [
+      indices:=Factors'NextSubset(indices,Length(factors));
+      If(indices = {}, [ size++; indices:=1 .. size; ]);
+    ],
+    [
+      DestructiveAppend(result,If(others,q,g));
+      coefs:=If(others,g,q);
+      ForEach(i,Reverse(indices)) DestructiveDelete(factors,i);
+      indices:=1 .. size;
+    ]);
+  ];
+  DestructiveAppend(result,coefs);
+]);
+
+/* Can the product of these factors be a factor g of f = g*h? Two coefficients of
+   g times the leading one of h are known without the product: the constant one
+   divides lowest, the product of the first and last coefficient of f, and the
+   second highest one is at most limit, because it is the sum of the zeros. */
+Factors'IsPossible(_factors,_indices,_top,_lowest,_limit,_m) <--
+[
+  Local(c,sum,i);
+  Set(sum,0);
+  Set(c,top);
+  ForEach(i,indices)
+  [
+    Set(i,MathNth(factors,i));
+    Set(sum,MathAdd(sum,MathNth(i,4)));
+    Set(c,MathMod(MathMultiply(c,MathNth(i,3)),m));
+  ];
+  Set(sum,MathMod(MathMultiply(sum,top),m));
+  If(LessThan(MathSubtract(m,c),c), Set(c,MathSubtract(m,c)));
+  Not(LessThan(limit,sum) And LessThan(limit,MathSubtract(m,sum))) And
+    Not(Equals(c,0)) And Equals(MathMod(MathAbs(lowest),c),0);
+];
+
+// the next subset of 1 .. n with as many elements, or {}
+Factors'NextSubset(_indices,_n) <--
+[
+  Local(size,i);
+  size:=Length(indices);
+  i:=size;
+  While(i > 0 And indices[i] = n-size+i) i--;
+  If(i = 0, {}, Concat(Take(indices,i-1),(indices[i]+1) .. (indices[i]+1+size-i)));
+];
+
+/* {{coefficients of an irreducible factor, multiplicity}, ...}, for coefficients
+   as above. A polynomial of high degree with powers of x^p only is a polynomial
+   g(y) of smaller degree, with y = x^p. If h(y) is a factor of g(y), the factors
+   of h(x^p) are the ones of the polynomial. This is a lot faster for x^n-1. */
+Factors'Coefficients(_coefs) <--
+[
+  Local(step,i,p,item,f,part,result);
+  step:=0;
+  If(Length(coefs) > 30,
+    For(i:=2,i<=Length(coefs) And step != 1,i++) If(coefs[i] != 0, step:=Gcd(step,i-1)));
+  If(step < 2, Factors'All(coefs),
+  [
+    p:=Factors(step)[1][1];
+    result:={};
+    f:={};
+    For(i:=1,i<=Length(coefs),i:=i+p) DestructiveAppend(f,coefs[i]);
+    ForEach(item,Factors'Coefficients(f))
+    [
+      f:={};
+      ForEach(i,item[1]) f:=Concat(f,{i},ZeroVector(p-1));
+      ForEach(part,Factors'All(Take(f,Length(f)-p+1)))
+        DestructiveAppend(result,{part[1],item[2]});
+    ];
+    result;
+  ]);
+];
+
+// the same without this step
+Factors'All(_coefs) <--
+[
+  Local(prime,result,part,f);
+  result:={};
+  If(Length(coefs) = 2, result:={{coefs,1}});
+  If(Length(coefs) > 2,
+  [
+    prime:=Factors'Prime(coefs,False);
+    If(prime != Failed,
+      ForEach(f,Factors'Irreducible(coefs,prime)) DestructiveAppend(result,{f,1}),
+      ForEach(part,Factors'SquareFree(coefs))
+        ForEach(f,If(Length(part[1]) = 2, {part[1]},
+                     Factors'Irreducible(part[1],Factors'Prime(part[1],True))))
+          DestructiveAppend(result,{f,part[2]}));
+  ]);
+  result;
+];
+
+/* The order of the factors: the highest degree first, and with the same degree the
+   larger coefficients, so x+1 comes before x-1. */
+Factors'IsBefore(_f,_g) <--
+[
+  Local(a,b);
+  a:=f[1];
+  b:=g[1];
+  If(Length(a) != Length(b), Length(a) > Length(b),
+  [
+    While(a != {} And Head(a) = Head(b)) [ a:=Tail(a); b:=Tail(b); ];
+    a != {} And Head(a) > Head(b);
+  ]);
+];
+
+/* Factors for a polynomial in one variable. A linear factor is x-a for its zero a,
+   and the other ones have integer coefficients without a common factor. With
+   decimal coefficients, all factors have the leading coefficient 1. The first
+   element is the constant factor, if it isn't 1. */
+LocalSymbols(p,var,uni,coefs,exact) [
+  Factors'Polynomial(_p) <--
+  [
+    Local(var,uni,coefs,exact);
+    var:=VarList(p)[1];
+    uni:=MakeUni(p,var);
+    // The terms can cancel each other: all of them, then uni can be the number 0,
+    // or the ones of highest degree, e.g. in (x+1)^2-x^2
+    coefs:=If(IsUniVar(uni), Concat(ZeroVector(uni[2]),uni[3]), {uni});
+    exact:=NonN(Rationalize(coefs));
+    DropEndZeroes(exact);
+    If(exact = {}, {{0,1}},
+    If(NonN(Contains(MapSingle("IsRational",exact),False)),
+      // numbers like Sqrt(2)
+      UnList({Hold(Factors),p}),
+    If(Length(exact) = 1,
+      If(IsInteger(coefs[1]), Factors(coefs[1]), {{coefs[1],1}}),
+      Factors'ToPolynomials(NonN(Factors'Exact(exact,exact != Take(coefs,Length(exact)))),var))));
+  ];
+];
+
+/* {{coefficients, multiplicity}, ...} for rational coefficients, with the factors
+   and their order as in the result of Factors. If decimal is True, all factors
+   have the leading coefficient 1, as decimal numbers. */
+Factors'Exact(_coefs,_decimal) <--
+[
+  Local(top,constant,power,item,f,result);
+  power:=0;
+  While(Head(coefs) = 0) [ power++; coefs:=Tail(coefs); ];
+  constant:=coefs[Length(coefs)];
+  result:={};
+  ForEach(item,HeapSort(Factors'Coefficients(Factors'Primitive(Lcm(MapSingle("Denom",coefs))*coefs)),
+                        "Factors'IsBefore"))
+  [
+    f:=item[1];
+    top:=f[Length(f)];
+    If(decimal Or Length(f) = 2,
+      f:=f/top,
+      constant:=constant/top^item[2]);
+    If(decimal, f:=N(Eval(f)));
+    DestructiveAppend(result,{f,item[2]});
+  ];
+  If(power > 0, DestructiveAppend(result,{{0,1},power}));
+  If(decimal, constant:=N(Eval(constant)));
+  If(constant = 1, result, {{constant},1}:result);
+];
+
+LocalSymbols(factors,var,item,f,i,sum,result) [
+  Factors'ToPolynomials(_factors,_var) <--
+  [
+    Local(item,f,i,sum,result);
+    result:={};
+    ForEach(item,factors)
+    [
+      f:=item[1];
+      i:=Length(f)-1;
+      sum:=f[i+1]*var^i;
+      For(i:=i-1,i>=0,i--) If(f[i+1] != 0, sum:=sum+f[i+1]*var^i);
+      DestructiveAppend(result,{sum,item[2]});
+    ];
+    result;
+  ];
+];

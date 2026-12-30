@@ -13,7 +13,7 @@ Defun(DefFileList,{}) {
     "deffunc.rep/code.ys",
     "deriv.rep/code.ys",
     "example.rep/code.ys",
-    "factors.rep/binaryfactors.ys",
+    "factors.rep/polynomials.ys",
     "factors.rep/code.ys",
     "functional.rep/code.ys",
     "graph.rep/code.ys",

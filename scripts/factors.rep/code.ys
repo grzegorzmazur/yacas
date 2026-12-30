@@ -226,7 +226,7 @@ PollardCombineLists(_left,_right) <--
 
 /* New factorization : split between integers and polynomials. */
 10 # Factors(p_IsInteger) <-- FactorizeInt(p);
-20 # Factors(p_CanBeUni)_(Length(VarList(p)) = 1) <--  BinaryFactors(p);
+20 # Factors(p_CanBeUni)_(Length(VarList(p)) = 1) <--  Factors'Polynomial(p);
 30 # Factors(p_IsGaussianInteger)   <-- GaussianFactors(p);
 
 
@@ -264,6 +264,8 @@ PollardCombineLists(_left,_right) <--
 [
   Local(factors,result,uni,root,i,deg);
   factors:=Factors(poly);
+  // coefficients like Sqrt(2)
+  If(Not IsList(factors) And Length(VarList(poly)) = 1, factors:={{poly,1}});
   result:={};
   ForEach(item,factors)
   [
@@ -285,6 +287,8 @@ PollardCombineLists(_left,_right) <--
 [
   Local(factors,result,uni,root,i,deg);
   factors:=Factors(poly);
+  // coefficients like Sqrt(2)
+  If(Not IsList(factors) And Length(VarList(poly)) = 1, factors:={{poly,1}});
   result:={};
   ForEach(item,factors)
   [
@@ -295,8 +299,10 @@ PollardCombineLists(_left,_right) <--
       [
         root:= PSolve(uni);
         If(Not IsList(root),root:={root});
-        For(i:=1,i<=Length(root),i++)
-          result:= Concat({{root[i],item[2]}}, result);
+        If(Length(root) = 2 And root[1] = root[2],
+          result:= Concat({{root[1],2*item[2]}}, result),
+          For(i:=1,i<=Length(root),i++)
+            result:= Concat({{root[i],item[2]}}, result));
       ]
       );
   ];

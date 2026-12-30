@@ -220,7 +220,7 @@ Testing("EigenVectors");
 [
   Local(m, e, v, i, c);
   m := {{6,2,-2},{2,6,-2},{-2,-2,6}};
-  Verify(EigenVectors(m, EigenValues(m)), {{-1,1,0},{1,0,1},{-1,-1,1}});
+  Verify(EigenVectors(m, EigenValues(m)), {{-1,-1,1},{-1,1,0},{1,0,1}});
   Verify(m, {{6,2,-2},{2,6,-2},{-2,-2,6}});
   Verify(EigenVectors({{1,2},{2,1}}, {3,-1}), {{1,1},{-1,1}});
   // only one eigenvector for the double eigenvalue
