@@ -9,6 +9,7 @@
 #include "yacas/stabilizerchain.h"
 
 #include <cstddef>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -83,6 +84,11 @@ namespace yacas {
         /// All elements, the ones which move only large points first. Only for
         /// groups with a chain, which are all with less than 20! / 2 elements.
         std::vector<Permutation> elements() const;
+
+        /// Calls f for the images of the numbers of the points under each
+        /// element, in no particular order. Also only for groups with a chain.
+        void for_each(
+            const std::function<void(const StabilizerChain::Images&)>& f) const;
 
         /// Generators of the subgroup which doesn't move any of these points.
         /// They depend only on the subgroup.

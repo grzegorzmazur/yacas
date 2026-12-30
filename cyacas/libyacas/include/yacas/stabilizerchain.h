@@ -54,6 +54,10 @@ namespace yacas {
         /// all elements, in lexicographic order
         std::vector<Images> elements() const;
 
+        /// Calls f for each element, in no particular order. This needs no
+        /// memory for the elements.
+        void for_each(const std::function<void(const Images&)>& f) const;
+
         /// generators of the subgroup which doesn't move the first k points of
         /// the base
         std::vector<Images> generators(std::size_t k) const;

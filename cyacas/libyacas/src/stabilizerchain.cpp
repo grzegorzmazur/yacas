@@ -105,17 +105,38 @@ namespace yacas {
 
     std::vector<Images> StabilizerChain::elements() const
     {
-        std::vector<Images> all{identity(_n)};
-        for (const Level& level : _levels) {
-            std::vector<Images> longer;
-            longer.reserve(all.size() * level.orbit.size());
-            for (const Images& g : all)
-                for (const OrbitPoint& x : level.orbit)
-                    longer.push_back(product(g, level.to_base[x.point]));
-            all = std::move(longer);
-        }
+        std::vector<Images> all;
+        for_each([&all](const Images& g) { all.push_back(g); });
         std::ranges::sort(all);
         return all;
+    }
+
+    void
+    StabilizerChain::for_each(const std::function<void(const Images&)>& f) const
+    {
+        // Counts through the numbers for element(). products[i] is the product
+        // of the elements for the levels before i.
+        std::vector<std::size_t> numbers(_levels.size());
+        std::vector<Images> products(_levels.size() + 1, identity(_n));
+        std::size_t changed = 0;
+        for (;;) {
+            for (std::size_t i = changed; i < _levels.size(); ++i) {
+                const Level& level = _levels[i];
+                const Images& g = level.to_base[level.orbit[numbers[i]].point];
+                std::ranges::transform(products[i],
+                                       products[i + 1].begin(),
+                                       [&g](Point x) { return g[x]; });
+            }
+            f(products.back());
+
+            changed = _levels.size();
+            while (changed > 0 && numbers[changed - 1] + 1 ==
+                                      _levels[changed - 1].orbit.size())
+                numbers[--changed] = 0;
+            if (changed == 0)
+                return;
+            ++numbers[--changed];
+        }
     }
 
     std::vector<Images> StabilizerChain::generators(std::size_t k) const

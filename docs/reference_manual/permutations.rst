@@ -615,3 +615,65 @@ group moves, unless others are given.
       Out> True;
 
    .. seealso:: :func:`GroupElements`, :func:`Random`
+
+.. function:: CycleIndexPolynomial(p, xs)
+              CycleIndexPolynomial(p, xs, n)
+              CycleIndexPolynomial(G, xs)
+              CycleIndexPolynomial(G, xs, n)
+
+   cycle index of a group
+
+   :param p: permutation
+   :param G: group of permutations
+   :param xs: list of variables or other expressions
+   :param n: non-negative integer, the number of points
+
+   The cycle index of a permutation of the points 1, 2, ..., n is the product of
+   ``xs[l]`` for each of its cycles, where ``l`` is the length of the cycle.
+   Points which don't move are cycles of length 1. The cycle index of a group is
+   the mean of those of its elements. Without ``n``, it is the largest point
+   which is moved.
+
+   It counts things which are the same if an element of the group turns one into
+   the other (Pólya's theorem). If each point gets one of ``k`` colours, there
+   are as many different ways to do this as the cycle index gives with ``k`` for
+   all variables. To count them by how often a colour is used, take ``1+b``,
+   ``1+b^2``, ... for the variables: the coefficient of ``b^m`` is the number of
+   ways to paint ``m`` points black and the others white.
+
+   It is an error if a cycle is longer than ``xs``, or if the result would have
+   more than 8000 terms. Groups with more than 10000000 elements are possible if
+   they are cyclic or dihedral, if they consist of all, or all even, permutations
+   of some points, or if they are products of such groups which move different
+   points.
+
+   :Example:
+
+   The rotations of a cube, as permutations of its faces. There are 57 ways to
+   paint the faces with 3 colours, and 2 of the ways with black and white have 3
+   black faces::
+
+      In> G := PermutationGroup({Cycles({{1,2,3,4}}), Cycles({{1,5,3,6}})});
+      In> CycleIndexPolynomial(G, {x1,x2,x3,x4})
+      Out> (x1^6+3*x1^2*x2^2+6*x1^2*x4+6*x2^3+8*x3^2)/24;
+      In> CycleIndexPolynomial(G, {3,3,3,3})
+      Out> 57;
+      In> Expand(CycleIndexPolynomial(G, {1+b,1+b^2,1+b^3,1+b^4}))
+      Out> b^6+b^5+2*b^4+2*b^3+2*b^2+b+1;
+
+   Necklaces with 6 beads of 2 colours, if they can be turned, and if they can be
+   turned over as well::
+
+      In> CycleIndexPolynomial(CyclicGroup(6), FillList(2, 6))
+      Out> 14;
+      In> CycleIndexPolynomial(DihedralGroup(6), FillList(2, 6))
+      Out> 13;
+
+   The points which don't move matter, too::
+
+      In> CycleIndexPolynomial(Cycles({{1,2,3}}), {x1,x2,x3})
+      Out> x3;
+      In> CycleIndexPolynomial(Cycles({{1,2,3}}), {x1,x2,x3}, 5)
+      Out> x1^2*x3;
+
+   .. seealso:: :func:`PermutationCycleType`, :func:`GroupElements`

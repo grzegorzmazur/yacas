@@ -323,3 +323,68 @@ Verify(GroupElements(a), Hold(GroupElements(a)));
 Verify(IsPrimitive(a), Hold(IsPrimitive(a)));
 Verify(RandomPermutation(a), Hold(RandomPermutation(a)));
 Verify(GroupStabilizer(PermutationGroup({}), a), Hold(GroupStabilizer(PermutationGroup({}), a)));
+
+Testing("Cycle index");
+Verify(CycleIndexPolynomial(Cycles({{3,2,6},{1,7},{4,5}}), {x1,x2,x3}), x2^2*x3);
+// the points which don't move
+Verify(CycleIndexPolynomial(Cycles({{5,6,7}}), {x1,x2,x3}), x1^4*x3);
+Verify(CycleIndexPolynomial(Cycles({{5,6,7}}), {x1,x2,x3}, 10), x1^7*x3);
+Verify(CycleIndexPolynomial(Cycles({}), {}), 1);
+Verify(CycleIndexPolynomial(Cycles({}), {x1}, 5), x1^5);
+Verify(CycleIndexPolynomial(SymmetricGroup(4), {x1,x2,x3,x4}),
+  (x1^4+6*x1^2*x2+8*x1*x3+3*x2^2+6*x4)/24);
+Verify(CycleIndexPolynomial(AlternatingGroup(5), {x1,x2,x3,x4,x5}),
+  (x1^5+20*x1^2*x3+15*x1*x2^2+24*x5)/60);
+Verify(CycleIndexPolynomial(CyclicGroup(4), {x1,x2,x3,x4}, 6),
+  (x1^6+x1^2*x2^2+2*x1^2*x4)/4);
+Verify(CycleIndexPolynomial(PermutationGroup({}), {}), 1);
+Verify(CycleIndexPolynomial(PermutationGroup({}), {x1}, 3), x1^3);
+[
+  Local(cube, m11);
+  // the rotations of a cube, as permutations of its faces
+  cube := PermutationGroup({Cycles({{1,2,3,4}}), Cycles({{1,5,3,6}})});
+  Verify(CycleIndexPolynomial(cube, {x1,x2,x3,x4}),
+    (x1^6+3*x1^2*x2^2+6*x1^2*x4+6*x2^3+8*x3^2)/24);
+  // colourings with n colours
+  Verify(Table(CycleIndexPolynomial(cube, FillList(n, 4)), n, 1, 5, 1), {1,10,57,240,800});
+  Verify(Expand(CycleIndexPolynomial(cube, FillList(k, 4))), k^6/24+k^4/8+k^3/2+k^2/3);
+  // black and white, by the number of black faces
+  Verify(Expand(CycleIndexPolynomial(cube, Table(1+b^i, i, 1, 4, 1))),
+    b^6+b^5+2*b^4+2*b^3+2*b^2+b+1);
+  m11 := PermutationGroup({Cycles({1 .. 11}), Cycles({{3,7,11,8},{4,10,5,6}})});
+  Verify(CycleIndexPolynomial(m11, MakeVector(x, 11)),
+    (x1^11+165*x1^3*x2^4+990*x1^3*x4^2+440*x1^2*x3^3+1980*x1*x2*x8+1584*x1*x5^2+1320*x2*x3*x6+1440*x11)/7920);
+];
+// necklaces with n beads of 2 colours, and bracelets, which can be turned over
+// (CyclicGroup(1) moves no points)
+Verify(Table(CycleIndexPolynomial(CyclicGroup(n), FillList(2, n), n), n, 1, 12, 1),
+  {2,3,4,6,8,14,20,36,60,108,188,352});
+Verify(Table(CycleIndexPolynomial(DihedralGroup(n), FillList(2, n)), n, 3, 12, 1),
+  {4,6,8,13,18,30,46,78,126,224});
+// groups with many more elements than can be looked at
+Verify(CycleIndexPolynomial(SymmetricGroup(25), FillList(3, 25)), Bin(27, 2));
+Verify(CycleIndexPolynomial(PermutationGroup(Table(Cycles({{2*i-1,2*i}}), i, 1, 50, 1)), {2,2}), 3^50);
+
+Testing("Cycle index: errors and unknown arguments");
+Verify(Permutations'Error(CycleIndexPolynomial(SymmetricGroup(40), FillList(1, 40))),
+  "the elements of the group have more than 8000 cycle types");
+// the symmetries of Rubik's cube, without turns of the whole cube
+Verify(Permutations'Error(CycleIndexPolynomial(PermutationGroup({
+    Cycles({{1,3,8,6},{2,5,7,4},{9,33,25,17},{10,34,26,18},{11,35,27,19}}),
+    Cycles({{9,11,16,14},{10,13,15,12},{1,17,41,40},{4,20,44,37},{6,22,46,35}}),
+    Cycles({{17,19,24,22},{18,21,23,20},{6,25,43,16},{7,28,42,13},{8,30,41,11}}),
+    Cycles({{25,27,32,30},{26,29,31,28},{3,38,43,19},{5,36,45,21},{8,33,48,24}}),
+    Cycles({{33,35,40,38},{34,37,39,36},{3,9,46,32},{2,12,47,29},{1,14,48,27}}),
+    Cycles({{41,43,48,46},{42,45,47,44},{14,22,30,38},{15,23,31,39},{16,24,32,40}})}), FillList(1, 48))),
+  "43252003274489856000 elements of the group would have to be looked at one by one, which is more than 10000000");
+[
+  Local(e);
+  e := {};
+  TrapError(CycleIndexPolynomial(SymmetricGroup(3), {a,b}), [GetCoreError(); e := 1 : e;]);
+  TrapError(CycleIndexPolynomial(SymmetricGroup(3), {a,b,c}, 2), [GetCoreError(); e := 2 : e;]);
+  TrapError(CycleIndexPolynomial(Cycles({{2,3}}), {a}), [GetCoreError(); e := 3 : e;]);
+  TrapError(CycleIndexPolynomial(Cycles({{2,3}}), {a,b}, 2), [GetCoreError(); e := 4 : e;]);
+  Verify(e, {4,3,2,1});
+];
+Verify(CycleIndexPolynomial(g, {a}), Hold(CycleIndexPolynomial(g, {a})));
+Verify(CycleIndexPolynomial(Cycles({{1,2}}), v), Hold(CycleIndexPolynomial(Cycles({{1,2}}), v)));
