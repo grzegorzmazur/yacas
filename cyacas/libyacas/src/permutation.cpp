@@ -1,6 +1,7 @@
 #include "yacas/permutation.h"
 
 #include <algorithm>
+#include <format>
 #include <numeric>
 #include <stdexcept>
 #include <string>
@@ -32,10 +33,10 @@ namespace yacas {
 
         if (!points.empty() && points[0] == 0)
             throw std::invalid_argument("0 is not a point");
-        const auto twice = std::ranges::adjacent_find(points);
-        if (twice != points.end())
-            throw std::invalid_argument("the point " + std::to_string(*twice) +
-                                        " occurs twice");
+        if (const auto twice = std::ranges::adjacent_find(points);
+            twice != points.end())
+            throw std::invalid_argument(
+                std::format("the point {} occurs twice", *twice));
 
         return Permutation(std::move(cycles));
     }
@@ -47,12 +48,11 @@ namespace yacas {
         std::vector<bool> seen(n);
         for (Point x : images) {
             if (x == 0 || x > n)
-                throw std::invalid_argument(std::to_string(x) +
-                                            " is not between 1 and " +
-                                            std::to_string(n));
+                throw std::invalid_argument(
+                    std::format("{} is not between 1 and {}", x, n));
             if (seen[x - 1])
-                throw std::invalid_argument("the image " + std::to_string(x) +
-                                            " occurs twice");
+                throw std::invalid_argument(
+                    std::format("the image {} occurs twice", x));
             seen[x - 1] = true;
         }
 

@@ -3,8 +3,8 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <random>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace {
@@ -20,11 +20,15 @@ namespace {
         return r;
     }
 
-    Permutation Random(std::mt19937& engine, Permutation::Point n)
+    // all permutations of the points 1, 2, ..., n
+    std::vector<Permutation> All(Permutation::Point n)
     {
+        std::vector<Permutation> r;
         Permutation::Points images = Images(Permutation(), n);
-        std::ranges::shuffle(images, engine);
-        return Permutation::from_images(images);
+        do {
+            r.push_back(Permutation::from_images(images));
+        } while (std::ranges::next_permutation(images).found);
+        return r;
     }
 }
 
@@ -85,27 +89,34 @@ TEST(Permutation, order_can_be_large)
               "13082761331670030");
 }
 
-TEST(Permutation, random)
+TEST(Permutation, all_products_of_5_points)
 {
-    std::mt19937 engine(1);
-    for (int i = 0; i < 500; ++i) {
-        const Permutation::Point n = 1 + engine() % 12;
-        const Permutation p = Random(engine, n);
-        const Permutation q = Random(engine, n);
-        const Permutation r = Permutation::product({p, q});
+    const std::vector<Permutation> all = All(5);
+    ASSERT_EQ(all.size(), 120u);
+    for (const Permutation& p : all) {
+        for (const Permutation& q : all) {
+            const Permutation r = Permutation::product({p, q});
+            for (Permutation::Point x = 1; x <= 6; ++x)
+                ASSERT_EQ(r.image(x), q.image(p.image(x)));
+            ASSERT_EQ(r, Permutation::from_images(Images(r, 5)));
+            ASSERT_EQ(r, Permutation::from_cycles(r.cycles()));
+            ASSERT_EQ(r.sign(), p.sign() * q.sign());
+        }
+    }
+}
 
-        for (Permutation::Point x = 1; x <= n + 1; ++x)
-            ASSERT_EQ(r.image(x), q.image(p.image(x)));
-        ASSERT_EQ(r, Permutation::from_images(Images(r, n)));
-        ASSERT_EQ(r, Permutation::from_cycles(r.cycles()));
-        ASSERT_EQ(r.sign(), p.sign() * q.sign());
+TEST(Permutation, all_powers_of_6_points)
+{
+    for (const Permutation& p : All(6)) {
         ASSERT_EQ(Permutation::product({p, p.inverse()}), Permutation());
         ASSERT_EQ(p.power(p.order()), Permutation());
 
         Permutation power;
-        for (int k = 0; k < 15; ++k) {
+        for (int k = 0; k < 13; ++k) {
             ASSERT_EQ(p.power(ZZ(k)), power);
             ASSERT_EQ(p.power(ZZ(-k)), power.inverse());
+            ASSERT_EQ(power == Permutation(),
+                      k % std::stoi(p.order().to_string()) == 0);
             power = Permutation::product({power, p});
         }
     }
