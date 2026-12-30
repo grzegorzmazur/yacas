@@ -416,7 +416,7 @@ Solve'System(_eqns, _vars) <-- [
             {r};
         ], {});
     ], [
-        Local(polynomial, solvable);
+        Local(polynomial);
         polynomial := True;
         ForEach (e, ee) [
             Local(term);
@@ -425,95 +425,346 @@ Solve'System(_eqns, _vars) <-- [
                     Min(term[1]) >= 0 And IsRationalOrNumber(term[2]);
         ];
 
-        solvable := True;
-        If (polynomial, [
-            ee := Groebner(ee);
-            // a number in the basis can't be 0
-            solvable := (Select("IsRationalOrNumber", ee) = {});
-        ]);
-
-        If (Not solvable, {}, If (polynomial, [
-            Local(g, g1, i, j, x1, solutions, s, roots, r, solutions'final);
-            ForEach (i, 1 .. Length(ee))
-                ee[i] := MM(ee[i]);
-
-            g := FillList({}, Max(Lambda({x1},Length(MultiVars(x1))) /@ ee));
-
-            ForEach (e, ee)
-                DestructiveAppend(g[Length(MultiVars(e))], e);
-
-            ForEach (e, g)
-                Check(Length(e) >= 1, "Wrong Groebner basis");
-
-            solutions := {};
-
-            g1 := Head(g);
-
-            Until (g1 = {}) [
-                x1 := Head(MultiVars(Head(g1)));
-                roots := PSolve(NormalForm(Head(g1)), x1);
-                roots := If (Type(roots) = "List", RemoveDuplicates(roots), {roots});
-                ForEach (r, roots)
-                    DestructiveAppend(solutions, {{x1}, {r}});
-
-                g1 := Tail(g1);
-            ];
-
-            For (i := 2, i <= Length(g), i++) [
-                Local(solutions'new);
-                solutions'new := {};
-                ForEach (s, solutions) [
-                    Local(found, gij, gij'nf, gij'vars);
-                    found := {};
-                    For (j := 1, j <= Length(g[i]), j++) [
-                        gij := g[i][j];
-                        gij'nf := NormalForm(gij);
-                        gij'vars := MultiVars(gij);
-                        If (Length(Difference(gij'vars, s[1])) = 1, [
-                            Local(gij'unknown);
-                            gij'unknown := Head(Difference(gij'vars, s[1]));
-                            If (Not Contains(found, gij'unknown), [
-                                Local(gij'lc);
-                                gij'lc := LeadingCoef(gij'nf, gij'unknown);
-                                If (WithValue(s[1], s[2], gij'lc) != 0,  [
-                                    roots := PSolve(WithValue(s[1], s[2], gij'nf), gij'unknown);
-                                    roots := If (Type(roots) = "List", RemoveDuplicates(roots), {roots});
-                                    ForEach(r, roots)
-                                        DestructiveAppend(solutions'new, {Append(s[1], gij'unknown), Append(s[2], r)});
-                                    DestructiveAppend(found, gij'unknown);
-                                ]);
-                            ]);
-                        ]);
-                    ];
-                    solutions := solutions'new;
-                ];
-            ];
-
-            solutions'final := {};
-            ForEach (s, solutions) [
-                Local(ok);
-                ok := True;
-                For (i := 1, i <= Length(g) And ok, i++)
-                    For (j := 1, j <= Length(g[i]) And ok, j++)
-                        ok := WithValue(s[1], s[2], NormalForm(g[i][j])) = 0;
-                If (ok, DestructiveAppend(solutions'final, s));
-            ];
-            solutions := solutions'final;
-            solutions'final := {};
-            ForEach (s, solutions) [
-                Local(t);
-                t := {};
-                ForEach (v, vars)
-                    DestructiveAppend(t, v == s[2][Find(s[1], v)]);
-                DestructiveAppend(solutions'final, t);
-            ];
-            RemoveDuplicates(solutions'final);
-        ], [
+        If (polynomial, Solve'Polynomials(ee, vars), [
             // for anything else, just try to use a simple backsubstitution scheme
             Solve'SimpleBackSubstitution(eqns,vars);
-        ]));
+        ]);
     ]);
 ];
+
+/********** Solve'Polynomials **********/
+
+/* All solutions of a system of polynomial equations with rational or decimal
+   coefficients, in the form {{x == value, y == value, ...}, ...}.
+
+   In a Groebner basis for the lexicographic order, the polynomials which only
+   have the last variable are solved first, then the ones with the last two, and
+   so on. A solution for the last variables is a list {values, numbers}: the
+   exact values, and the same with 60 digits. The numbers decide what is 0, since
+   it is hard to see for the exact values, e.g. (1+Sqrt(5))^2/4-(1+Sqrt(5))/2-1.
+   A variable which can have any value has itself as its value, and an arbitrary
+   number. */
+
+LocalSymbols(polys, vars, order, result, s, i, v, values, exact, decimal) [
+    Solve'Polynomials(_polys, _vars) <-- [
+        Local(order, result, s, i, v, values, exact, decimal);
+        // decimal numbers would make it impossible to see what is 0
+        exact := NonN(Rationalize(polys));
+        decimal := InNumericMode() Or exact != polys;
+
+        // the order Groebner takes the variables in
+        order := {};
+        ForEach (v, VarList(exact))
+            If (Contains(vars, v), DestructiveAppend(order, v));
+        ForEach (v, vars)
+            If (Not Contains(order, v), DestructiveAppend(order, v));
+
+        s := NonN(Solve'Zeros(exact, order));
+        If (s = Failed, [
+            Assert("Solve'Fails", "cannot solve system ":(ToString() Write(polys)):" for ":ToString() Write(vars)) False;
+            {};
+        ], [
+            result := {};
+            ForEach (values, s) [
+                values := values[1];
+                If (decimal, values := N(Eval(values)));
+                DestructiveAppend(result, {});
+                For (i := 1, i <= Length(vars), i++)
+                    DestructiveAppend(result[Length(result)], vars[i] == values[Find(order, vars[i])]);
+            ];
+            result;
+        ]);
+    ];
+];
+
+// the solutions {values, numbers} for all variables, or Failed
+LocalSymbols(polys, vars, basis, terms, solutions, next, special, level, s, k, p, new, t) [
+    Solve'Zeros(_polys, _vars) <-- [
+        Local(basis, terms, solutions, next, special, level, s, k, p, new, t);
+        basis := Groebner(polys);
+        terms := {};
+        ForEach (p, basis)
+            If (p != 0, DestructiveAppend(terms, Solve'System'Terms(p, vars)));
+        solutions := {{{}, {}}};
+        // coefficients that depend on variables which can have any value
+        special := {};
+        For (k := Length(vars), k >= 1 And solutions != Failed, k--) [
+            // the polynomials with this variable and only later ones
+            level := {};
+            ForEach (p, terms)
+                If (Solve'FirstVariable(p) = k, DestructiveAppend(level, p));
+            next := {};
+            ForEach (s, solutions)
+                If (next != Failed, [
+                    new := Solve'Extend(level, vars, k, s, special);
+                    next := If (new = Failed, Failed, Concat(next, new));
+                ]);
+            solutions := next;
+        ];
+        // a number in the basis can't be 0
+        ForEach (p, terms) If (Solve'FirstVariable(p) = 0, [ solutions := {}; special := {}; ]);
+
+        // the solutions for which such a coefficient is 0
+        ForEach (p, special) If (solutions != Failed, [
+            new := Solve'Zeros(Concat(basis, {p}), vars);
+            If (new = Failed, solutions := Failed,
+                ForEach (t, new)
+                    If (Not Solve'IsSpecialCase(t, solutions, vars), DestructiveAppend(solutions, t)));
+        ]);
+        solutions;
+    ];
+];
+
+// the index of the first variable in the terms {{degrees, coefficient}, ...}
+Solve'FirstVariable(_terms) <-- [
+    Local(result, t, i);
+    result := 0;
+    ForEach (t, terms) [
+        i := 1;
+        While (i <= Length(t[1]) And t[1][i] = 0) i++;
+        If (i <= Length(t[1]) And (result = 0 Or i < result), result := i);
+    ];
+    result;
+];
+
+/* The solutions of the polynomials for the variable k, for the solution s of the
+   later variables. With the values of s, the polynomials of a Groebner basis
+   have a common divisor, and it is the one with the lowest degree among them. */
+LocalSymbols(polys, vars, k, s, special, p, c, d, best, coefs, roots, r, number, ok, result, i) [
+    Solve'Extend(_polys, _vars, _k, _s, _special) <-- [
+        Local(p, c, d, best, coefs, roots, r, number, ok, result, i);
+        coefs := {};
+        best := 0;
+        ForEach (p, polys) [
+            c := Solve'Coefficients(p, k, s[2]);
+            If (c != {}, [
+                DestructiveAppend(coefs, c);
+                If (best = 0 Or Length(c) < Length(best), [ best := c; d := p; ]);
+            ]);
+        ];
+        If (best = 0,
+            // any value
+            {{vars[k] : s[1], N((98*k+13)/(31*k+57), 60) : s[2]}},
+        [
+            c := {};
+            For (i := 0, i < Length(best), i++)
+                DestructiveAppend(c, If (best[i + 1] = 0, 0, Solve'Coefficient(d, k, i, s[1])));
+            If (Not IsFreeOf(vars, c[Length(c)]),
+                DestructiveAppend(special, Solve'Coefficient(d, k, Length(c) - 1, Drop(vars, k))));
+            // a number which isn't 0 has no zeros
+            roots := If (Length(c) = 1, {}, Solve'Roots(c));
+            If (roots = Failed, Failed, [
+                result := {};
+                ForEach (r, roots) If (result != Failed, [
+                    number := Solve'Number(r, vars, k, s[2]);
+                    If (Not Solve'IsRoot(best, number), result := Failed, [
+                        ok := True;
+                        ForEach (p, coefs) ok := ok And Solve'IsRoot(p, number);
+                        ForEach (p, result) ok := ok And Not Solve'IsSmall(p[2][1] - number, Abs(number));
+                        If (ok, DestructiveAppend(result, {r : s[1], number : s[2]}));
+                    ]);
+                ]);
+                result;
+            ]);
+        ]);
+    ];
+];
+
+// the coefficient of the i-th power of the variable k, with the given values of the later ones
+Solve'Coefficient(_terms, _k, _i, _values) <-- [
+    Local(sum, t, factor, j);
+    sum := 0;
+    ForEach (t, terms) If (t[1][k] = i, [
+        factor := t[2];
+        For (j := k + 1, j <= Length(t[1]), j++)
+            If (t[1][j] != 0, factor := factor * values[j - k]^t[1][j]);
+        sum := sum + factor;
+    ]);
+    sum;
+];
+
+// The coefficients of the powers of the variable k as numbers, from 0 to the
+// highest one which isn't 0
+Solve'Coefficients(_terms, _k, _numbers) <-- [
+    Local(sums, sizes, t, x, i, result);
+    i := 0;
+    ForEach (t, terms) i := Max(i, t[1][k]);
+    sums := FillList(0, i + 1);
+    sizes := FillList(0, i + 1);
+    ForEach (t, terms) [
+        x := N(Solve'Coefficient({t}, k, t[1][k], numbers), 60);
+        i := t[1][k] + 1;
+        sums[i] := N(sums[i] + x, 60);
+        sizes[i] := N(sizes[i] + Abs(x), 60);
+    ];
+    result := {};
+    For (i := Length(sums), i >= 1, i--)
+        If (Solve'IsSmall(sums[i], sizes[i]),
+            If (result != {}, DestructiveInsert(result, 1, 0)),
+            DestructiveInsert(result, 1, sums[i]));
+    result;
+];
+
+Solve'IsSmall(_x, _size) <-- (x = 0 Or N(Abs(x), 60) <= N(size * 10^(-25), 60));
+
+// True if the polynomial with these coefficients is 0 for the number
+Solve'IsRoot(_coefs, _number) <-- [
+    Local(sum, size, c);
+    sum := 0;
+    size := 0;
+    ForEach (c, Reverse(coefs)) [
+        sum := N(sum * number + c, 60);
+        size := N(size * Abs(number) + Abs(c), 60);
+    ];
+    (IsNumber(sum) Or Type(sum) = "Complex") And Solve'IsSmall(sum, size);
+];
+
+// value as a number, with the numbers of the variables after k
+LocalSymbols(value, vars, k, numbers, i) [
+    Solve'Number(_value, _vars, _k, _numbers) <-- [
+        Local(i);
+        For (i := k + 1, i <= Length(vars), i++)
+            value := Subst(vars[i], numbers[i - k]) value;
+        N(Eval(value), 60);
+    ];
+];
+
+// True if one of the solutions gives t when its free variables have the values of t
+LocalSymbols(t, solutions, vars, s, i, same, result) [
+    Solve'IsSpecialCase(_t, _solutions, _vars) <-- [
+        Local(s, i, same, x, result);
+        result := False;
+        ForEach (s, solutions) If (Not result, [
+            same := True;
+            For (i := 1, i <= Length(vars) And same, i++) [
+                x := Solve'Number(s[1][i], vars, 0, t[2]);
+                same := (IsNumber(x) Or Type(x) = "Complex") And Solve'IsSmall(x - t[2][i], Abs(x) + 1);
+            ];
+            result := same;
+        ]);
+        result;
+    ];
+];
+
+/* The different zeros of a polynomial with the given coefficients, from the
+   constant one on, or Failed. */
+LocalSymbols(coefs, x, f, roots, r, rest, i) [
+    // rational coefficients: first the rational zeros, each only once
+    10 # Solve'Roots(coefs_IsList)_(Select({{x}, Not IsRational(x)}, coefs) = {}) <-- [
+        Local(f, roots, r, rest, i);
+        f := SquareFree(Add(coefs * x^(0 .. (Length(coefs) - 1))));
+        f := Coef(f, x, 0 .. Degree(f, x));
+        f := f * Lcm(MapSingle("Denom", f));
+        roots := Solve'RationalRoots(f);
+        ForEach (r, roots) [
+            // f / (x - r)
+            rest := {Head(Reverse(f))};
+            For (i := Length(f) - 1, i > 1, i--)
+                DestructiveInsert(rest, 1, f[i] + r * Head(rest));
+            f := rest;
+        ];
+        If (Length(f) = 1, roots, [
+            rest := Solve'RootsOfFactor(f);
+            If (rest = Failed, Failed, Concat(roots, rest));
+        ]);
+    ];
+    20 # Solve'Roots(coefs_IsList)_(Head(coefs) = 0) <-- [
+        Local(roots);
+        roots := If (Length(coefs) = 2, {}, Solve'Roots(Tail(coefs)));
+        If (roots = Failed Or Contains(roots, 0), roots, 0 : roots);
+    ];
+    30 # Solve'Roots(coefs_IsList) <-- Solve'RootsOfFactor(coefs);
+];
+
+/* The rational zeros of a polynomial with integer coefficients and without
+   multiple zeros. They are zeros modulo a prime number p, too. These are found
+   by trying, and then calculated modulo p^2, p^4, ... with Newton's method. With
+   the leading coefficient c, c times a rational zero is an integer below a known
+   bound, so it is known once the modulus is large enough. */
+Solve'RationalRoots(_coefs) <-- [
+    Local(p, m, c, bound, zeros, r, s, d, i, t, result, simple);
+    c := Head(Reverse(coefs));
+    d := {};
+    For (i := 2, i <= Length(coefs), i++) DestructiveAppend(d, (i - 1) * coefs[i]);
+    bound := 2 * (Abs(c) + Max(Abs(coefs)));
+
+    // a prime number for which the zeros {zero, 1 / derivative} are simple
+    p := 7;
+    simple := False;
+    While (Not simple) [
+        p := NextPrime(p);
+        simple := (Mod(c, p) != 0);
+        zeros := {};
+        For (r := 0, r < p And simple, r++)
+            If (Solve'ValueMod(coefs, r, p) = 0, [
+                t := Solve'ValueMod(d, r, p);
+                simple := (t != 0);
+                If (simple, [
+                    s := 1;
+                    While (Mod(s * t, p) != 1) s++;
+                    DestructiveAppend(zeros, {r, s});
+                ]);
+            ]);
+    ];
+
+    result := {};
+    ForEach (t, zeros) [
+        {r, s} := t;
+        m := p;
+        While (m <= bound) [
+            m := m^2;
+            r := Mod(r - s * Solve'ValueMod(coefs, r, m), m);
+            s := Mod(s * (2 - s * Solve'ValueMod(d, r, m)), m);
+        ];
+        r := Mod(c * r, m);
+        If (2 * r > m, r := r - m);
+        r := r / c;
+        t := 0;
+        ForEach (i, Reverse(coefs)) t := t * r + i;
+        If (t = 0, DestructiveAppend(result, r));
+    ];
+    result;
+];
+
+Solve'ValueMod(_coefs, _r, _m) <-- [
+    Local(value, c);
+    value := 0;
+    ForEach (c, Reverse(coefs)) value := Mod(value * r + c, m);
+    value;
+];
+
+LocalSymbols(coefs, x, n, g, i, r, root, result) [
+    10 # Solve'RootsOfFactor({_a, _b}) <-- {Simplify(-a / b)};
+    20 # Solve'RootsOfFactor({_a, 0, _b}) <-- [
+        Local(r);
+        r := Sqrt(Simplify(-a / b));
+        {r, -r};
+    ];
+    30 # Solve'RootsOfFactor({_a, _b, _c}) <-- [
+        Local(r);
+        r := Sqrt(Simplify(b^2 - 4*a*c));
+        {(-b + r) / (2*c), (-b - r) / (2*c)};
+    ];
+    40 # Solve'RootsOfFactor(coefs_IsList) <-- [
+        Local(n, g, i, r, root, result);
+        n := Length(coefs) - 1;
+        // a polynomial in x^g
+        g := 0;
+        For (i := 1, i <= n, i++) If (coefs[i + 1] != 0, g := Gcd(g, i));
+        If (g > 1 And g < n, [
+            result := {};
+            ForEach (r, Solve'Roots(coefs[1 + g * (0 .. (n / g))])) If (result != Failed, [
+                root := If (r = Failed, Failed, Solve'RootsOfFactor(Concat({-r}, FillList(0, g - 1), {1})));
+                result := If (root = Failed, Failed, Concat(result, root));
+            ]);
+            result;
+        ], [
+            result := PSolve(Add(coefs * x^(0 .. n)), x);
+            If (Type(result) = "PSolve", Failed, If (IsList(result), result, {result}));
+        ]);
+    ];
+];
+
 
 10 # Solve'SimpleBackSubstitution'FindAlternativeForms((_lx) == (_rx)) <--
 [
