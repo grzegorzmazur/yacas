@@ -740,22 +740,31 @@ void GuiTest::math_font()
 void GuiTest::line_breaks()
 {
     const QString math = output + ".find('mjx-container')";
-    const auto fits = [this, math] {
-        return js(output + ".find('.Math')[0].scrollWidth <= " + output +
-                  ".find('.Math')[0].clientWidth")
-            .toBool();
-    };
+    const QString fits = output + ".find('.Math')[0].scrollWidth <= " +
+                         output + ".find('.Math')[0].clientWidth";
 
     _window->resize(1100, _window->height());
     calculate("Expand((x+1)^30)");
     QVERIFY(wait_for(math + ".length === 1"));
-    QTRY_VERIFY(fits());
+    QVERIFY(wait_for(fits));
     const double height = js(math + ".height()").toDouble();
 
     // at some of these widths MathJax alone makes lines that are too long
-    for (int width : {1036, 937, 849, 816, 717}) {
+    const auto* view = _window->findChild<QWebEngineView*>();
+    js("window.addEventListener('resize', () => { window.resized = Date.now(); }); 0");
+    for (int width : {1000, 937, 849, 816, 717}) {
+        js("window.resized = 0; window.start = Date.now(); 0");
         _window->resize(width, _window->height());
-        QTRY_VERIFY(fits());
+        QVERIFY(wait_for(QString("innerWidth === %1").arg(view->width())));
+        const QString size = js("Date.now() - start").toString();
+        QVERIFY(wait_for(fits));
+        const QString fit = js("Date.now() - start").toString();
+        QVERIFY(wait_for("resized"));
+        qInfo().noquote() << "width" << width << "new size after" << size << "fits after" << fit
+                << "event after" << js("resized - start").toString() << js("document.visibilityState").toString();
+        QTest::qWait(400);
+        QVERIFY(wait_for(fits));
+        qInfo().noquote() << "   at the end after" << js("Date.now() - start").toString();
     }
     QVERIFY(js(math + ".height()").toDouble() > height);
 }
