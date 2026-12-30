@@ -810,7 +810,7 @@ integration, calculating limits etc.
       Out> 0;
 
 
-   .. seealso:: :func:`Permutations`
+   .. seealso:: :func:`Permutations`, :func:`PermutationSign`
 
 .. function:: Permutations(list)
 
@@ -830,7 +830,7 @@ integration, calculating limits etc.
       {b,c,a},{c,b,a}};
 
 
-   .. seealso:: :func:`LeviCivita`
+   .. seealso:: :func:`LeviCivita`, :func:`Permute`
 
 
 .. function:: Fibonacci(n)

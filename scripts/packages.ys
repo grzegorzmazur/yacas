@@ -40,6 +40,7 @@ Defun(DefFileList,{}) {
     "orthopoly.rep/code.ys",
     "padic.rep/code.ys",
     "patterns.rep/code.ys",
+    "permutations.rep/code.ys",
     "physics.rep/quantum/clebsch-gordan.ys",
     "plots.rep/code.ys",
     "plots.rep/plot2d.ys",

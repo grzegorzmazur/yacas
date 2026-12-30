@@ -1,0 +1,309 @@
+// The kernel functions behind scripts/permutations.rep. They take and return
+// permutations as Cycles({{1,2,3},{4,5}}).
+
+#include "yacas/arggetter.h"
+#include "yacas/errors.h"
+#include "yacas/lispatom.h"
+#include "yacas/lispenvironment.h"
+#include "yacas/lisperror.h"
+#include "yacas/mathcommands.h"
+#include "yacas/numbers.h"
+#include "yacas/permutation.h"
+#include "yacas/standard.h"
+
+#include <charconv>
+#include <numeric>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#define RESULT aEnvironment.iStack[aStackTop]
+#define ARGUMENT(i) aEnvironment.iStack[aStackTop + i]
+
+namespace {
+    using yacas::Permutation;
+    using Point = Permutation::Point;
+    using Points = Permutation::Points;
+
+    // the first element of a list, nullptr if x isn't a list
+    LispPtr* Elements(LispEnvironment& env, LispPtr& x)
+    {
+        LispPtr* sub = x->SubList();
+        if (!sub || !*sub || (*sub)->String() != env.iList->String())
+            return nullptr;
+        return &(*sub)->Nixed();
+    }
+
+    bool IsNumberObject(LispEnvironment& env, LispPtr& x)
+    {
+        return x->Number(env.Precision()) != nullptr;
+    }
+
+    // a number as a point; throws if it isn't one
+    Point ToPoint(LispPtr& x)
+    {
+        const LispString& s = *x->String();
+        Point point = 0;
+        const char* end = s.c_str() + s.size();
+        const auto [last, error] = std::from_chars(s.c_str(), end, point);
+        if (error == std::errc::result_out_of_range && last == end)
+            throw LispErrGeneric("permutation: the point " + s +
+                                 " is too large");
+        if (error != std::errc() || last != end || point == 0)
+            throw LispErrGeneric("permutation: " + s +
+                                 " is not a positive integer");
+        return point;
+    }
+
+    // the points in a list; nothing if some of its elements aren't numbers
+    std::optional<Points> ToPoints(LispEnvironment& env, LispPtr& list)
+    {
+        LispPtr* first = Elements(env, list);
+        if (!first)
+            return std::nullopt;
+        Points points;
+        bool numbers = true;
+        for (LispIterator i(*first); i.getObj(); ++i) {
+            if (IsNumberObject(env, *i))
+                points.push_back(ToPoint(*i));
+            else
+                numbers = false;
+        }
+        if (!numbers)
+            return std::nullopt;
+        return points;
+    }
+
+    // the cycles in a list of lists; nothing if it holds something else than
+    // lists of numbers
+    std::optional<std::vector<Points>> ToCycles(LispEnvironment& env,
+                                                LispPtr& list)
+    {
+        LispPtr* first = Elements(env, list);
+        if (!first)
+            return std::nullopt;
+        std::vector<Points> cycles;
+        bool numbers = true;
+        for (LispIterator i(*first); i.getObj(); ++i) {
+            if (IsNumberObject(env, *i))
+                throw LispErrGeneric(
+                    "permutation: " + *(*i)->String() +
+                    " is not a cycle, which has to be a list like {1,2,3}");
+            if (auto points = ToPoints(env, *i))
+                cycles.push_back(std::move(*points));
+            else
+                numbers = false;
+        }
+        if (!numbers)
+            return std::nullopt;
+        return cycles;
+    }
+
+    // from_cycles or from_images, with the error as an error of yacas
+    template <class F, class... Args> Permutation Checked(F f, Args&&... args)
+    {
+        try {
+            return f(std::forward<Args>(args)...);
+        } catch (const std::invalid_argument& e) {
+            throw LispErrGeneric(std::string("permutation: ") + e.what());
+        }
+    }
+
+    // the permutation in the argument Cycles({...}) nr
+    Permutation
+    PermutationArgument(LispEnvironment& env, int top, int nr, LispPtr& x)
+    {
+        LispPtr* sub = x->SubList();
+        const bool call = sub && *sub && (*sub)->String() &&
+                          *(*sub)->String() == "Cycles" && !!(*sub)->Nixed() &&
+                          !(*sub)->Nixed()->Nixed();
+        CheckArg(call, nr, env, top);
+        auto cycles = ToCycles(env, (*sub)->Nixed());
+        CheckArg(cycles.has_value(), nr, env, top);
+        return Checked(Permutation::from_cycles, std::move(*cycles));
+    }
+
+    LispPtr Integer(std::size_t n)
+    {
+        return LispPtr(
+            new LispNumber(new BigNumber(yacas::mp::ZZ(std::to_string(n)))));
+    }
+
+    // {f(x), ...} for the elements x of xs
+    template <class Range, class F>
+    LispPtr List(LispEnvironment& env, const Range& xs, F f)
+    {
+        LispPtr head(env.iList->Copy());
+        LispPtr* tail = &head->Nixed();
+        for (const auto& x : xs) {
+            *tail = f(x);
+            tail = &(*tail)->Nixed();
+        }
+        return LispPtr(LispSubList::New(head));
+    }
+
+    LispPtr List(LispEnvironment& env, const Points& points)
+    {
+        return List(env, points, [](Point x) { return Integer(x); });
+    }
+
+    LispPtr Call(LispEnvironment& env, const char* name, const LispPtr& arg)
+    {
+        LispPtr head(LispAtom::New(env, name));
+        head->Nixed() = arg->Copy();
+        return LispPtr(LispSubList::New(head));
+    }
+
+    LispPtr Expression(LispEnvironment& env, const Permutation& p)
+    {
+        return Call(env, "Cycles", List(env, p.cycles(), [&](const Points& c) {
+                        return List(env, c);
+                    }));
+    }
+
+    // p has to move only the points 1, 2, ..., n
+    void CheckDegree(const Permutation& p, std::size_t n)
+    {
+        if (p.largest() > n)
+            throw LispErrGeneric("permutation: it moves the point " +
+                                 std::to_string(p.largest()) + ", but only " +
+                                 std::to_string(n) + " are given");
+    }
+}
+
+// whether the argument is a list of disjoint cycles in normal form
+void LispPermutationIsNormal(LispEnvironment& aEnvironment, int aStackTop)
+{
+    bool normal = false;
+    try {
+        const auto cycles = ToCycles(aEnvironment, ARGUMENT(1));
+        normal =
+            cycles && Permutation::from_cycles(*cycles).cycles() == *cycles;
+    } catch (const LispError&) {
+        // something in it isn't a cycle or a point
+    } catch (const std::invalid_argument&) {
+        // a point occurs twice
+    }
+    InternalBoolean(aEnvironment, RESULT, normal);
+}
+
+// Cycles with the argument in normal form, or as it is if not all points are
+// numbers yet
+void LispPermutationNormalize(LispEnvironment& aEnvironment, int aStackTop)
+{
+    CheckArgIsList(1, aEnvironment, aStackTop);
+    if (auto cycles = ToCycles(aEnvironment, ARGUMENT(1)))
+        RESULT =
+            Expression(aEnvironment,
+                       Checked(Permutation::from_cycles, std::move(*cycles)));
+    else
+        RESULT = Call(aEnvironment, "Cycles", ARGUMENT(1));
+}
+
+// the permutation with a list of images, or PermutationCycles as it is if not
+// all of them are numbers yet
+void LispPermutationFromList(LispEnvironment& aEnvironment, int aStackTop)
+{
+    CheckArgIsList(1, aEnvironment, aStackTop);
+    if (auto images = ToPoints(aEnvironment, ARGUMENT(1)))
+        RESULT = Expression(aEnvironment,
+                            Checked(Permutation::from_images, *images));
+    else
+        RESULT = Call(aEnvironment, "PermutationCycles", ARGUMENT(1));
+}
+
+// the images of 1, 2, ..., n
+void LispPermutationToList(LispEnvironment& aEnvironment, int aStackTop)
+{
+    const Permutation p =
+        PermutationArgument(aEnvironment, aStackTop, 1, ARGUMENT(1));
+    const int n = GetShortIntegerArgument(aEnvironment, aStackTop, 2);
+    CheckArg(n >= 0, 2, aEnvironment, aStackTop);
+    CheckDegree(p, n);
+    Points images(n);
+    std::iota(images.begin(), images.end(), 1);
+    for (const Points& c : p.cycles())
+        for (std::size_t i = 0; i < c.size(); ++i)
+            images[c[i] - 1] = c[(i + 1) % c.size()];
+    RESULT = List(aEnvironment, images);
+}
+
+// the product of a list of permutations
+void LispPermutationProduct(LispEnvironment& aEnvironment, int aStackTop)
+{
+    CheckArgIsList(1, aEnvironment, aStackTop);
+    std::vector<Permutation> factors;
+    for (LispIterator i(*Elements(aEnvironment, ARGUMENT(1))); i.getObj(); ++i)
+        factors.push_back(PermutationArgument(aEnvironment, aStackTop, 1, *i));
+    RESULT = Expression(aEnvironment, Permutation::product(factors));
+}
+
+void LispPermutationInverse(LispEnvironment& aEnvironment, int aStackTop)
+{
+    RESULT = Expression(
+        aEnvironment,
+        PermutationArgument(aEnvironment, aStackTop, 1, ARGUMENT(1)).inverse());
+}
+
+void LispPermutationPower(LispEnvironment& aEnvironment, int aStackTop)
+{
+    const Permutation p =
+        PermutationArgument(aEnvironment, aStackTop, 1, ARGUMENT(1));
+    BigNumber* n = ARGUMENT(2)->Number(aEnvironment.Precision());
+    CheckArg(n && n->IsInt(), 2, aEnvironment, aStackTop);
+    RESULT = Expression(aEnvironment,
+                        p.power(yacas::mp::ZZ(*ARGUMENT(2)->String())));
+}
+
+void LispPermutationOrder(LispEnvironment& aEnvironment, int aStackTop)
+{
+    RESULT = new LispNumber(new BigNumber(
+        PermutationArgument(aEnvironment, aStackTop, 1, ARGUMENT(1)).order()));
+}
+
+void LispPermutationSign(LispEnvironment& aEnvironment, int aStackTop)
+{
+    RESULT = new LispNumber(new BigNumber(yacas::mp::ZZ(
+        PermutationArgument(aEnvironment, aStackTop, 1, ARGUMENT(1)).sign())));
+}
+
+// the points moved
+void LispPermutationSupport(LispEnvironment& aEnvironment, int aStackTop)
+{
+    RESULT = List(
+        aEnvironment,
+        PermutationArgument(aEnvironment, aStackTop, 1, ARGUMENT(1)).support());
+}
+
+// the image of a point
+void LispPermutationImage(LispEnvironment& aEnvironment, int aStackTop)
+{
+    CheckArg(
+        IsNumberObject(aEnvironment, ARGUMENT(1)), 1, aEnvironment, aStackTop);
+    RESULT =
+        Integer(PermutationArgument(aEnvironment, aStackTop, 2, ARGUMENT(2))
+                    .image(ToPoint(ARGUMENT(1))));
+}
+
+// a list with the element at each i moved to the image of i
+void LispPermutationPermute(LispEnvironment& aEnvironment, int aStackTop)
+{
+    CheckArgIsList(1, aEnvironment, aStackTop);
+    const Permutation p =
+        PermutationArgument(aEnvironment, aStackTop, 2, ARGUMENT(2));
+
+    std::vector<LispPtr> elements;
+    for (LispIterator i(*Elements(aEnvironment, ARGUMENT(1))); i.getObj(); ++i)
+        elements.push_back(*i);
+    CheckDegree(p, elements.size());
+
+    std::vector<LispPtr> moved(elements);
+    for (const Points& c : p.cycles())
+        for (std::size_t i = 0; i < c.size(); ++i)
+            moved[c[(i + 1) % c.size()] - 1] = elements[c[i] - 1];
+    RESULT = List(aEnvironment, moved, [](const LispPtr& x) {
+        return LispPtr(x->Copy());
+    });
+}
