@@ -21,6 +21,11 @@
 
 #include "nn.hpp"
 
+#include <concepts>
+#include <limits>
+#include <stdexcept>
+#include <string>
+
 namespace yacas {
     namespace mp {
         class ZZ {
@@ -46,7 +51,8 @@ namespace yacas {
             };
 
             ZZ();
-            explicit ZZ(int);
+            /// from an integer of any type with up to 64 bits
+            template <std::integral T> explicit ZZ(T);
             explicit ZZ(const NN&);
             explicit ZZ(std::string_view s, unsigned b = 10);
 
@@ -90,7 +96,8 @@ namespace yacas {
 
             const NN& to_NN() const;
 
-            int to_int() const;
+            /// the value as a T; throws std::out_of_range if it doesn't fit
+            template <std::integral T> T to() const;
             std::string to_string(unsigned base = 10) const;
 
             void abs();
@@ -121,7 +128,24 @@ namespace yacas {
 
         inline ZZ::ZZ() : _neg(false) {}
 
-        inline ZZ::ZZ(int i) : _nn(std::abs(i)), _neg(i < 0) {}
+        template <std::integral T> ZZ::ZZ(T i) : _neg(i < 0)
+        {
+            static_assert(sizeof(T) <= sizeof(NN::Limb2));
+
+            // unsigned, because -i doesn't exist for the smallest i
+            const NN::Limb2 u = _neg ? 0 - static_cast<NN::Limb2>(i)
+                                     : static_cast<NN::Limb2>(i);
+            const NN::Limb low = static_cast<NN::Limb>(u);
+
+            if (const NN::Limb high = static_cast<NN::Limb>(
+                    u >> std::numeric_limits<NN::Limb>::digits)) {
+                _nn = NN(high);
+                _nn <<= std::numeric_limits<NN::Limb>::digits;
+                _nn += low;
+            } else {
+                _nn = NN(low);
+            }
+        }
 
         inline ZZ::ZZ(const NN& n) : _nn(n), _neg(false) {}
 
@@ -443,10 +467,29 @@ namespace yacas {
             return _nn;
         }
 
-        inline int ZZ::to_int() const
+        template <std::integral T> T ZZ::to() const
         {
-            return (is_negative() ? -1 : 1) *
-                   static_cast<int>(_nn.to_unsigned());
+            static_assert(sizeof(T) <= sizeof(NN::Limb2));
+
+            const LimbsVector& limbs = _nn.limbs();
+
+            // the largest absolute value of a T with this sign
+            NN::Limb2 limit = std::numeric_limits<T>::max();
+            if (_neg)
+                limit = std::signed_integral<T> ? limit + 1 : 0;
+
+            NN::Limb2 u = 0;
+            if (limbs.size() > 0)
+                u = limbs[0];
+            if (limbs.size() > 1)
+                u += static_cast<NN::Limb2>(limbs[1])
+                     << std::numeric_limits<NN::Limb>::digits;
+
+            if (limbs.size() > 2 || u > limit)
+                throw std::out_of_range("yacas::mp::ZZ: " + to_string() +
+                                        " is out of range");
+
+            return static_cast<T>(_neg ? 0 - u : u);
         }
 
         inline ::std::ostream& operator<<(::std::ostream& os, const ZZ& z)
