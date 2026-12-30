@@ -251,6 +251,8 @@ void GuiTest::init()
     page_errors.clear();
     watchers = std::make_unique<QObject>();
 
+    // an earlier test may have failed before it restored the preferences
+    QSettings().clear();
     _prefs = std::make_unique<Preferences>(SCRIPTS_PATH, RESOURCES_PATH);
     _window = std::make_unique<MainWindow>(*_prefs);
     QSignalSpy ready(_window.get(), &MainWindow::ready);
@@ -744,14 +746,18 @@ void GuiTest::line_breaks()
             .toBool();
     };
 
+    _window->resize(1100, _window->height());
     calculate("Expand((x+1)^30)");
     QVERIFY(wait_for(math + ".length === 1"));
-    QVERIFY(fits());
+    QTRY_VERIFY(fits());
     const double height = js(math + ".height()").toDouble();
 
-    _window->resize(_window->width() * 2 / 3, _window->height());
-    QTRY_VERIFY(js(math + ".height()").toDouble() > height);
-    QVERIFY(fits());
+    // at some of these widths MathJax alone makes lines that are too long
+    for (int width : {1036, 937, 849, 816, 717}) {
+        _window->resize(width, _window->height());
+        QTRY_VERIFY(fits());
+    }
+    QVERIFY(js(math + ".height()").toDouble() > height);
 }
 
 void GuiTest::output_menu()

@@ -240,24 +240,46 @@ function typeset(output) {
     mathQueue = mathQueue.then(function () {
         return MathJax.startup.promise;
     }).then(function () {
-        const options = MathJax.getMetricsFor(output);
-        options.display = true;
-        // MathJax breaks lines before it scales them
-        options.containerWidth /= MathJax.config.chtml.scale;
-        return MathJax.tex2chtmlPromise(output.texCode, options);
-    }).then(function (math) {
-        const element = $(output).children(".Math");
-        if ($(math).find("mjx-merror").length > 0)
-            element.empty().append($("<span>", { class: "Text" }).text(output.yacasExpression));
-        else
-            element.empty().append(math);
-        // adds the styles for new characters
-        MathJax.startup.document.clear();
-        MathJax.startup.document.updateDocument();
+        return showMath(output);
     }).catch(function (error) {
         console.error("MathJax: " + error);
         $(output).children(".Math").text(output.yacasExpression);
     });
+}
+
+async function showMath(output) {
+    const element = $(output).children(".Math");
+    const options = MathJax.getMetricsFor(output);
+    options.display = true;
+    // MathJax breaks lines before it scales them
+    const scale = MathJax.config.chtml.scale;
+    options.containerWidth /= scale;
+
+    // On the screen, lines with many powers are a bit wider than MathJax
+    // reckons. If they don't fit, they are broken again for a smaller width.
+    for (let attempt = 0; attempt < 5; ++attempt) {
+        const math = await MathJax.tex2chtmlPromise(output.texCode, options);
+        if ($(math).find("mjx-merror").length > 0) {
+            element.empty().append($("<span>", { class: "Text" }).text(output.yacasExpression));
+            return;
+        }
+
+        element.empty().append(math);
+        // adds the styles for new characters
+        MathJax.startup.document.clear();
+        MathJax.startup.document.updateDocument();
+
+        const width = element[0].clientWidth;
+        const excess = () => element[0].scrollWidth - width;
+        // the browser loads the fonts when it needs the widths
+        if (excess() >= 0)
+            await document.fonts.ready;
+        // much more means that there is no place for a break
+        if (excess() <= 0 || excess() > width / 20)
+            return;
+
+        options.containerWidth -= (excess() + 1) / scale;
+    }
 }
 
 function typesetAll() {
