@@ -36,7 +36,8 @@ Advanced interface
    ``seed`` is an integer. If it isn't positive or isn't given, a default seed is
    used, always the same. ``seed``, ``engine`` and ``dist`` are options, see
    :func:`Options` and :func:`SetOptions`. An unknown option, engine or
-   distribution is an error.
+   distribution is an error. ``RngCreate(n)`` stays unevaluated as long as ``n``
+   isn't an integer.
 
    Engines:
 

@@ -77,6 +77,12 @@ DeclareOptions("RngCreate", 1, "RngCreate'eval", {
 // RngCreate(5) is RngCreate(seed=5)
 10 # RngCreate'eval({seed_IsInteger}, _options) <-- [ options["seed"] := seed; RngCreate'eval({}, options); ];
 
+// a seed which isn't a number yet: unevaluated, with the options which aren't the default ones
+20 # RngCreate'eval({_seed}, _options) <--
+	UnList(Concat({Atom("RngCreate"), seed},
+		MapSingle(Lambda({option}, UnList({Atom("="), Atom(option[1]), option[2]})),
+			Difference(options, Options("RngCreate")))));
+
 // a RNG object has the form {"SomeDist", "SomeEngine", {state}}
 10 # RngCreate'eval({}, _options) <--
 [

@@ -124,7 +124,7 @@ Verify(Rng(r3), x3);    // reproducible number
 
 // the options given by a variable or an expression (#818)
 [
-  Local(xxrng, xxseed, seed, options);
+  Local(xxrng, xxrng1, xxseed, seed, options);
   xxrng(n, e, d) := {
     RngCreate(n), RngCreate(2*n-n), RngCreate(seed=n), RngCreate(seed==n+0),
     RngCreate(seed=n, engine=e, dist=d), RngCreate({seed=n, engine=advanced})
@@ -137,8 +137,14 @@ Verify(Rng(r3), x3);    // reproducible number
   options := 6;
   Verify(RngCreate(seed), RngCreate(5));
   Verify(RngCreate(seed=options), RngCreate(6));
-  // no number, misspelled options and unknown names are errors
-  Verify(TrapError(RngCreate(xxseed), "error"), "error");
+  // unevaluated until the seed is a number
+  Verify(RngCreate(xxseed), Hold(RngCreate(xxseed)));
+  xxrng1 := RngCreate(xxseed+1, engine=advanced);
+  xxseed := 3;
+  Verify(Eval(xxrng1), RngCreate(4, engine=advanced));
+  Clear(xxseed);
+  // a wrong value, misspelled options and unknown names are errors
+  Verify(TrapError(RngCreate(seed=xxseed), "error"), "error");
   Verify(TrapError(RngCreate(sed=5), "error"), "error");
   Verify(TrapError(RngCreate(seed=5, engine=advnced), "error"), "error");
   Verify(TrapError(RngCreate(seed=5, dist=gaus), "error"), "error");
