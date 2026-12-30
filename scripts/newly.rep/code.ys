@@ -86,6 +86,12 @@ Function("RationalizeNumber",{x})
   Local(n,i);
   n:=1;
   i:=0;
+  // FloatIsInt takes small numbers for 0, so a number less than 1 is multiplied
+  // by 10 until it has a digit before the point
+  If(x != 0, While(Abs(x) < 1)
+  [
+    n:=n*10; x:=x*10;
+  ]);
   // We can not take for granted that the internal representation is rounded properly...
   While(i<=Builtin'Precision'Get() And Not(FloatIsInt(x)))
   [
