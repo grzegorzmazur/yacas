@@ -21,7 +21,8 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <random>
+#include <cstdint>
+#include <utility>
 #include <vector>
 
 using namespace yacas::mp;
@@ -83,63 +84,78 @@ TEST(YMP_LimbsVectorTest, comparison)
     ASSERT_TRUE(LimbsVector({1, 2, 3}) < LimbsVector({2, 2, 3}));
 }
 
-// the same random changes to a LimbsVector and to a std::vector
+// a linear congruential generator, always with the same numbers
+class Numbers {
+public:
+    Limb operator()()
+    {
+        _state = _state * 6364136223846793005u + 1442695040888963407u;
+        return static_cast<Limb>(_state >> 32);
+    }
+
+    std::size_t below(std::size_t n) { return (*this)() % n; }
+
+private:
+    std::uint64_t _state = 1;
+};
+
+// change the size of both in the same way
+static void resize_both(LimbsVector& v, std::vector<Limb>& w, Numbers& numbers)
+{
+    const Limb x = numbers();
+    const std::size_t i = numbers.below(w.size() + 1);
+    const std::size_t j = i + numbers.below(w.size() - i + 1);
+    const std::size_t n = numbers.below(5);
+
+    switch (numbers.below(5)) {
+    case 0:
+        v.insert(v.begin() + i, n, x);
+        w.insert(w.begin() + i, n, x);
+        break;
+    case 1:
+        v.erase(v.begin() + i, v.begin() + j);
+        w.erase(w.begin() + i, w.begin() + j);
+        break;
+    case 2:
+        v.resize(i + n, x);
+        w.resize(i + n, x);
+        break;
+    case 3:
+        v.reserve(i);
+        v.assign(w.begin(), w.end());
+        break;
+    default:
+        v.push_back(x);
+        v.push_back(x);
+        v.pop_back();
+        w.push_back(x);
+    }
+}
+
+// the same changes to a LimbsVector and to a std::vector, with copies and
+// moves in between
 TEST(YMP_LimbsVectorTest, random_changes)
 {
-    std::mt19937 rng(1);
-    auto random = [&](std::size_t n) { return rng() % n; };
+    Numbers numbers;
 
     for (int run = 0; run < 200; ++run) {
         LimbsVector v;
         std::vector<Limb> w;
 
-        for (int step = 0; step < 100; ++step) {
-            const Limb x = static_cast<Limb>(rng());
-            const std::size_t i = random(w.size() + 1);
-            const std::size_t n = random(5);
+        for (int step = 0; step < 50; ++step) {
+            resize_both(v, w, numbers);
+            expect_same(v, w);
 
-            switch (random(10)) {
-            case 0:
-            case 1:
-            case 2:
-                v.push_back(x);
-                w.push_back(x);
-                break;
-            case 3:
-                if (!w.empty()) {
-                    v.pop_back();
-                    w.pop_back();
-                }
-                break;
-            case 4:
-                v.insert(v.begin() + i, n, x);
-                w.insert(w.begin() + i, n, x);
-                break;
-            case 5: {
-                const std::size_t j = i + random(w.size() - i + 1);
-                v.erase(v.begin() + i, v.begin() + j);
-                w.erase(w.begin() + i, w.begin() + j);
-                break;
-            }
-            case 6:
-                v.resize(i + n, x);
-                w.resize(i + n, x);
-                break;
-            case 7: {
-                const LimbsVector t(v);
-                v = t;
-                break;
-            }
-            case 8: {
-                LimbsVector t(std::move(v));
-                v.swap(t);
-                break;
-            }
-            default:
-                v.reserve(i);
-                v.assign(w.begin(), w.end());
-            }
+            const LimbsVector copy(v);
+            resize_both(v, w, numbers);
+            v = copy;
+            w.assign(copy.begin(), copy.end());
+            expect_same(v, w);
 
+            LimbsVector moved(std::move(v));
+            expect_same(moved, w);
+            v.swap(moved);
+            resize_both(v, w, numbers);
             expect_same(v, w);
         }
     }
