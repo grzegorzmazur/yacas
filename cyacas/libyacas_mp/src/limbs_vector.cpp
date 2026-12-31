@@ -2,12 +2,10 @@
 
 #include <algorithm>
 #include <cassert>
+#include <utility>
 
 namespace yacas::mp {
-    LimbsVector::LimbsVector() noexcept :
-        m_data(std::array<Limb, 2>{}), m_size(0), m_capacity(2)
-    {
-    }
+    LimbsVector::LimbsVector() noexcept = default;
 
     LimbsVector::LimbsVector(const std::initializer_list<Limb>& limbs) :
         LimbsVector()
@@ -18,34 +16,28 @@ namespace yacas::mp {
     }
 
     LimbsVector::LimbsVector(std::size_t n, Limb value) :
-        m_size(n), m_capacity(n)
+        m_size(n), m_capacity(std::max<std::size_t>(n, 2))
     {
-        if (n <= 2) {
-            m_data = std::array<Limb, 2>{};
-        } else {
+        if (n > 2)
             m_data = std::make_unique<Limb[]>(n);
-        }
+
         std::fill_n(begin(), n, value);
     }
 
     LimbsVector::LimbsVector(const LimbsVector& limbs) :
-        m_size(limbs.size()), m_capacity(limbs.size())
+        m_size(limbs.size()), m_capacity(std::max<std::size_t>(limbs.size(), 2))
     {
-        if (limbs.size() <= 2) {
-            m_data = std::get<0>(limbs.m_data);
-        } else {
+        if (limbs.size() > 2)
             m_data = std::make_unique<Limb[]>(limbs.size());
-            std::copy(limbs.cbegin(), limbs.cend(), begin());
-        }
+
+        std::copy(limbs.cbegin(), limbs.cend(), begin());
     }
 
     LimbsVector::LimbsVector(LimbsVector&& limbs) noexcept :
-        m_data(std::move(limbs.m_data)),
-        m_size(limbs.m_size),
-        m_capacity(limbs.m_capacity)
+        m_data(std::exchange(limbs.m_data, std::array<Limb, 2>{})),
+        m_size(std::exchange(limbs.m_size, 0)),
+        m_capacity(std::exchange(limbs.m_capacity, 2))
     {
-        limbs.m_size = 0;
-        limbs.m_capacity = 2;
     }
 
     std::strong_ordering
@@ -54,7 +46,7 @@ namespace yacas::mp {
         if (m_size != that.m_size)
             return m_size <=> that.m_size;
 
-        for (std::size_t i = 0; i < m_size; ++i) {
+        for (std::size_t i = m_size; i-- > 0;) {
             if (auto cmp = (*this)[i] <=> that[i]; cmp != 0)
                 return cmp;
         }

@@ -36,7 +36,7 @@ namespace yacas::mp {
     /// interface for manipulating the limbs, including iterators, push_back,
     /// pop_back, and resizing. The class also provides a swap method for
     /// efficiently swapping the contents of two LimbsVector objects. The class
-    /// is also comparable and hashable.
+    /// is also comparable.
     class LimbsVector {
     public:
         typedef std::uint32_t Limb;
@@ -71,7 +71,7 @@ namespace yacas::mp {
 
         /// @brief Move constructor.
         /// @details Constructs a LimbsVector by moving the contents of another
-        /// LimbsVector.
+        /// LimbsVector, which is empty afterwards.
         explicit LimbsVector(LimbsVector&& limbs) noexcept;
 
         /// @brief Constructor from a range.
@@ -87,9 +87,9 @@ namespace yacas::mp {
         ~LimbsVector() = default;
 
         /// @brief Comparison operator.
-        /// @details Compares two LimbsVector objects for ordering. The
-        /// comparison is lexicographical, with the most significant limb
-        /// compared first.
+        /// @details Compares two LimbsVector objects for ordering. A shorter
+        /// one comes first. If the sizes are the same, the most significant
+        /// limbs, which are the last ones, are compared first.
         std::strong_ordering
         operator<=>(const LimbsVector& that) const noexcept;
 
@@ -124,6 +124,7 @@ namespace yacas::mp {
 
         /// @brief Inserts a value at a given position.
         /// @details Inserts n copies of a value at a given position in the
+        /// LimbsVector.
         void insert(iterator b, std::size_t n, Limb value);
 
         /// @brief Erases a range of values.
@@ -184,8 +185,7 @@ namespace yacas::mp {
         /// @brief Reserves space for a given number of limbs.
         /// @details Reserves space for a given number of limbs. If the new
         /// capacity is greater than the current capacity, the capacity is
-        /// increased. If the new capacity is less than the current capacity,
-        /// the capacity is decreased.
+        /// increased. Otherwise nothing changes.
         void reserve(std::size_t new_capacity);
 
         /// @brief Returns a pointer to the underlying data.
@@ -218,9 +218,10 @@ namespace yacas::mp {
         const Limb& back() const;
 
     private:
+        // up to 2 limbs are in the array, so the capacity is never below 2
         std::variant<std::array<Limb, 2>, std::unique_ptr<Limb[]>> m_data;
-        std::size_t m_size;
-        std::size_t m_capacity;
+        std::size_t m_size = 0;
+        std::size_t m_capacity = 2;
 
         void _grow(std::size_t new_capacity);
     };
