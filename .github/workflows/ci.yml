@@ -13,6 +13,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # not the newest one: a new release can be without some of its files for a while
+  MICROMAMBA_VERSION: "2.10.0-1"
+
 jobs:
   cyacas:
     # pushes to branches of this repository are tested by the push event, so
@@ -199,6 +203,7 @@ jobs:
         with:
           environment-name: kernel
           init-shell: bash
+          micromamba-version: ${{ env.MICROMAMBA_VERSION }}
           create-args: >-
             --channel conda-forge
             xeus=6 xeus-zmq=4 nlohmann_json xtl libboost-devel
@@ -267,6 +272,7 @@ jobs:
         with:
           environment-name: gui
           init-shell: bash
+          micromamba-version: ${{ env.MICROMAMBA_VERSION }}
           create-args: >-
             --channel conda-forge
             qt6-main qt6-webengine
