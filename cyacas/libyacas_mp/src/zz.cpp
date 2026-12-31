@@ -30,26 +30,26 @@ namespace yacas {
 
         ZZ::ZZ(std::string_view s, unsigned b) : _neg(false)
         {
-            auto p = s.cbegin();
-            const auto q = s.cend();
+            std::string_view digits(s);
 
-            while (p != q && std::isspace(*p))
-                p += 1;
+            // NN skips the space in front of the digits, but not of a sign
+            std::size_t first = 0;
+            while (first < s.length() &&
+                   std::isspace(static_cast<unsigned char>(s[first])))
+                ++first;
 
-            if (p == q)
-                throw ParseError(s, s.length());
+            if (first == s.length())
+                throw ParseError(s, first);
 
-            if (*p == '+') {
-                p += 1;
-            } else if (*p == '-') {
-                _neg = true;
-                p += 1;
+            if (s[first] == '+' || s[first] == '-') {
+                _neg = s[first] == '-';
+                digits.remove_prefix(first + 1);
             }
 
             try {
-                _nn = NN(std::string_view(&(*p), std::distance(p, q)), b);
-            } catch (const NN::ParseError& e) {
-                throw ParseError(&(*p), std::distance(p, q));
+                _nn = NN(digits, b);
+            } catch (const NN::ParseError&) {
+                throw ParseError(s, first);
             }
 
             if (_nn.is_zero())

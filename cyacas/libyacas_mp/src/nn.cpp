@@ -91,6 +91,18 @@ namespace {
         return;
     }
 
+    // the value of a digit, 36 for anything else
+    Limb digit_value(char c)
+    {
+        if (c >= '0' && c <= '9')
+            return c - '0';
+        if (c >= 'a' && c <= 'z')
+            return c - 'a' + 10;
+        if (c >= 'A' && c <= 'Z')
+            return c - 'A' + 10;
+        return 36;
+    }
+
     const Limb2 log2x2to31[] = {
         2147483648, 1354911328, 1073741824, 924870866, 830760077, 764949109,
         715827882,  677455664,  646456993,  620761987, 599025414, 580332017,
@@ -117,21 +129,26 @@ namespace yacas {
 
         NN::NN(std::string_view s, unsigned b)
         {
-            auto p = s.cbegin();
-            const auto q = s.cend();
+            assert(b > 1);
+            assert(b <= 36);
 
-            while (p != q && std::isspace(*p))
-                p += 1;
+            auto p = s.cbegin();
+            auto q = s.cend();
+
+            while (p != q && std::isspace(static_cast<unsigned char>(*p)))
+                ++p;
+
+            while (p != q && std::isspace(static_cast<unsigned char>(*(q - 1))))
+                --q;
 
             if (p == q)
                 throw ParseError(s, s.length());
 
-            while (p != q && std::isalnum(*p)) {
-                const char c = *p++;
-                const Limb d = std::isdigit(c) ? Limb(c - '0') : Limb((c | 0x20) - 'a' + 10);
+            for (; p != q; ++p) {
+                const Limb d = digit_value(*p);
 
                 if (d >= b)
-                    throw ParseError(s, std::distance(s.cbegin(), q));
+                    throw ParseError(s, std::distance(s.cbegin(), p));
 
                 mul(b);
                 add(d);
