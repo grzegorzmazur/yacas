@@ -11,8 +11,7 @@
 using namespace yacas;
 
 LispObject* GcdInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment);
-LispObject* ModFloat( LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment,
-                        int aPrecision);
+LispObject* ModInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment, int aPrecision);
 
 LispObject* PowerFloat(LispObject* int1, LispObject* int2,
                          LispEnvironment& aEnvironment,int aPrecision);
@@ -85,7 +84,7 @@ private:
     int iPrecision;
 
     friend LispObject* GcdInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment);
-    friend LispObject* ModFloat(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment, int aPrecision);
+    friend LispObject* ModInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment, int aPrecision);
     friend LispObject* SqrtFloat(LispObject* int1, LispEnvironment& aEnvironment,int aPrecision);
     friend LispObject* PowerFloat(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment,int aPrecision);
 
