@@ -33,6 +33,50 @@ TEST(YMP_NNTest, construction)
     ASSERT_THROW(NN(""), NN::ParseError);
     ASSERT_THROW(NN(" "), NN::ParseError);
     ASSERT_THROW(NN("deadbeef", 15), NN::ParseError);
+
+    ASSERT_EQ(NN(std::vector<NN::Limb>{}), NN(0u));
+    ASSERT_EQ(NN(std::vector<NN::Limb>{3}), NN(3u));
+    ASSERT_EQ(NN(std::vector<NN::Limb>{3, 1, 1}), NN("18446744078004518915"));
+    ASSERT_EQ(NN(std::vector<NN::Limb>{3, 0, 0}), NN(3u));
+}
+
+// a copy of zero has room for as many limbs as any other number
+TEST(YMP_NNTest, copy_of_zero)
+{
+    const NN zero;
+    NN a(zero);
+    a += 1u;
+    for (int i = 0; i < 100; ++i) {
+        a += 4294967295u;
+        a *= 2u;
+    }
+
+    // a = (2^32 - 1) * (2^101 - 2) + 2^100
+    NN c(1u);
+    c <<= 101;
+    c -= 2u;
+    c *= 4294967295u;
+    NN d(1u);
+    d <<= 100;
+    c += d;
+    ASSERT_EQ(a, c);
+}
+
+TEST(YMP_NNTest, moved_from)
+{
+    NN a("340282366920938463463374607431768211456");
+    const NN b(std::move(a));
+    ASSERT_EQ(b, NN("340282366920938463463374607431768211456"));
+
+    // the number is still a number
+    a = NN(5u);
+    ASSERT_EQ(a, NN(5u));
+
+    NN c("340282366920938463463374607431768211456");
+    const NN d(std::move(c));
+    c.clear();
+    c += 7u;
+    ASSERT_EQ(c, NN(7u));
 }
 
 TEST(YMP_NNTest, is_zero)
