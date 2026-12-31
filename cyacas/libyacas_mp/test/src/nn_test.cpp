@@ -128,9 +128,25 @@ TEST(YMP_NNTest, single_bits)
     ASSERT_EQ(a, NN::ZERO);
 }
 
+// a linear congruential generator, always with the same numbers
+struct TestEngine {
+    typedef std::uint32_t result_type;
+
+    static constexpr result_type min() { return 0; }
+    static constexpr result_type max() { return 4294967295u; }
+
+    result_type operator()()
+    {
+        state = state * 6364136223846793005u + 1442695040888963407u;
+        return static_cast<result_type>(state >> 32);
+    }
+
+    std::uint64_t state = 1;
+};
+
 TEST(YMP_NNTest, random)
 {
-    std::mt19937 engine(1);
+    TestEngine engine;
 
     ASSERT_TRUE(NN(0, engine).is_zero());
 
