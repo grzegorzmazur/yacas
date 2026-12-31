@@ -18,6 +18,7 @@
 
 #include "yacas/mp/nn.hpp"
 
+#include <bit>
 #include <cctype>
 
 namespace {
@@ -51,6 +52,25 @@ namespace {
             carry = v < *r;
             *r++ = v;
         }
+    }
+
+    // r -= p * a for the n limbs of p, returns what has to be taken from r[n]
+    Limb sub_mul(Limb* __restrict r,
+                 const Limb* __restrict p,
+                 std::size_t n,
+                 Limb a)
+    {
+        Limb2 t = 0;
+
+        for (std::size_t i = 0; i < n; ++i) {
+            t += static_cast<Limb2>(p[i]) * a;
+            const Limb low = static_cast<Limb>(t);
+            t >>= LIMB_BITS;
+            t += r[i] < low;
+            r[i] -= low;
+        }
+
+        return static_cast<Limb>(t);
     }
 
     bool ssub(NN& a, const NN& b)
@@ -124,7 +144,7 @@ namespace yacas {
 
         unsigned NN::PARSE_DC_THRESHOLD = 512;
         unsigned NN::TO_STRING_DC_THRESHOLD = 24;
-        unsigned NN::DIV_REM_DC_THRESHOLD = 4;
+        unsigned NN::DIV_REM_DC_THRESHOLD = 60;
 
         NN::NN(std::string_view s, unsigned b)
         {
@@ -688,6 +708,14 @@ namespace yacas {
             }
         }
 
+        NN NN::part(std::size_t from, std::size_t to) const
+        {
+            const std::size_t n = _limbs.size();
+
+            return NN(_limbs.begin() + std::min(from, n),
+                      _limbs.begin() + std::min(to, n));
+        }
+
         void NN::div(const NN& d) { div_rem(d); }
 
         void NN::rem(const NN& d) { _limbs = std::move(div_rem(d)._limbs); }
@@ -708,85 +736,172 @@ namespace yacas {
                 return ZERO;
             }
 
-            return div_rem_bc(d);
+            if (d._limbs.size() == 1)
+                return NN(div_rem(d._limbs.front()));
+
+            // the same quotient with a divisor whose highest bit is set
+            const unsigned k = std::countl_zero(d._limbs.back());
+            NN b(d);
+            b.shift_left(k);
+            shift_left(k);
+
+            NN r(div_rem_normalized(b));
+            r.shift_right(k);
+
+            return r;
         }
 
+        // As div_rem(), if the highest bit of d is set and d has two or more
+        // limbs
+        NN NN::div_rem_normalized(const NN& d)
+        {
+            if (*this < d) {
+                NN r;
+                r._limbs.swap(_limbs);
+                return r;
+            }
+
+            const std::size_t n = d._limbs.size();
+            const std::size_t m = _limbs.size() - n;
+            const std::size_t threshold = std::max(DIV_REM_DC_THRESHOLD, 4u);
+
+            if (n < threshold || m < threshold)
+                return div_rem_bc(d);
+
+            return m > n ? div_rem_unbalanced(d) : div_rem_dc(d);
+        }
+
+        // Knuth, The Art of Computer Programming, volume 2, 4.3.1, algorithm D
         NN NN::div_rem_bc(const NN& d)
         {
-            assert(!d.is_zero());
+            // the remainder so far, with a limb more than the number
+            NN rem;
+            rem._limbs.swap(_limbs);
+            rem._limbs.push_back(0);
 
-            NN A(*this);
-            NN B(d);
+            const std::size_t n = d._limbs.size();
+            const std::size_t m = rem._limbs.size() - n;
 
-#ifdef _MSC_VER
-            unsigned long index = 0;
-            _BitScanReverse(&index, B._limbs.back());
-            const unsigned k = 31 - index;
-#else
-            const unsigned k = __builtin_clz(B._limbs.back());
-#endif
+            _limbs.resize(m, 0);
 
-            B <<= k;
-            A <<= k;
+            Limb* const p = rem._limbs.data();
+            const Limb* const b = d._limbs.data();
+            const Limb b1 = b[n - 1];
+            const Limb b2 = b[n - 2];
 
-            const unsigned n = static_cast<unsigned>(B._limbs.size());
-            const unsigned m = static_cast<unsigned>(A._limbs.size() - n);
+            for (std::size_t j = m; j-- > 0;) {
+                // the digit from the two highest limbs, and the rest
+                const Limb2 top =
+                    static_cast<Limb2>(p[j + n]) << LIMB_BITS | p[j + n - 1];
+                Limb2 q = p[j + n] < b1 ? top / b1 : LIMB_MAX;
+                Limb2 rest = top - q * b1;
 
-            B._limbs.insert(B._limbs.begin(), m, 0);
-
-            _limbs.clear();
-            if (A >= B) {
-                _limbs.resize(m + 1, 0);
-                _limbs[m] = 1;
-                A -= B;
-            } else {
-                _limbs.resize(m, 0);
-            }
-
-            if (A.is_zero()) {
-                drop_zeros();
-                return ZERO;
-            }
-
-            const Limb B_leading_digit = B._limbs.back();
-
-            for (unsigned jj = 0; jj < m; ++jj) {
-                const unsigned j = m - 1 - jj;
-
-                // the estimate from A's two leading limbs, the upper one
-                // possibly dropped as zero (#601)
-                Limb2 qs = 0;
-                if (n + j < A._limbs.size()) {
-                    qs = A._limbs[n + j];
-                    qs <<= LIMB_BITS;
-                }
-                if (n + j - 1 < A._limbs.size())
-                    qs += A._limbs[n + j - 1];
-
-                qs /= B_leading_digit;
-
-                _limbs[j] = static_cast<Limb>(std::min(qs, static_cast<Limb2>(LIMB_MAX)));
-
-                NN T;
-
-                for (;;) {
-                    T._limbs.assign(B._limbs.begin() + jj + 1, B._limbs.end());
-                    T *= _limbs[j];
-
-                    if (A >= T)
-                        break;
-
-                    _limbs[j] -= 1;
+                // at most 1 too large after the next limb is considered
+                while (rest <= LIMB_MAX &&
+                       q * b2 > (rest << LIMB_BITS | p[j + n - 2])) {
+                    --q;
+                    rest += b1;
                 }
 
-                A -= T;
+                const Limb borrow = sub_mul(p + j, b, n, static_cast<Limb>(q));
+                const bool too_large = p[j + n] < borrow;
+                p[j + n] -= borrow;
+
+                if (too_large) {
+                    --q;
+                    // add d back, without the carry, which cancels the borrow
+                    Limb2 t = 0;
+                    for (std::size_t i = 0; i < n; ++i) {
+                        t += static_cast<Limb2>(p[i + j]) + b[i];
+                        p[i + j] = static_cast<Limb>(t);
+                        t >>= LIMB_BITS;
+                    }
+                    p[j + n] += static_cast<Limb>(t);
+                }
+
+                _limbs[j] = static_cast<Limb>(q);
             }
 
             drop_zeros();
+            rem.drop_zeros();
 
-            A >>= k;
+            return rem;
+        }
 
-            return A;
+        // The quotient has more limbs than d. It is calculated in pieces with
+        // as many limbs as d
+        NN NN::div_rem_unbalanced(const NN& d)
+        {
+            const std::size_t n = d._limbs.size();
+            std::size_t i = (_limbs.size() - n) / n * n;
+
+            NN q(part(i, _limbs.size()));
+            NN rem(q.div_rem_normalized(d));
+
+            while (i > 0) {
+                i -= n;
+
+                NN t(part(i, i + n));
+                t.add(rem, static_cast<unsigned>(n));
+                rem = t.div_rem_normalized(d);
+
+                q._limbs.insert(q._limbs.begin(), n, 0);
+                q.add(t);
+            }
+
+            *this = std::move(q);
+
+            return rem;
+        }
+
+        // The quotient of this number without its lowest limbs, and of d, which
+        // leaves the remainder in this number. The quotient is first calculated
+        // without the lowest k limbs of d, and then corrected.
+        NN NN::div_rem_upper(const NN& d, std::size_t k, std::size_t lowest)
+        {
+            NN q(part(lowest + k, _limbs.size()));
+            const NN r(q.div_rem_normalized(d.part(k, d._limbs.size())));
+
+            NN rem(part(lowest, lowest + k));
+            rem.add(r, static_cast<unsigned>(k));
+
+            NN t(d.part(0, k));
+            t.mul(q);
+            while (rem < t) {
+                q.sub(1);
+                rem.add(d);
+            }
+            rem.sub(t);
+
+            _limbs.resize(lowest);
+            drop_zeros();
+            add(rem, static_cast<unsigned>(lowest));
+
+            return q;
+        }
+
+        // The quotient has at most as many limbs as d. If it has less, only as
+        // many limbs of d are needed first. Otherwise its upper and its lower half
+        // are calculated one after the other.
+        // Brent and Zimmermann, Modern Computer Arithmetic, algorithm 1.8
+        NN NN::div_rem_dc(const NN& d)
+        {
+            const std::size_t n = d._limbs.size();
+            const std::size_t m = _limbs.size() - n;
+
+            NN q;
+
+            if (m < n) {
+                q = div_rem_upper(d, n - m, 0);
+            } else {
+                const NN q1(div_rem_upper(d, m / 2, m / 2));
+                q = div_rem_upper(d, m / 2, 0);
+                q.add(q1, static_cast<unsigned>(m / 2));
+            }
+
+            _limbs.swap(q._limbs);
+
+            return q;
         }
     }
 }

@@ -157,6 +157,10 @@ namespace yacas {
                 drop_zeros();
             }
 
+            /// the number made of the limbs in this range, which can go beyond
+            /// the end
+            NN part(std::size_t from, std::size_t to) const;
+
             void drop_zeros();
 
             void add(Limb);
@@ -185,7 +189,11 @@ namespace yacas {
             void mul_toom22(const NN&);
             void mul_toom33(const NN&);
 
+            NN div_rem_normalized(const NN&);
             NN div_rem_bc(const NN&);
+            NN div_rem_unbalanced(const NN&);
+            NN div_rem_dc(const NN&);
+            NN div_rem_upper(const NN& d, std::size_t k, std::size_t lowest);
 
             std::string to_string_bc(unsigned base = 10) const;
             std::string to_string_dc(unsigned base = 10) const;

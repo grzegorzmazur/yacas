@@ -682,6 +682,79 @@ TEST(YMP_NNTest, div_rem)
     ASSERT_EQ(a, NN("18527737155016642260898961793617744820333125"));
 }
 
+static void check_quotient(const NN& a, const NN& b)
+{
+    NN q(a);
+    q /= b;
+    NN r(a);
+    r %= b;
+    ASSERT_LT(r, b);
+
+    q *= b;
+    q += r;
+    ASSERT_EQ(q, a);
+}
+
+// quotients in halves, and in pieces as long as the divisor
+TEST(YMP_NNTest, quotients_of_all_algorithms)
+{
+    test::Numbers numbers;
+
+    auto check = [&](unsigned m, unsigned n) {
+        NN b(numbers(n));
+        if (b.is_zero())
+            b = NN(1u);
+        check_quotient(numbers(m), b);
+
+        // the largest remainder, and none
+        NN a(numbers(m));
+        a *= b;
+        check_quotient(a, b);
+        a += b;
+        a -= 1;
+        check_quotient(a, b);
+    };
+
+    for (const unsigned threshold : {4u, 7u, 1000u}) {
+        const test::Threshold t(NN::DIV_REM_DC_THRESHOLD, threshold);
+        for (unsigned m = 0; m <= 40; ++m)
+            for (unsigned n = 1; n <= 20; ++n)
+                check(m, n);
+    }
+
+    for (const unsigned m : {100u, 119u, 120u, 121u, 500u, 2000u})
+        for (const unsigned n : {1u, 2u, 59u, 60u, 61u, 200u})
+            check(m, n);
+}
+
+// The estimated digit is too large by 1 even after the second limb of the
+// divisor is considered, so the divisor has to be added back
+TEST(YMP_NNTest, div_rem_add_back)
+{
+    // (2^95 + 3) / (2^93 + 1)
+    NN a(1u);
+    a <<= 95;
+    a += 3;
+    NN b(1u);
+    b <<= 93;
+    b += 1;
+    check_quotient(a, b);
+    a /= b;
+    ASSERT_EQ(a, NN(3u));
+
+    // (32767 * 2^96 + 2^79) / (2^79 + 1)
+    a = NN(32767u);
+    a <<= 17;
+    a += 1;
+    a <<= 79;
+    b = NN(1u);
+    b <<= 79;
+    b += 1;
+    check_quotient(a, b);
+    a /= b;
+    ASSERT_EQ(a, NN(4294836224u));
+}
+
 TEST(YMP_NNTest, bitwise)
 {
     const NN a("1208925819614629174706190"); // 2^80 + 14
