@@ -517,6 +517,16 @@ TEST(YMP_NNTest, pow)
             ASSERT_EQ(b, c) << base << "^" << n;
         }
     }
+
+    for (const NN& base : {NN::ZERO, NN::ONE, NN(3u), a}) {
+        NN c(1u);
+        for (unsigned n = 0; n < 40; ++n) {
+            NN b(base);
+            b.pow(n);
+            ASSERT_EQ(b, c) << base << "^" << n;
+            c *= base;
+        }
+    }
 }
 
 // long numbers are split at a power of the base
