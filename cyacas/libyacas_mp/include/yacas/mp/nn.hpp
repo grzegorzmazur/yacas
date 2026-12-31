@@ -137,6 +137,8 @@ namespace yacas {
             /// @brief Return the limbs.
             const LimbsVector& limbs() const;
 
+            friend NN gcd(NN a, NN b);
+
         private:
             static constexpr int LIMB_BITS = sizeof(Limb) * CHAR_BIT;
             static constexpr int LIMB2_BITS = sizeof(Limb2) * CHAR_BIT;

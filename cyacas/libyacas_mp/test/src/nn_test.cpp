@@ -18,6 +18,8 @@
 
 #include "yacas/mp/zz.hpp"
 
+#include "test_numbers.hpp"
+
 #include <gtest/gtest.h>
 
 using namespace yacas::mp;
@@ -696,4 +698,66 @@ TEST(YMP_NNTest, gcd)
     ASSERT_EQ(gcd(NN(7), NN(0)), NN(7));
     ASSERT_EQ(gcd(NN(0), p), p);
     ASSERT_EQ(gcd(times(p, q), times(q, NN(3))), q);
+}
+
+static NN euclid(NN a, NN b)
+{
+    while (!b.is_zero()) {
+        a %= b;
+        std::swap(a, b);
+    }
+    return a;
+}
+
+TEST(YMP_NNTest, gcd_of_long_numbers)
+{
+    test::Numbers numbers;
+
+    for (unsigned m = 0; m <= 12; ++m) {
+        for (unsigned n = 0; n <= 12; ++n) {
+            const NN a(numbers(m));
+            const NN b(numbers(n));
+            ASSERT_EQ(gcd(a, b), euclid(a, b));
+
+            // with a common factor
+            const NN c(numbers(1 + (m + n) % 7));
+            NN ac(a);
+            ac *= c;
+            NN bc(b);
+            bc *= c;
+            ASSERT_EQ(gcd(ac, bc), euclid(ac, bc));
+        }
+    }
+
+    const NN a(numbers(100));
+    const NN b(numbers(70));
+    ASSERT_EQ(gcd(a, b), euclid(a, b));
+    ASSERT_EQ(gcd(b, a), euclid(a, b));
+    ASSERT_EQ(gcd(a, a), a);
+    ASSERT_EQ(gcd(a, NN::ZERO), a);
+    ASSERT_EQ(gcd(NN::ZERO, a), a);
+    ASSERT_EQ(gcd(a, NN::ONE), NN::ONE);
+}
+
+// all quotients of Euclid's algorithm are 1
+TEST(YMP_NNTest, gcd_of_fibonacci_numbers)
+{
+    NN a(1u);
+    NN b(1u);
+    const NN c("340282366920938463463374607431768211507");
+
+    for (int i = 0; i < 500; ++i) {
+        NN t(a);
+        t += b;
+        a = b;
+        b = t;
+
+        ASSERT_EQ(gcd(a, b), NN::ONE);
+
+        NN ac(a);
+        ac *= c;
+        NN bc(b);
+        bc *= c;
+        ASSERT_EQ(gcd(ac, bc), c);
+    }
 }
