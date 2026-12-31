@@ -181,6 +181,12 @@ static bool MakeInteger(ANumber& aNumber)
     return true;
 }
 
+static LispObject* NewInteger(const mp::ZZ& aInteger)
+{
+    BigNumber* number = new BigNumber(aInteger);
+    return new LispNumber(number);
+}
+
 LispObject*
 GcdInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment)
 {
@@ -200,8 +206,7 @@ GcdInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment)
     b.BecomeInt();
 
     // a and b, not the arguments: those may be floats with integer values
-    BigNumber* res = new BigNumber(mp::gcd(*a._zz, *b._zz));
-    return new LispNumber(res);
+    return NewInteger(mp::gcd(*a._zz, *b._zz));
 }
 
 LispObject* PowerFloat(LispObject* int1,
@@ -277,45 +282,45 @@ LispObject* ShiftRight(LispObject* int1,
     return new LispNumber(number);
 }
 
-LispObject* ModFloat(LispObject* int1,
-                     LispObject* int2,
-                     LispEnvironment& aEnvironment,
-                     int aPrecision)
+LispObject* ModInteger(LispObject* int1,
+                       LispObject* int2,
+                       LispEnvironment&,
+                       int aPrecision)
 {
     // the numbers, and not their text, which is rounded
     BigNumber a(*int1->Number(aPrecision));
     BigNumber b(*int2->Number(aPrecision));
 
-    a.BecomeFloat();
-    b.BecomeFloat();
-
-    if (!MakeInteger(*a.iNumber) || !MakeInteger(*b.iNumber))
+    if (!a.IsInt() && !MakeInteger(*a.iNumber))
         throw LispErrNotInteger();
 
-    if (b.iNumber->IsZero())
+    if (!b.IsInt() && !MakeInteger(*b.iNumber))
+        throw LispErrNotInteger();
+
+    a.BecomeInt();
+    b.BecomeInt();
+
+    if (b._zz->is_zero())
         throw LispErrInvalidArg();
 
-    ANumber quotient(static_cast<int>(0));
-    ANumber remainder(static_cast<int>(0));
-    IntegerDivide(quotient, remainder, *a.iNumber, *b.iNumber);
+    *a._zz %= *b._zz;
 
-    return FloatToString(remainder, aEnvironment, 10);
+    return NewInteger(*a._zz);
 }
 
 LispObject*
-LispFactorial(LispObject* int1, LispEnvironment& aEnvironment, int aPrecision)
+LispFactorial(LispObject* int1, LispEnvironment&, int)
 {
-    int nr = InternalAsciiToInt(*int1->String());
+    const int nr = InternalAsciiToInt(*int1->String());
 
     if (nr < 0)
         throw LispErrInvalidArg();
 
-    ANumber fac("1", aPrecision);
-    int i;
-    for (i = 2; i <= nr; i++)
-        BaseTimesInt(fac, i, WordBase);
+    mp::ZZ fac(1);
+    for (int i = 2; i <= nr; ++i)
+        fac *= i;
 
-    return FloatToString(fac, aEnvironment);
+    return NewInteger(fac);
 }
 
 BigNumber::BigNumber(const std::string& aString, int aBasePrecision, int aBase)

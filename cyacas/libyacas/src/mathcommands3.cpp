@@ -321,11 +321,11 @@ void LispAbs(LispEnvironment& aEnvironment, int aStackTop)
         z->Negate(*x);
     RESULT = (new LispNumber(z));
 }
-// BINARYFUNCTION(LispMod, Mod, ModFloat)
+// BINARYFUNCTION(LispMod, Mod, ModInteger)
 /* this will be gone */
 void LispMod(LispEnvironment& aEnvironment, int aStackTop)
 { // FIXME
-    LispArithmetic2(aEnvironment, aStackTop, ModFloat);
+    LispArithmetic2(aEnvironment, aStackTop, ModInteger);
 }
 /* up to here */
 

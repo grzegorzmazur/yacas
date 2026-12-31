@@ -11,11 +11,10 @@ bool MatchAtom::ArgumentMatches(LispEnvironment& aEnvironment,
                                 LispPtr& aExpression,
                                 LispPtr* arguments) const
 {
-    // If it is a floating point, don't even bother comparing
-    if (!!aExpression)
-        if (aExpression->Number(0))
-            if (!aExpression->Number(0)->IsInt())
-                return false;
+    // A number is never this atom, because patterns which are numbers have
+    // their own matcher. Asking for its text would convert it to decimal digits
+    if (aExpression->Number(0))
+        return false;
 
     return (iString == aExpression->String());
 }

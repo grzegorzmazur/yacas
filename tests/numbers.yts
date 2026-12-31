@@ -186,6 +186,22 @@ Verify(JacobiSymbol(-3,5), -1);
   Verify(SumForDivisors(d, 6, d*{sumvar, n, sumbody}), {12, 24, 36});
 ];
 
+// Ticket 976: MathMod and MathFac calculate with integers
+Verify(MathMod(3^200, 7^50), 3^200 - 7^50*MathDiv(3^200, 7^50));
+Verify(MathMod(-3^200, 7^50), -MathMod(3^200, 7^50));
+Verify(MathMod(7^50, 3^200), 7^50);
+Verify(MathMod(5*7^50, 7^50), 0);
+Verify(MathMod(1.23e2, 10), 3);
+Verify(MathMod(2^100, 1.e10), 6703205376);
+Verify(TrapError(MathMod(5, 0), "err"), "err");
+Verify(TrapError(MathMod(7.5, 2), "err"), "err");
+Verify(MathFac(0), 1);
+Verify(MathFac(25), 15511210043330985984000000);
+Verify(MathDiv(MathFac(1000), MathFac(998)), 999000);
+Verify(TrapError(MathFac(-1), "err"), "err");
+Verify(IsPrime(2^521-1), True);
+Verify(IsPrime((2^89-1)*(2^107-1)), False);
+
 NextTest("Rationalize");
 
 // small numbers aren't 0
