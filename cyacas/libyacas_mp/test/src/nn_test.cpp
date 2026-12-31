@@ -92,6 +92,16 @@ TEST(YMP_NNTest, comparison)
     ASSERT_TRUE(NN("736") != NN("735"));
     ASSERT_TRUE(NN("736") > NN("735"));
     ASSERT_TRUE(NN("736") >= NN("735"));
+
+    for (const NN::Limb i : {0u, 1u, 7u, 4294967295u})
+        for (const NN::Limb j : {0u, 1u, 7u, 4294967295u}) {
+            ASSERT_EQ(NN(i) == j, i == j);
+            ASSERT_EQ(NN(i) != j, i != j);
+            ASSERT_EQ(NN(i) < j, i < j);
+            ASSERT_EQ(NN(i) > j, i > j);
+        }
+    ASSERT_TRUE(NN("4294967296") != 0u);
+    ASSERT_TRUE(NN("4294967296") > 4294967295u);
 }
 
 TEST(YMP_NNTest, parity)

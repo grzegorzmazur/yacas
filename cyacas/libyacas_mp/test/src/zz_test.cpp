@@ -98,6 +98,75 @@ TEST(YMP_ZZTest, comparison)
     ASSERT_TRUE(ZZ("-736") <= ZZ("735"));
 }
 
+// everything that can be done with an int, compared with 64 bits
+TEST(YMP_ZZTest, int_operands)
+{
+    const int min = std::numeric_limits<int>::min();
+    const int max = std::numeric_limits<int>::max();
+    const auto values = {min, min + 1, -10, -7, -2, -1, 0, 1, 2, 7, 10, max - 1, max};
+
+    for (const long long a : values) {
+        for (const int i : values) {
+            const ZZ x(a);
+
+            ASSERT_EQ(x == i, a == i) << a << ", " << i;
+            ASSERT_EQ(x != i, a != i) << a << ", " << i;
+            ASSERT_EQ(x < i, a < i) << a << ", " << i;
+            ASSERT_EQ(x <= i, a <= i) << a << ", " << i;
+            ASSERT_EQ(x > i, a > i) << a << ", " << i;
+            ASSERT_EQ(x >= i, a >= i) << a << ", " << i;
+
+            // each with an int and with a ZZ
+            auto check = [&](auto f, long long expected) {
+                ZZ y(a);
+                f(y, i);
+                ASSERT_EQ(y, ZZ(expected)) << a << ", " << i;
+                ASSERT_EQ(y.is_negative(), expected < 0) << a << ", " << i;
+                y = ZZ(a);
+                f(y, ZZ(i));
+                ASSERT_EQ(y, ZZ(expected)) << a << ", " << i;
+                ASSERT_EQ(y.is_negative(), expected < 0) << a << ", " << i;
+            };
+
+            check([](ZZ& y, const auto& z) { y += z; }, a + i);
+            check([](ZZ& y, const auto& z) { y -= z; }, a - i);
+            check([](ZZ& y, const auto& z) { y *= z; }, a * i);
+
+            if (i != 0) {
+                check([](ZZ& y, const auto& z) { y /= z; }, a / i);
+                check([](ZZ& y, const auto& z) { y %= z; }, a % i);
+            } else {
+                ZZ y(a);
+                ASSERT_THROW(y /= i, ZZ::DivisionByZeroError);
+                ASSERT_THROW(y %= i, ZZ::DivisionByZeroError);
+                ASSERT_THROW(y /= ZZ(i), ZZ::DivisionByZeroError);
+                ASSERT_THROW(y %= ZZ(i), ZZ::DivisionByZeroError);
+            }
+        }
+    }
+}
+
+// x = (x / y) * y + x % y, and the remainder has the sign of x
+TEST(YMP_ZZTest, div_rem_signs)
+{
+    for (const char* a : {"1234567890123456789012345678901234567890", "-1234567890123456789012345678901234567890", "17", "-17", "0"}) {
+        for (const char* b : {"98765432109876543210987654321", "-98765432109876543210987654321", "5", "-5"}) {
+            const ZZ x(a);
+            const ZZ y(b);
+            ZZ q(x);
+            q /= y;
+            ZZ r(x);
+            r %= y;
+
+            ASSERT_TRUE(r.is_zero() || r.is_negative() == x.is_negative());
+
+            q *= y;
+            q += r;
+            ASSERT_EQ(q, x);
+        }
+    }
+}
+
 TEST(YMP_ZZTest, parity)
 {
     ASSERT_TRUE(ZZ(0).is_even());

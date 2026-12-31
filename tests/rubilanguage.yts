@@ -124,7 +124,7 @@ Verify(RubiLanguage'Show("FactorInteger[217824477277121937408]"), "{{2,50},{3,1}
 Verify(RubiLanguage'Show("FactorInteger[9223372036854775783]"), "{{9223372036854775783,1}}");
 Verify(RubiLanguage'Show("FactorInteger[18446744400127067027]"), "{{4294967311,1},{4294967357,1}}");
 Verify(RubiLanguage'Show("FactorInteger[Rational[-7, 5387039565333547777523712]]"), "{{-1,1},{2,-70},{3,-3},{7,1},{13,-2}}");
-Verify(RubiLanguage'Show("List[CoprimeQ[4, 9], CoprimeQ[4, 6], Mod[7, 3], Mod[-7, 3], Mod[7, -3], Sign[-3], Sign[0], Sign[Plus[Power[2, Rational[1, 2]], -2]]]"), "{True,False,1,2,-1,-1,0,-1}");
+Verify(RubiLanguage'Show("List[CoprimeQ[4, 9], CoprimeQ[4, 6], Mod[7, 3], Mod[-7, 3], Mod[7, -3], Sign[-3], Sign[0], Sign[Plus[Power[2, Rational[1, 2]], -2]]]"), "{True,False,1,2,-2,-1,0,-1}");
 // #510
 Verify(RubiLanguage'Show("List[Floor[Rational[7, 2]], Floor[Rational[-7, 2]], Floor[-3], Floor[x]]"), "{3,-4,-3,Floor(x)}");
 Verify(RubiLanguage'Show("List[Quotient[7, 2], Quotient[-7, 2], Quotient[7, -2]]"), "{3,-4,-4}");
