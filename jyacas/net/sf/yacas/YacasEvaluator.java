@@ -75,6 +75,13 @@ class YacasEvaluator extends EvalFuncBase {
         aResult.Set(aEnvironment.iStack.get(stacktop).Get());
         aEnvironment.iStack.subList(stacktop, aEnvironment.iStack.size()).clear();
     }
+
+    @Override
+    public boolean HoldsArgument(int aIndex)
+    {
+        return (iFlags & Macro) != 0;
+    }
+
     YacasEvalCaller iCaller;
     int iNrArgs;
     int iFlags;

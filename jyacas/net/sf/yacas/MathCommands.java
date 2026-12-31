@@ -540,6 +540,9 @@ class MathCommands
          "ApplyPure",
          new YacasEvaluator(new LispApplyPure(),2, YacasEvaluator.Fixed|YacasEvaluator.Function));
     aEnvironment.CoreCommands().put(
+         "Builtin'ApplyValues",
+         new YacasEvaluator(new LispApplyValues(),2, YacasEvaluator.Fixed|YacasEvaluator.Function));
+    aEnvironment.CoreCommands().put(
          "PrettyReader'Set",
          new YacasEvaluator(new YacasPrettyReaderSet(),1, YacasEvaluator.Variable|YacasEvaluator.Function));
     aEnvironment.CoreCommands().put(
@@ -4185,6 +4188,24 @@ class MathCommands
         fac = m;
       }
       RESULT(aEnvironment, aStackTop).Set(new LispNumber(fac));
+    }
+  }
+
+  class LispApplyValues extends YacasEvalCaller
+  {
+    @Override
+    public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
+    {
+      LispPtr oper = ARGUMENT(aEnvironment, aStackTop, 1);
+      LispPtr args = ARGUMENT(aEnvironment, aStackTop, 2);
+
+      LispError.CHK_ARG_CORE(aEnvironment,aStackTop,oper.Get().String() != null,1);
+      LispError.CHK_ARG_CORE(aEnvironment,aStackTop,args.Get().SubList() != null,2);
+      LispError.CHK_CORE(aEnvironment, aStackTop,args.Get().SubList().Get() != null,2);
+
+      LispStandard.InternalApplyValues(aEnvironment, RESULT(aEnvironment, aStackTop),
+                  oper.Get().String(),
+                  args.Get().SubList().Get().Next());
     }
   }
 

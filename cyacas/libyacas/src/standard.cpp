@@ -455,6 +455,44 @@ void InternalUse(LispEnvironment& aEnvironment, const std::string& aFileName)
     }
 }
 
+void InternalApplyValues(LispEnvironment& aEnvironment,
+                         LispPtr& aResult,
+                         const LispString* aOperator,
+                         LispPtr& aArgs)
+{
+    if (!InternalIsString(aOperator))
+        throw LispErrNotString();
+
+    const LispString* name = SymbolName(aEnvironment, *aOperator);
+
+    LispPtr call(LispAtom::New(aEnvironment, *name));
+    call->Nixed() = aArgs;
+
+    // If the function isn't defined, all the arguments are evaluated.
+    const EvalFuncBase* function = nullptr;
+    const auto core = aEnvironment.CoreCommands().find(call->String());
+    if (core != aEnvironment.CoreCommands().end())
+        function = &core->second;
+    else
+        function = GetUserFunction(aEnvironment, &call);
+
+    LispObject* last = call;
+    std::size_t index = 0;
+    for (LispIterator iter(aArgs); iter.getObj(); ++iter, ++index) {
+        LispObject* argument = iter.getObj()->Copy();
+        if (!function || !function->HoldsArgument(index)) {
+            LispPtr hold(LispAtom::New(aEnvironment, "Hold"));
+            hold->Nixed() = argument;
+            argument = LispSubList::New(hold);
+        }
+        last->Nixed() = argument;
+        last = argument;
+    }
+
+    LispPtr body(LispSubList::New(call));
+    aEnvironment.iEvaluator->Eval(aEnvironment, aResult, body);
+}
+
 void InternalApplyString(LispEnvironment& aEnvironment,
                          LispPtr& aResult,
                          const LispString* aOperator,

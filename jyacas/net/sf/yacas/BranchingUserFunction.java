@@ -334,6 +334,17 @@ class BranchingUserFunction extends LispArityUserFunction
     }
   }
 
+  /// Return the \c iHold flag of the parameter which gets the argument with
+  /// index \a aIndex. If the number of arguments isn't fixed, the last
+  /// parameter gets all the remaining ones.
+  @Override
+  public boolean HoldsArgument(int aIndex)
+  {
+    if (iParameters.isEmpty())
+      return false;
+    return iParameters.get(Math.min(aIndex, iParameters.size() - 1)).iHold;
+  }
+
   /// Return true if the arity of the function equals \a aArity.
   @Override
   public boolean IsArity(int aArity)

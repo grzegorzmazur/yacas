@@ -126,14 +126,18 @@ change. Operations on lists have better support in the current system.
 
    :func:`Select` returns a sublist of ``list`` which contains all the
    entries for which the predicate ``pred`` returns ``True`` when
-   applied to this entry.
+   applied to this entry. The predicate can be given either as a string or
+   as a pure function (see :func:`Apply` for more information on pure
+   functions). It gets the entries as they are, they are not evaluated again.
 
    :Example:
 
    ::
 
       In> Select("IsInteger",{a,b,2,c,3,d,4,e,f})
-      Out> {2,3,4};
+      Out> {2,3,4}
+      In> Select(Lambda({x},x>2),{1,2,3,4})
+      Out> {3,4}
 
    .. seealso:: :func:`Length`, :func:`Find`, :func:`Count`
 

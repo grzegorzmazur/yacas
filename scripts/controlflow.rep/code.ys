@@ -74,6 +74,16 @@ LocalSymbols(applyoper,applyargs,args,body)
 UnFence("Apply",2);
 ];
 
+// Like Apply(), but a function given by its name gets the values in args as they
+// are. Apply() evaluates them again: with x:=3, Apply("Type",{Hold(x^2)}) is the
+// type of 9.
+LocalSymbols(func,args)
+[
+Function("Internal'ApplyValues",{func,args})
+  If(IsAtom(func), Builtin'ApplyValues(If(IsString(func),func,String(func)),args), Apply(func,args));
+UnFence("Internal'ApplyValues",2);
+];
+
 // The value of func, a function given as an argument that was held. So it can be
 // a variable, or an expression whose value is a function. A list {args,body} is
 // left as it is: evaluating it would evaluate the body before the function is

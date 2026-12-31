@@ -32,6 +32,7 @@ public:
   void Evaluate(LispPtr& aResult,
                 LispEnvironment& aEnvironment,
                 LispPtr& aArguments) const override;
+  bool HoldsArgument(std::size_t) const override { return (iFlags & Macro) != 0; }
 private:
   YacasEvalCaller iCaller;
   int iNrArgs;

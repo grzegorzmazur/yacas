@@ -1,6 +1,7 @@
 For
 ForEach
 Apply
+Internal'ApplyValues
 Internal'EvalFunction
 Lambda
 Until

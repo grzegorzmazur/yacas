@@ -124,6 +124,45 @@ class LispStandard
     aEnvironment.iEvaluator.Eval(aEnvironment, aResult, body);
   }
 
+  /// Like InternalApplyString(), but aArgs are values: the function gets them as
+  /// they are, they aren't evaluated again. Builtin functions such as And, which
+  /// get their arguments unevaluated and evaluate them on their own, still do.
+  public static void InternalApplyValues(LispEnvironment aEnvironment, LispPtr aResult,
+                 String aOperator,LispPtr aArgs) throws Exception
+  {
+    LispError.Check(InternalIsString(aOperator),LispError.KLispErrNotString);
+
+    String name = SymbolName(aEnvironment, aOperator);
+    LispPtr call = new LispPtr();
+    call.Set(LispAtom.New(aEnvironment, name));
+    call.Get().Next().Set(aArgs.Get());
+
+    // If the function isn't defined, all the arguments are evaluated.
+    EvalFuncBase function = aEnvironment.CoreCommands().get(name);
+    if (function == null)
+      function = BasicEvaluator.GetUserFunction(aEnvironment, call);
+
+    LispObject last = call.Get();
+    int index = 0;
+    for (LispIterator iter = new LispIterator(aArgs); iter.GetObject() != null; iter.GoNext())
+    {
+      LispObject argument = iter.GetObject().Copy(false);
+      if (function == null || !function.HoldsArgument(index))
+      {
+        LispObject hold = LispAtom.New(aEnvironment, "Hold");
+        hold.Next().Set(argument);
+        argument = LispSubList.New(hold);
+      }
+      last.Next().Set(argument);
+      last = argument;
+      index++;
+    }
+
+    LispPtr body = new LispPtr();
+    body.Set(LispSubList.New(call.Get()));
+    aEnvironment.iEvaluator.Eval(aEnvironment, aResult, body);
+  }
+
   public static void InternalApplyPure(LispPtr oper,LispPtr args2,LispPtr aResult, LispEnvironment aEnvironment) throws Exception
   {
       LispError.Check(oper.Get().SubList() != null,LispError.KLispErrInvalidArg);
