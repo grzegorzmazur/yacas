@@ -862,16 +862,18 @@ namespace yacas {
 
         void NN::pow(unsigned n)
         {
-            NN a(ONE);
-            _limbs.swap(a._limbs);
+            if (n == 0) {
+                *this = ONE;
+                return;
+            }
 
-            while (n) {
-                if (n % 2) {
+            const NN a(*this);
+
+            // the bits of n below the highest one, from the top
+            for (unsigned bit = std::bit_floor(n) >> 1; bit != 0; bit >>= 1) {
+                sqr();
+                if (n & bit)
                     mul(a);
-                    n -= 1;
-                }
-                a.sqr();
-                n /= 2;
             }
         }
 
