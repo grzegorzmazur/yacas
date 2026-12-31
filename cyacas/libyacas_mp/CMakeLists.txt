@@ -17,6 +17,7 @@
 #
 
 set (SOURCES
+  src/gcd.cpp
   src/limbs_vector.cpp
   src/nn.cpp
   src/zz.cpp
