@@ -129,14 +129,6 @@ namespace yacas {
         return g;
     }
 
-    std::vector<Images> StabilizerChain::elements() const
-    {
-        std::vector<Images> all;
-        for_each([&all](const Images& g) { all.push_back(g); });
-        std::ranges::sort(all);
-        return all;
-    }
-
     void
     StabilizerChain::for_each(const std::function<void(const Images&)>& f) const
     {

@@ -193,22 +193,6 @@ namespace yacas {
             return r;
         }
 
-        // Puts the smallest generators of groups which move different points
-        // together to those of their direct product. In lexicographic order,
-        // a product a b of elements of two of the groups comes after a and b.
-        // So none of them is such a product.
-        Generators direct_product(const std::vector<Generators>& groups)
-        {
-            Generators all;
-            for (const Generators& g : groups)
-                all.insert(all.end(), g.begin(), g.end());
-            const MovedPoints points(all);
-            std::ranges::sort(all, {}, [&points](const Permutation& p) {
-                return points.images(p).value();
-            });
-            return all;
-        }
-
         // f of each of the sets of generators which move different points
         template <class F>
         Generators for_parts(const Generators& group, const F& f)

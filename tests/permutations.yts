@@ -430,3 +430,18 @@ Verify(DerivedSubgroup(g), Hold(DerivedSubgroup(g)));
 Verify(GroupCenter(g), Hold(GroupCenter(g)));
 Verify(IsAbelian(g), Hold(IsAbelian(g)));
 Verify(IsSolvable(g), Hold(IsSolvable(g)));
+
+Testing("Direct products");
+[
+  Local(g);
+  // all permutations of 1, ..., 200, and of 201 and 202
+  g := PermutationGroup({Cycles({{1,2}}), Cycles({1 .. 200}), Cycles({{201,202}})});
+  Verify(GroupOrder(g) = 2 * 200!, True);
+  Verify(IsGroupElement(Cycles({{5,9},{201,202}}), g), True);
+  Verify(IsGroupElement(Cycles({{5,201}}), g), False);
+  Verify(GroupOrder(GroupStabilizer(g, 1)) = 2 * 199!, True);
+  Verify(GroupStabilizer(g, 1 .. 198), PermutationGroup({Cycles({{201,202}}), Cycles({{199,200}})}));
+  Verify(IsGroupElement(RandomPermutation(g), g), True);
+];
+Verify(GroupElements(PermutationGroup({Cycles({{1,3}}), Cycles({{2,4}})})),
+  {Cycles({}), Cycles({{2,4}}), Cycles({{1,3}}), Cycles({{1,3},{2,4}})});
