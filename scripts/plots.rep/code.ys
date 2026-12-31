@@ -1,49 +1,5 @@
 /// Common functions used by all plotting packages
 
-/// utility function: convert options lists of the form
-/// "{key=value, key=value}" into a hash of the same form.
-/// The argument list is kept unevaluated using "HoldArgNr()".
-/// Note that symbolic values of type atom are automatically converted to strings, e.g. ListToHash(a=b) returns {{"a", "b"}}. True and False are not converted. For an option that is a number, see Option'value().
-ListToHash(list) :=
-[
-	Local(item, result);
-	result := {};
-	ForEach(item, list)
-		If(
-			IsFunction(item) And (Type(item) = "=" Or Type(item) = "==") And IsAtom(item[1]),
-			result[String(item[1])] := If(
-				IsAtom(item[2]) And Not IsNumber(item[2]) And Not IsString(item[2]) And Not IsBoolean(item[2]),
-				String(item[2]),
-				item[2]
-			),
-			Echo({"ListToHash: Error: item ", item, " is not of the format a=b or a==b"})
-		);
-	result;
-];
-
-HoldArgNr("ListToHash", 1, 1);
-
-/// utility functions: the value of an option from ListToHash() that is a number, or one of several names. They can be given by a variable, of which ListToHash() has made a string, or by an expression. These functions are not fenced, so that it can be a local variable of the caller.
-LocalSymbols(value, names)
-[
-Function("Option'value", {value}) Eval(If(IsString(value), Atom(value), value));
-UnFence("Option'value", 1);
-
-/// names is a hash. A name in it is never taken for a variable: output=data doesn't depend on a variable "data".
-Function("Option'name", {value, names})
-[
-	If(
-		value != Empty And (Not IsString(value) Or names[value] = Empty),
-		[
-			value := Option'value(value);
-			If(IsAtom(value) And Not IsString(value), value := String(value));
-		]
-	);
-	value;
-];
-UnFence("Option'name", 2);
-];
-
 /// utility functions: a plotting range is from:to or {from, to}
 Plot'IsRange(range) :=
 	(Type(range) = ":" Or IsList(range) And Length(range) = 2) And IsNumericList(Plot'range(range));
