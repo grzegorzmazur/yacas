@@ -519,6 +519,19 @@ void LispApplyPure(LispEnvironment& aEnvironment, int aStackTop)
     }
 }
 
+void LispApplyValues(LispEnvironment& aEnvironment, int aStackTop)
+{
+    LispPtr oper(ARGUMENT(1));
+    LispPtr args(ARGUMENT(2));
+
+    CheckArg(oper->String(), 1, aEnvironment, aStackTop);
+    CheckArg(args->SubList(), 2, aEnvironment, aStackTop);
+    CheckArg(*args->SubList(), 2, aEnvironment, aStackTop);
+
+    InternalApplyValues(
+        aEnvironment, RESULT, oper->String(), (*args->SubList())->Nixed());
+}
+
 void YacasPrettyReaderSet(LispEnvironment& aEnvironment, int aStackTop)
 {
     int nrArguments = InternalListLength(ARGUMENT(0));

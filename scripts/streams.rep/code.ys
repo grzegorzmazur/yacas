@@ -112,7 +112,7 @@ StreamSelect(_func,_stream) <--
   Set(found,False);
   While(Not found And Not Equals(stream,{}))
   [
-    Set(found,Apply(func,{StreamHead(stream)}));
+    Set(found,Internal'ApplyValues(func,{StreamHead(stream)}));
     Check(IsBoolean(found),"StreamSelect: the predicate is neither True nor False");
     If(Not found,Set(stream,StreamTail(stream)));
   ];

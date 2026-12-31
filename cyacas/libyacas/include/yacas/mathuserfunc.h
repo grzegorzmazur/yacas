@@ -148,6 +148,11 @@ public:
   /// implies that this argument is not evaluated by Evaluate().
   void HoldArgument(const LispString* aVariable) override;
 
+  /// Return the \c iHold flag of the parameter which gets the argument with
+  /// index \a aIndex. If the number of arguments isn't fixed, the last
+  /// parameter gets all the remaining ones.
+  bool HoldsArgument(std::size_t aIndex) const override;
+
   /// Return true if the arity of the function equals \a aArity.
   bool IsArity(unsigned aArity) const override;
 

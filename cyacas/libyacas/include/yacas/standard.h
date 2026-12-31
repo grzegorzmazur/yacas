@@ -49,6 +49,11 @@ void InternalLoad(LispEnvironment& aEnvironment, const std::string& aFileName);
 void InternalUse(LispEnvironment& aEnvironment, const std::string& aFileName);
 void InternalApplyString(LispEnvironment& aEnvironment, LispPtr& aResult,
                          const LispString* aOperator,LispPtr& aArgs);
+/// Like InternalApplyString(), but \a aArgs are values: the function gets them
+/// as they are, they aren't evaluated again. Builtin functions such as And,
+/// which get their arguments unevaluated and evaluate them on their own, still do.
+void InternalApplyValues(LispEnvironment& aEnvironment, LispPtr& aResult,
+                         const LispString* aOperator,LispPtr& aArgs);
 void InternalApplyPure(LispPtr& oper,LispPtr& args2,LispPtr& aResult,LispEnvironment& aEnvironment);
 
 void InternalEvalString(LispEnvironment& aEnvironment, LispPtr& aResult,

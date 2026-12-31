@@ -6,6 +6,7 @@
 #include "yacas/standard.h"
 #include "yacas/substitute.h"
 
+#include <algorithm>
 #include <memory>
 
 #define InternalEval aEnvironment.iEvaluator->Eval
@@ -166,6 +167,14 @@ std::size_t BranchingUserFunction::NextRule(std::size_t aIndex,
         return aIndex + 1;
 
     return 0;
+}
+
+bool BranchingUserFunction::HoldsArgument(std::size_t aIndex) const
+{
+    if (iParameters.empty())
+        return false;
+
+    return iParameters[std::min(aIndex, iParameters.size() - 1)].iHold;
 }
 
 void BranchingUserFunction::HoldArgument(const LispString* aVariable)

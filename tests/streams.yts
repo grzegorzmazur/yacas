@@ -48,6 +48,10 @@ Verify(StreamTake(StreamMap(Lambda({xxn},xxn^2),{1,2,3}),5), {1,4,9});
 Verify(StreamTake(StreamMap("*",StreamFrom(1),{xxa,xxb}),5), {xxa,2*xxb});
 Verify(StreamSelect("IsEven",{1,3}), {});
 Verify(StreamTake(StreamSelect("IsEven",{1,2,3,4}),5), {2,4});
+// the elements aren't evaluated again
+xxvalue := 3;
+Verify(Type(StreamHead(StreamSelect("IsFunction",{1,Hold(xxvalue),Hold(xxvalue^2)}))), "^");
+Clear(xxvalue);
 
 Testing("StreamFunctions");
 

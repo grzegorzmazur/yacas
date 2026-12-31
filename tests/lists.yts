@@ -283,6 +283,39 @@ Verify({list1, list2, expr, result} + {1, 1, 1, 1}, {list1+1, list2+1, expr+1, r
   Retract("xxf", 1);
 ];
 
+// a predicate gets the elements as they are, also if it is given by its name
+xxvalue := 3;
+xxispower(e) := Type(e) = "^";
+xxheld(e) := Type(e) = "^";
+HoldArg("xxheld", e);
+[
+  Local(l, k);
+  l := {1, Hold(xxvalue^2), Hold(xxvalue)};
+  Verify(Length(Select("xxispower", l)), 1);
+  Verify(Length(Select(xxispower, l)), 1);
+  Verify(Length(Select(Lambda({e}, xxispower(e)), l)), 1);
+  Verify(Type(Select("xxispower", l)[1]), "^");
+  Verify(Select("IsNumber", l), {1});
+  Verify(FindPredicate(l, "xxispower"), 2);
+  Verify(FindPredicate(l, xxispower), 2);
+  Verify(FindPredicate(l, "IsList"), -1);
+  // a predicate which holds its argument
+  Verify(Length(Select("xxheld", l)), 1);
+  Verify(Length(Select("IsBound", l)), 1);
+  Verify(Select("IsBound", {xxa, xxb}), {});
+  Verify(Length(Select("IsProtected", Hold({Pi, xxa}))), 1);
+  // one which uses a variable of the caller
+  k := 2;
+  xxlarger(e) := e > k;
+  UnFence("xxlarger", 1);
+  Verify(Select("xxlarger", {1, 2, 3, 4}), {3, 4});
+  Verify(TrapError(Select("xxunknown", {1}), "error"), "error");
+];
+Clear(xxvalue);
+Retract("xxispower", 1);
+Retract("xxheld", 1);
+Retract("xxlarger", 1);
+
 // the length of a variable without a value isn't known (#317)
 Verify(Length(a), Hold(Length(a)));
 [
