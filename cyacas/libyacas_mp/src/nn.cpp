@@ -119,7 +119,7 @@ namespace yacas {
         const NN NN::TWO = NN(2u);
         const NN NN::TEN = NN(10u);
 
-        unsigned NN::MUL_TOOM22_THRESHOLD = 32;
+        unsigned NN::MUL_TOOM22_THRESHOLD = 64;
         unsigned NN::MUL_TOOM33_THRESHOLD = 48;
 
         unsigned NN::PARSE_DC_THRESHOLD = 512;
@@ -480,7 +480,18 @@ namespace yacas {
             drop_zeros();
         }
 
-        void NN::mul(const NN& a) { mul_bc(a); }
+        void NN::mul(const NN& a)
+        {
+            const std::size_t m = std::max(_limbs.size(), a._limbs.size());
+            const std::size_t n = std::min(_limbs.size(), a._limbs.size());
+
+            if (n < MUL_TOOM22_THRESHOLD)
+                mul_bc(a);
+            else if (m < 2 * n)
+                mul_toom22(a);
+            else
+                mul_unbalanced(a);
+        }
 
         void NN::mul_bc(const NN& a)
         {
@@ -506,6 +517,62 @@ namespace yacas {
             _limbs = std::move(result);
 
             drop_zeros();
+        }
+
+        // Karatsuba's method, for factors of similar length
+        void NN::mul_toom22(const NN& a)
+        {
+            const unsigned k = static_cast<unsigned>(
+                std::max(_limbs.size(), a._limbs.size()) / 2);
+
+            assert(_limbs.size() > k);
+            assert(a._limbs.size() > k);
+
+            NN x0(_limbs.begin(), _limbs.begin() + k);
+            NN x1(_limbs.begin() + k, _limbs.end());
+            const NN y0(a._limbs.begin(), a._limbs.begin() + k);
+            const NN y1(a._limbs.begin() + k, a._limbs.end());
+
+            // d <- (x1 - x0) * (y1 - y0)
+            NN d(x1);
+            const bool xp = ssub(d, x0);
+            NN t(y1);
+            const bool yp = ssub(t, y0);
+            d.mul(t);
+
+            x0.mul(y0);
+            x1.mul(y1);
+
+            // x0 * y1 + x1 * y0 = x0 * y0 + x1 * y1 - d
+            _limbs = x0._limbs;
+            x0.add(x1);
+            if (xp == yp)
+                x0.sub(d);
+            else
+                x0.add(d);
+
+            add(x0, k);
+            add(x1, 2 * k);
+        }
+
+        // cuts the longer factor into pieces as long as the shorter one
+        void NN::mul_unbalanced(const NN& a)
+        {
+            const bool longer = _limbs.size() > a._limbs.size();
+            const NN x(longer ? *this : a);
+            const NN y(longer ? a : *this);
+
+            const std::size_t m = x._limbs.size();
+            const std::size_t n = y._limbs.size();
+
+            clear();
+
+            for (std::size_t i = 0; i < m; i += n) {
+                NN t(x._limbs.begin() + i,
+                     x._limbs.begin() + std::min(i + n, m));
+                t.mul(y);
+                add(t, static_cast<unsigned>(i));
+            }
         }
 
         void NN::sqr()

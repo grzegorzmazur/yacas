@@ -478,6 +478,46 @@ TEST(YMP_NNTest, to_string_long)
     }
 }
 
+static void check_product(const NN& a, const NN& b)
+{
+    NN expected(a);
+    {
+        const test::Threshold schoolbook(NN::MUL_TOOM22_THRESHOLD, 4294967295u);
+        expected *= b;
+    }
+
+    NN c(a);
+    c *= b;
+    ASSERT_EQ(c, expected);
+}
+
+TEST(YMP_NNTest, products_of_all_algorithms)
+{
+    test::Numbers numbers;
+
+    // all combinations of lengths, with the lowest possible threshold
+    {
+        const test::Threshold t(NN::MUL_TOOM22_THRESHOLD, 2);
+        for (unsigned m = 0; m <= 30; ++m)
+            for (unsigned n = 0; n <= 30; ++n)
+                check_product(numbers(m), numbers(n));
+    }
+
+    for (const unsigned m : {63u, 64u, 65u, 127u, 128u, 129u, 500u, 1000u})
+        for (const unsigned n : {1u, 63u, 64u, 65u, 250u, 1000u})
+            check_product(numbers(m), numbers(n));
+
+    // both factors are the same object
+    const test::Threshold t(NN::MUL_TOOM22_THRESHOLD, 2);
+    NN a(numbers(20));
+    const NN b(a);
+    NN c(a);
+    c *= b;
+    const NN& same = a;
+    a *= same;
+    ASSERT_EQ(a, c);
+}
+
 TEST(YMP_NNTest, div_rem)
 {
     NN a(123);

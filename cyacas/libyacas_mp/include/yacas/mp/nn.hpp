@@ -184,6 +184,7 @@ namespace yacas {
             void mul_bc(const NN&);
             void mul_toom22(const NN&);
             void mul_toom33(const NN&);
+            void mul_unbalanced(const NN&);
 
             NN div_rem_bc(const NN&);
 
