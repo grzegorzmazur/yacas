@@ -74,12 +74,14 @@ namespace yacas {
             explicit NN(const std::vector<Limb>&);
 
             /// @brief Construct from a string.
-            /// @param s The string to parse.
-            /// @param b The base of the number.
+            /// @param s The string to parse: digits, with nothing but space
+            /// around them.
+            /// @param b The base of the number, from 2 to 36.
             /// @throw ParseError if the string cannot be parsed.
             explicit NN(std::string_view, unsigned b = 10);
 
-            /// @brief Construct a random number with a given number of bits.
+            /// @brief Construct a random number with up to the given number of
+            /// bits, all of them equally probable.
             template <class RndEngine> NN(unsigned no_bits, RndEngine& engine);
 
             bool operator==(Limb) const noexcept;
@@ -127,9 +129,9 @@ namespace yacas {
             /// @brief Return the number of decimal digits.
             unsigned long no_digits() const;
 
-            /// @brief Test a bit.
+            /// @brief Test a bit. Those above the number are not set.
             bool test(unsigned long bit) const;
-            /// @brief Set a bit.
+            /// @brief Set a bit, also above the number.
             void set(unsigned long bit);
             /// @brief Clear a bit.
             void clear(unsigned long bit);
@@ -201,25 +203,19 @@ namespace yacas {
 
         template <class RndEngine> NN::NN(unsigned no_bits, RndEngine& engine)
         {
-            const unsigned no_limbs =
-                ((unsigned long)no_bits + LIMB_BITS - 1) / LIMB_BITS;
-
             const unsigned no_full_limbs = no_bits / LIMB_BITS;
+            const unsigned excess_bits = no_bits % LIMB_BITS;
 
-            _limbs.reserve(no_limbs);
+            _limbs.reserve(no_full_limbs + 1);
 
-            std::uniform_int_distribution<Limb> distribution;
+            std::uniform_int_distribution<Limb> distribution(0, LIMB_MAX);
 
             for (unsigned i = 0; i < no_full_limbs; ++i)
                 _limbs.push_back(distribution(engine));
 
-            const unsigned excess_bits = no_limbs * LIMB_BITS - no_bits;
-
-            if (excess_bits) {
-                distribution = std::uniform_int_distribution<Limb>(
-                    0, static_cast<Limb>(1) << (excess_bits - 1));
-                _limbs.push_back(distribution(engine));
-            }
+            if (excess_bits)
+                _limbs.push_back(distribution(engine) >>
+                                 (LIMB_BITS - excess_bits));
 
             drop_zeros();
         }
@@ -430,20 +426,28 @@ namespace yacas {
 
         inline bool NN::test(unsigned long bit) const
         {
-            assert(bit < _limbs.size() * LIMB_BITS);
-            return _limbs[bit / LIMB_BITS] & (1 << (bit % LIMB_BITS));
+            const unsigned long i = bit / LIMB_BITS;
+            return i < _limbs.size() && (_limbs[i] >> (bit % LIMB_BITS)) & 1;
         }
 
         inline void NN::set(unsigned long bit)
         {
-            assert(bit < _limbs.size() * LIMB_BITS);
-            _limbs[bit / LIMB_BITS] |= (1 << (bit % LIMB_BITS));
+            const unsigned long i = bit / LIMB_BITS;
+            if (i >= _limbs.size())
+                _limbs.resize(i + 1, 0);
+
+            _limbs[i] |= static_cast<Limb>(1) << (bit % LIMB_BITS);
         }
 
         inline void NN::clear(unsigned long bit)
         {
-            assert(bit < _limbs.size() * LIMB_BITS);
-            _limbs[bit / LIMB_BITS] &= ~(1 << (bit % LIMB_BITS));
+            const unsigned long i = bit / LIMB_BITS;
+            if (i >= _limbs.size())
+                return;
+
+            _limbs[i] &= ~(static_cast<Limb>(1) << (bit % LIMB_BITS));
+
+            drop_zeros();
         }
 
         inline bool NN::is_zero() const { return _limbs.empty(); }

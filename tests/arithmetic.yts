@@ -114,6 +114,13 @@ Verify(Round(-1.51),-2);
 Testing("Bases");
 Verify(ToBase(16,255),"ff");
 Verify(FromBase(2,"100"),4);
+// Ticket 968: the rest after a character which isn't a digit was ignored
+Verify(FromBase(10,"-5"),-5);
+Verify(FromBase(16," fF "),255);
+Verify(TrapError(FromBase(10,"12 34"),"err"),"err");
+Verify(TrapError(FromBase(10,"--5"),"err"),"err");
+Verify(TrapError(FromBase(10,"-"),"err"),"err");
+Verify(TrapError(FromBase(16,"ff zz"),"err"),"err");
 
 // conversion between decimal and binary digits
 Verify(BitsToDigits(2000, 10), 602);

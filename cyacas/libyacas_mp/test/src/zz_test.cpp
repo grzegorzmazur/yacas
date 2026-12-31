@@ -41,6 +41,21 @@ TEST(YMP_ZZTest, construction)
     ASSERT_THROW(ZZ(""), ZZ::ParseError);
     ASSERT_THROW(ZZ(" "), ZZ::ParseError);
     ASSERT_THROW(ZZ("deadbeef", 15), ZZ::ParseError);
+
+    for (const char* s : {"-", "+", "--5", "-+5", "12 34", "12.5", "-x"}) {
+        try {
+            const ZZ z{std::string_view(s)};
+            FAIL() << s << " is " << z;
+        } catch (const ZZ::ParseError& e) {
+            // with the whole text
+            ASSERT_EQ(e.what(), std::string("yacas::mp::ZZ: error parsing ") + s);
+        }
+    }
+
+    // a part of a longer text
+    const std::string_view s("-123456");
+    ASSERT_EQ(ZZ(s.substr(0, 4)), ZZ(-123));
+    ASSERT_THROW(ZZ(s.substr(0, 1)), ZZ::ParseError);
 }
 
 template <class T> void test_integer_type()
@@ -160,6 +175,23 @@ TEST(YMP_ZZTest, shift)
     a = ZZ("-121932631356500531591068431703703700581771069347203169112635268");
     a >>= 1;
     ASSERT_EQ(a, ZZ("-60966315678250265795534215851851850290885534673601584556317634"));
+}
+
+TEST(YMP_ZZTest, single_bits)
+{
+    ZZ a(-4);
+    ASSERT_TRUE(a.test(2));
+    ASSERT_FALSE(a.test(100));
+    a.set(33);
+    ASSERT_EQ(a, ZZ("-8589934596"));
+    a.clear(33);
+    ASSERT_EQ(a, ZZ(-4));
+
+    // zero has no sign
+    a.clear(2);
+    ASSERT_TRUE(a.is_zero());
+    ASSERT_FALSE(a.is_negative());
+    ASSERT_EQ(a, ZZ::ZERO);
 }
 
 

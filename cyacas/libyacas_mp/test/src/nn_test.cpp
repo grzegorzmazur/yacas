@@ -90,6 +90,67 @@ TEST(YMP_NNTest, io)
     ASSERT_EQ(os.str(), "33653337357");
 }
 
+TEST(YMP_NNTest, parse)
+{
+    ASSERT_EQ(NN("zZ", 36), NN(1295u));
+    ASSERT_EQ(NN("\t 123\r\n"), NN(123u));
+    for (const char* s : {"12 34", "12.5", "-5", "+5", "12-", "1a", "a", "12\xc3\xa9", "\xc3\xa9", "@", "[", "/", ":"})
+        ASSERT_THROW(NN{std::string_view(s)}, NN::ParseError) << s;
+    ASSERT_THROW(NN("12 zz", 16), NN::ParseError);
+}
+
+TEST(YMP_NNTest, single_bits)
+{
+    NN a;
+    ASSERT_FALSE(a.test(0));
+    ASSERT_FALSE(a.test(1000));
+
+    // also above the number
+    a.set(100);
+    ASSERT_EQ(a, NN("1267650600228229401496703205376"));
+    a.set(31);
+    ASSERT_EQ(a, NN("1267650600228229401498850689024"));
+    a.set(31);
+    ASSERT_EQ(a, NN("1267650600228229401498850689024"));
+
+    for (const unsigned long bit : {0, 30, 31, 32, 99, 100, 101, 127, 128, 1000})
+        ASSERT_EQ(a.test(bit), bit == 31 || bit == 100) << bit;
+
+    a.clear(1000);
+    a.clear(99);
+    ASSERT_EQ(a, NN("1267650600228229401498850689024"));
+
+    // no zeros stay at the top
+    a.clear(100);
+    ASSERT_EQ(a, NN(2147483648u));
+    a.clear(31);
+    ASSERT_TRUE(a.is_zero());
+    ASSERT_EQ(a, NN::ZERO);
+}
+
+TEST(YMP_NNTest, random)
+{
+    std::mt19937 engine(1);
+
+    ASSERT_TRUE(NN(0, engine).is_zero());
+
+    for (const unsigned no_bits : {1, 2, 31, 32, 33, 63, 64, 65, 100}) {
+        // each bit is set in about half of the numbers, and none above
+        std::vector<unsigned> counts(no_bits + 64, 0);
+        for (unsigned i = 0; i < 1000; ++i) {
+            const NN a(no_bits, engine);
+            for (unsigned j = 0; j < counts.size(); ++j)
+                counts[j] += a.test(j);
+        }
+        for (unsigned j = 0; j < no_bits; ++j) {
+            ASSERT_GT(counts[j], 350u) << no_bits << ", " << j;
+            ASSERT_LT(counts[j], 650u) << no_bits << ", " << j;
+        }
+        for (unsigned j = no_bits; j < counts.size(); ++j)
+            ASSERT_EQ(counts[j], 0u) << no_bits << ", " << j;
+    }
+}
+
 TEST(YMP_NNTest, shift)
 {
     NN a;

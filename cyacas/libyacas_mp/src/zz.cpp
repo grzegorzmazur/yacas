@@ -18,8 +18,6 @@
 
 #include "yacas/mp/zz.hpp"
 
-#include <cctype>
-
 namespace yacas {
     namespace mp {
 
@@ -30,26 +28,22 @@ namespace yacas {
 
         ZZ::ZZ(std::string_view s, unsigned b) : _neg(false)
         {
-            auto p = s.cbegin();
-            const auto q = s.cend();
+            std::string_view digits(s);
 
-            while (p != q && std::isspace(*p))
-                p += 1;
-
-            if (p == q)
+            // NN skips the space in front of the digits, but not of a sign
+            const std::size_t first = s.find_first_not_of(" \t\n\v\f\r");
+            if (first == std::string_view::npos)
                 throw ParseError(s, s.length());
 
-            if (*p == '+') {
-                p += 1;
-            } else if (*p == '-') {
-                _neg = true;
-                p += 1;
+            if (s[first] == '+' || s[first] == '-') {
+                _neg = s[first] == '-';
+                digits.remove_prefix(first + 1);
             }
 
             try {
-                _nn = NN(std::string_view(&(*p), std::distance(p, q)), b);
-            } catch (const NN::ParseError& e) {
-                throw ParseError(&(*p), std::distance(p, q));
+                _nn = NN(digits, b);
+            } catch (const NN::ParseError&) {
+                throw ParseError(s, first);
             }
 
             if (_nn.is_zero())
