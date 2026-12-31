@@ -232,6 +232,40 @@ TEST(YMP_NNTest, sqr)
     ASSERT_EQ(a, b);
 }
 
+// squares are put together from the squares of parts of the number, some of
+// which are zero here
+TEST(YMP_NNTest, sqr_zero_limbs)
+{
+    for (const unsigned limbs : {31, 32, 33, 47, 48, 49, 50, 64, 100, 150, 300}) {
+        for (const unsigned zeros : {1u, limbs / 3, limbs / 2, 2 * limbs / 3, limbs - 1}) {
+            for (const char* digits : {"1", "4294967295", "123456789012345678901234567890"}) {
+                // ones above the zeros, and the digits at the very top
+                NN a(1u);
+                a <<= 32 * (limbs - zeros);
+                a -= 1;
+                NN top(digits);
+                top <<= 32 * (limbs - zeros);
+                a += top;
+                a <<= 32 * zeros;
+
+                NN b(a);
+                b.sqr();
+                NN c(a);
+                c *= a;
+                ASSERT_EQ(b, c) << limbs << " limbs, " << zeros << " zeros";
+
+                // the same with nothing but zeros below the top
+                top <<= 32 * zeros;
+                b = top;
+                b.sqr();
+                c = top;
+                c *= top;
+                ASSERT_EQ(b, c) << limbs << " limbs, zeros below the top";
+            }
+        }
+    }
+}
+
 TEST(YMP_NNTest, mul)
 {
     NN a(10);
@@ -279,6 +313,36 @@ TEST(YMP_NNTest, pow)
         a,
         NN("4371241899268725428364208289519510588539212553598950486912858825153"
            "547618526426094549436384682321156604105518810510686881926429"));
+
+    for (const unsigned n : {1000, 2048, 3000, 10000}) {
+        for (const unsigned base : {2u, 6u, 10u, 12u, 4294967295u}) {
+            NN b(base);
+            b.pow(n);
+            NN c(1u);
+            for (unsigned i = 0; i < n; ++i)
+                c *= base;
+            ASSERT_EQ(b, c) << base << "^" << n;
+        }
+    }
+}
+
+// long numbers are split at a power of the base
+TEST(YMP_NNTest, to_string_long)
+{
+    for (const unsigned n : {4000, 4100, 5000, 20000}) {
+        NN a(1u);
+        for (unsigned i = 0; i < n; ++i)
+            a *= 10;
+        ASSERT_EQ(a.to_string(), "1" + std::string(n, '0'));
+        a -= 1;
+        ASSERT_EQ(a.to_string(), std::string(n, '9'));
+
+        a = NN(1u);
+        a <<= 4 * n;
+        ASSERT_EQ(a.to_string(16), "1" + std::string(n, '0'));
+        a -= 1;
+        ASSERT_EQ(a.to_string(16), std::string(n, 'f'));
+    }
 }
 
 TEST(YMP_NNTest, div_rem)

@@ -165,6 +165,7 @@ namespace yacas {
             void shift_left(unsigned n);
             void shift_right(unsigned n);
 
+            // the argument is shifted left by this number of limbs, not bits
             void add(const NN&, unsigned shift = 0);
             void sub(const NN&, unsigned shift = 0);
             void mul(const NN&);
