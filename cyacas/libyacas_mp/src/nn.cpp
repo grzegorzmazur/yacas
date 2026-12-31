@@ -18,6 +18,7 @@
 
 #include "yacas/mp/nn.hpp"
 
+#include <cctype>
 #include <numeric>
 
 namespace {
@@ -90,12 +91,6 @@ namespace {
         return;
     }
 
-    // std::isspace() and others aren't defined for all characters
-    bool is_space(char c)
-    {
-        return c == ' ' || (c >= '\t' && c <= '\r');
-    }
-
     // the value of a digit, 36 for anything else
     Limb digit_value(char c)
     {
@@ -140,10 +135,10 @@ namespace yacas {
             auto p = s.cbegin();
             auto q = s.cend();
 
-            while (p != q && is_space(*p))
+            while (p != q && std::isspace(static_cast<unsigned char>(*p)))
                 ++p;
 
-            while (p != q && is_space(*(q - 1)))
+            while (p != q && std::isspace(static_cast<unsigned char>(*(q - 1))))
                 --q;
 
             if (p == q)

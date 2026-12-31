@@ -18,6 +18,8 @@
 
 #include "yacas/mp/zz.hpp"
 
+#include <cctype>
+
 namespace yacas {
     namespace mp {
 
@@ -31,9 +33,13 @@ namespace yacas {
             std::string_view digits(s);
 
             // NN skips the space in front of the digits, but not of a sign
-            const std::size_t first = s.find_first_not_of(" \t\n\v\f\r");
-            if (first == std::string_view::npos)
-                throw ParseError(s, s.length());
+            std::size_t first = 0;
+            while (first < s.length() &&
+                   std::isspace(static_cast<unsigned char>(s[first])))
+                ++first;
+
+            if (first == s.length())
+                throw ParseError(s, first);
 
             if (s[first] == '+' || s[first] == '-') {
                 _neg = s[first] == '-';
