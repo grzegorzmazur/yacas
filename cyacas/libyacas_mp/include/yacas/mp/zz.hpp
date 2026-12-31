@@ -59,8 +59,8 @@ namespace yacas {
             template <class RndEngine>
             ZZ(unsigned no_bits, RndEngine& engine);
 
-            bool operator==(int) const;
-            bool operator!=(int) const;
+            bool operator==(int) const noexcept;
+            bool operator!=(int) const noexcept;
 
             std::strong_ordering operator<=>(int) const noexcept;
 
@@ -72,13 +72,17 @@ namespace yacas {
             ZZ& operator+=(int);
             ZZ& operator-=(int);
             ZZ& operator*=(int);
+            /// rounds towards zero, as for int
             ZZ& operator/=(int);
+            /// the remainder of /=, which has the sign of the dividend
             ZZ& operator%=(int);
 
             ZZ& operator+=(const ZZ&);
             ZZ& operator-=(const ZZ&);
             ZZ& operator*=(const ZZ&);
+            /// rounds towards zero, as for int
             ZZ& operator/=(const ZZ&);
+            /// the remainder of /=, which has the sign of the dividend
             ZZ& operator%=(const ZZ&);
 
             ZZ& operator<<=(unsigned);
@@ -115,7 +119,13 @@ namespace yacas {
 
         private:
             NN _nn;
+            // never set for zero
             bool _neg;
+
+            // the absolute value, also of the smallest int, whose negation
+            // isn't an int
+            static NN::Limb magnitude(int i) noexcept;
+            void add(NN::Limb n, bool neg);
         };
 
         inline ZZ gcd(ZZ a, ZZ b)
@@ -156,17 +166,29 @@ namespace yacas {
         {
         }
 
-        inline bool ZZ::operator==(int i) const
+        inline NN::Limb ZZ::magnitude(int i) noexcept
         {
-            if (_neg == (i < 0))
-                return _nn == std::abs(i);
-
-            return false;
+            const NN::Limb n = static_cast<NN::Limb>(i);
+            return i < 0 ? 0 - n : n;
         }
 
-        inline bool ZZ::operator!=(int i) const
+        inline bool ZZ::operator==(int i) const noexcept
+        {
+            return _neg == (i < 0) && _nn == magnitude(i);
+        }
+
+        inline bool ZZ::operator!=(int i) const noexcept
         {
             return !(*this == i);
+        }
+
+        inline std::strong_ordering ZZ::operator<=>(int i) const noexcept
+        {
+            if (_neg != (i < 0))
+                return _neg ? std::strong_ordering::less
+                            : std::strong_ordering::greater;
+
+            return _neg ? magnitude(i) <=> _nn : _nn <=> magnitude(i);
         }
 
         inline std::strong_ordering ZZ::operator<=>(const ZZ& z) const noexcept
@@ -183,52 +205,43 @@ namespace yacas {
             return _nn <=> z._nn;
         }
 
-        inline ZZ& ZZ::operator+=(int i)
+        // add n, or -n if neg
+        inline void ZZ::add(NN::Limb n, bool neg)
         {
-            if (i == 0)
-                return *this;
-
-            if (_neg == (i < 0)) {
-                _nn += std::abs(i);
-                return *this;
-            }
-
-            i = std::abs(i);
-
-            if (_nn > i) {
-                _nn -= i;
+            if (_neg == neg) {
+                _nn += n;
+            } else if (_nn > n) {
+                _nn -= n;
             } else {
-                NN t(i);
+                NN t(n);
                 t -= _nn;
                 _nn = std::move(t);
-                if (_nn.is_zero())
-                    _neg = false;
-                else
-                    _neg = !_neg;
+                _neg = neg;
             }
+
+            if (_nn.is_zero())
+                _neg = false;
+        }
+
+        inline ZZ& ZZ::operator+=(int i)
+        {
+            add(magnitude(i), i < 0);
 
             return *this;
         }
 
         inline ZZ& ZZ::operator-=(int i)
         {
-            *this += -i;
+            add(magnitude(i), i >= 0);
 
             return *this;
         }
 
         inline ZZ& ZZ::operator*=(int i)
         {
-            if (i == 0) {
-                clear();
-                return *this;
-            }
+            _nn *= magnitude(i);
+            _neg = _neg != (i < 0) && !_nn.is_zero();
 
-            if (i < 0) {
-                _neg = !_neg;
-                i = -i;
-            }
-            _nn *= i;
             return *this;
         }
 
@@ -237,14 +250,8 @@ namespace yacas {
             if (i == 0)
                 throw DivisionByZeroError(to_string());
 
-            if (i < 0) {
-                _neg = !_neg;
-                i = -i;
-            }
-            _nn /= i;
-
-            if (_nn.is_zero())
-                _neg = false;
+            _nn /= magnitude(i);
+            _neg = _neg != (i < 0) && !_nn.is_zero();
 
             return *this;
         }
@@ -254,11 +261,7 @@ namespace yacas {
             if (i == 0)
                 throw DivisionByZeroError(to_string());
 
-            if (i < 0) {
-                _neg = !_neg;
-                i = -i;
-            }
-            _nn %= i;
+            _nn %= magnitude(i);
 
             if (_nn.is_zero())
                 _neg = false;
@@ -330,9 +333,6 @@ namespace yacas {
 
         inline ZZ& ZZ::operator/=(const ZZ& z)
         {
-            if (is_zero())
-                return *this;
-
             if (z.is_zero())
                 throw DivisionByZeroError(to_string());
 
@@ -351,9 +351,6 @@ namespace yacas {
         {
             if (z.is_zero())
                 throw DivisionByZeroError(to_string());
-
-            if (z._neg)
-                _neg = !_neg;
 
             _nn %= z._nn;
 

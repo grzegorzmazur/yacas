@@ -226,6 +226,10 @@ namespace yacas {
 
         inline bool NN::operator==(Limb n) const noexcept
         {
+            // zero has no limbs
+            if (n == 0)
+                return _limbs.empty();
+
             return _limbs.size() == 1 && _limbs.front() == n;
         }
 
