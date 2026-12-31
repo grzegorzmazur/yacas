@@ -3,6 +3,8 @@
 #ifndef YACAS_STABILIZERCHAIN_H
 #define YACAS_STABILIZERCHAIN_H
 
+#include "yacas/mp/zz.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -46,6 +48,13 @@ namespace yacas {
         /// The numbers of points to which the subgroups move their base points.
         /// Their product is the number of elements of the group.
         std::vector<std::size_t> orbit_sizes() const;
+
+        /// the number of elements
+        mp::ZZ order() const;
+
+        /// The points of the base. The identity is the only element which
+        /// doesn't move any of them.
+        Images base() const;
 
         /// The element with these numbers, one for each level and less than the
         /// size of its orbit. Each element has exactly one such list.
@@ -94,7 +103,8 @@ namespace yacas {
             std::vector<std::size_t> generators;
             std::vector<OrbitPoint> orbit;
             // for each point of the orbit an element of the subgroup which
-            // moves it to the base point; empty for the other points
+            // moves it to the base point; empty for the other points; no
+            // elements at all as long as the base point is the whole orbit
             std::vector<Images> to_base;
         };
 
@@ -130,6 +140,10 @@ namespace yacas {
                                     const StabilizerChain::Images& q);
 
     StabilizerChain::Images inverse(const StabilizerChain::Images& p);
+
+    /// 1/q p q
+    StabilizerChain::Images conjugate(const StabilizerChain::Images& p,
+                                      const StabilizerChain::Images& q);
 }
 
 #endif

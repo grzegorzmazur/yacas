@@ -47,6 +47,14 @@ namespace yacas {
         return r;
     }
 
+    Images conjugate(const Images& p, const Images& q)
+    {
+        Images r(p.size());
+        for (std::size_t i = 0; i < p.size(); ++i)
+            r[q[i]] = q[p[i]];
+        return r;
+    }
+
     StabilizerChain::StabilizerChain(std::size_t n, const Images& base) : _n(n)
     {
         for (Point x : base)
@@ -90,6 +98,22 @@ namespace yacas {
         return sizes;
     }
 
+    mp::ZZ StabilizerChain::order() const
+    {
+        mp::ZZ r(1);
+        for (const Level& level : _levels)
+            r *= mp::ZZ(level.orbit.size());
+        return r;
+    }
+
+    Images StabilizerChain::base() const
+    {
+        Images r;
+        for (const Level& level : _levels)
+            r.push_back(level.base);
+        return r;
+    }
+
     Images
     StabilizerChain::element(const std::vector<std::size_t>& numbers) const
     {
@@ -98,7 +122,9 @@ namespace yacas {
         Images g = identity(_n);
         for (std::size_t i = 0; i < _levels.size(); ++i) {
             const Level& level = _levels[i];
-            g = product(g, level.to_base[level.orbit.at(numbers.at(i)).point]);
+            // the first point of an orbit is the base point
+            if (numbers.at(i) > 0)
+                g = product(g, level.to_base[level.orbit.at(numbers[i]).point]);
         }
         return g;
     }
@@ -121,6 +147,10 @@ namespace yacas {
         std::size_t changed = 0;
         for (;;) {
             for (std::size_t i = changed; i < _levels.size(); ++i) {
+                if (numbers[i] == 0) {
+                    products[i + 1] = products[i];
+                    continue;
+                }
                 const Level& level = _levels[i];
                 const Images& g = level.to_base[level.orbit[numbers[i]].point];
                 std::ranges::transform(products[i],
@@ -158,6 +188,8 @@ namespace yacas {
         std::vector<Images> smallest;
         StabilizerChain found = with_all_points(_n);
         for (std::size_t i = _levels.size(); i-- > 0;) {
+            if (_levels[i].orbit.size() == 1)
+                continue;
             Images points;
             for (const OrbitPoint& x : _levels[i].orbit)
                 points.push_back(x.point);
@@ -179,6 +211,8 @@ namespace yacas {
     {
         Images g = inverse(_levels[level].to_base[to]);
         for (std::size_t i = level + 1; i < _levels.size(); ++i) {
+            if (_levels[i].orbit.size() == 1)
+                continue;
             // of the points to which the base point can be moved before g, the
             // one with the smallest image under g
             const auto best = std::ranges::min_element(
@@ -195,8 +229,6 @@ namespace yacas {
         Level level;
         level.base = base;
         level.orbit.emplace_back(base);
-        level.to_base.resize(_n);
-        level.to_base[base] = identity(_n);
         _levels.push_back(std::move(level));
     }
 
@@ -214,6 +246,12 @@ namespace yacas {
             for (std::size_t k = extended; k < level.generators.size(); ++k) {
                 const Generator& g = _strong[level.generators[k]];
                 const Point to = g.images[from];
+                if (to == level.base)
+                    continue;
+                if (level.to_base.empty()) {
+                    level.to_base.resize(_n);
+                    level.to_base[level.base] = identity(_n);
+                }
                 if (level.to_base[to].empty()) {
                     level.to_base[to] = product(g.inverse, level.to_base[from]);
                     level.orbit.emplace_back(to);
@@ -245,12 +283,15 @@ namespace yacas {
     void StabilizerChain::sift(Images& g, std::size_t from) const
     {
         for (std::size_t i = from; i < _levels.size(); ++i) {
-            const Images& back = _levels[i].to_base[g[_levels[i].base]];
-            if (back.empty())
+            const Level& level = _levels[i];
+            const Point to = g[level.base];
+            if (to == level.base)
+                continue;
+            if (level.to_base.empty() || level.to_base[to].empty())
                 return;
-            if (g[_levels[i].base] != _levels[i].base)
-                for (Point& x : g)
-                    x = back[x];
+            const Images& back = level.to_base[to];
+            for (Point& x : g)
+                x = back[x];
         }
     }
 
@@ -263,15 +304,19 @@ namespace yacas {
             if (x.checked == level.generators.size())
                 continue;
 
-            const Images from_base = inverse(level.to_base[x.point]);
+            const bool only_base = level.orbit.size() == 1;
+            const Images from_base =
+                only_base ? Images() : inverse(level.to_base[x.point]);
             while (x.checked < level.generators.size()) {
                 checkpoint();
 
                 // from the base point to x, on by the generator, and back
                 const Images& g = _strong[level.generators[x.checked]].images;
                 ++x.checked;
-                Images schreier =
-                    product(product(from_base, g), level.to_base[g[x.point]]);
+                Images schreier = only_base
+                                      ? g
+                                      : product(product(from_base, g),
+                                                level.to_base[g[x.point]]);
                 sift(schreier, n + 1);
                 // this can move the levels in memory
                 if (!is_identity(schreier))

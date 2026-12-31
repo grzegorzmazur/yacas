@@ -1,6 +1,7 @@
 #include "yacas/permutationgroup.h"
 
 #include <algorithm>
+#include <map>
 #include <numeric>
 #include <utility>
 
@@ -9,6 +10,7 @@ namespace yacas {
     namespace {
         using Points = Permutation::Points;
         using Images = StabilizerChain::Images;
+        using Point = StabilizerChain::Point;
 
         // a partition of 0, 1, ..., n-1
         class Partition {
@@ -47,15 +49,6 @@ namespace yacas {
             std::size_t _parts;
         };
 
-        std::vector<Images> images(const MovedPoints& points,
-                                   const std::vector<Permutation>& ps)
-        {
-            std::vector<Images> r;
-            for (const Permutation& p : ps)
-                r.push_back(points.images(p).value());
-            return r;
-        }
-
         Partition orbits_of(const std::vector<Images>& generators,
                             std::size_t n)
         {
@@ -66,24 +59,27 @@ namespace yacas {
             return orbits;
         }
 
-        // The finest partition which the group keeps and in which 0 and i are
-        // in the same part (Atkinson 1975): whenever two parts are united, so
-        // are their images.
-        Partition blocks_with(std::size_t i,
-                              const std::vector<Images>& generators,
-                              std::size_t n)
+        // The finest partition which the group keeps and in which the points of
+        // each of these pairs are in the same part (Atkinson 1975): whenever
+        // two parts are united, so are their images.
+        Partition
+        finest_partition(const std::vector<std::pair<Point, Point>>& pairs,
+                         const std::vector<Images>& generators,
+                         std::size_t n)
         {
-            Partition blocks(n);
-            blocks.unite(0, i);
-            std::vector<std::size_t> changed{i};
+            Partition parts(n);
+            std::vector<std::size_t> changed;
+            for (const auto& [x, y] : pairs)
+                if (const auto high = parts.unite(x, y))
+                    changed.push_back(*high);
             while (!changed.empty()) {
                 const std::size_t x = changed.back();
                 changed.pop_back();
                 for (const Images& g : generators)
-                    if (const auto high = blocks.unite(g[x], g[blocks.part(x)]))
+                    if (const auto high = parts.unite(g[x], g[parts.part(x)]))
                         changed.push_back(*high);
             }
-            return blocks;
+            return parts;
         }
 
         bool is_prime(std::size_t n)
@@ -116,6 +112,21 @@ namespace yacas {
         // Smaller groups are found faster by a chain.
         constexpr std::size_t SmallestGiant = 20;
 
+        // a simple sequence of pseudorandom numbers, which only has to be
+        // irregular, and the same each time
+        class IrregularNumbers {
+        public:
+            // a number from 0 to bound-1
+            std::size_t operator()(std::size_t bound)
+            {
+                _state = _state * 6364136223846793005U + 1442695040888963407U;
+                return static_cast<std::size_t>((_state >> 33) % bound);
+            }
+
+        private:
+            std::uint64_t _state = 1;
+        };
+
         // Whether the group is known to contain all even permutations of the n
         // points. By a theorem of Jordan this is so if it is transitive and
         // contains a single cycle of prime length between n/2 and n-2. Looks
@@ -126,10 +137,9 @@ namespace yacas {
             if (n < SmallestGiant || orbits_of(generators, n).parts() != 1)
                 return false;
 
-            // The product replacement algorithm, with a simple sequence of
-            // pseudorandom numbers: it only has to be irregular, and the same
-            // each time. It starts with ten products of generators. They may
-            // generate a smaller group, but that doesn't matter for the proof.
+            // The product replacement algorithm. It starts with ten products of
+            // generators. They may generate a smaller group, but that doesn't
+            // matter for the proof.
             std::vector<Images> pool;
             for (std::size_t i = 0;
                  i < std::max<std::size_t>(generators.size(), 10);
@@ -142,12 +152,7 @@ namespace yacas {
             }
             Images p = pool.front();
 
-            std::uint64_t state = 1;
-            const auto next = [&state](std::size_t bound) {
-                state = state * 6364136223846793005U + 1442695040888963407U;
-                return static_cast<std::size_t>((state >> 33) % bound);
-            };
-
+            IrregularNumbers next;
             constexpr int Tries = 300;
             for (int k = 0; k < Tries; ++k) {
                 const std::size_t i = next(pool.size());
@@ -160,28 +165,6 @@ namespace yacas {
                     return true;
             }
             return false;
-        }
-
-        // the smallest generators (see StabilizerChain) of the group of all, or
-        // all even, permutations of some points in ascending order
-        std::vector<Permutation> giant_generators(const Points& points,
-                                                  bool odd)
-        {
-            const std::size_t n = points.size();
-            std::vector<Permutation> r;
-            if (odd) {
-                for (std::size_t i = n; i > 1; --i)
-                    r.push_back(Permutation::from_cycles(
-                        {{points[i - 2], points[i - 1]}}));
-            } else if (n > 2) {
-                r.push_back(Permutation::from_cycles(
-                    {{points[n - 3], points[n - 2], points[n - 1]}}));
-                for (std::size_t i = n - 2; i > 1; --i)
-                    r.push_back(Permutation::from_cycles(
-                        {{points[i - 2], points[i - 1]},
-                         {points[n - 2], points[n - 1]}}));
-            }
-            return r;
         }
     }
 
@@ -222,6 +205,15 @@ namespace yacas {
         return r;
     }
 
+    std::vector<Images>
+    MovedPoints::images(const std::vector<Permutation>& ps) const
+    {
+        std::vector<Images> r;
+        for (const Permutation& p : ps)
+            r.push_back(images(p).value());
+        return r;
+    }
+
     Permutation MovedPoints::permutation(const Images& images) const
     {
         std::vector<Points> cycles;
@@ -242,7 +234,7 @@ namespace yacas {
     {
         const MovedPoints points(generators);
         Partition partition =
-            orbits_of(images(points, generators), points.size());
+            orbits_of(points.images(generators), points.size());
 
         std::vector<Points> r;
         // the index in r of the orbit whose smallest point is i
@@ -262,13 +254,107 @@ namespace yacas {
     {
         const MovedPoints points(generators);
         const std::size_t n = points.size();
-        const auto gs = images(points, generators);
+        const auto gs = points.images(generators);
         if (n > 0 && orbits_of(gs, n).parts() != 1)
             return false;
-        for (std::size_t i = 1; i < n; ++i)
-            if (blocks_with(i, gs, n).parts() != 1)
+        for (Point i = 1; i < n; ++i)
+            if (finest_partition({{0, i}}, gs, n).parts() != 1)
                 return false;
         return true;
+    }
+
+    bool has_all_even_permutations(const std::vector<Permutation>& generators)
+    {
+        const MovedPoints points(generators);
+        return is_giant(points.images(generators), points.size());
+    }
+
+    bool closure_has_all_even_permutations(
+        const std::vector<Images>& permutations,
+        const std::vector<Images>& group,
+        std::size_t n,
+        const StabilizerChain::Checkpoint& checkpoint)
+    {
+        if (n < SmallestGiant || permutations.empty())
+            return false;
+        std::vector<std::pair<Point, Point>> pairs;
+        for (const Images& p : permutations)
+            for (Point x = 0; x < n; ++x)
+                pairs.emplace_back(x, p[x]);
+        if (finest_partition(pairs, group, n).parts() != 1)
+            return false;
+
+        // Goes on from one element of the closure to the next by conjugates of
+        // the permutations with elements of the group. The number of steps is
+        // enough even if these are transpositions.
+        IrregularNumbers next;
+        Images g = group.empty() ? permutations.front() : group.front();
+        Images p = permutations.front();
+        for (std::size_t k = 0; k < 20 * n; ++k) {
+            if (has_long_prime_cycle(p))
+                return true;
+            checkpoint();
+            if (!group.empty())
+                do {
+                    g = product(g, group[next(group.size())]);
+                } while (next(2) == 0);
+            p = product(p,
+                        conjugate(permutations[next(permutations.size())], g));
+        }
+        return false;
+    }
+
+    std::vector<Permutation> generators_of_all(const Points& points, bool odd)
+    {
+        const std::size_t n = points.size();
+        std::vector<Permutation> r;
+        if (odd) {
+            for (std::size_t i = n; i > 1; --i)
+                r.push_back(
+                    Permutation::from_cycles({{points[i - 2], points[i - 1]}}));
+        } else if (n > 2) {
+            r.push_back(Permutation::from_cycles(
+                {{points[n - 3], points[n - 2], points[n - 1]}}));
+            for (std::size_t i = n - 2; i > 1; --i)
+                r.push_back(
+                    Permutation::from_cycles({{points[i - 2], points[i - 1]},
+                                              {points[n - 2], points[n - 1]}}));
+        }
+        return r;
+    }
+
+    std::vector<std::vector<std::size_t>>
+    independent_sets(const std::vector<Permutation>& ps)
+    {
+        const MovedPoints points(ps);
+        Partition partition(points.size());
+        std::vector<std::optional<std::size_t>> first(ps.size());
+        for (std::size_t i = 0; i < ps.size(); ++i) {
+            for (Permutation::Point x : ps[i].support()) {
+                const std::size_t number = points.number(x).value();
+                if (!first[i])
+                    first[i] = number;
+                partition.unite(*first[i], number);
+            }
+        }
+
+        std::map<std::size_t, std::vector<std::size_t>> sets;
+        for (std::size_t i = 0; i < ps.size(); ++i)
+            if (first[i])
+                sets[partition.part(*first[i])].push_back(i);
+        std::vector<std::vector<std::size_t>> r;
+        for (auto& [part, set] : sets)
+            r.push_back(std::move(set));
+        return r;
+    }
+
+    std::vector<Permutation> select(const std::vector<Permutation>& ps,
+                                    const std::vector<std::size_t>& indices)
+    {
+        std::vector<Permutation> r;
+        for (std::size_t i : indices)
+            r.push_back(ps[i]);
+        return r;
     }
 
     PermutationGroup::PermutationGroup(std::vector<Permutation> generators,
@@ -278,7 +364,7 @@ namespace yacas {
         _odd(std::ranges::any_of(
             _generators, [](const Permutation& p) { return p.sign() < 0; }))
     {
-        const auto gs = images(_points, _generators);
+        const auto gs = _points.images(_generators);
         if (is_giant(gs, _points.size()))
             return;
         _chain.emplace(_points.size());
@@ -365,11 +451,11 @@ namespace yacas {
             for (std::size_t i = 0; i < n; ++i)
                 if (!fixed[i])
                     others.push_back(_points[i]);
-            return giant_generators(others, _odd);
+            return generators_of_all(others, _odd);
         }
 
         StabilizerChain chain(n, base);
-        chain.add(images(_points, _generators), checkpoint);
+        chain.add(_points.images(_generators), checkpoint);
         StabilizerChain subgroup = StabilizerChain::with_all_points(n);
         subgroup.add(chain.generators(base.size()), checkpoint);
 

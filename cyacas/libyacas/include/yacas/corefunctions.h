@@ -301,6 +301,11 @@ CORE_KERNEL_FUNCTION("Permutation'GroupElements",LispPermutationGroupElements,2,
 CORE_KERNEL_FUNCTION("Permutation'GroupChoices",LispPermutationGroupChoices,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
 CORE_KERNEL_FUNCTION("Permutation'GroupElement",LispPermutationGroupElement,2,YacasEvaluator::Function | YacasEvaluator::Fixed)
 CORE_KERNEL_FUNCTION("Permutation'GroupCycleTypes",LispPermutationGroupCycleTypes,2,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("Permutation'GroupNormalClosure",LispPermutationGroupNormalClosure,2,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("Permutation'GroupDerivedSubgroup",LispPermutationGroupDerivedSubgroup,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("Permutation'GroupCenter",LispPermutationGroupCenter,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("Permutation'GroupIsAbelian",LispPermutationGroupIsAbelian,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("Permutation'GroupIsSolvable",LispPermutationGroupIsSolvable,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
 
 //
 // Rubi integration engine (issue #421)

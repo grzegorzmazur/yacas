@@ -388,3 +388,45 @@ Verify(Permutations'Error(CycleIndexPolynomial(PermutationGroup({
 ];
 Verify(CycleIndexPolynomial(g, {a}), Hold(CycleIndexPolynomial(g, {a})));
 Verify(CycleIndexPolynomial(Cycles({{1,2}}), v), Hold(CycleIndexPolynomial(Cycles({{1,2}}), v)));
+
+Testing("Structure of groups");
+Verify(DerivedSubgroup(SymmetricGroup(4)),
+  PermutationGroup({Cycles({{2,3,4}}), Cycles({{1,2},{3,4}})}));
+Verify(IsSameGroup(DerivedSubgroup(SymmetricGroup(6)), AlternatingGroup(6)), True);
+Verify(GroupOrder(DerivedSubgroup(AlternatingGroup(4))), 4);
+Verify(DerivedSubgroup(CyclicGroup(6)), PermutationGroup({}));
+Verify(NormalClosure(PermutationGroup({Cycles({{1,2},{3,4}})}), SymmetricGroup(4)),
+  PermutationGroup({Cycles({{1,2},{3,4}}), Cycles({{1,3},{2,4}})}));
+Verify(NormalClosure(PermutationGroup({}), SymmetricGroup(4)), PermutationGroup({}));
+// a permutation which isn't in the group
+Verify(IsSameGroup(NormalClosure(PermutationGroup({Cycles({{1,2}})}), CyclicGroup(5)), SymmetricGroup(5)), True);
+Verify(GroupCenter(DihedralGroup(4)), PermutationGroup({Cycles({{1,3},{2,4}})}));
+Verify(GroupCenter(DihedralGroup(5)), PermutationGroup({}));
+Verify(GroupCenter(CyclicGroup(5)), CyclicGroup(5));
+Verify(MapSingle("IsAbelian", {PermutationGroup({}), CyclicGroup(9), DihedralGroup(2), DihedralGroup(3)}),
+  {True,True,True,False});
+Verify(MapSingle("IsSolvable", {PermutationGroup({}), SymmetricGroup(4), DihedralGroup(30), AlternatingGroup(5), SymmetricGroup(100)}),
+  {True,True,True,False,False});
+[
+  Local(cube, center, derived);
+  // Rubik's cube; its center turns all 12 edges
+  cube := PermutationGroup({
+    Cycles({{1,3,8,6},{2,5,7,4},{9,33,25,17},{10,34,26,18},{11,35,27,19}}),
+    Cycles({{9,11,16,14},{10,13,15,12},{1,17,41,40},{4,20,44,37},{6,22,46,35}}),
+    Cycles({{17,19,24,22},{18,21,23,20},{6,25,43,16},{7,28,42,13},{8,30,41,11}}),
+    Cycles({{25,27,32,30},{26,29,31,28},{3,38,43,19},{5,36,45,21},{8,33,48,24}}),
+    Cycles({{33,35,40,38},{34,37,39,36},{3,9,46,32},{2,12,47,29},{1,14,48,27}}),
+    Cycles({{41,43,48,46},{42,45,47,44},{14,22,30,38},{15,23,31,39},{16,24,32,40}})});
+  center := GroupCenter(cube);
+  Verify(GroupOrder(center), 2);
+  Verify(Length(PermutationSupport(GroupGenerators(center)[1])), 24);
+  derived := DerivedSubgroup(cube);
+  Verify(GroupOrder(cube) / GroupOrder(derived), 2);
+  Verify(IsSameGroup(DerivedSubgroup(derived), derived), True);
+  Verify(IsSolvable(cube), False);
+];
+Verify(NormalClosure(h, SymmetricGroup(4)), Hold(NormalClosure(h, PermutationGroup({Cycles({{1,2}}),Cycles({{1,2,3,4}})}))));
+Verify(DerivedSubgroup(g), Hold(DerivedSubgroup(g)));
+Verify(GroupCenter(g), Hold(GroupCenter(g)));
+Verify(IsAbelian(g), Hold(IsAbelian(g)));
+Verify(IsSolvable(g), Hold(IsSolvable(g)));
