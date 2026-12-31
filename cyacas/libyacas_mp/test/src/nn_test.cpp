@@ -523,12 +523,13 @@ TEST(YMP_NNTest, bitwise)
     c = NN::ZERO;
     c ^= a;
     ASSERT_EQ(c, a);
-    c ^= c;
+    const NN& same = c;
+    c ^= same;
     ASSERT_TRUE(c.is_zero());
     c = a;
-    c &= c;
+    c &= same;
     ASSERT_EQ(c, a);
-    c |= c;
+    c |= same;
     ASSERT_EQ(c, a);
     c |= NN::ZERO;
     ASSERT_EQ(c, a);
