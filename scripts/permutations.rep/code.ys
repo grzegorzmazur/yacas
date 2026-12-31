@@ -20,7 +20,7 @@
  */
 
 If(Type(Permutation'IsNormal({})) != "Permutation'IsNormal",
-LocalSymbols(cycles, p, n, k, i, list, x, g, h, points)
+LocalSymbols(cycles, p, n, k, i, list, x, xs, g, h, points, type)
 [
 
 // the kernel leaves cycles with points which are not numbers as they are
@@ -191,6 +191,59 @@ Permutation'ArePoints(list_IsList) <--
   ForEach(n, Permutation'GroupChoices(g[1]))
     DestructiveAppend(choice, MathFloor(Random() * n) + 1);
   Permutation'GroupElement(g[1], choice);
+];
+
+// a permutation as a function of the points 1, 2, ..., n becomes the product of
+// xs[l] for each of its cycles, where l is the length of the cycle, and a group
+// the mean of its elements; the default for n is the largest point moved
+10 # CycleIndexPolynomial(p_IsPermutation, xs_IsList) <--
+  CycleIndexPolynomial(p, xs, Permutation'Largest(p));
+10 # CycleIndexPolynomial(p_IsPermutation, xs_IsList, n_IsNonNegativeInteger) <--
+[
+  Local(points, l, type);
+  points := Length(PermutationSupport(p));
+  Check(n >= Permutation'Largest(p),
+    "CycleIndexPolynomial: the permutation moves larger points");
+  type := If(n > points, {{1, n - points}}, {});
+  ForEach(l, Reverse(PermutationCycleType(p))) DestructiveAppend(type, {l, 1});
+  Permutation'CycleMonomial(type, xs);
+];
+
+10 # CycleIndexPolynomial(g_IsPermutationGroup, xs_IsList) <--
+  CycleIndexPolynomial(g, xs, Permutation'LargestOf(g[1]));
+10 # CycleIndexPolynomial(g_IsPermutationGroup, xs_IsList, n_IsNonNegativeInteger) <--
+[
+  Local(type, order, terms);
+  Check(n >= Permutation'LargestOf(g[1]),
+    "CycleIndexPolynomial: the group moves larger points");
+  order := 0;
+  terms := {};
+  ForEach(type, Permutation'GroupCycleTypes(g[1], n))
+  [
+    order := order + type[1];
+    DestructiveAppend(terms, type[1] * Permutation'CycleMonomial(type[2], xs));
+  ];
+  Add(terms) / order;
+];
+
+Permutation'LargestOf(list_IsList) <--
+[
+  Local(p, n);
+  n := 0;
+  ForEach(p, list) n := Max(n, Permutation'Largest(p));
+  n;
+];
+
+// type is a list of {length, how many cycles}, the shortest first
+Permutation'CycleMonomial(type_IsList, xs_IsList) <--
+[
+  Local(c, product);
+  Check(type = {} Or type[Length(type)][1] <= Length(xs),
+    ConcatStrings("CycleIndexPolynomial: there are cycles of length ",
+      String(type[Length(type)][1]), ", but no variable for them"));
+  product := 1;
+  ForEach(c, type) product := product * MathNth(xs, c[1]) ^ c[2];
+  product;
 ];
 
 ]);

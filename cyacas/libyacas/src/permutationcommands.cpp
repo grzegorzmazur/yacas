@@ -3,6 +3,7 @@
 // their generators.
 
 #include "yacas/arggetter.h"
+#include "yacas/cycletypes.h"
 #include "yacas/errors.h"
 #include "yacas/lispatom.h"
 #include "yacas/lispenvironment.h"
@@ -14,6 +15,7 @@
 #include "yacas/standard.h"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <concepts>
 #include <format>
@@ -530,4 +532,51 @@ void LispPermutationGroupElement(LispEnvironment& aEnvironment, int aStackTop)
         choice.push_back(numbers[i] - 1);
     }
     RESULT = Expression(aEnvironment, group.element(choice));
+}
+
+// How many elements of a group have each cycle type, as a list of {how many,
+// {{length, how many cycles}, ...}}. The group acts on the points 1, 2, ..., n,
+// where n is the second argument.
+void LispPermutationGroupCycleTypes(LispEnvironment& aEnvironment,
+                                    int aStackTop)
+{
+    // With more types a polynomial gets near the limit for the depth of
+    // expressions, and looking at more elements takes too long.
+    constexpr yacas::CycleTypesLimits Limits{.elements = 10000000,
+                                             .types = 8000};
+
+    const auto generators =
+        PermutationsArgument(aEnvironment, aStackTop, 1, ARGUMENT(1));
+    CheckArg(
+        IsNumberObject(aEnvironment, ARGUMENT(2)), 2, aEnvironment, aStackTop);
+    const std::size_t n =
+        *ARGUMENT(2)->String() == "0" ? 0 : ToPoint(ARGUMENT(2));
+    for (const Permutation& p : generators)
+        CheckDegree(p, n);
+    const std::size_t fixed = n - yacas::MovedPoints(generators).size();
+
+    yacas::CycleTypes types;
+    try {
+        types = yacas::cycle_types(
+            generators, Limits, InterruptCheck(aEnvironment));
+    } catch (const std::length_error& e) {
+        throw LispErrGeneric(std::string("permutation: ") + e.what());
+    }
+
+    const auto pair = [&aEnvironment](const LispPtr& x, const LispPtr& y) {
+        return List(aEnvironment, std::array{x, y}, [](const LispPtr& element) {
+            return element;
+        });
+    };
+    RESULT =
+        List(aEnvironment, types, [&pair, &aEnvironment, fixed](const auto& x) {
+            const auto& [type, elements] = x;
+            return pair(Integer(elements),
+                        List(aEnvironment,
+                             yacas::with_fixed_points(type, fixed),
+                             [&pair](const yacas::CycleCount& c) {
+                                 return pair(Integer(c.length),
+                                             Integer(c.number));
+                             }));
+        });
 }

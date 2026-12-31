@@ -300,6 +300,7 @@ CORE_KERNEL_FUNCTION("Permutation'GroupStabilizer",LispPermutationGroupStabilize
 CORE_KERNEL_FUNCTION("Permutation'GroupElements",LispPermutationGroupElements,2,YacasEvaluator::Function | YacasEvaluator::Fixed)
 CORE_KERNEL_FUNCTION("Permutation'GroupChoices",LispPermutationGroupChoices,1,YacasEvaluator::Function | YacasEvaluator::Fixed)
 CORE_KERNEL_FUNCTION("Permutation'GroupElement",LispPermutationGroupElement,2,YacasEvaluator::Function | YacasEvaluator::Fixed)
+CORE_KERNEL_FUNCTION("Permutation'GroupCycleTypes",LispPermutationGroupCycleTypes,2,YacasEvaluator::Function | YacasEvaluator::Fixed)
 
 //
 // Rubi integration engine (issue #421)

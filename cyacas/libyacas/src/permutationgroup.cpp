@@ -339,6 +339,12 @@ namespace yacas {
         return r;
     }
 
+    void PermutationGroup::for_each(
+        const std::function<void(const Images&)>& f) const
+    {
+        _chain.value().for_each(f);
+    }
+
     std::vector<Permutation>
     PermutationGroup::stabilizer(const Points& points,
                                  const Checkpoint& checkpoint) const
