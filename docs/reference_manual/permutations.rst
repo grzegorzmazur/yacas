@@ -274,7 +274,9 @@ groups: use :func:`IsSameGroup` instead.
 The first question about a group can take a while if it has hundreds of points.
 Further questions about the groups used last are answered at once. The groups
 of all, or all even, permutations of some points are recognized and are fast
-even with a thousand points.
+even with a thousand points. If generators move different points, each part of
+the group is treated separately, so a direct product is about as fast as its
+parts.
 
 Where a function is about the points of a group, these are the points which the
 group moves, unless others are given.

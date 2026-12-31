@@ -60,11 +60,7 @@ namespace yacas {
         /// size of its orbit. Each element has exactly one such list.
         Images element(const std::vector<std::size_t>& numbers) const;
 
-        /// all elements, in lexicographic order
-        std::vector<Images> elements() const;
-
-        /// Calls f for each element, in no particular order. This needs no
-        /// memory for the elements.
+        /// Calls f for each element, in no particular order.
         void for_each(const std::function<void(const Images&)>& f) const;
 
         /// generators of the subgroup which doesn't move the first k points of

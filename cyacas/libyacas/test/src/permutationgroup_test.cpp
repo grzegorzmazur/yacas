@@ -178,6 +178,82 @@ TEST(PermutationGroup, each_choice_is_another_element)
         EXPECT_EQ(std::ranges::count(chosen, p), 1);
 }
 
+// generators which move different points
+TEST(PermutationGroup, direct_products)
+{
+    // all permutations of the odd points up to 47, all even ones of the even
+    // points up to 48, and a group with 6 elements
+    Points odd;
+    Points even;
+    for (Permutation::Point i = 1; i <= 24; ++i) {
+        odd.push_back(2 * i - 1);
+        even.push_back(2 * i);
+    }
+    std::vector<Permutation> generators{P({{50, 52, 51}, {60, 61}})};
+    for (const Permutation& p : yacas::generators_of_all(odd, true))
+        generators.push_back(p);
+    for (const Permutation& p : yacas::generators_of_all(even, false))
+        generators.push_back(p);
+    const PermutationGroup group(generators);
+
+    ZZ order("620448401733239439360000"); // 24!
+    order *= order;
+    order *= ZZ(3);
+    EXPECT_EQ(group.order(), order);
+
+    EXPECT_TRUE(group.contains(P({{1, 3}})));
+    EXPECT_FALSE(group.contains(P({{2, 4}})));
+    // even, but not in both parts
+    EXPECT_FALSE(group.contains(P({{1, 3}, {2, 4}})));
+    EXPECT_TRUE(group.contains(P({{1, 3}, {2, 4}, {6, 8}, {60, 61}})));
+    // cycles with points of two parts, and with other points
+    EXPECT_FALSE(group.contains(P({{1, 2}})));
+    EXPECT_FALSE(group.contains(P({{1, 3, 2, 4}})));
+    EXPECT_FALSE(group.contains(P({{1, 3}, {49, 53}})));
+    EXPECT_FALSE(group.contains(P({{1, 49}})));
+
+    // the last element for the largest choices
+    std::vector<std::size_t> choice = group.choices();
+    for (std::size_t& n : choice)
+        --n;
+    EXPECT_TRUE(group.contains(group.element(choice)));
+
+    Points points;
+    for (Permutation::Point i = 1; i <= 43; ++i)
+        points.push_back(i);
+    EXPECT_EQ(group.stabilizer(points),
+              (std::vector<Permutation>{P({{60, 61}}),
+                                        P({{50, 51, 52}}),
+                                        P({{45, 47}}),
+                                        P({{44, 46, 48}})}));
+}
+
+TEST(PermutationGroup, elements_of_direct_products)
+{
+    const std::vector<Permutation> generators{
+        P({{1, 4}}), P({{2, 6, 9}}), P({{2, 6}}), P({{3, 5}, {7, 8}})};
+    const PermutationGroup group(generators);
+    const std::vector<Permutation> elements = group.elements();
+    const std::vector<Permutation> expected = Elements(generators);
+    ASSERT_EQ(elements.size(), 24u);
+    for (const Permutation& p : expected)
+        EXPECT_EQ(std::ranges::count(elements, p), 1);
+
+    // in lexicographic order
+    const yacas::MovedPoints points(generators);
+    EXPECT_TRUE(
+        std::ranges::is_sorted(elements, {}, [&points](const Permutation& p) {
+            return points.images(p).value();
+        }));
+
+    std::size_t calls = 0;
+    group.for_each([&calls, &points, &expected](const auto& g) {
+        ++calls;
+        EXPECT_EQ(std::ranges::count(expected, points.permutation(g)), 1);
+    });
+    EXPECT_EQ(calls, 24u);
+}
+
 TEST(PermutationGroup, orbits_and_blocks)
 {
     using Orbits = std::vector<Points>;

@@ -357,8 +357,24 @@ namespace yacas {
         return r;
     }
 
-    PermutationGroup::PermutationGroup(std::vector<Permutation> generators,
-                                       const Checkpoint& checkpoint) :
+    std::vector<Permutation>
+    direct_product(const std::vector<std::vector<Permutation>>& groups)
+    {
+        // In lexicographic order, a product a b of elements of two of the
+        // groups comes after a and b, so none of the generators is such a
+        // product. Only the order of the generators has to be found.
+        std::vector<Permutation> all;
+        for (const auto& generators : groups)
+            all.insert(all.end(), generators.begin(), generators.end());
+        const MovedPoints points(all);
+        std::ranges::sort(all, {}, [&points](const Permutation& p) {
+            return points.images(p).value();
+        });
+        return all;
+    }
+
+    PermutationGroup::Part::Part(std::vector<Permutation> generators,
+                                 const Checkpoint& checkpoint) :
         _generators(std::move(generators)),
         _points(_generators),
         _odd(std::ranges::any_of(
@@ -371,15 +387,7 @@ namespace yacas {
         _chain->add(gs, checkpoint);
     }
 
-    mp::ZZ PermutationGroup::order() const
-    {
-        mp::ZZ r(1);
-        for (std::size_t n : choices())
-            r *= mp::ZZ(n);
-        return r;
-    }
-
-    bool PermutationGroup::contains(const Permutation& p) const
+    bool PermutationGroup::Part::contains(const Permutation& p) const
     {
         const auto g = _points.images(p);
         if (!g)
@@ -387,7 +395,7 @@ namespace yacas {
         return _chain ? _chain->contains(*g) : _odd || p.sign() > 0;
     }
 
-    std::vector<std::size_t> PermutationGroup::choices() const
+    std::vector<std::size_t> PermutationGroup::Part::choices() const
     {
         if (_chain)
             return _chain->orbit_sizes();
@@ -399,8 +407,8 @@ namespace yacas {
         return r;
     }
 
-    Permutation
-    PermutationGroup::element(const std::vector<std::size_t>& choice) const
+    Permutation PermutationGroup::Part::element(
+        const std::vector<std::size_t>& choice) const
     {
         if (_chain)
             return _points.permutation(_chain->element(choice));
@@ -417,23 +425,15 @@ namespace yacas {
         return _points.permutation(images);
     }
 
-    std::vector<Permutation> PermutationGroup::elements() const
-    {
-        std::vector<Permutation> r;
-        for (const Images& g : _chain.value().elements())
-            r.push_back(_points.permutation(g));
-        return r;
-    }
-
-    void PermutationGroup::for_each(
+    void PermutationGroup::Part::for_each(
         const std::function<void(const Images&)>& f) const
     {
         _chain.value().for_each(f);
     }
 
     std::vector<Permutation>
-    PermutationGroup::stabilizer(const Points& points,
-                                 const Checkpoint& checkpoint) const
+    PermutationGroup::Part::stabilizer(const Points& points,
+                                       const Checkpoint& checkpoint) const
     {
         const std::size_t n = _points.size();
         std::vector<bool> fixed(n);
@@ -463,5 +463,120 @@ namespace yacas {
         for (const Images& g : subgroup.smallest_generators(checkpoint))
             r.push_back(_points.permutation(g));
         return r;
+    }
+
+    PermutationGroup::PermutationGroup(std::vector<Permutation> generators,
+                                       const Checkpoint& checkpoint) :
+        _generators(std::move(generators)),
+        _points(_generators),
+        _part_of(_points.size())
+    {
+        for (const auto& set : independent_sets(_generators)) {
+            const Part& part =
+                _parts.emplace_back(select(_generators, set), checkpoint);
+            for (Permutation::Point x : part.points().points())
+                _part_of[_points.number(x).value()] = _parts.size() - 1;
+        }
+    }
+
+    mp::ZZ PermutationGroup::order() const
+    {
+        mp::ZZ r(1);
+        for (std::size_t n : choices())
+            r *= mp::ZZ(n);
+        return r;
+    }
+
+    bool PermutationGroup::contains(const Permutation& p) const
+    {
+        std::vector<std::vector<Points>> cycles(_parts.size());
+        for (const Points& c : p.cycles()) {
+            // if the cycle has points of other parts, too, this part finds it
+            const auto i = _points.number(c.front());
+            if (!i.has_value())
+                return false;
+            cycles[_part_of[*i]].push_back(c);
+        }
+        for (std::size_t i = 0; i < _parts.size(); ++i)
+            if (!cycles[i].empty() &&
+                !_parts[i].contains(Permutation::from_cycles(cycles[i])))
+                return false;
+        return true;
+    }
+
+    std::vector<std::size_t> PermutationGroup::choices() const
+    {
+        std::vector<std::size_t> r;
+        for (const Part& part : _parts) {
+            const auto choices = part.choices();
+            r.insert(r.end(), choices.begin(), choices.end());
+        }
+        return r;
+    }
+
+    Permutation
+    PermutationGroup::element(const std::vector<std::size_t>& choice) const
+    {
+        std::vector<Points> cycles;
+        auto first = choice.begin();
+        for (const Part& part : _parts) {
+            const auto last = first + part.choices().size();
+            const Permutation p = part.element({first, last});
+            cycles.insert(cycles.end(), p.cycles().begin(), p.cycles().end());
+            first = last;
+        }
+        return Permutation::from_cycles(cycles);
+    }
+
+    std::vector<Permutation> PermutationGroup::elements() const
+    {
+        std::vector<Images> all;
+        for_each([&all](const Images& g) { all.push_back(g); });
+        std::ranges::sort(all);
+
+        std::vector<Permutation> r;
+        for (const Images& g : all)
+            r.push_back(_points.permutation(g));
+        return r;
+    }
+
+    void PermutationGroup::for_each(
+        const std::function<void(const Images&)>& f) const
+    {
+        // for each part the numbers which its points have in the whole group
+        std::vector<Images> numbers;
+        for (const Part& part : _parts) {
+            Images& own = numbers.emplace_back();
+            for (Permutation::Point x : part.points().points())
+                own.push_back(_points.number(x).value());
+        }
+
+        // the element of the whole group, with the images under the elements of
+        // the first parts filled in
+        Images images(_points.size());
+        const std::function<void(std::size_t)> fill =
+            [this, &f, &numbers, &images, &fill](std::size_t i) {
+                if (i == _parts.size()) {
+                    f(images);
+                    return;
+                }
+                const Images& own = numbers[i];
+                _parts[i].for_each([&own, &images, &fill, i](const Images& g) {
+                    for (std::size_t k = 0; k < g.size(); ++k)
+                        images[own[k]] = own[g[k]];
+                    fill(i + 1);
+                });
+            };
+        fill(0);
+    }
+
+    std::vector<Permutation>
+    PermutationGroup::stabilizer(const Points& points,
+                                 const Checkpoint& checkpoint) const
+    {
+        std::vector<std::vector<Permutation>> stabilizers;
+        for (const Part& part : _parts)
+            stabilizers.push_back(part.stabilizer(points, checkpoint));
+        return direct_product(stabilizers);
     }
 }
