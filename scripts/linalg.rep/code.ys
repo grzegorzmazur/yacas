@@ -5,33 +5,20 @@
 
 200 # KroneckerDelta(list_IsList) <-- If (Length(RemoveDuplicates(list))=1, 1, 0);
 
-/* Levi-civita symbol */
+/* Levi-civita symbol: the sign changes with each pair of indices in the wrong
+   order */
 Function("LeviCivita",{indices})
 [
-  Local(i,j,length,left,right,factor);
-  length:=Length(indices);
+  Local(left,right,factor);
   factor:=1;
-
-  For (j:=length,j>1,j--)
+  While (indices != {})
   [
-    For(i:=1,i<j,i++)
-    [
-      left:=indices[i];
-      right:=indices[i+1];
-
+    left:=Head(indices);
+    indices:=Tail(indices);
+    ForEach(right,indices)
       If (Equals(left,right),
-      [ factor := 0 ; ],
-      [
-        If(Not(Apply("<",{left,right})),
-        [
-/*
-          Swap(indices,i,i+1);
-*/
-          indices:=Insert(Delete(indices,i),i+1,left);
-          factor:= -factor;
-        ]);
-      ]);
-    ];
+        factor:=0,
+        If (Not(left < right), factor:= -factor));
   ];
   factor;
 ];

@@ -4,6 +4,26 @@ Testing("LeviCivita");
 Verify(LeviCivita({1,2,3}),1);
 Verify(LeviCivita({2,1,3}),-1);
 Verify(LeviCivita({1,1,3}),0);
+Verify(LeviCivita({}),1);
+Verify(LeviCivita({4,3,2,1}),1);
+Verify(LeviCivita({2,3,4,1}),-1);
+// equal indices which aren't neighbours
+Verify(LeviCivita({2,3,2}),0);
+// other numbers than 1, ..., n
+Verify(LeviCivita({0,-3,10}),-1);
+Verify(LeviCivita({1/2,1/3}),-1);
+Verify(LeviCivita(Reverse(1 .. 48)),1);
+[
+  Local(list, failed);
+  // the list stays as it is
+  list := {3,1,2};
+  LeviCivita(list);
+  Verify(list, {3,1,2});
+  // unknowns have no order
+  failed := False;
+  TrapError(LeviCivita({a,b}), [GetCoreError(); failed := True;]);
+  Verify(failed, True);
+];
 
 Testing("Kronecker delta");
 Verify(KroneckerDelta(1,2),0);
