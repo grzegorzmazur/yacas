@@ -193,6 +193,16 @@ Permutation'ArePoints(list_IsList) <--
   Permutation'GroupElement(g[1], choice);
 ];
 
+// h doesn't have to be in g
+10 # NormalClosure(h_IsPermutationGroup, g_IsPermutationGroup) <--
+  PermutationGroup(Permutation'GroupNormalClosure(h[1], g[1]));
+10 # DerivedSubgroup(g_IsPermutationGroup) <--
+  PermutationGroup(Permutation'GroupDerivedSubgroup(g[1]));
+10 # GroupCenter(g_IsPermutationGroup) <--
+  PermutationGroup(Permutation'GroupCenter(g[1]));
+10 # IsAbelian(g_IsPermutationGroup) <-- Permutation'GroupIsAbelian(g[1]);
+10 # IsSolvable(g_IsPermutationGroup) <-- Permutation'GroupIsSolvable(g[1]);
+
 // a permutation as a function of the points 1, 2, ..., n becomes the product of
 // xs[l] for each of its cycles, where l is the length of the cycle, and a group
 // the mean of its elements; the default for n is the largest point moved

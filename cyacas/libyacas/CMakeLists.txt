@@ -46,6 +46,7 @@ set (SOURCES
   src/platmath.cpp
   src/lisphash.cpp
   src/cycletypes.cpp
+  src/groupstructure.cpp
   src/permutation.cpp
   src/permutationcommands.cpp
   src/permutationgroup.cpp
@@ -96,6 +97,7 @@ set (HEADERS
   include/yacas/patternclass.h
   include/yacas/patterns.h
   include/yacas/cycletypes.h
+  include/yacas/groupstructure.h
   include/yacas/permutation.h
   include/yacas/permutationgroup.h
   include/yacas/stabilizerchain.h
