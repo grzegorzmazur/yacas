@@ -298,6 +298,66 @@ TEST(YMP_NNTest, div_rem_estimate)
     ASSERT_TRUE(a.is_zero());
 }
 
+// digit by digit
+static std::string slow_to_string(NN a, unsigned base)
+{
+    std::string s;
+    while (!a.is_zero()) {
+        NN r(a);
+        r %= base;
+        a /= base;
+        s += "0123456789abcdefghijklmnopqrstuvwxyz"[r.to_unsigned()];
+    }
+    return s.empty() ? "0" : std::string(s.rbegin(), s.rend());
+}
+
+TEST(YMP_NNTest, text_in_all_bases)
+{
+    test::Numbers numbers;
+
+    // the lowest possible thresholds, so that all numbers are split
+    const test::Threshold t1(NN::TO_STRING_DC_THRESHOLD, 1);
+    const test::Threshold t2(NN::PARSE_DC_THRESHOLD, 1);
+
+    for (unsigned base = 2; base <= 36; ++base) {
+        for (unsigned n = 0; n <= 12; ++n) {
+            const NN a(numbers(n));
+            const std::string s(slow_to_string(a, base));
+            ASSERT_EQ(a.to_string(base), s) << base;
+            ASSERT_EQ(NN(s, base), a) << base;
+            ASSERT_EQ(NN("000000000000000000000" + s, base), a) << base;
+        }
+
+        // powers of the base, and the numbers before them, which have as many
+        // digits as possible
+        for (unsigned n = 0; n <= 80; ++n) {
+            NN a(base);
+            a.pow(n);
+            const std::string zeros(n, '0');
+            ASSERT_EQ(a.to_string(base), "1" + zeros) << base;
+            ASSERT_EQ(NN("1" + zeros, base), a) << base;
+        }
+    }
+}
+
+TEST(YMP_NNTest, long_text)
+{
+    test::Numbers numbers;
+
+    for (const unsigned n : {23u, 24u, 25u, 150u, 160u, 1000u, 3000u}) {
+        const NN a(numbers(n));
+        for (const unsigned base : {10u, 7u, 16u, 36u}) {
+            std::string s;
+            {
+                const test::Threshold never(NN::TO_STRING_DC_THRESHOLD, 4294967295u);
+                s = a.to_string(base);
+            }
+            ASSERT_EQ(a.to_string(base), s);
+            ASSERT_EQ(NN(s, base), a);
+        }
+    }
+}
+
 TEST(YMP_NNTest, sqr)
 {
     NN a;

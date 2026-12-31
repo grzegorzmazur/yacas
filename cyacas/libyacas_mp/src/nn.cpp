@@ -102,13 +102,20 @@ namespace {
         return 36;
     }
 
-    const Limb2 log2x2to31[] = {
-        2147483648, 1354911328, 1073741824, 924870866, 830760077, 764949109,
-        715827882,  677455664,  646456993,  620761987, 599025414, 580332017,
-        564035581,  549665672,  536870912,  525383038, 514993350, 505536792,
-        496880929,  488918136,  481559945,  474732891, 468375400, 462435433,
-        456868671,  451637109,  446707947,  442052706, 437646531, 433467612,
-        429496729,  425716864,  422112891,  418671311, 415380038};
+    // Digits are converted in groups, as many as fit a limb
+    struct DigitGroup {
+        explicit DigitGroup(unsigned base) : digits(1), power(base)
+        {
+            while (static_cast<Limb2>(power) * base >> LIMB_BITS == 0) {
+                power *= base;
+                ++digits;
+            }
+        }
+
+        // the number of digits, and the base to this power
+        std::size_t digits;
+        Limb power;
+    };
 }
 
 namespace yacas {
@@ -122,7 +129,7 @@ namespace yacas {
         unsigned NN::MUL_TOOM22_THRESHOLD = 32;
         unsigned NN::MUL_TOOM33_THRESHOLD = 48;
 
-        unsigned NN::PARSE_DC_THRESHOLD = 512;
+        unsigned NN::PARSE_DC_THRESHOLD = 1500;
         unsigned NN::TO_STRING_DC_THRESHOLD = 24;
         unsigned NN::DIV_REM_DC_THRESHOLD = 4;
 
@@ -143,29 +150,85 @@ namespace yacas {
             if (p == q)
                 throw ParseError(s, s.length());
 
-            for (; p != q; ++p) {
-                const Limb d = digit_value(*p);
+            const auto bad = std::find_if(
+                p, q, [b](char c) { return digit_value(c) >= b; });
+            if (bad != q)
+                throw ParseError(s, std::distance(s.cbegin(), bad));
 
-                if (d >= b)
-                    throw ParseError(s, std::distance(s.cbegin(), p));
+            const std::string_view digits(p, q);
 
-                mul(b);
-                add(d);
+            if (digits.length() < PARSE_DC_THRESHOLD) {
+                parse_bc(digits, b);
+                return;
             }
 
-            drop_zeros();
+            const DigitGroup group(b);
+            std::vector<NN> powers{NN(group.power)};
+            std::size_t n = 2 * group.digits;
+            for (; n < digits.length(); n *= 2) {
+                powers.push_back(powers.back());
+                powers.back().sqr();
+            }
+
+            parse_dc(digits, b, powers, powers.size());
+        }
+
+        void NN::parse_bc(std::string_view digits, unsigned base)
+        {
+            const DigitGroup group(base);
+
+            _limbs.clear();
+
+            // the first group is shorter, so that all others are complete
+            std::size_t n = digits.length() % group.digits;
+            Limb t = 0;
+
+            for (const char c : digits) {
+                if (n == 0) {
+                    mul(group.power);
+                    add(t);
+                    t = 0;
+                    n = group.digits;
+                }
+
+                t = t * base + digit_value(c);
+                --n;
+            }
+
+            mul(group.power);
+            add(t);
+        }
+
+        // powers[i] is the base to the power of 2^i groups of digits. The first
+        // no_powers of them are considered
+        void NN::parse_dc(std::string_view digits,
+                          unsigned base,
+                          const std::vector<NN>& powers,
+                          std::size_t no_powers)
+        {
+            if (digits.length() < PARSE_DC_THRESHOLD || no_powers == 0) {
+                parse_bc(digits, base);
+                return;
+            }
+
+            const std::size_t i = no_powers - 1;
+            const std::size_t k = DigitGroup(base).digits << i;
+
+            if (digits.length() <= k) {
+                parse_dc(digits, base, powers, i);
+                return;
+            }
+
+            const std::size_t upper = digits.length() - k;
+            NN low;
+            low.parse_dc(digits.substr(upper), base, powers, i);
+
+            parse_dc(digits.substr(0, upper), base, powers, i);
+            mul(powers[i]);
+            add(low);
         }
 
         std::string NN::to_string(unsigned base) const
-        {
-            assert(base > 1);
-            assert(base <= 36);
-
-            return _limbs.size() < TO_STRING_DC_THRESHOLD ? to_string_bc(base)
-                                                          : to_string_dc(base);
-        }
-
-        std::string NN::to_string_bc(unsigned base) const
         {
             assert(base > 1);
             assert(base <= 36);
@@ -181,37 +244,74 @@ namespace yacas {
                     (static_cast<Limb2>(_limbs.back()) << LIMB_BITS) +
                     _limbs.front());
 
-            NN t(*this);
-            std::string s;
+            const DigitGroup group(base);
 
-            while (!t._limbs.empty()) {
-                const Limb r = t.div_rem(base);
-                s += r <= 9 ? r + '0' : r - 10 + 'a';
+            // the squares of the power, as long as they are shorter than half
+            // of the number
+            std::vector<NN> powers;
+            if (_limbs.size() >= TO_STRING_DC_THRESHOLD) {
+                powers.emplace_back(group.power);
+                while (2 * powers.back()._limbs.size() < _limbs.size()) {
+                    powers.push_back(powers.back());
+                    powers.back().sqr();
+                }
             }
 
-            std::reverse(s.begin(), s.end());
+            std::string s;
+            NN(*this).append_digits(s, base, powers, powers.size(), 0);
 
             return s;
         }
 
-        std::string NN::to_string_dc(unsigned base) const
+        // Appends the digits of the number to s, with zeros in front up to the
+        // given width, and destroys the number. powers as in parse_dc()
+        void NN::append_digits(std::string& s,
+                               unsigned base,
+                               const std::vector<NN>& powers,
+                               std::size_t no_powers,
+                               std::size_t width)
         {
-            assert(base > 1);
-            assert(base <= 36);
+            while (no_powers > 0 && *this < powers[no_powers - 1])
+                --no_powers;
 
-            if (_limbs.size() < 3)
-                return to_string(base);
+            if (_limbs.size() < TO_STRING_DC_THRESHOLD || no_powers == 0) {
+                append_digits_bc(s, base, width);
+                return;
+            }
 
-            const unsigned k = (no_bits() * log2x2to31[base - 2]) >> 32;
+            const std::size_t i = no_powers - 1;
+            const std::size_t k = DigitGroup(base).digits << i;
 
-            NN Bk(base);
-            Bk.pow(k);
+            NN low(div_rem(powers[i]));
 
-            NN Q(*this);
-            const NN R = Q.div_rem(Bk);
+            append_digits(s, base, powers, no_powers, width > k ? width - k : 0);
+            low.append_digits(s, base, powers, i, k);
+        }
 
-            const std::string r = R.to_string(base);
-            return Q.to_string(base) + std::string(k - r.length(), '0') + r;
+        void NN::append_digits_bc(std::string& s,
+                                  unsigned base,
+                                  std::size_t width)
+        {
+            const DigitGroup group(base);
+
+            // from the last digit to the first
+            std::string digits;
+
+            while (!_limbs.empty()) {
+                Limb t = div_rem(group.power);
+                for (std::size_t i = 0; i < group.digits; ++i) {
+                    digits += "0123456789abcdefghijklmnopqrstuvwxyz"[t % base];
+                    t /= base;
+                }
+            }
+
+            while (!digits.empty() && digits.back() == '0')
+                digits.pop_back();
+
+            if (digits.length() < width)
+                s.append(width - digits.length(), '0');
+
+            s.append(digits.rbegin(), digits.rend());
         }
 
         void NN::shift_left(unsigned n)

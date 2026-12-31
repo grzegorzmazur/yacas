@@ -187,8 +187,20 @@ namespace yacas {
 
             NN div_rem_bc(const NN&);
 
-            std::string to_string_bc(unsigned base = 10) const;
-            std::string to_string_dc(unsigned base = 10) const;
+            void parse_bc(std::string_view digits, unsigned base);
+            void parse_dc(std::string_view digits,
+                          unsigned base,
+                          const std::vector<NN>& powers,
+                          std::size_t no_powers);
+
+            void append_digits(std::string& s,
+                               unsigned base,
+                               const std::vector<NN>& powers,
+                               std::size_t no_powers,
+                               std::size_t width);
+            void append_digits_bc(std::string& s,
+                                  unsigned base,
+                                  std::size_t width);
         };
 
         NN gcd(NN a, NN b);
