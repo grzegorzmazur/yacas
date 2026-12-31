@@ -181,6 +181,12 @@ static bool MakeInteger(ANumber& aNumber)
     return true;
 }
 
+static LispObject* NewInteger(const mp::ZZ& aInteger)
+{
+    BigNumber* number = new BigNumber(aInteger);
+    return new LispNumber(number);
+}
+
 LispObject*
 GcdInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment)
 {
@@ -200,8 +206,7 @@ GcdInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment)
     b.BecomeInt();
 
     // a and b, not the arguments: those may be floats with integer values
-    BigNumber* res = new BigNumber(mp::gcd(*a._zz, *b._zz));
-    return new LispNumber(res);
+    return NewInteger(mp::gcd(*a._zz, *b._zz));
 }
 
 LispObject* PowerFloat(LispObject* int1,
@@ -300,7 +305,7 @@ LispObject* ModInteger(LispObject* int1,
 
     *a._zz %= *b._zz;
 
-    return new LispNumber(new BigNumber(*a._zz));
+    return NewInteger(*a._zz);
 }
 
 LispObject*
@@ -315,7 +320,7 @@ LispFactorial(LispObject* int1, LispEnvironment&, int)
     for (int i = 2; i <= nr; ++i)
         fac *= i;
 
-    return new LispNumber(new BigNumber(fac));
+    return NewInteger(fac);
 }
 
 BigNumber::BigNumber(const std::string& aString, int aBasePrecision, int aBase)
