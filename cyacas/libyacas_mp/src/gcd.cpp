@@ -143,7 +143,9 @@ namespace yacas {
             if (b.is_zero())
                 return a;
 
-            if (a._limbs.size() > 2)
+            if (b._limbs.size() == 1)
+                a.rem(b._limbs.front());
+            else if (a._limbs.size() > 2)
                 a.rem(b);
 
             // both fit 64 bits
