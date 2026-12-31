@@ -382,7 +382,7 @@ namespace yacas {
 
             if (is_zero()) {
                 _limbs = a._limbs;
-                shift_left(shift);
+                _limbs.insert(_limbs.begin(), shift, 0);
                 return;
             }
 
@@ -418,13 +418,14 @@ namespace yacas {
 
         void NN::sub(const NN& a, unsigned shift)
         {
-#ifndef NDEBUG
-            NN aa(a);
-            aa.shift_left(shift);
-            assert(*this >= aa);
-#endif
             if (a.is_zero())
                 return;
+
+#ifndef NDEBUG
+            NN aa(a);
+            aa._limbs.insert(aa._limbs.begin(), shift, 0);
+            assert(*this >= aa);
+#endif
 
             if (this == &a) {
                 assert(shift == 0);

@@ -340,3 +340,11 @@ Verify(Ceil(1.25e1)*0.5 = 6.5, True);
 Verify(Ceil(1.25e1)+0.5 = 13.5, True);
 Verify(Ceil(1.25e1)/0.5 = 26, True);
 Verify(Abs(N(Sqrt(Ceil(1.25e1)))-3.605551275464) < 10^(-9), True);
+
+// Ticket 964: integers with more than about 4000 digits were printed wrong
+Verify(Length(String(10^5000)), 5001);
+Verify(Atom(String(10^5000)) = 10^5000, True);
+Verify(Atom(String(10^20000-1)) = 10^20000-1, True);
+Verify(Atom(String(3^13000)) = 3^13000, True);
+Verify(Atom(String(-2^50000)) = -2^50000, True);
+Verify(FromBase(16, ToBase(16, 2^40000-1)) = 2^40000-1, True);
