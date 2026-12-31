@@ -349,8 +349,8 @@ namespace yacas {
             if (_limbs.size() < n)
                 _limbs.resize(n, 0);
 
-            Limb* __restrict p = _limbs.data();
-            const Limb* __restrict q = b._limbs.data();
+            Limb* p = _limbs.data();
+            const Limb* q = b._limbs.data();
 
             for (unsigned i = 0; i < n; ++i)
                 *p++ |= *q++;
@@ -367,8 +367,8 @@ namespace yacas {
 
             const unsigned m = static_cast<unsigned>(_limbs.size());
 
-            Limb* __restrict p = _limbs.data();
-            const Limb* __restrict q = b._limbs.data();
+            Limb* p = _limbs.data();
+            const Limb* q = b._limbs.data();
 
             for (unsigned i = 0; i < m; ++i)
                 *p++ &= *q++;
@@ -382,15 +382,13 @@ namespace yacas {
         {
             const unsigned n = static_cast<unsigned>(b._limbs.size());
 
-            if (_limbs.size() > n)
-                _limbs.resize(n);
+            if (_limbs.size() < n)
+                _limbs.resize(n, 0);
 
-            const unsigned m = static_cast<unsigned>(_limbs.size());
+            Limb* p = _limbs.data();
+            const Limb* q = b._limbs.data();
 
-            Limb* __restrict p = _limbs.data();
-            const Limb* __restrict q = b._limbs.data();
-
-            for (unsigned i = 0; i < m; ++i)
+            for (unsigned i = 0; i < n; ++i)
                 *p++ ^= *q++;
 
             drop_zeros();

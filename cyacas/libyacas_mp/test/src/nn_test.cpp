@@ -485,7 +485,56 @@ TEST(YMP_NNTest, div_rem)
     ASSERT_EQ(a, NN("18527737155016642260898961793617744820333125"));
 }
 
-TEST(YMP_NNTest, bitwise) {}
+TEST(YMP_NNTest, bitwise)
+{
+    const NN a("1208925819614629174706190"); // 2^80 + 14
+    const NN b("18446744073709551627");      // 2^64 + 11
+
+    // operands of different lengths, in both orders
+    NN c(a);
+    c &= b;
+    ASSERT_EQ(c, NN(10u));
+    c = b;
+    c &= a;
+    ASSERT_EQ(c, NN(10u));
+
+    c = a;
+    c |= b;
+    ASSERT_EQ(c, NN("1208944266358702884257807"));
+    c = b;
+    c |= a;
+    ASSERT_EQ(c, NN("1208944266358702884257807"));
+
+    c = a;
+    c ^= b;
+    ASSERT_EQ(c, NN("1208944266358702884257797"));
+    c = b;
+    c ^= a;
+    ASSERT_EQ(c, NN("1208944266358702884257797"));
+
+    // the upper limbs cancel
+    c ^= b;
+    ASSERT_EQ(c, a);
+
+    // with zero, and with itself
+    c = a;
+    c ^= NN::ZERO;
+    ASSERT_EQ(c, a);
+    c = NN::ZERO;
+    c ^= a;
+    ASSERT_EQ(c, a);
+    c ^= c;
+    ASSERT_TRUE(c.is_zero());
+    c = a;
+    c &= c;
+    ASSERT_EQ(c, a);
+    c |= c;
+    ASSERT_EQ(c, a);
+    c |= NN::ZERO;
+    ASSERT_EQ(c, a);
+    c &= NN::ZERO;
+    ASSERT_TRUE(c.is_zero());
+}
 
 TEST(YMP_NNTest, no_digits)
 {

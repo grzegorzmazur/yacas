@@ -5,3 +5,12 @@ Verify(14 << 75, 528905046081400263933952);
 Verify(15 | 16, 31);
 Verify(31 & 16, 16);
 Verify(BitXor(31, 15), 16);
+
+// Ticket 965: BitXor cut off everything above the shorter number
+Verify(BitXor(2^40, 1), 2^40 + 1);
+Verify(BitXor(1, 2^40), 2^40 + 1);
+Verify(BitXor(2^100 + 5, 2^70 + 3), 2^100 + 2^70 + 6);
+Verify(BitXor(2^100 + 5, 2^100 + 3), 6);
+Verify(BitXor(BitXor(3^100, 7^30), 7^30), 3^100);
+Verify(BitXor(3^100, 3^100), 0);
+Verify(BitXor(3^100, 0), 3^100);
