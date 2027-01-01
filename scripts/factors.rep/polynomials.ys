@@ -293,7 +293,7 @@ If(Length(factors) = 1, {f},
 ]);
 
 // the quotient of polynomials with integer coefficients, or Failed if g doesn't
-// divide f. The constant coefficient of g isn't 0.
+// divide f. With the constant coefficient 0, g doesn't divide any polynomial here.
 Factors'Quotient(_f,_g) <--
 [
   Local(result,q,n,c,rest,new,item);
@@ -301,7 +301,7 @@ Factors'Quotient(_f,_g) <--
   Set(c,Head(g));
   Set(g,Tail(g));
   Set(n,MathSubtract(Length(f),Length(g)));
-  While(LessThan(0,n) And Equals(MathMod(Abs(Head(f)),Abs(c)),0))
+  While(LessThan(0,n) And Not(Equals(c,0)) And Equals(MathMod(Abs(Head(f)),Abs(c)),0))
   [
     Set(q,MathDiv(Head(f),c));
     DestructiveInsert(result,1,q);
