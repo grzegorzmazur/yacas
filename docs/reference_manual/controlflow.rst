@@ -146,6 +146,8 @@ Evaluation control
      mode, as it was when :func:`Delay` was called. So ``Force(d)`` is exact
      also inside of :func:`N` if ``d`` was created outside of it. The result of
      ``N(Force(d))`` is numeric.
+   * It is evaluated with the facts about symbols which were there when
+     :func:`Delay` was called (see :func:`Builtin'EvalWithFacts`).
 
    If the evaluation ends with an error, the expression will be evaluated again
    the next time. An expression which needs its own value is an error.

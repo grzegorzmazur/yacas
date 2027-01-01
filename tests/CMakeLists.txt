@@ -19,6 +19,7 @@ set (YACAS_TESTS
   deriv.yts
   dimensions.yts
   dot.yts
+  facts.yts
   GaussianIntegers.yts
   graphs.yts
   integrate.yts

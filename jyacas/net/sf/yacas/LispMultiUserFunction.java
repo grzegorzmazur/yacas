@@ -48,6 +48,13 @@ class LispMultiUserFunction
       }
     }
 
+    /// Specify that some argument is a variable which the function binds.
+    public void BindArgument(String aVariable) throws Exception
+    {
+      for (LispUserFunction function : iFunctions)
+        function.BindArgument(aVariable);
+    }
+
     /// Add another LispArityUserFunction to #iFunctions.
     public  void DefineRuleBase(LispArityUserFunction aNewFunction) throws Exception
     {

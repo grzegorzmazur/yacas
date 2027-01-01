@@ -195,7 +195,9 @@ void LispEnvironment::GetVariable(const LispString* aVariable, LispPtr& aResult)
     auto i = iGlobals.find(aVariable);
 
     if (i != iGlobals.end()) {
-        if (i->second.iLazy && (iNumericMode || !i->second.iEvaluated)) {
+        // what is calculated in numeric mode or from facts holds only there
+        const bool keep = !iNumericMode && !iFacts;
+        if (i->second.iLazy && (!keep || !i->second.iEvaluated)) {
             // The evaluation can change or clear the variable itself, so the
             // expression has to be kept and the variable looked up again.
             LispPtr expression(i->second.iValue);
@@ -203,7 +205,7 @@ void LispEnvironment::GetVariable(const LispString* aVariable, LispPtr& aResult)
 
             // A numeric result depends on the precision, and must not replace
             // the exact one.
-            if (iNumericMode)
+            if (!keep)
                 return;
 
             i = iGlobals.find(aVariable);
@@ -550,6 +552,26 @@ void LispEnvironment::HoldArgument(const LispString* aOperator,
     LispMultiUserFunction* multiUserFunc = &i->second;
 
     multiUserFunc->HoldArgument(aVariable);
+}
+
+void LispEnvironment::BindArgument(const LispString* aOperator,
+                                   const LispString* aVariable)
+{
+    const auto i = iUserFunctions.find(aOperator);
+
+    if (i == iUserFunctions.end())
+        throw LispErrInvalidArg();
+
+    i->second.BindArgument(aVariable);
+}
+
+void LispEnvironment::SetFacts(const LispPtr& aFacts)
+{
+    LispPtr* list = aFacts ? aFacts->SubList() : nullptr;
+    if (list && (*list)->Nixed())
+        iFacts = aFacts;
+    else
+        iFacts = nullptr;
 }
 
 void LispEnvironment::Protect(const LispString* symbol)

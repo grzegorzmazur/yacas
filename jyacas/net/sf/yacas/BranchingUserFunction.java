@@ -11,7 +11,8 @@ import java.util.*;
 
 class BranchingUserFunction extends LispArityUserFunction
 {
-  /// Structure containing name of parameter and whether it is put on hold.
+  /// Structure containing name of parameter, whether it is put on hold, and
+  /// whether it is a variable which the function binds.
   class BranchParameter
   {
     public BranchParameter(String aParameter, boolean aHold /*=false*/)
@@ -21,6 +22,7 @@ class BranchingUserFunction extends LispArityUserFunction
     }
     String  iParameter;
     boolean iHold;
+    boolean iBound = false;
   }
 
   /// Abstract base class for rules.
@@ -179,6 +181,110 @@ class BranchingUserFunction extends LispArityUserFunction
   @Override
   public void Evaluate(LispPtr aResult,LispEnvironment aEnvironment, LispPtr aArguments) throws Exception
   {
+    if (!iBinds || aEnvironment.Facts() == null)
+    {
+      Evaluate(aResult, aEnvironment, aArguments, null);
+      return;
+    }
+
+    // The bound variables come first, because the other arguments are evaluated
+    // without what is known about the free variables of the same names
+    LispObject[] bound = new LispObject[Arity()];
+    LispObject other = EvaluateBound(aEnvironment, aArguments, bound);
+    LispObject previous = aEnvironment.Facts();
+    aEnvironment.SetFacts(other);
+    try
+    {
+      Evaluate(aResult, aEnvironment, aArguments, bound);
+    }
+    finally
+    {
+      aEnvironment.SetFacts(previous);
+    }
+  }
+
+  /// Evaluate the arguments which are bound variables, unless they are on hold.
+  /// \param aValues (on exit) the values of these arguments
+  /// \return the facts which aren't about them
+  private LispObject EvaluateBound(LispEnvironment aEnvironment, LispPtr aArguments, LispObject[] aValues) throws Exception
+  {
+    LispObject facts = aEnvironment.Facts();
+
+    LispIterator iter = new LispIterator(aArguments);
+    iter.GoNext();
+    for (int i=0;i<aValues.length && iter.GetObject() != null;i++)
+    {
+      if (iParameters.get(i).iBound)
+      {
+        LispPtr value = new LispPtr();
+        if (iParameters.get(i).iHold)
+          value.Set(iter.GetObject().Copy(false));
+        else
+          aEnvironment.iEvaluator.Eval(aEnvironment, value, iter.Ptr());
+        aValues[i] = value.Get();
+        facts = FactsWithout(aEnvironment, facts, value);
+      }
+      iter.GoNext();
+    }
+
+    return facts;
+  }
+
+  /// The elements of the list aFacts which aren't about aVariables, a symbol or
+  /// a list of symbols
+  private static LispObject FactsWithout(LispEnvironment aEnvironment, LispObject aFacts, LispPtr aVariables) throws Exception
+  {
+    Set<String> symbols = new HashSet<>();
+    if (LispStandard.InternalIsList(aVariables))
+    {
+      for (LispObject p = aVariables.Get().SubList().Get().Next().Get(); p != null; p = p.Next().Get())
+        if (p instanceof LispAtom)
+          symbols.add(p.String());
+    }
+    else if (aVariables.Get() instanceof LispAtom)
+    {
+      symbols.add(aVariables.Get().String());
+    }
+
+    LispPtr result = new LispPtr(aEnvironment.iList.Copy(false));
+    LispObject last = result.Get();
+    for (LispObject p = aFacts.SubList().Get().Next().Get(); p != null; p = p.Next().Get())
+    {
+      if (Occurs(symbols, p))
+        continue;
+      last.Next().Set(p.Copy(false));
+      last = last.Next().Get();
+    }
+    return LispSubList.New(result.Get());
+  }
+
+  /// Whether one of the symbols occurs in aExpression. Not recursive, as
+  /// expressions can be nested deeply
+  private static boolean Occurs(Set<String> aSymbols, LispObject aExpression) throws Exception
+  {
+    Deque<LispObject> pending = new ArrayDeque<>();
+    pending.push(aExpression);
+    while (!pending.isEmpty())
+    {
+      LispObject object = pending.pop();
+      LispPtr list = object.SubList();
+      if (list != null)
+      {
+        for (LispObject p = list.Get(); p != null; p = p.Next().Get())
+          pending.push(p);
+      }
+      else if (object instanceof LispAtom && aSymbols.contains(object.String()))
+      {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// \param aBound the values of the arguments which are evaluated already, or
+  /// null if there are none
+  private void Evaluate(LispPtr aResult,LispEnvironment aEnvironment, LispPtr aArguments, LispObject[] aBound) throws Exception
+  {
     int arity = Arity();
     int i;
 
@@ -210,7 +316,11 @@ class BranchingUserFunction extends LispArityUserFunction
     for (i=0;i<arity;i++)
     {
         LispError.Check(iter.GetObject() != null, LispError.KLispErrWrongNumberOfArgs);
-        if (iParameters.get(i).iHold)
+        if (aBound != null && aBound[i] != null)
+        {
+            arguments[i].Set(aBound[i]);
+        }
+        else if (iParameters.get(i).iHold)
         {
             arguments[i].Set(iter.GetObject().Copy(false));
         }
@@ -331,6 +441,26 @@ class BranchingUserFunction extends LispArityUserFunction
     {
         if (iParameters.get(i).iParameter == aVariable)
             iParameters.get(i).iHold = true;
+    }
+  }
+
+  /// Declare an argument as a variable which the function binds.
+  /// \param aVariable name of the argument
+  ///
+  /// The argument is a symbol or a list of symbols, such as the variable of an
+  /// integral. Inside of the function it isn't the free variable of the same
+  /// name. So what is known about the free one (LispEnvironment.Facts()) is
+  /// hidden while the other arguments and the rules are evaluated.
+  @Override
+  public void BindArgument(String aVariable) throws Exception
+  {
+    for (BranchParameter parameter : iParameters)
+    {
+      if (parameter.iParameter == aVariable)
+      {
+        parameter.iBound = true;
+        iBinds = true;
+      }
     }
   }
 
@@ -478,5 +608,8 @@ class BranchingUserFunction extends LispArityUserFunction
 
   /// List of arguments
   LispPtr iParamList = new LispPtr();
+
+  /// True if one of the arguments is a bound variable
+  private boolean iBinds = false;
 }
 

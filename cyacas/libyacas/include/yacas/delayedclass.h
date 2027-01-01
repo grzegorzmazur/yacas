@@ -13,8 +13,9 @@ class LispEnvironment;
 /// An expression which is evaluated when its value is needed, and only once.
 ///
 /// It keeps the values of the local variables which occur in the expression,
-/// and it is evaluated at the precision and in the numeric mode in which it was
-/// created, so that the value doesn't depend on where it is needed.
+/// and it is evaluated at the precision, in the numeric mode and with the facts
+/// with which it was created, so that the value doesn't depend on where it is
+/// needed.
 class DelayedClass final: public GenericClass
 {
 public:
@@ -45,6 +46,7 @@ private:
     std::vector<std::pair<LispStringSmartPtr, LispPtr>> iLocals;
     const int iPrecision;
     const bool iNumericMode;
+    LispPtr iFacts;
     const bool iSecure;
 };
 

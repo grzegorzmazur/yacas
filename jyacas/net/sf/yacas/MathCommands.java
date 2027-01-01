@@ -210,6 +210,9 @@ class MathCommands
          "HoldArg",
          new YacasEvaluator(new LispHoldArg(),2, YacasEvaluator.Fixed|YacasEvaluator.Macro));
     aEnvironment.CoreCommands().put(
+         "BindArg",
+         new YacasEvaluator(new LispBindArg(),2, YacasEvaluator.Fixed|YacasEvaluator.Macro));
+    aEnvironment.CoreCommands().put(
          "Rule",
          new YacasEvaluator(new LispNewRule(),5, YacasEvaluator.Fixed|YacasEvaluator.Macro));
     aEnvironment.CoreCommands().put(
@@ -572,6 +575,18 @@ class MathCommands
     aEnvironment.CoreCommands().put(
          "InNumericMode",
          new YacasEvaluator(new YacasInNumericMode(),0, YacasEvaluator.Fixed|YacasEvaluator.Function));
+    aEnvironment.CoreCommands().put(
+         "Builtin'EvalWithFacts",
+         new YacasEvaluator(new YacasBuiltinEvalWithFacts(),2, YacasEvaluator.Fixed|YacasEvaluator.Macro));
+    aEnvironment.CoreCommands().put(
+         "Builtin'Facts",
+         new YacasEvaluator(new YacasBuiltinFacts(),0, YacasEvaluator.Fixed|YacasEvaluator.Function));
+    aEnvironment.CoreCommands().put(
+         "Builtin'HasFacts",
+         new YacasEvaluator(new YacasBuiltinHasFacts(),0, YacasEvaluator.Fixed|YacasEvaluator.Function));
+    aEnvironment.CoreCommands().put(
+         "Builtin'SetFacts",
+         new YacasEvaluator(new YacasBuiltinSetFacts(),1, YacasEvaluator.Fixed|YacasEvaluator.Function));
     aEnvironment.CoreCommands().put(
          "Builtin'EvalVerbose",
          new YacasEvaluator(new YacasBuiltinEvalVerbose(),1, YacasEvaluator.Fixed|YacasEvaluator.Macro));
@@ -1985,6 +2000,22 @@ class MathCommands
     }
   }
 
+  class LispBindArg extends YacasEvalCaller
+  {
+    @Override
+    public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
+    {
+      String name = ARGUMENT(aEnvironment, aStackTop, 1).Get().String();
+      LispError.CHK_ARG_CORE(aEnvironment,aStackTop,name != null, 1);
+
+      String variable = ARGUMENT(aEnvironment, aStackTop, 2).Get().String();
+      LispError.CHK_ARG_CORE(aEnvironment,aStackTop,variable != null, 2);
+
+      aEnvironment.BindArgument(LispStandard.SymbolName(aEnvironment,name), variable);
+      LispStandard.InternalTrue(aEnvironment,RESULT(aEnvironment, aStackTop));
+    }
+  }
+
   class LispNewRule extends YacasEvalCaller
   {
     @Override
@@ -2688,6 +2719,59 @@ class MathCommands
     public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
     {
       LispStandard.InternalBoolean(aEnvironment,RESULT(aEnvironment, aStackTop),aEnvironment.NumericMode());
+    }
+  }
+
+  class YacasBuiltinEvalWithFacts extends YacasEvalCaller
+  {
+    @Override
+    public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
+    {
+      LispPtr list = new LispPtr();
+      aEnvironment.iEvaluator.Eval(aEnvironment, list, ARGUMENT(aEnvironment, aStackTop, 2));
+      LispError.CHK_ARG_CORE(aEnvironment,aStackTop,LispStandard.InternalIsList(list), 2);
+
+      LispObject previous = aEnvironment.Facts();
+      aEnvironment.SetFacts(list.Get());
+      try
+      {
+        aEnvironment.iEvaluator.Eval(aEnvironment, RESULT(aEnvironment, aStackTop), ARGUMENT(aEnvironment, aStackTop, 1));
+      }
+      finally
+      {
+        aEnvironment.SetFacts(previous);
+      }
+    }
+  }
+
+  class YacasBuiltinFacts extends YacasEvalCaller
+  {
+    @Override
+    public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
+    {
+      LispObject facts = aEnvironment.Facts();
+      RESULT(aEnvironment, aStackTop).Set(facts != null ? facts.Copy(false) : LispSubList.New(aEnvironment.iList.Copy(false)));
+    }
+  }
+
+  class YacasBuiltinHasFacts extends YacasEvalCaller
+  {
+    @Override
+    public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
+    {
+      LispStandard.InternalBoolean(aEnvironment,RESULT(aEnvironment, aStackTop),aEnvironment.Facts() != null);
+    }
+  }
+
+  class YacasBuiltinSetFacts extends YacasEvalCaller
+  {
+    @Override
+    public void Eval(LispEnvironment aEnvironment,int aStackTop) throws Exception
+    {
+      LispPtr list = ARGUMENT(aEnvironment, aStackTop, 1);
+      LispError.CHK_ARG_CORE(aEnvironment,aStackTop,LispStandard.InternalIsList(list), 1);
+      aEnvironment.SetFacts(list.Get().Copy(false));
+      LispStandard.InternalTrue(aEnvironment,RESULT(aEnvironment, aStackTop));
     }
   }
 

@@ -10,8 +10,9 @@ import java.util.Map;
 /// An expression which is evaluated when its value is needed, and only once.
 ///
 /// It keeps the values of the local variables which occur in the expression,
-/// and it is evaluated at the precision and in the numeric mode in which it was
-/// created, so that the value doesn't depend on where it is needed.
+/// and it is evaluated at the precision, in the numeric mode and with the facts
+/// with which it was created, so that the value doesn't depend on where it is
+/// needed.
 final class DelayedClass extends GenericClass {
 
     private enum State { PENDING, EVALUATING, EVALUATED }
@@ -20,6 +21,7 @@ final class DelayedClass extends GenericClass {
         iExpression = aExpression;
         iPrecision = aEnvironment.Precision();
         iNumericMode = aEnvironment.NumericMode();
+        iFacts = aEnvironment.Facts();
         iSecure = aEnvironment.iSecure;
         KeepLocals(aEnvironment);
     }
@@ -95,12 +97,14 @@ final class DelayedClass extends GenericClass {
 
         final int precision = aEnvironment.Precision();
         final boolean numericMode = aEnvironment.NumericMode();
+        final LispObject facts = aEnvironment.Facts();
         final boolean secure = aEnvironment.iSecure;
 
         aEnvironment.PushLocalFrame(true);
         try {
             aEnvironment.SetPrecision(iPrecision);
             aEnvironment.SetNumericMode(iNumericMode);
+            aEnvironment.SetFacts(iFacts);
             aEnvironment.iSecure = secure || iSecure;
 
             for (Map.Entry<String, LispObject> local : iLocals.entrySet())
@@ -112,6 +116,7 @@ final class DelayedClass extends GenericClass {
         } finally {
             aEnvironment.PopLocalFrame();
             aEnvironment.iSecure = secure;
+            aEnvironment.SetFacts(facts);
             aEnvironment.SetNumericMode(numericMode);
             aEnvironment.SetPrecision(precision);
         }
@@ -121,6 +126,7 @@ final class DelayedClass extends GenericClass {
         iValue = aValue;
         iState = State.EVALUATED;
         iExpression = null;
+        iFacts = null;
         iLocals.clear();
     }
 
@@ -133,5 +139,6 @@ final class DelayedClass extends GenericClass {
     private final Map<String, LispObject> iLocals = new HashMap<>();
     private final int iPrecision;
     private final boolean iNumericMode;
+    private LispObject iFacts;
     private final boolean iSecure;
 }

@@ -17,6 +17,15 @@ class MacroUserFunction extends BranchingUserFunction
     }
     UnFence();
   }
+
+  /// An error: the expansion is evaluated as if it were written in place of the
+  /// call, so a macro has no variables of its own.
+  @Override
+  public void BindArgument(String aVariable) throws Exception
+  {
+    LispError.Check(false, LispError.KLispErrInvalidArg);
+  }
+
   @Override
   public void Evaluate(LispPtr  aResult,LispEnvironment  aEnvironment,
                 LispPtr  aArguments) throws Exception

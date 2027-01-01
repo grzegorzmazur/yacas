@@ -144,6 +144,9 @@ Function("HoldArgNr",{function,arity,index})
   ApplyPure("HoldArg",{function,args[index]});
 ];
 
+Function("BindArgNr",{function,arity,index})
+  ApplyPure("BindArg",{function,RuleBaseArgList(function,arity)[index]});
+
 
 
 // Both sides are evaluated where the parameters and the local variables are

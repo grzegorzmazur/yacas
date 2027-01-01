@@ -89,6 +89,21 @@ final class LispEnvironment
   }
   private boolean iNumericMode = false;
 
+  /// What is known about symbols, such as x>0: a list whose elements can be any
+  /// expressions, or null if nothing is known. An element is about the symbols
+  /// which occur in it; the rest of its meaning is up to the library.
+  LispObject Facts()
+  {
+    return iFacts;
+  }
+  /// aFacts is a list, which may be empty, or null
+  void SetFacts(LispObject aFacts)
+  {
+    LispPtr list = aFacts != null ? aFacts.SubList() : null;
+    iFacts = list != null && list.Get().Next().Get() != null ? aFacts : null;
+  }
+  private LispObject iFacts = null;
+
   // the expressions which give the values of the constants of numeric mode
   private final Map<String, LispPtr> iNumericConstants = new HashMap<>();
 
@@ -205,12 +220,14 @@ final class LispEnvironment
     LispGlobalVariable l = iGlobals.get(aVariable);
     if (l != null)
     {
-      if (l.iLazy && (iNumericMode || !l.iEvaluated))
+      // what is calculated in numeric mode or from facts holds only there
+      boolean keep = !iNumericMode && iFacts == null;
+      if (l.iLazy && (!keep || !l.iEvaluated))
       {
         iEvaluator.Eval(this, aResult, l.iValue);
         // A numeric result depends on the precision, and must not replace
         // the exact one.
-        if (!iNumericMode)
+        if (keep)
         {
           l.iValue.Set(aResult.Get());
           l.iEvaluated = true;
@@ -389,6 +406,15 @@ final class LispEnvironment
     LispMultiUserFunction multiUserFunc = iUserFunctions.get(aOperator);
     LispError.Check(multiUserFunc != null,LispError.KLispErrInvalidArg);
     multiUserFunc.HoldArgument(aVariable);
+  }
+
+  /// Declare that the argument aVariable of aOperator is a variable which the
+  /// function binds.
+  public void BindArgument(String aOperator, String aVariable) throws Exception
+  {
+    LispMultiUserFunction multiUserFunc = iUserFunctions.get(aOperator);
+    LispError.Check(multiUserFunc != null,LispError.KLispErrInvalidArg);
+    multiUserFunc.BindArgument(aVariable);
   }
   public void Retract(String aOperator,int aArity) throws Exception
   {

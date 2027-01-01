@@ -45,6 +45,12 @@ void LispMultiUserFunction::HoldArgument(const LispString* aVariable)
     }
 }
 
+void LispMultiUserFunction::BindArgument(const LispString* aVariable)
+{
+    for (LispArityUserFunction* f : iFunctions)
+        f->BindArgument(aVariable);
+}
+
 void LispMultiUserFunction::DefineRuleBase(LispArityUserFunction* aNewFunction)
 {
     // Find function body with the right arity
