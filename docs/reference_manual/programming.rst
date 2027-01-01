@@ -2134,7 +2134,9 @@ bodied functions and infix operators are declared in the same file.
    bitwise xor operation
 
    These functions return bitwise "and", "or" and "xor" of two
-   numbers.
+   numbers. Negative numbers are treated as in two's complement, with
+   infinitely many ones in front: {BitAnd(-1,n)} is {n}, and
+   {BitAnd(n,2^k-1)} is {Mod(n,2^k)}.
 
 .. function:: Equals(a,b)
 
@@ -2410,7 +2412,8 @@ bodied functions and infix operators are declared in the same file.
    ShiftLeft(expr,bits)
    ShiftRight(expr,bits)
 
-   Shift bits to the left or to the right.
+   Shift bits to the left or to the right. {ShiftRight(n,k)} is
+   {n/2^k} rounded down, so {ShiftRight(-5,1)} is {-3}.
 
 .. function:: IsPromptShown()
 

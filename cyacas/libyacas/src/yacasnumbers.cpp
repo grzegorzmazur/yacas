@@ -637,7 +637,6 @@ void BigNumber::BitOr(const BigNumber& aX, const BigNumber& aY)
 
     *_zz = *x._zz;
     *_zz |= *y._zz;
-    _zz->abs();
 }
 
 void BigNumber::BitXor(const BigNumber& aX, const BigNumber& aY)
@@ -651,7 +650,6 @@ void BigNumber::BitXor(const BigNumber& aX, const BigNumber& aY)
 
     *_zz = *x._zz;
     *_zz ^= *y._zz;
-    _zz->abs();
 }
 
 void BigNumber::BitNot(const BigNumber& aX)
