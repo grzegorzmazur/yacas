@@ -19,6 +19,7 @@ class LispUserFunction : public EvalFuncBase
 public:
     LispUserFunction() : iFenced(true),iTraced(false) {};
     virtual void HoldArgument(const LispString* aVariable) = 0;
+    virtual void BindArgument(const LispString* aVariable) = 0;
     virtual void DeclareRule(int aPrecedence, LispPtr& aPredicate,
                              LispPtr& aBody) = 0;
     virtual void DeclareRule(int aPrecedence, LispPtr& aBody) = 0;
@@ -94,6 +95,9 @@ public:
 
   /// Specify that some argument should be held.
   virtual void HoldArgument(const LispString* aVariable);
+
+  /// Specify that some argument is a variable which the function binds.
+  void BindArgument(const LispString* aVariable);
 
   /// Add another LispArityUserFunction to #iFunctions.
   virtual void DefineRuleBase(LispArityUserFunction* aNewFunction);

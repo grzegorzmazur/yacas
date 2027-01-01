@@ -3,7 +3,7 @@ package net.sf.yacas;
 
 /// Value of a Lisp global variable.
 /// A lazy variable is evaluated when it is used: once in exact mode, and each
-/// time in numeric mode, where the result isn't kept.
+/// time in numeric mode or while there are facts, where the result isn't kept.
 /// \sa LispEnvironment::GetVariable()
 
 final class LispGlobalVariable

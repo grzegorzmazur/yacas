@@ -16,6 +16,7 @@ abstract class LispUserFunction extends EvalFuncBase
     @Override
     public abstract void Evaluate(LispPtr aResult,LispEnvironment aEnvironment, LispPtr aArguments) throws Exception;
     public abstract void HoldArgument(String aVariable);
+    public abstract void BindArgument(String aVariable) throws Exception;
     public abstract void DeclareRule(int aPrecedence, LispPtr aPredicate, LispPtr aBody) throws Exception;
     public abstract void DeclareRule(int aPrecedence, LispPtr aBody) throws Exception;
     public abstract void DeclarePattern(int aPrecedence, LispPtr aPredicate, LispPtr aBody) throws Exception;

@@ -1,4 +1,5 @@
 #include "yacas/mathuserfunc.h"
+#include "yacas/lispatom.h"
 #include "yacas/lispeval.h"
 #include "yacas/lispobject.h"
 #include "yacas/patternclass.h"
@@ -8,6 +9,8 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
+#include <vector>
 
 #define InternalEval aEnvironment.iEvaluator->Eval
 
@@ -67,6 +70,98 @@ BranchingUserFunction::~BranchingUserFunction()
         delete p;
 }
 
+namespace {
+
+    // The symbol, or the symbols in the list, which aVariables is
+    std::vector<const LispString*> Symbols(LispEnvironment& aEnvironment,
+                                           const LispPtr& aVariables)
+    {
+        std::vector<const LispString*> symbols;
+        const auto add = [&symbols](LispObject* p) {
+            if (auto* atom = dynamic_cast<LispAtom*>(p))
+                symbols.push_back(atom->String());
+        };
+
+        if (InternalIsList(aEnvironment, aVariables)) {
+            const LispPtr& first = (*aVariables->SubList())->Nixed();
+            for (LispObject* p = first; p; p = p->Nixed())
+                add(p);
+        } else {
+            add(aVariables);
+        }
+
+        return symbols;
+    }
+
+    // Whether one of the symbols occurs in aExpression. Not recursive, as
+    // expressions can be nested deeply
+    bool Occurs(const std::vector<const LispString*>& aSymbols,
+                LispObject* aExpression)
+    {
+        std::vector<LispObject*> pending{aExpression};
+        while (!pending.empty()) {
+            LispObject* object = pending.back();
+            pending.pop_back();
+
+            if (LispPtr* list = object->SubList()) {
+                for (LispObject* p = *list; p; p = p->Nixed())
+                    pending.push_back(p);
+            } else if (auto* atom = dynamic_cast<LispAtom*>(object)) {
+                if (std::find(aSymbols.begin(),
+                              aSymbols.end(),
+                              atom->String()) != aSymbols.end())
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    // The elements of the list aFacts which aren't about aVariables
+    LispPtr FactsWithout(LispEnvironment& aEnvironment,
+                         const LispPtr& aFacts,
+                         const LispPtr& aVariables)
+    {
+        const std::vector<const LispString*> symbols =
+            Symbols(aEnvironment, aVariables);
+
+        LispPtr result(aEnvironment.iList->Copy());
+        LispObject* last = result;
+        const LispPtr& first = (*aFacts->SubList())->Nixed();
+        for (LispObject* p = first; p; p = p->Nixed()) {
+            if (Occurs(symbols, p))
+                continue;
+            last->Nixed() = p->Copy();
+            last = last->Nixed();
+        }
+        return LispPtr(LispSubList::New(result));
+    }
+}
+
+LispPtr BranchingUserFunction::EvaluateBound(LispEnvironment& aEnvironment,
+                                             LispPtr& aArguments,
+                                             LispPtr* aValues) const
+{
+    LispPtr facts(aEnvironment.Facts());
+
+    LispIterator iter(aArguments);
+    ++iter;
+    for (std::size_t i = 0; i < iParameters.size() && iter.getObj();
+         ++i, ++iter) {
+        if (!iParameters[i].iBound)
+            continue;
+
+        if (iParameters[i].iHold)
+            aValues[i] = iter.getObj()->Copy();
+        else
+            InternalEval(aEnvironment, aValues[i], *iter);
+
+        if (facts)
+            facts = FactsWithout(aEnvironment, facts, aValues[i]);
+    }
+
+    return facts;
+}
+
 void BranchingUserFunction::Evaluate(LispPtr& aResult,
                                      LispEnvironment& aEnvironment,
                                      LispPtr& aArguments) const
@@ -86,10 +181,20 @@ void BranchingUserFunction::Evaluate(LispPtr& aResult,
     std::unique_ptr<LispPtr[]> arguments(arity == 0 ? nullptr
                                                     : new LispPtr[arity]);
 
+    // The bound variables come first, because the other arguments are evaluated
+    // without what is known about the free variables of the same names
+    std::optional<LispLocalFacts> facts;
+    if (iBinds && aEnvironment.Facts())
+        facts.emplace(aEnvironment,
+                      EvaluateBound(aEnvironment, aArguments, arguments.get()));
+
     // Walk over all arguments, evaluating them as necessary
     for (unsigned i = 0; i < arity; ++i, ++iter) {
         if (!iter.getObj())
             throw LispErrWrongNumberOfArgs();
+
+        if (arguments[i])
+            continue;
 
         if (iParameters[i].iHold) {
             arguments[i] = iter.getObj()->Copy();
@@ -183,6 +288,16 @@ void BranchingUserFunction::HoldArgument(const LispString* aVariable)
     for (std::size_t i = 0; i < nrc; ++i) {
         if (iParameters[i].iParameter == aVariable)
             iParameters[i].iHold = true;
+    }
+}
+
+void BranchingUserFunction::BindArgument(const LispString* aVariable)
+{
+    for (BranchParameter& parameter : iParameters) {
+        if (parameter.iParameter == aVariable) {
+            parameter.iBound = true;
+            iBinds = true;
+        }
     }
 }
 
@@ -330,6 +445,11 @@ MacroUserFunction::MacroUserFunction(LispPtr& aParameters) :
         iParameters[i].iHold = true;
     }
     UnFence();
+}
+
+void MacroUserFunction::BindArgument(const LispString*)
+{
+    throw LispErrInvalidArg();
 }
 
 void MacroUserFunction::Evaluate(LispPtr& aResult,

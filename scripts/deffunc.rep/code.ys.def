@@ -2,5 +2,6 @@ Function
 Macro
 TemplateFunction
 HoldArgNr
+BindArgNr
 :=
 }

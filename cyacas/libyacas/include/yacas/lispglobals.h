@@ -22,7 +22,8 @@ public:
 
     LispPtr iValue;
     // The variable is evaluated when it is used: once in exact mode, and each
-    // time in numeric mode, where the result isn't kept.
+    // time in numeric mode or while there are facts, where the result isn't
+    // kept.
     bool iLazy = false;
     bool iEvaluated = false; // iValue is the result of the exact evaluation
 };

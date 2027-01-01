@@ -506,6 +506,47 @@ and ``*/`` may delimit a multi-line comment.
 
    .. seealso:: :func:`HoldArg`, :func:`RuleBase`
 
+.. function:: BindArg(operator, parameter)
+
+   declare an argument as a bound variable
+
+   :param operator: string or atom, name of a function
+   :param parameter: atom, symbolic name of the parameter
+
+.. function:: BindArgNr(operator, arity, argNum)
+
+   declare an argument as a bound variable
+
+   :param operator: string, name of a function
+   :param arity: positive integer
+   :param argNum: positive integer, the number of the argument
+
+   The argument is a symbol, or a list of symbols, which the function uses as a
+   variable of its own, such as the variable of an integral. It has nothing to do
+   with the free variable of the same name, so the facts about that one (see
+   :func:`Builtin'EvalWithFacts`) don't hold for it. They are hidden while the
+   other arguments and the rules of the function are evaluated. If the argument
+   isn't held, its value is the variable.
+
+   :func:`BindArg` is for all arities which the function has when it is called,
+   as :func:`HoldArg` is. The arguments of a macro can't be declared.
+
+   :Example:
+
+   ::
+
+      In> RuleBase("total",{var,expr})
+      Out> True
+      In> Rule("total",2,10,True) {var,Builtin'Facts()}
+      Out> True
+      In> BindArgNr("total",2,1)
+      Out> True
+      In> Builtin'EvalWithFacts(total(x,x^2),{positive(x),positive(y)})
+      Out> {x,{positive(y)}}
+
+   .. seealso:: :func:`HoldArg`, :func:`HoldArgNr`,
+                :func:`Builtin'EvalWithFacts`
+
 
 .. function:: RuleBaseArgList(operator, arity)
 
@@ -1820,6 +1861,62 @@ calculations with arbitrary precision.
 
 
 
+
+Facts about symbols
+-------------------
+
+These functions keep a list of facts about symbols, for functions whose result
+depends on them. The elements of the list can be any expressions. A fact is about
+the symbols which occur in it. What it means, and what follows from it, is up to
+the functions which read the list; no function of the library does so yet.
+
+.. function:: Builtin'EvalWithFacts(expr, list)
+
+   evaluate an expression with facts
+
+   :param expr: expression to be evaluated
+   :param list: list of facts, which is evaluated first
+
+   ``expr`` is evaluated with the facts in ``list``, and without the ones which
+   were there before. These are restored afterwards, also after an error.
+
+   A result which was calculated from facts isn't valid without them, so it isn't
+   kept:
+
+   * While there are facts, a lazy variable (see :func:`SetGlobalLazyVariable`)
+     is evaluated each time it is used, and the result isn't stored.
+   * An expression in :func:`Delay` is evaluated with the facts which were there
+     when it was created.
+
+   :Example:
+
+   ::
+
+      In> Builtin'EvalWithFacts(Builtin'Facts(),{positive(x)})
+      Out> {positive(x)}
+      In> Builtin'Facts()
+      Out> {}
+
+   .. seealso:: :func:`Builtin'SetFacts`, :func:`BindArg`
+
+.. function:: Builtin'SetFacts(list)
+
+   set the facts
+
+   :param list: list of facts
+
+   The facts in ``list`` replace the others, until the end of the innermost
+   :func:`Builtin'EvalWithFacts`, or for the rest of the session outside of it.
+
+.. function:: Builtin'Facts()
+
+   the list of facts
+
+.. function:: Builtin'HasFacts()
+
+   whether there are facts
+
+   This is faster than to look at the list.
 
 Error reporting
 ---------------

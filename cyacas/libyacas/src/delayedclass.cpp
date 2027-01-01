@@ -15,6 +15,7 @@ DelayedClass::DelayedClass(LispEnvironment& aEnvironment,
     iExpression(aExpression),
     iPrecision(aEnvironment.Precision()),
     iNumericMode(aEnvironment.NumericMode()),
+    iFacts(aEnvironment.Facts()),
     iSecure(aEnvironment.secure)
 {
     KeepLocals(aEnvironment);
@@ -64,6 +65,7 @@ void DelayedClass::Evaluate(LispEnvironment& aEnvironment, LispPtr& aResult)
 
     const LispLocalPrecision precision(aEnvironment, iPrecision);
     const LispLocalNumericMode mode(aEnvironment, iNumericMode);
+    const LispLocalFacts facts(aEnvironment, iFacts);
     std::optional<LispSecureFrame> secure;
     if (iSecure)
         secure.emplace(aEnvironment);
@@ -80,6 +82,7 @@ void DelayedClass::SetValue(const LispPtr& aValue)
     iValue = aValue;
     iState = State::Evaluated;
     iExpression = nullptr;
+    iFacts = nullptr;
     iLocals.clear();
 }
 

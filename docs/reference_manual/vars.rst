@@ -436,6 +436,9 @@ Variables
      In> {N(b),N(b,20),b}
      Out> {1.4142135623,1.4142135623730950488,Sqrt(2)}
 
+   The same happens while there are facts about symbols, see
+   :func:`Builtin'EvalWithFacts`.
+
    The following example demonstrates the sequence of execution::
 
      In> SetGlobalLazyVariable(test,Hold(Write("hello")))

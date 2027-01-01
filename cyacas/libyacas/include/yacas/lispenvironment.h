@@ -95,8 +95,8 @@ public:
   ///   value is returned via \a aResult.
   /// - If there is a lazy global variable \a aString, its value is
   ///   evaluated. In exact mode this is done once, and the result is
-  ///   assigned back to the variable. In numeric mode it is done each
-  ///   time, and the variable isn't changed.
+  ///   assigned back to the variable. In numeric mode, and while there are
+  ///   facts, it is done each time, and the variable isn't changed.
   /// - Otherwise, \a aResult is set to #nullptr.
   void GetVariable(const LispString* aVariable, LispPtr& aResult);
 
@@ -169,6 +169,10 @@ public:
   void Retract(const LispString* aOperator,int aArity);
   void HoldArgument(const LispString* aOperator, const LispString* aVariable);
 
+  /// Declare that the argument aVariable of aOperator is a variable which the
+  /// function binds. \sa BranchingUserFunction::BindArgument()
+  void BindArgument(const LispString* aOperator, const LispString* aVariable);
+
   void Protect(const LispString*);
   void UnProtect(const LispString*);
   bool Protected(const LispString*) const;
@@ -201,6 +205,18 @@ public:
   /// \a aName is that of \a aExpression at the current precision. The
   /// expression is evaluated each time, so it should keep its value itself.
   void SetNumericConstant(const LispString* aName, const LispPtr& aExpression);
+  //@}
+
+  /// \name Facts
+  /// What is known about symbols, such as x>0: a list whose elements can be any
+  /// expressions. An element is about the symbols which occur in it; the rest of
+  /// its meaning is up to the library.
+  //@{
+
+  /// the list, or null if nothing is known
+  const LispPtr& Facts() const;
+  /// \param aFacts a list, which may be empty, or null
+  void SetFacts(const LispPtr& aFacts);
   //@}
 
 public:
@@ -287,6 +303,7 @@ private:
 
     bool iVerboseMode = false;
     bool iNumericMode = false;
+    LispPtr iFacts;
     // the expressions which give the values of the constants
     std::unordered_map<LispStringSmartPtr,
                        LispPtr,
@@ -408,6 +425,11 @@ inline void LispEnvironment::SetNumericMode(bool aNumericMode)
     iNumericMode = aNumericMode;
 }
 
+inline const LispPtr& LispEnvironment::Facts() const
+{
+    return iFacts;
+}
+
 
 
 inline const YacasCoreCommands& LispEnvironment::CoreCommands() const
@@ -463,6 +485,22 @@ public:
 private:
   LispEnvironment& iEnvironment;
   const bool iPrevious;
+};
+
+/// Replaces the facts for as long as it lives.
+class LispLocalFacts: NonCopyable
+{
+public:
+  LispLocalFacts(LispEnvironment& aEnvironment, const LispPtr& aFacts)
+      : iEnvironment(aEnvironment), iPrevious(aEnvironment.Facts())
+  {
+    iEnvironment.SetFacts(aFacts);
+  }
+  ~LispLocalFacts() { iEnvironment.SetFacts(iPrevious); }
+
+private:
+  LispEnvironment& iEnvironment;
+  const LispPtr iPrevious;
 };
 
 /// Switches verbose mode on for as long as it lives.

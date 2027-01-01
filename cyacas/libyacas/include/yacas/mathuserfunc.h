@@ -18,13 +18,15 @@ class TemplateExpander;
 class BranchingUserFunction : public LispArityUserFunction
 {
 public:
-  /// Structure containing name of parameter and whether it is put on hold.
+  /// Structure containing name of parameter, whether it is put on hold, and
+  /// whether it is a variable which the function binds.
   class BranchParameter {
   public:
     BranchParameter(const LispString* aParameter = nullptr, int aHold=false)
         : iParameter(aParameter), iHold(aHold) {}
     const LispString* iParameter;
     int iHold;
+    bool iBound = false;
   };
 
   /// Abstract base class for rules.
@@ -148,6 +150,15 @@ public:
   /// implies that this argument is not evaluated by Evaluate().
   void HoldArgument(const LispString* aVariable) override;
 
+  /// Declare an argument as a variable which the function binds.
+  /// \param aVariable name of the argument
+  ///
+  /// The argument is a symbol or a list of symbols, such as the variable of an
+  /// integral. Inside of the function it isn't the free variable of the same
+  /// name. So what is known about the free one (LispEnvironment::Facts()) is
+  /// hidden while the other arguments and the rules are evaluated.
+  void BindArgument(const LispString* aVariable) override;
+
   /// Return the \c iHold flag of the parameter which gets the argument with
   /// index \a aIndex. If the number of arguments isn't fixed, the last
   /// parameter gets all the remaining ones.
@@ -182,6 +193,12 @@ public:
   const LispPtr& ArgList() const override;
 
 protected:
+  /// Evaluate the arguments which are bound variables, unless they are on hold.
+  /// \param aArguments the call
+  /// \param aValues (on exit) the values of these arguments
+  /// \return the facts which aren't about them
+  LispPtr EvaluateBound(LispEnvironment& aEnvironment, LispPtr& aArguments, LispPtr* aValues) const;
+
   /// Return the index of the rule to be tried after a rule didn't match.
   /// \param aIndex index of this rule before it was tried
   /// \param aRule the rule
@@ -195,6 +212,9 @@ protected:
 
   /// List of arguments
   LispPtr iParamList;
+
+  /// True if one of the arguments is a bound variable
+  bool iBinds = false;
 };
 
 class ListedBranchingUserFunction final: public BranchingUserFunction
@@ -211,6 +231,10 @@ class MacroUserFunction : public BranchingUserFunction
 public:
   MacroUserFunction(LispPtr& aParameters);
   void Evaluate(LispPtr& aResult,LispEnvironment& aEnvironment, LispPtr& aArguments) const override;
+
+  /// An error: the expansion is evaluated as if it were written in place of the
+  /// call, so a macro has no variables of its own.
+  void BindArgument(const LispString* aVariable) override;
 
   /// Expand a call without evaluating the result, which is the body of the
   /// first rule that matches with the arguments filled in. If there is no such

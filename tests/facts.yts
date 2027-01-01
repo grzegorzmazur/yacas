@@ -1,0 +1,139 @@
+// What the engine does with facts about symbols: it keeps a list of them, limits
+// it to the evaluation of an expression, and hides the facts about the variables
+// which a function binds. What the elements of the list mean is up to the library.
+
+Testing("Facts");
+
+Verify(Builtin'Facts(), {});
+Verify(Builtin'HasFacts(), False);
+Verify(Builtin'EvalWithFacts({Builtin'Facts(),Builtin'HasFacts()},{pos(xxx),less(xxx,xxy)}), {{pos(xxx),less(xxx,xxy)},True});
+Verify(Builtin'Facts(), {});
+Verify(Builtin'HasFacts(), False);
+
+// the list is evaluated before, and not with, the facts
+Verify(Builtin'EvalWithFacts(Builtin'Facts(),Concat({pos(xxx)},If(Builtin'HasFacts(),{1},{2}))), {pos(xxx),2});
+// the innermost list replaces the others
+Verify(Builtin'EvalWithFacts({Builtin'EvalWithFacts(Builtin'Facts(),{pos(xxy)}),Builtin'Facts()},{pos(xxx)}), {{pos(xxy)},{pos(xxx)}});
+Verify(Builtin'EvalWithFacts(Builtin'EvalWithFacts(Builtin'Facts(),Concat(Builtin'Facts(),{pos(xxy)})),{pos(xxx)}), {pos(xxx),pos(xxy)});
+Verify(Builtin'EvalWithFacts(Builtin'EvalWithFacts(Builtin'HasFacts(),{}),{pos(xxx)}), False);
+
+// they are restored after an error,
+Verify(TrapError(Builtin'EvalWithFacts(Check(False,"xxerror"),{pos(xxx)}),"trapped"), "trapped");
+Verify(Builtin'Facts(), {});
+// and can be seen in functions which are called
+xxf() := Builtin'Facts();
+Verify(Builtin'EvalWithFacts(xxf(),{pos(xxx)}), {pos(xxx)});
+Retract("xxf",0);
+
+Testing("FactsOfTheSession");
+
+Builtin'SetFacts({pos(xxx)});
+Verify(Builtin'Facts(), {pos(xxx)});
+Verify(Builtin'HasFacts(), True);
+Verify(Builtin'EvalWithFacts(Builtin'Facts(),{pos(xxy)}), {pos(xxy)});
+Verify(Builtin'Facts(), {pos(xxx)});
+// what is set in a scope is forgotten at its end
+Verify(Builtin'EvalWithFacts([Builtin'SetFacts({pos(xxz)}); Builtin'Facts();],{pos(xxy)}), {pos(xxz)});
+Verify(Builtin'Facts(), {pos(xxx)});
+Builtin'SetFacts({});
+Verify(Builtin'HasFacts(), False);
+
+Verify(TrapError(Builtin'SetFacts(xxx),"refused"), "refused");
+Verify(TrapError(Builtin'EvalWithFacts(1,xxx),"refused"), "refused");
+
+Testing("FactsAboutBoundVariables");
+
+xxfacts := {pos(xxx),less(xxx,xxy),pos(xxy),element(f(g(xxx)),xxz),pos(xxz)};
+
+RuleBase("xxbind",{xxvar,xxexpr});
+Rule("xxbind",2,10,True) {xxvar,xxexpr,Builtin'Facts()};
+
+// nothing is hidden before the declaration
+Verify(Builtin'EvalWithFacts(xxbind(xxx,Builtin'Facts()),xxfacts), {xxx,xxfacts,xxfacts});
+
+BindArgNr("xxbind",2,1);
+
+// then, in the other arguments and in the rules, each fact in which it occurs is
+Verify(Builtin'EvalWithFacts(xxbind(xxx,Builtin'Facts()),xxfacts), {xxx,{pos(xxy),pos(xxz)},{pos(xxy),pos(xxz)}});
+Verify(Builtin'EvalWithFacts({xxbind(xxx,1),Builtin'Facts()},xxfacts), {{xxx,1,{pos(xxy),pos(xxz)}},xxfacts});
+Verify(Builtin'EvalWithFacts(xxbind(xxu,Builtin'Facts()),xxfacts), {xxu,xxfacts,xxfacts});
+// a list of variables
+Verify(Builtin'EvalWithFacts(xxbind({xxx,xxy},Builtin'Facts()),xxfacts), {{xxx,xxy},{pos(xxz)},{pos(xxz)}});
+Verify(Builtin'EvalWithFacts(xxbind({xxx,xxy,xxz},Builtin'HasFacts()),xxfacts), {{xxx,xxy,xxz},False,{}});
+Verify(Builtin'EvalWithFacts(xxbind({},Builtin'Facts()),xxfacts), {{},xxfacts,xxfacts});
+// nested
+Verify(Builtin'EvalWithFacts(xxbind(xxy,xxbind(xxz,Builtin'Facts())),xxfacts), {xxy,{xxz,{pos(xxx)},{pos(xxx)}},{pos(xxx),element(f(g(xxx)),xxz),pos(xxz)}});
+// something which isn't a variable hides nothing
+Verify(Builtin'EvalWithFacts(xxbind(xxx+1,Builtin'Facts()),xxfacts), {xxx+1,xxfacts,xxfacts});
+
+// the variable is the value of the argument, which is evaluated once and with
+// all facts
+xxcount := 0;
+Verify(Builtin'EvalWithFacts(xxbind([xxcount++; If(Builtin'Facts()=xxfacts,xxx,xxu);],Builtin'Facts()),xxfacts), {xxx,{pos(xxy),pos(xxz)},{pos(xxy),pos(xxz)}});
+Verify(xxcount, 1);
+Verify([Local(xxv); xxv := xxx; Builtin'EvalWithFacts(xxbind(xxv,Builtin'Facts()),xxfacts);], {xxx,{pos(xxy),pos(xxz)},{pos(xxy),pos(xxz)}});
+
+// without facts nothing changes, and an error restores them
+Verify(xxbind(xxx,Builtin'Facts()), {xxx,{},{}});
+Verify(Builtin'EvalWithFacts([TrapError(xxbind(xxx,Check(False,"xxerror")),0); Builtin'Facts();],xxfacts), xxfacts);
+Verify(Builtin'EvalWithFacts([TrapError(xxbind(Check(False,"xxerror"),1),0); Builtin'Facts();],xxfacts), xxfacts);
+// no rule matches
+RuleBase("xxnorule",{xxvar,xxexpr});
+BindArg("xxnorule",xxvar);
+Verify(Builtin'EvalWithFacts(xxnorule(xxx,Builtin'Facts()),xxfacts), xxnorule(xxx,{pos(xxy),pos(xxz)}));
+Retract("xxnorule",2);
+
+// if the argument is on hold, it is the variable as it is written
+RuleBase("xxheld",{xxexpr,xxvar,xxvar2});
+Rule("xxheld",3,10,True) {xxexpr,xxvar,Builtin'Facts()};
+HoldArg("xxheld",xxvar);
+BindArg("xxheld",xxvar);
+BindArg("xxheld",xxvar2);
+Verify(Builtin'EvalWithFacts(xxheld(Builtin'Facts(),xxy,xxx),xxfacts), {{pos(xxz)},xxy,{pos(xxz)}});
+Verify([Local(xxv); xxv := xxx; Builtin'EvalWithFacts(xxheld(1,xxv,xxy),xxfacts);], {1,xxv,{pos(xxx),element(f(g(xxx)),xxz),pos(xxz)}});
+Retract("xxheld",3);
+Retract("xxbind",2);
+
+// any number of arguments
+RuleBaseListed("xxlisted",{xxvar,xxrest});
+Rule("xxlisted",2,10,True) {xxvar,xxrest,Builtin'Facts()};
+BindArgNr("xxlisted",2,1);
+Verify(Builtin'EvalWithFacts(xxlisted(xxx,1,Builtin'Facts()),xxfacts), {xxx,{1,{pos(xxy),pos(xxz)}},{pos(xxy),pos(xxz)}});
+Retract("xxlisted",2);
+
+// a function which isn't defined, and a macro, which has no variables of its own
+Verify(TrapError(BindArg("xxundefined",xxvar),"refused"), "refused");
+Macro("xxmacro",{xxvar,xxexpr}) {@xxvar,@xxexpr};
+Verify(TrapError(BindArgNr("xxmacro",2,1),"refused"), "refused");
+Retract("xxmacro",2);
+
+Testing("FactsAndStoredValues");
+
+// What is calculated from facts isn't kept in a lazy variable,
+SetGlobalLazyVariable(xxlazy, Hold(Builtin'HasFacts()));
+Verify(Builtin'EvalWithFacts(xxlazy,{pos(xxx)}), True);
+Verify(xxlazy, False);
+// and the value doesn't depend on whether it was needed before.
+SetGlobalLazyVariable(xxlazy, Hold({xxa,Builtin'HasFacts()}));
+xxlazy;
+xxa := Hold(Builtin'HasFacts());
+Verify(Builtin'EvalWithFacts(xxlazy,{pos(xxx)})[1], Hold(Builtin'HasFacts()));
+Clear(xxa,xxlazy);
+
+// A delayed expression has the facts with which it was created.
+xxd := Builtin'EvalWithFacts(Delay(Builtin'Facts()),{pos(xxx)});
+Verify(Force(xxd), {pos(xxx)});
+xxd := Delay(Builtin'Facts());
+Verify(Builtin'EvalWithFacts({Force(xxd),Builtin'Facts()},{pos(xxx)}), {{},{pos(xxx)}});
+xxd := Builtin'EvalWithFacts(Delay([xxfacts;Check(False,"xxerror");]),{pos(xxx)});
+Verify(TrapError(Force(xxd),"trapped"), "trapped");
+Verify(Builtin'Facts(), {});
+Clear(xxd);
+
+Testing("FactsInNumericMode");
+
+Verify(Builtin'EvalWithFacts(N(Builtin'Facts()),{pos(xxx)}), {pos(xxx)});
+Verify(N(Builtin'EvalWithFacts({InNumericMode(),Builtin'Facts()},{pos(xxx)})), {True,{pos(xxx)}});
+Verify(Builtin'EvalWithFacts(N(NonN({InNumericMode(),Builtin'Facts()})),{pos(xxx)}), {False,{pos(xxx)}});
+
+Clear(xxfacts,xxcount);

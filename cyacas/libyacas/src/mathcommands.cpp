@@ -942,6 +942,18 @@ void LispHoldArg(LispEnvironment& aEnvironment, int aStackTop)
     InternalTrue(aEnvironment, RESULT);
 }
 
+void LispBindArg(LispEnvironment& aEnvironment, int aStackTop)
+{
+    const LispString* name = ARGUMENT(1)->String();
+    CheckArg(name, 1, aEnvironment, aStackTop);
+
+    const LispString* variable = ARGUMENT(2)->String();
+    CheckArg(variable, 2, aEnvironment, aStackTop);
+
+    aEnvironment.BindArgument(SymbolName(aEnvironment, *name), variable);
+    InternalTrue(aEnvironment, RESULT);
+}
+
 static void InternalNewRule(LispEnvironment& aEnvironment, int aStackTop)
 {
     int arity;
@@ -1246,6 +1258,37 @@ void YacasNonN(LispEnvironment& aEnvironment, int aStackTop)
 void YacasInNumericMode(LispEnvironment& aEnvironment, int aStackTop)
 {
     InternalBoolean(aEnvironment, RESULT, aEnvironment.NumericMode());
+}
+
+void YacasBuiltinEvalWithFacts(LispEnvironment& aEnvironment, int aStackTop)
+{
+    LispPtr list;
+    InternalEval(aEnvironment, list, ARGUMENT(2));
+    CheckArg(InternalIsList(aEnvironment, list), 2, aEnvironment, aStackTop);
+
+    const LispLocalFacts facts(aEnvironment, list);
+    InternalEval(aEnvironment, RESULT, ARGUMENT(1));
+}
+
+void YacasBuiltinFacts(LispEnvironment& aEnvironment, int aStackTop)
+{
+    if (const LispPtr& facts = aEnvironment.Facts())
+        RESULT = facts->Copy();
+    else
+        RESULT = LispSubList::New(aEnvironment.iList->Copy());
+}
+
+void YacasBuiltinHasFacts(LispEnvironment& aEnvironment, int aStackTop)
+{
+    InternalBoolean(aEnvironment, RESULT, bool(aEnvironment.Facts()));
+}
+
+void YacasBuiltinSetFacts(LispEnvironment& aEnvironment, int aStackTop)
+{
+    CheckArg(
+        InternalIsList(aEnvironment, ARGUMENT(1)), 1, aEnvironment, aStackTop);
+    aEnvironment.SetFacts(ARGUMENT(1)->Copy());
+    InternalTrue(aEnvironment, RESULT);
 }
 
 void YacasBuiltinEvalVerbose(LispEnvironment& aEnvironment, int aStackTop)
