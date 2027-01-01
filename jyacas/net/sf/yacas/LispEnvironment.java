@@ -1,6 +1,7 @@
 package net.sf.yacas;
 
 import java.io.Writer;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -277,6 +278,38 @@ final class LispEnvironment
       if (aVariable.equals(t.iVariable))
         return true;
     return false;
+  }
+
+  /// Declares the global variables which occur in aExpression as local ones
+  /// without a value, so that they stand for themselves in the current frame.
+  /// Lazy variables, like I and %, are left out.
+  void HideGlobals(LispObject aExpression) throws Exception
+  {
+    // The lists which are still to be searched. There is no recursion, because
+    // expressions can be nested deeply.
+    ArrayDeque<LispPtr> lists = new ArrayDeque<>();
+    HideGlobal(aExpression, lists);
+    while (!lists.isEmpty())
+    {
+      for (LispObject object = lists.pop().Get(); object != null; object = object.Next().Get())
+        HideGlobal(object, lists);
+    }
+  }
+
+  private void HideGlobal(LispObject aObject, ArrayDeque<LispPtr> aLists) throws Exception
+  {
+    if (aObject.SubList() != null)
+    {
+      aLists.push(aObject.SubList());
+      return;
+    }
+    if (aObject.Number(iPrecision) != null || aObject.String() == null)
+      return;
+
+    String name = aObject.String();
+    LispGlobalVariable global = iGlobals.get(name);
+    if (global != null && !global.iLazy && !IsInCurrentFrame(name))
+      NewLocal(name, null);
   }
 
 

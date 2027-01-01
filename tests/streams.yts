@@ -104,10 +104,13 @@ Verify(StreamTake(StreamTaylor(xxx,0,Gamma(1+xxx)),2), {1,-EulerGamma});
 
 Testing("StreamNumeric");
 
-// a stream which was created inside of N is numeric, one from outside isn't
+// a stream which was created inside of N is numeric, one from outside isn't,
+// but the result of N is
 Verify(N(StreamTake(StreamMap("Sqrt",{4,1/4}),2)), {2,0.5});
 xxs := StreamMap("Sqrt",StreamFrom(1));
-Verify(N(StreamTake(xxs,3)), {1,Sqrt(2),Sqrt(3)});
+Verify(N(IsNumber(StreamTake(xxs,2)[2])), False);
+Verify(N(StreamTake(xxs,3)), {1,N(Sqrt(2)),N(Sqrt(3))});
+Verify(StreamTake(xxs,3), {1,Sqrt(2),Sqrt(3)});
 Clear(xxs);
 
 Testing("StreamErrors");

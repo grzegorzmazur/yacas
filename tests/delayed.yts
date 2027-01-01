@@ -76,7 +76,10 @@ Testing("DelayMode");
 
 // the value doesn't depend on the mode and the precision in which it is needed
 xxd := Delay(Sqrt(2)+Pi);
-Verify(N(Force(xxd)), Sqrt(2)+Pi);
+Verify(N(IsNumber(Force(xxd))), False);
+Verify(Force(xxd), Sqrt(2)+Pi);
+// but the result of N is numeric
+NumericEqual(N(Force(xxd)), 4.5558062160, 9);
 Verify(Force(xxd), Sqrt(2)+Pi);
 xxd := N(Delay({InNumericMode(),Builtin'Precision'Get()}),20);
 Verify(Force(xxd), {True,20});

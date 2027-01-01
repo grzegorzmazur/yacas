@@ -2644,10 +2644,31 @@ class MathCommands
       try
       {
         EvalInMode(aEnvironment, RESULT(aEnvironment, aStackTop), ARGUMENT(aEnvironment, aStackTop, 1), true);
+
+        if (RESULT(aEnvironment, aStackTop).Get().Number(aEnvironment.Precision()) == null)
+          EvalAgain(aEnvironment, aStackTop);
       }
       finally
       {
         aEnvironment.SetPrecision(previous);
+      }
+    }
+
+    /// The values of variables can still be exact, so the result is evaluated
+    /// again. Its symbols stand for themselves, and not for variables which
+    /// happen to have the same name here.
+    private void EvalAgain(LispEnvironment aEnvironment, int aStackTop) throws Exception
+    {
+      LispPtr value = new LispPtr(RESULT(aEnvironment, aStackTop));
+      aEnvironment.PushLocalFrame(true);
+      try
+      {
+        aEnvironment.HideGlobals(value.Get());
+        EvalInMode(aEnvironment, RESULT(aEnvironment, aStackTop), value, true);
+      }
+      finally
+      {
+        aEnvironment.PopLocalFrame();
       }
     }
   }

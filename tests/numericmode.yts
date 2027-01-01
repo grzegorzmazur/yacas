@@ -10,10 +10,9 @@ Verify(N({NonN(InNumericMode()),InNumericMode()}), {False,True});
 Verify(NonN(InNumericMode()), False);
 
 // constants are exact in NonN, also inside N
-Verify(N(NonN(Pi/4)), Pi/4);
-Verify(N(NonN(EulerGamma+GoldenRatio+Catalan)), EulerGamma+GoldenRatio+Catalan);
-Verify(N(NonN(Sin(Pi/4))), Sqrt(2)/2);
-Verify(N({NonN(Pi),IsNumber(Pi)}), {Pi,True});
+Verify(N(NonN({IsNumber(Pi/4),IsNumber(EulerGamma),IsNumber(GoldenRatio),IsNumber(Catalan)})), {False,False,False,False});
+Verify(N(NonN(Sin(Pi/4)=Sqrt(2)/2)), True);
+Verify(N({IsNumber(NonN(Pi)),IsNumber(Pi)}), {False,True});
 Verify(N(IsNumber(EulerGamma) And IsNumber(GoldenRatio) And IsNumber(Catalan)), True);
 Verify({Pi,EulerGamma,GoldenRatio,Catalan}, Hold({Pi,EulerGamma,GoldenRatio,Catalan}));
 Verify(N(EulerGamma)>0.577 And N(EulerGamma)<0.578, True);
@@ -23,6 +22,62 @@ xxf(xxn) := [Local(xxs); xxs:=NonN(Sin(Pi/4)); xxs*xxn;];
 Verify(Abs(N(xxf(2)-Sqrt(2)))<0.00000001, True);
 Verify(xxf(2), Sqrt(2));
 Retract("xxf",1);
+
+// but the result of N is numeric
+NumericEqual(N(NonN(Pi/4)), 0.7853981634, 9);
+NumericEqual(N(Sin(NonN(Pi/4))), 0.7071067812, 9);
+Verify(N({NonN(1/4),1/4}), {0.25,0.25});
+Verify({NonN(1/4),N(1/4)}, {1/4,0.25});
+Verify(N(Mod(7/2,3/4)), 0.5);
+
+Testing("NumericModeValues");
+
+// the value of a variable is exact, and becomes numeric
+xxe := Pi/7;
+NumericEqual(N(xxe), 0.4487989505, 9);
+NumericEqual(N(Cos(xxe)), 0.9009688679, 9);
+NumericEqual(N(xxe,30), 0.448798950512827605494663340469, 30);
+Verify(xxe, Pi/7);
+xxe := {1/4,{1/2,"1/2"},xxy};
+Verify(N(xxe), {0.25,{0.5,"1/2"},xxy});
+Verify(N(xxe[1]), 0.25);
+xxe := {1/4,1/16};
+Verify(N(Max(xxe)), 0.25);
+Verify(N(MapSingle(Lambda({xxx},Sqrt(xxx)),xxe)), {0.5,0.25});
+Verify([Local(xxa); xxa := 1/4; {xxa,N(xxa)};], {1/4,0.25});
+xxf(xxn) := N(xxn);
+Verify(xxf(1/4), 0.25);
+xxe := Hold(Integrate(xxx,0,1)xxx);
+Verify(N(xxe), 0.5);
+
+// a symbol in the result isn't confused with a variable of the same name:
+// with a parameter or a local variable,
+Verify(xxf(xxn+1/4), xxn+0.25);
+Verify([Local(xxa); xxa := xxb+1/4; [Local(xxb); xxb := 3; N(xxa);];], xxb+0.25);
+// or with a global one
+xxe := xxy^2+1/4;
+xxy := 3;
+Verify(N(xxe) = Hold(xxy^2+0.25), True);
+Verify({xxe = Hold(xxy^2+1/4),xxy}, {True,3});
+Clear(xxy);
+Verify(N(xxe), xxy^2+0.25);
+xxe := {xxy == 1/4};
+xxy := 1;
+Verify(N(xxe) = Hold({xxy == 0.25}), True);
+Clear(xxe, xxy);
+Retract("xxf",1);
+
+// I isn't an ordinary variable
+xxe := 1/4+I/2;
+Verify(N(xxe), Complex(0.25,0.5));
+Clear(xxe);
+
+// data and functions are returned as they are
+xxe := Association'Create();
+Association'Set(xxe, 1, 1/4);
+Verify(Association'Get(N(xxe), 1), 1/4);
+Verify(N(Lambda({xxx},Check(False,"called"))), Hold(Lambda({xxx},Check(False,"called"))));
+Clear(xxe);
 
 Testing("NumericModeVariables");
 
@@ -102,12 +157,14 @@ Verify([Local(r); r:={xxlazy, N(xxlazy)}; {r[1], IsNumber(r[2])};], {Sqrt(2),Tru
 SetGlobalLazyVariable(xxlazy, Hold(Sqrt(2)));
 N(xxlazy);
 NumericEqual(N(xxlazy,30), 1.41421356237309504880168872421, 30);
-Verify(N(NonN(xxlazy)), Sqrt(2));
+Verify(N(IsNumber(NonN(xxlazy))), False);
 Verify(xxlazy^2, 2);
 
 // assigning a value ends it
 Set(xxlazy, Hold(1+1));
-Verify(N(xxlazy), Hold(1+1));
+Verify(N(Type(xxlazy)), "+");
+Verify(N(xxlazy), 2);
+Verify(Type(xxlazy), "+");
 
 // it can clear itself, also in numeric mode
 SetGlobalLazyVariable(xxlazy, Hold([Clear(xxlazy); 5;]));
