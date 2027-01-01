@@ -238,3 +238,6 @@ Internal'TaylorCoefficient(_var,_expr,_n) <--
 ];
 
 ];
+
+// what is known about the free variable of this name doesn't count (see Assume)
+BindArgNr("StreamTaylor",3,1);

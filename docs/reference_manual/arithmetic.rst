@@ -579,6 +579,9 @@ Arithmetic and other operations on numbers
    this comparison operator to a real value before making the
    comparison.
 
+   With symbols, the result is :data:`True` or :data:`False` if it follows from
+   facts about them, see :func:`Assuming`.
+
    :Example:
 
    ::

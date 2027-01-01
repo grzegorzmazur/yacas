@@ -149,3 +149,8 @@ Function("Rubi'ShowSteps", {x, f})
 ];
 
 ]; // LocalSymbols
+
+// what is known about the free variable of this name doesn't count (see Assume)
+BindArgNr("RubiIntegrate",2,1);
+BindArgNr("RubiSteps",2,1);
+BindArgNr("RubiShowSteps",2,1);

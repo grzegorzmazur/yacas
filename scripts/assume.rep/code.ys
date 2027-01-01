@@ -1,0 +1,875 @@
+/* Facts about symbols: Assume(x>0, Element(n,ZZ)), Assuming(x>0,expr), ...
+ *
+ * The engine keeps a list of facts (see Builtin'EvalWithFacts), and hides the
+ * elements with a symbol which is a bound variable. So each element is about one
+ * symbol, or it is one relation which can't be split:
+ *
+ *   {1, symbol, stated, interval, set}     x>0 And x<5, Element(n,ZZ)
+ *   {2, symbols, stated, terms, strict}    a<b: the sum of the terms is positive,
+ *                                          or not negative if strict is False
+ *
+ * Other elements, which aren't lists, are left alone.
+ *
+ * stated is the list of the facts as they were stated, {operator,left,right} with
+ * an operator "<", ">", "<=", ">=" or "in". The name of a set is a string.
+ *
+ * An interval is {lower,open,upper,open}, where the ends are rational numbers or
+ * infinite. The interval of an expression contains all its values. It is Failed if
+ * the expression may not be real.
+ *
+ * Terms are a polynomial in kernels: {{coefficient,{{kernel,power},...}},...}. A
+ * kernel is a symbol or something like Sqrt(a), and all its powers are positive.
+ */
+
+//////////////////////////////////////////////////
+/// Taking facts apart
+//////////////////////////////////////////////////
+
+// Most comparisons are changed when they are evaluated: a!=b is True, a>=b is
+// Not a<b. So the facts aren't evaluated, only their parts: for a>=b and a
+// variable v Assume'Parts gives {">=",a,b} and {"value",v}, to be evaluated by the
+// caller, where its local variables are visible.
+
+10 # Assume'Parts(facts_IsList) <--
+[
+  Local(fact,parts);
+  parts := {};
+  ForEach(fact,facts) DestructiveAppend(parts,Assume'Parts(fact));
+  parts;
+];
+10 # Assume'Parts((_a) And (_b)) <-- {Assume'Parts(a),Assume'Parts(b)};
+10 # Assume'Parts((_a) < (_b)) <-- {"<",a,b};
+10 # Assume'Parts((_a) > (_b)) <-- {">",a,b};
+10 # Assume'Parts((_a) <= (_b)) <-- {"<=",a,b};
+10 # Assume'Parts((_a) >= (_b)) <-- {">=",a,b};
+10 # Assume'Parts(Not ((_a) < (_b))) <-- {">=",a,b};
+10 # Assume'Parts(Element(_x,_set)) <--
+  {"in",x,If(Assume'SetName(set) = "",set,Assume'SetName(set))};
+20 # Assume'Parts(_fact)_(Contains({"=","!=","==","!==","Or","Not"},Type(fact))) <--
+  Assume'NoFact(fact);
+30 # Assume'Parts(_value) <-- {"value",value};
+
+Assume'NoFact(_fact) <-- Check(False,
+  "Not a fact about symbols: " : (ToString() Write(fact)) :
+  ". Facts are comparisons such as x>0 and a<=b, and Element(n,ZZ)");
+
+Assume'Contradiction(_fact) <-- Check(False,
+  (ToString() Write(Assume'Stated(fact))) : " contradicts what is known already");
+
+// Add or remove each fact. Here everything is evaluated already
+Assume'Change(_add,_parts) <--
+[
+  Local(part);
+  If(parts != {} And IsString(parts[1]),
+    If(parts[1] = "value",
+      Assume'ChangeValue(add,parts[2]),
+      If(add,Assume'Add(parts),Assume'Remove(parts))),
+    ForEach(part,parts) Assume'Change(add,part));
+  True;
+];
+// the value of a variable: True is a fact which is known already
+10 # Assume'ChangeValue(_add,True) <-- True;
+20 # Assume'ChangeValue(_add,value_IsList) <--
+  [ Local(v); ForEach(v,value) Assume'ChangeValue(add,v); ];
+30 # Assume'ChangeValue(_add,_value) <--
+[
+  Local(parts);
+  parts := Assume'Parts(value);
+  If(parts[1] != "value",
+    Assume'Change(add,parts),
+    If(add,Assume'Add(parts),Assume'Remove(parts)));
+];
+
+10 # Assume'Stated({"in",_x,_set}) <-- UnList({Atom("Element"),x,Atom(set)});
+20 # Assume'Stated({_op,_a,_b}) <-- UnList({Atom(op),a,b});
+20 # Assume'Stated({"value",_x}) <-- x;
+
+// 0 is less than this if the fact is strict, otherwise not greater
+10 # Assume'Difference({_op,_a,_b})_(op = "<" Or op = "<=") <-- Assume'Minus(b,a);
+20 # Assume'Difference({_op,_a,_b}) <-- Assume'Minus(a,b);
+Assume'IsStrict(_fact) <-- (fact[1] = "<" Or fact[1] = ">");
+
+10 # Assume'Minus(_a,0) <-- a;
+10 # Assume'Minus(0,_b) <-- NonN(-b);
+20 # Assume'Minus(_a,_b) <-- NonN(a-b);
+
+Assume'SetName(_set) <--
+  If(IsAtom(set) And Not IsString(set) And Contains({"NN","ZZ","QQ","RR","CC"},String(set)),
+    String(set),
+    "");
+
+Assume'IsSymbol(_x) <--
+  (IsVariable(x) And Not IsString(x) And x != True And x != False);
+
+// something that can be a real number
+Assume'IsScalar(_x) <--
+  Not (IsList(x) Or IsString(x) Or x = True Or x = False Or x = Undefined Or
+       Contains({"==","!==","<",">","<=",">=","And","Or","Not","Complex"},Type(x)));
+
+//////////////////////////////////////////////////
+/// Stating and forgetting
+//////////////////////////////////////////////////
+
+// calculated exactly, also inside of N
+
+Macro("Assume",{facts,...})
+  NonN(Assume'Change(True,Eval(Assume'Parts(Hold(@facts)))));
+
+Macro("Assuming",{facts,expr})
+  Builtin'EvalWithFacts([ Assume(@facts); @expr; ],Builtin'Facts());
+
+// The value of expr is evaluated again, without the local variables of the caller:
+// symbols in it can have the same names.
+Macro("Refine",{expr,facts}) Assuming(@facts,Refine'Value(@expr));
+LocalSymbols(refined) [ Refine'Value(_refined) <-- Eval(refined); ];
+
+Function("Forget",{}) Builtin'SetFacts({});
+Macro("Forget",{facts,...})
+  NonN(Assume'Change(False,Eval(Assume'Parts(Hold(@facts)))));
+
+Function("Assumptions",{}) Assume'AllStated(Select("IsList",Builtin'Facts()));
+Function("Assumptions",{symbol})
+  Assume'AllStated(Select({{fact},IsList(fact) And Not IsFreeOf(symbol,fact[2])},Builtin'Facts()));
+Assume'AllStated(_facts) <--
+[
+  Local(fact,stated,result);
+  result := {};
+  ForEach(fact,facts)
+    ForEach(stated,fact[3]) DestructiveAppend(result,Assume'Stated(stated));
+  result;
+];
+
+10 # Assume'Add({"value",False}) <--
+  Check(False,"One of the facts is False: it contradicts what is known already");
+20 # Assume'Add({"value",_x}) <-- Assume'NoFact(x);
+
+30 # Assume'Add({"in",_x,_set}) <--
+[
+  If(Not IsString(set), set := Assume'SetName(set));
+  Check(set != "","Unknown set in a fact. The sets are NN, ZZ, QQ, RR, CC");
+  Check(set != "CC","Complex symbols can't be declared yet, all symbols are real");
+  If(Assume'IsSymbol(x),
+    Assume'AddAboutSymbol(x,{"in",x,set}),
+    [
+      Local(known);
+      known := Assume'IsElement(x,set);
+      If(known = False, Assume'Contradiction({"in",x,set}));
+      If(known != True, Assume'NoFact(Assume'Stated({"in",x,set})));
+    ]);
+];
+
+40 # Assume'Add({_op,_a,_b}) <--
+[
+  Local(fact,difference,known,terms);
+  fact := {op,a,b};
+  If(Not (Assume'IsScalar(a) And Assume'IsScalar(b)), Assume'NoFact(Assume'Stated(fact)));
+  If(IsInfinity(a) Or IsInfinity(b),
+    known := If(op = "<",a<b,If(op = ">",a>b,If(op = "<=",a<=b,a>=b))),
+    [
+      difference := Assume'Difference(fact);
+      known := If(Assume'IsStrict(fact),
+        Assume'IsPositive(difference),
+        Assume'Not(Assume'IsPositive(Assume'Minus(0,difference))));
+    ]);
+  If(known = False, Assume'Contradiction(fact));
+  If(VarList({a,b}) = {} Or IsInfinity(a) Or IsInfinity(b),
+    If(known != True, Assume'NoFact(Assume'Stated(fact))),
+    [
+      terms := Assume'FactTerms(difference);
+      Check(terms != Failed,"This fact is too long");
+      If(Assume'IsLinear(terms),
+        Assume'AddAboutSymbol(Assume'LinearSymbol(terms),fact),
+        If(VarList(difference) != {},
+          Assume'AddEntry({2,VarList(difference),{fact},terms,Assume'IsStrict(fact)})));
+    ]);
+];
+
+// terms with the sign of an expression: those of a*b for a/b
+Assume'FactTerms(_x) <--
+[
+  Local(terms);
+  terms := Assume'Terms(x);
+  If(terms != Failed And Assume'HasQuotient(terms),
+    terms := Assume'Terms(Assume'ClearDenominator(Assume'NormalForm(x))));
+  terms;
+];
+Assume'HasQuotient(_terms) <--
+[
+  Local(term,factor,result);
+  result := False;
+  ForEach(term,terms) ForEach(factor,term[2])
+    If(Type(factor[1]) = "/" Or (Type(factor[1]) = "^" And IsNegativeInteger(factor[1][2])),
+      result := True);
+  result;
+];
+10 # Assume'ClearDenominator(_x/_y) <-- x*y;
+10 # Assume'ClearDenominator(-(_x)) <-- -Assume'ClearDenominator(x);
+20 # Assume'ClearDenominator(_x) <-- x;
+
+// k*x+c, or c-k*Abs(x), which says that x is between -c/k and c/k
+Assume'IsLinear(_terms) <--
+  (Assume'LinearSymbol(terms) != Empty And
+   (Length(terms) = 1 Or (Length(terms) = 2 And (terms[1][2] = {} Or terms[2][2] = {}))));
+Assume'LinearSymbol(_terms) <--
+[
+  Local(term,result);
+  result := Empty;
+  ForEach(term,terms)
+    If(Length(term[2]) = 1 And term[2][1][2] = 1,
+      If(Assume'IsSymbol(term[2][1][1]),
+        result := term[2][1][1],
+        If(Type(term[2][1][1]) = "Abs" And Assume'IsSymbol(term[2][1][1][1]) And term[1] < 0,
+          result := term[2][1][1][1])));
+  result;
+];
+
+Assume'AddAboutSymbol(_symbol,_fact) <--
+[
+  Local(entry,stated,new);
+  entry := Assume'Entry(symbol);
+  stated := If(entry = Empty,{},entry[3]);
+  If(Not Contains(stated,fact),
+  [
+    new := Assume'MakeEntry(symbol,Append(stated,fact));
+    If(new = Failed, Assume'Contradiction(fact));
+    If(entry = Empty,
+      Assume'AddEntry(new),
+      Builtin'SetFacts(MapSingle(
+        Lambda({e},If(IsList(e) And e[1] = 1 And Equals(e[2],symbol),new,e)),
+        Builtin'Facts())));
+  ]);
+];
+Assume'AddEntry(_entry) <--
+  If(Not Contains(Builtin'Facts(),entry), Builtin'SetFacts(Append(Builtin'Facts(),entry)));
+
+// a symbol, with everything that is known about it, or a fact as it was stated
+10 # Assume'Remove({"value",x_Assume'IsSymbol}) <--
+  Builtin'SetFacts(Select({{entry},Not IsList(entry) Or IsFreeOf(x,entry[2])},Builtin'Facts()));
+20 # Assume'Remove({"value",_x}) <-- Assume'NoFact(x);
+30 # Assume'Remove(_fact) <--
+[
+  Local(entry,stated,rest,found);
+  If(fact[1] = "in" And Not IsString(fact[3]), fact[3] := Assume'SetName(fact[3]));
+  found := False;
+  rest := {};
+  ForEach(entry,Builtin'Facts()) If(Not IsList(entry), DestructiveAppend(rest,entry),
+  [
+    stated := Select(Lambda({s},Not Assume'IsSameFact(s,fact)),entry[3]);
+    If(Length(stated) != Length(entry[3]), found := True);
+    If(stated != {},
+      DestructiveAppend(rest,
+        If(entry[1] = 2 Or stated = entry[3],entry,Assume'MakeEntry(entry[2],stated))));
+  ]);
+  Check(found,(ToString() Write(Assume'Stated(fact))) : " wasn't stated, so it can't be forgotten");
+  Builtin'SetFacts(rest);
+];
+Assume'IsSameFact(_a,_b) <-- Equals(Assume'InOrder(a),Assume'InOrder(b));
+10 # Assume'InOrder({">",_a,_b}) <-- {"<",b,a};
+10 # Assume'InOrder({">=",_a,_b}) <-- {"<=",b,a};
+20 # Assume'InOrder(_fact) <-- fact;
+
+// the entry of a symbol with these facts, Failed if they contradict each other
+Assume'MakeEntry(_symbol,_stated) <--
+[
+  Local(fact,interval,set);
+  interval := Assume'AllReal();
+  set := "RR";
+  ForEach(fact,stated)
+    If(fact[1] = "in",
+      [
+        If(fact[3] = "NN",
+          interval := Assume'Intersection(interval,{0,False,Infinity,True}));
+        set := Assume'SmallerSet(set,If(fact[3] = "NN","ZZ",fact[3]));
+      ],
+      interval := Assume'Intersection(interval,Assume'FactInterval(fact)));
+  If(set = "ZZ", interval := Assume'IntegerEnds(interval));
+  If(Assume'IsEmptyInterval(interval), Failed, {1,symbol,stated,interval,set});
+];
+
+Assume'SmallerSet(_a,_b) <--
+  If(Find({"ZZ","QQ","RR"},a) < Find({"ZZ","QQ","RR"},b),a,b);
+
+// the values of x with k*x+c>0 or k*Abs(x)+c>0
+Assume'FactInterval(_fact) <--
+[
+  Local(term,k,c,isabs);
+  c := 0;
+  ForEach(term,Assume'FactTerms(Assume'Difference(fact)))
+    If(term[2] = {},
+      c := term[1],
+      [ k := term[1]; isabs := Type(term[2][1][1]) = "Abs"; ]);
+  If(k > 0,
+    {-c/k,Assume'IsStrict(fact),Infinity,True},
+    {If(isabs,c/k,-Infinity),Not isabs Or Assume'IsStrict(fact),-c/k,Assume'IsStrict(fact)});
+];
+
+Assume'IntegerEnds(_a) <--
+  { If(IsInfinity(a[1]),a[1],If(a[2],Floor(a[1])+1,Ceil(a[1]))), IsInfinity(a[1]),
+    If(IsInfinity(a[3]),a[3],If(a[4],Ceil(a[3])-1,Floor(a[3]))), IsInfinity(a[3]) };
+
+Assume'IsEmptyInterval(_a) <--
+  (Assume'Below(a[3],a[1]) Or (a[1] = a[3] And (a[2] Or a[4])));
+
+//////////////////////////////////////////////////
+/// What is known
+//////////////////////////////////////////////////
+
+Assume'Entry(_symbol) <--
+[
+  Local(facts,result);
+  facts := Builtin'Facts();
+  result := Empty;
+  While(facts != {})
+    If(IsList(facts[1]) And facts[1][1] = 1 And Equals(facts[1][2],symbol),
+      [ result := facts[1]; facts := {}; ],
+      facts := Tail(facts));
+  result;
+];
+
+// Without this, a fact about x would decide y^2+1>0, which isn't decided without
+// facts.
+Assume'IsAbout(_x) <--
+[
+  Local(facts,result);
+  facts := Builtin'Facts();
+  result := False;
+  While(Not result And facts != {})
+  [
+    result := IsList(facts[1]) And Not IsFreeOf(facts[1][2],x);
+    facts := Tail(facts);
+  ];
+  result;
+];
+
+Assume'Relations() := Select({{entry},IsList(entry) And entry[1] = 2},Builtin'Facts());
+
+// a<b: True, False, or Unknown
+Assume'IsLess(_a,_b) <--
+  If(Assume'IsAbout({a,b}) And Assume'IsScalar(a) And Assume'IsScalar(b) And
+     Not IsInfinity(a) And Not IsInfinity(b),
+    Assume'IsPositive(Assume'Minus(b,a)),
+    Unknown);
+
+10 # Assume'Not(Unknown) <-- Unknown;
+20 # Assume'Not(_a) <-- Not a;
+
+Assume'IsPositive(_x) <-- NonN(
+[
+  Local(result,normal,relations);
+  relations := Assume'Relations();
+  result := Assume'Sign(Assume'SignInterval(x,relations));
+  If(result = Unknown And Not (relations = {} And Assume'IsExact(x)),
+  [
+    normal := Assume'NormalForm(x);
+    If(relations != {} Or Not Equals(normal,x),
+      result := Assume'Sign(Assume'ProductInterval(normal,relations)));
+    normal := Assume'ClearDenominator(normal);
+    If(result = Unknown And Not Equals(normal,x),
+      result := Assume'Sign(Assume'SignInterval(normal,relations)));
+  ]);
+  result;
+]);
+
+// The interval of k*x+c has no other values than the expression, so if it doesn't
+// decide, nothing else does.
+10 # Assume'IsExact(x_IsAtom) <-- True;
+20 # Assume'IsExact(_x+_y) <--
+  If(IsRationalOrNumber(y),Assume'IsExact(x),IsRationalOrNumber(x) And Assume'IsExact(y));
+20 # Assume'IsExact(_x-_y) <--
+  If(IsRationalOrNumber(y),Assume'IsExact(x),IsRationalOrNumber(x) And Assume'IsExact(y));
+20 # Assume'IsExact(_x*_y) <-- (IsRationalOrNumber(x) And Assume'IsExact(y));
+20 # Assume'IsExact(_x/y_IsNumber) <-- Assume'IsExact(x);
+20 # Assume'IsExact(-(_x)) <-- Assume'IsExact(x);
+30 # Assume'IsExact(_x) <-- False;
+
+// whether everything in the interval is positive
+10 # Assume'Sign(Failed) <-- Unknown;
+20 # Assume'Sign(_a) <--
+  If(Assume'Below(0,a[1]) Or (a[1] = 0 And a[2]), True,
+  If(Not Assume'Below(0,a[3]), False, Unknown));
+
+// The functions in x aren't simplified with the facts again: they are already, and
+// this could ask the same question without an end.
+Assume'NormalForm(_x) <--
+  If(Simplify'LeafCount(x) > 200, x, Builtin'EvalWithFacts(MultiSimp(x),{}));
+
+// The interval of a product from the signs of its factors. They can follow from
+// relations: with a<b and c>0, c*(b-a) is positive.
+10 # Assume'ProductInterval(_x*_y,_relations) <--
+  Assume'Times(Assume'ProductInterval(x,relations),Assume'ProductInterval(y,relations));
+10 # Assume'ProductInterval(_x/_y,_relations) <--
+  Assume'Times(Assume'ProductInterval(x,relations),
+               Assume'Inverse(Assume'ProductInterval(y,relations)));
+10 # Assume'ProductInterval(-(_x),_relations) <--
+  Assume'Negative(Assume'ProductInterval(x,relations));
+10 # Assume'ProductInterval(_x^n_IsPositiveInteger,_relations) <--
+  Assume'Power(Assume'ProductInterval(x,relations),n);
+20 # Assume'ProductInterval(_x,_relations) <-- Assume'SignInterval(x,relations);
+
+// The interval of x, or one which only tells the sign, if it follows from relations
+// or from the terms of x
+Assume'SignInterval(_x,_relations) <--
+[
+  Local(interval,terms,minus,lower,upper);
+  interval := Assume'Interval(x);
+  If(Not Assume'HasSign(interval) And Not (relations = {} And IsAtom(x)),
+  [
+    terms := Assume'Terms(x);
+    If(terms != Failed,
+    [
+      lower := Assume'TermsInterval(terms);
+      If(Assume'HasSign(lower),
+        interval := lower,
+        If(relations != {},
+        [
+          minus := Assume'Scale(terms,-1);
+          If(Assume'IsSum(terms,True,relations), interval := {0,True,Infinity,True},
+          If(Assume'IsSum(minus,True,relations), interval := {-Infinity,True,0,True},
+          [
+            // both for a-b with a>=b and b>=a
+            lower := Assume'IsSum(terms,False,relations);
+            upper := Assume'IsSum(minus,False,relations);
+            If(lower Or upper,
+              interval := {If(lower,0,-Infinity),Not lower,If(upper,0,Infinity),Not upper});
+          ]));
+        ]));
+    ]);
+  ]);
+  interval;
+];
+Assume'HasSign(_a) <--
+  (a != Failed And Not (Assume'Below(a[1],0) And Assume'Below(0,a[3])));
+Assume'TermsInterval(_terms) <--
+[
+  Local(term,result);
+  result := Assume'Point(0);
+  While(terms != {} And result != Failed)
+  [
+    result := Assume'Plus(result,Assume'TermInterval(terms[1]));
+    terms := Tail(terms);
+  ];
+  result;
+];
+
+// Whether the sum of the terms is positive (not negative if strict is False),
+// because it is a sum of multiples of relations, and of terms whose intervals say
+// so. A term which can be negative has to be in one of the relations.
+Assume'IsSum(_terms,_strict,_relations) <--
+[
+  Local(term,intervals,total,bad,i,result);
+  intervals := {};
+  ForEach(term,terms) DestructiveAppend(intervals,Assume'TermInterval(term));
+  total := {0,False,0,False};
+  bad := {};
+  For(i := 1,i <= Length(terms),i++)
+  [
+    total := Assume'Plus(total,intervals[i]);
+    If(intervals[i] = Failed Or intervals[i][1] = -Infinity,
+      bad := {terms[i]},
+      If(Assume'Below(intervals[i][1],0) And (bad = {} Or total[1] != -Infinity),
+        bad := terms[i] : bad));
+    // nothing else can make up for a term without a limit
+    If(total = Failed Or total[1] = -Infinity,
+    [
+      i := Length(terms);
+      total := Assume'AllReal();
+    ]);
+  ];
+  result := Assume'Below(0,total[1]) Or (total[1] = 0 And (total[2] Or Not strict));
+  While(Not result And bad != {})
+  [
+    result := Assume'IsSumWith(bad[1],terms,strict,relations);
+    bad := Tail(bad);
+  ];
+  result;
+];
+
+// the same, with each relation which has the term with the same sign
+Assume'IsSumWith(_term,_terms,_strict,_relations) <--
+[
+  Local(i,c,result);
+  result := False;
+  For(i := 1,Not result And i <= Length(relations),i++)
+  [
+    c := term[1]*Assume'Coefficient(relations[i][4],term[2]);
+    If(c > 0,
+      result := Assume'IsSum(
+        Assume'AddTerms(terms,Assume'Scale(relations[i][4],-term[1]^2/c)),
+        strict And Not relations[i][5],
+        Delete(relations,i)));
+  ];
+  result;
+];
+
+Assume'TermInterval(_term) <--
+[
+  Local(factor,result);
+  result := Assume'Point(term[1]);
+  ForEach(factor,term[2])
+    result := Assume'Times(result,Assume'Power(Assume'Interval(factor[1]),factor[2]));
+  result;
+];
+
+//////////////////////////////////////////////////
+/// Polynomials in kernels
+//////////////////////////////////////////////////
+
+10 # Assume'Terms(0) <-- {};
+15 # Assume'Terms(x_IsRational) <-- {{x,{}}};
+16 # Assume'Terms(x_IsNumber) <-- Assume'Terms(Rationalize(x));
+20 # Assume'Terms(_x+_y) <-- Assume'AddTerms(Assume'Terms(x),Assume'Terms(y));
+20 # Assume'Terms(_x-_y) <--
+  Assume'AddTerms(Assume'Terms(x),Assume'Scale(Assume'Terms(y),-1));
+20 # Assume'Terms(-(_x)) <-- Assume'Scale(Assume'Terms(x),-1);
+20 # Assume'Terms(_x*_y) <-- Assume'MultiplyTerms(Assume'Terms(x),Assume'Terms(y));
+20 # Assume'Terms(_x/y_IsNumber) <-- Assume'Scale(Assume'Terms(x),1/Rationalize(y));
+20 # Assume'Terms(_x^n_IsPositiveInteger) <--
+[
+  Local(terms,result);
+  terms := Assume'Terms(x);
+  result := {{1,{}}};
+  If(terms != Failed And Length(terms) = 1,
+    {{terms[1][1]^n,MapSingle(Lambda({f},{f[1],f[2]*n}),terms[1][2])}},
+    If(n > 10,
+      Failed,
+      [ While(n > 0) [ result := Assume'MultiplyTerms(result,terms); n--; ]; result; ]));
+];
+30 # Assume'Terms(_x) <-- {{1,{{x,1}}}};
+
+10 # Assume'Scale(Failed,_c) <-- Failed;
+20 # Assume'Scale(_terms,_c) <-- MapSingle(Lambda({t},{c*t[1],t[2]}),terms);
+
+// more than 60 terms would take too long
+10 # Assume'AddTerms(_a,_b)_(a = Failed Or b = Failed Or Length(a)+Length(b) > 60) <--
+  Failed;
+20 # Assume'AddTerms(_a,_b) <--
+[
+  Local(term,i,sum,result);
+  result := FlatCopy(a);
+  ForEach(term,b)
+  [
+    i := Assume'Position(result,term[2]);
+    If(i = 0,
+      DestructiveAppend(result,term),
+      [
+        sum := result[i][1]+term[1];
+        If(sum = 0, DestructiveDelete(result,i), DestructiveReplace(result,i,{sum,term[2]}));
+      ]);
+  ];
+  result;
+];
+
+10 # Assume'MultiplyTerms(_a,_b)_(a = Failed Or b = Failed Or Length(a)*Length(b) > 60) <--
+  Failed;
+20 # Assume'MultiplyTerms(_a,_b) <--
+[
+  Local(s,t,result);
+  result := {};
+  ForEach(s,a) ForEach(t,b)
+    result := Assume'AddTerms(result,{{s[1]*t[1],Assume'MultiplyPowers(s[2],t[2])}});
+  result;
+];
+Assume'MultiplyPowers(_a,_b) <--
+[
+  Local(f,i,result);
+  result := FlatCopy(a);
+  ForEach(f,b)
+  [
+    i := Assume'PowerPosition(result,f[1]);
+    If(i = 0,
+      DestructiveAppend(result,f),
+      DestructiveReplace(result,i,{f[1],result[i][2]+f[2]}));
+  ];
+  result;
+];
+
+Assume'Coefficient(_terms,_powers) <--
+[
+  Local(i);
+  i := Assume'Position(terms,powers);
+  If(i = 0,0,terms[i][1]);
+];
+Assume'Position(_terms,_powers) <--
+[
+  Local(i,result);
+  result := 0;
+  For(i := 1,result = 0 And i <= Length(terms),i++)
+    If(Assume'IsSamePowers(terms[i][2],powers), result := i);
+  result;
+];
+Assume'IsSamePowers(_a,_b) <--
+[
+  Local(f,i,result);
+  result := Length(a) = Length(b);
+  If(result, ForEach(f,a)
+  [
+    i := Assume'PowerPosition(b,f[1]);
+    If(i = 0 Or b[i][2] != f[2], result := False);
+  ]);
+  result;
+];
+Assume'PowerPosition(_powers,_kernel) <--
+[
+  Local(i,result);
+  result := 0;
+  For(i := 1,result = 0 And i <= Length(powers),i++)
+    If(Equals(powers[i][1],kernel), result := i);
+  result;
+];
+
+//////////////////////////////////////////////////
+/// Intervals
+//////////////////////////////////////////////////
+
+Assume'AllReal() := {-Infinity,True,Infinity,True};
+Assume'Point(_x) <-- {x,False,x,False};
+
+// a<b for ends of intervals, which can be infinite
+Assume'Below(_a,_b) <--
+  If(a = b, False,
+  If(a = -Infinity Or b = Infinity, True,
+  If(a = Infinity Or b = -Infinity, False, LessThan(0,Numer(b-a)))));
+
+10 # Assume'Interval(x_IsRational) <-- Assume'Point(x);
+15 # Assume'Interval(x_IsNumber) <-- Assume'Point(Rationalize(x));
+20 # Assume'Interval(_x)_(x = Undefined Or IsInfinity(x)) <-- Failed;
+25 # Assume'Interval(x_IsConstant) <-- Assume'Near(N(Eval(x)));
+30 # Assume'Interval(x_IsAtom) <--
+  [ Local(entry); entry := Assume'Entry(x); If(entry = Empty,Assume'AllReal(),entry[4]); ];
+40 # Assume'Interval(_x+_y) <-- Assume'Plus(Assume'Interval(x),Assume'Interval(y));
+40 # Assume'Interval(_x-_y) <--
+  Assume'Plus(Assume'Interval(x),Assume'Negative(Assume'Interval(y)));
+40 # Assume'Interval(-(_x)) <-- Assume'Negative(Assume'Interval(x));
+40 # Assume'Interval(_x*_y) <-- Assume'Times(Assume'Interval(x),Assume'Interval(y));
+40 # Assume'Interval(_x/_y) <--
+  Assume'Times(Assume'Interval(x),Assume'Inverse(Assume'Interval(y)));
+40 # Assume'Interval(_x^n_IsPositiveInteger) <-- Assume'Power(Assume'Interval(x),n);
+40 # Assume'Interval(_x^n_IsNegativeInteger) <--
+  Assume'Inverse(Assume'Power(Assume'Interval(x),-n));
+45 # Assume'Interval(_x^_y) <-- Assume'RealPower(Assume'Interval(x),Assume'Interval(y));
+40 # Assume'Interval(Sqrt(_x)) <-- Assume'Sqrt(Assume'Interval(x));
+40 # Assume'Interval(Abs(_x)) <-- Assume'Abs(Assume'Interval(x));
+40 # Assume'Interval(Exp(_x)) <-- Assume'Exp(Assume'Interval(x));
+40 # Assume'Interval(Ln(_x)) <-- Assume'Ln(Assume'Interval(x));
+50 # Assume'Interval(_x)_Assume'IsBounded(Type(x)) <--
+  If(Assume'Interval(x[1]) = Failed,Failed,{-1,False,1,False});
+50 # Assume'Interval(_x)_Assume'IsIncreasing(Type(x)) <--
+  Assume'SignOnly(Assume'Interval(x[1]));
+50 # Assume'Interval(Cosh(_x)) <--
+  If(Assume'Interval(x) = Failed,Failed,{1,False,Infinity,True});
+50 # Assume'Interval(_x)_Assume'IsIncreasingInside(Type(x)) <--
+  [
+    Local(a);
+    a := Assume'Interval(x[1]);
+    If(a = Failed Or Assume'Below(a[1],-1) Or Assume'Below(1,a[3]),Failed,Assume'SignOnly(a));
+  ];
+55 # Assume'Interval(_x)_Assume'IsNotReal(Type(x)) <-- Failed;
+// an unknown function is taken as real, like a symbol
+60 # Assume'Interval(_x) <-- Assume'AllReal();
+
+Assume'IsBounded(_type) <-- Contains({"Sin","Cos"},type);
+// increasing, and 0 at 0
+Assume'IsIncreasing(_type) <-- Contains({"ArcTan","Sinh","Tanh","ArcSinh","Erf"},type);
+Assume'IsIncreasingInside(_type) <-- Contains({"ArcSin","ArcTanh"},type);
+Assume'IsNotReal(_type) <-- Contains({"Complex","ArcCos","ArcCosh","LambertW","LnGamma"},type);
+
+// a constant such as Pi
+10 # Assume'Near(x_IsNumber) <--
+  [
+    x := Rationalize(x);
+    {x-Abs(x)/10^6,False,x+Abs(x)/10^6,False};
+  ];
+20 # Assume'Near(_x) <-- Failed;
+
+Assume'Intersection(_a,_b) <--
+  Concat(Assume'Greater({a[1],a[2]},{b[1],b[2]},True),
+         Assume'Less({a[3],a[4]},{b[3],b[4]},True));
+
+// The greater and the less of two ends {value,open}. At the same value it is open
+// if both are, or with either one if that is True
+Assume'Greater(_p,_q,_either) <--
+  If(p[1] = q[1],{p[1],If(either,p[2] Or q[2],p[2] And q[2])},If(Assume'Below(p[1],q[1]),q,p));
+Assume'Less(_p,_q,_either) <--
+  If(p[1] = q[1],{p[1],If(either,p[2] Or q[2],p[2] And q[2])},If(Assume'Below(p[1],q[1]),p,q));
+
+10 # Assume'Plus(_a,_b)_(a = Failed Or b = Failed) <-- Failed;
+20 # Assume'Plus(_a,_b) <--
+  { If(IsInfinity(a[1]) Or IsInfinity(b[1]),-Infinity,a[1]+b[1]), a[2] Or b[2],
+    If(IsInfinity(a[3]) Or IsInfinity(b[3]),Infinity,a[3]+b[3]), a[4] Or b[4] };
+
+10 # Assume'Negative(Failed) <-- Failed;
+20 # Assume'Negative(_a) <-- {-a[3],a[4],-a[1],a[2]};
+
+10 # Assume'Times(_a,_b)_(a = Failed Or b = Failed) <-- Failed;
+20 # Assume'Times(_a,_b) <--
+[
+  Local(p,lower,upper);
+  lower := Assume'TimesEnds(a[1],a[2],b[1],b[2]);
+  upper := lower;
+  ForEach(p,{Assume'TimesEnds(a[1],a[2],b[3],b[4]),
+             Assume'TimesEnds(a[3],a[4],b[1],b[2]),
+             Assume'TimesEnds(a[3],a[4],b[3],b[4])})
+  [
+    lower := Assume'Less(lower,p,False);
+    upper := Assume'Greater(upper,p,False);
+  ];
+  Concat(lower,upper);
+];
+// 0 is reached if one of the factors reaches it
+Assume'TimesEnds(_a,_aopen,_b,_bopen) <--
+  If(a = 0 Or b = 0,
+    {0,(a != 0 Or aopen) And (b != 0 Or bopen)},
+    {a*b,aopen Or bopen});
+
+// The values aren't 0, otherwise the quotient isn't defined
+10 # Assume'Inverse(Failed) <-- Failed;
+20 # Assume'Inverse(_a)_(Not Assume'Below(a[1],0) And a[3] != 0) <--
+  { If(IsInfinity(a[3]),0,1/a[3]), a[4],
+    If(a[1] = 0,Infinity,1/a[1]), a[2] Or a[1] = 0 };
+20 # Assume'Inverse(_a)_(Not Assume'Below(0,a[3]) And a[1] != 0) <--
+  Assume'Negative(Assume'Inverse(Assume'Negative(a)));
+30 # Assume'Inverse(_a) <-- Assume'AllReal();
+
+10 # Assume'Power(Failed,_n) <-- Failed;
+20 # Assume'Power(_a,n_IsEven) <-- Assume'Monotonic(Assume'Abs(a),n);
+30 # Assume'Power(_a,_n) <-- Assume'Monotonic(a,n);
+Assume'Monotonic(_a,_n) <--
+  Concat(Assume'PowerBelow(a[1],a[2],n),
+         Assume'NegativeEnd(Assume'PowerBelow(-a[3],a[4],n)));
+// high powers only as far as they are needed for signs and for comparisons with 1
+Assume'PowerBelow(_x,_open,_n) <--
+  If(IsInfinity(x) Or x = 0 Or x = 1 Or x = -1, {x,open},
+  If(n <= 100, {If(x < 0,-(-x)^n,x^n),open},
+  {If(x > 1,1,If(x > 0,0,If(x > -1,-1,-Infinity))),True}));
+Assume'NegativeEnd(_p) <-- {-p[1],p[2]};
+
+10 # Assume'Abs(Failed) <-- Failed;
+20 # Assume'Abs(_a)_(Not Assume'Below(a[1],0)) <-- a;
+20 # Assume'Abs(_a)_(Not Assume'Below(0,a[3])) <-- Assume'Negative(a);
+30 # Assume'Abs(_a) <--
+  Concat({0,False},Assume'Greater({-a[1],a[2]},{a[3],a[4]},False));
+
+10 # Assume'SignOnly(Failed) <-- Failed;
+20 # Assume'SignOnly(_a) <--
+  { If(Assume'Below(a[1],0),-Infinity,0), a[2] Or a[1] != 0,
+    If(Assume'Below(0,a[3]),Infinity,0), a[4] Or a[3] != 0 };
+
+Assume'IsPositiveInterval(_a) <-- (Assume'Below(0,a[1]) Or (a[1] = 0 And a[2]));
+
+// real if x is positive, or if it isn't negative and y isn't either
+10 # Assume'RealPower(_a,_b)_(a = Failed Or b = Failed) <-- Failed;
+20 # Assume'RealPower(_a,_b)_Assume'IsPositiveInterval(a) <-- {0,True,Infinity,True};
+30 # Assume'RealPower(_a,_b)_(Not Assume'Below(a[1],0) And Not Assume'Below(b[1],0)) <--
+  {0,False,Infinity,True};
+40 # Assume'RealPower(_a,_b) <-- Failed;
+
+10 # Assume'Sqrt(Failed) <-- Failed;
+20 # Assume'Sqrt(_a)_(Assume'Below(a[1],0)) <-- Failed;
+30 # Assume'Sqrt(_a) <--
+[
+  Local(lower,upper);
+  lower := Sqrt(a[1]);
+  upper := If(IsInfinity(a[3]),Infinity,Sqrt(a[3]));
+  Concat(If(IsRational(lower),{lower,a[2]},{0,True}),
+         If(IsRational(upper) Or IsInfinity(upper),{upper,a[4]},{a[3]+1,True}));
+];
+
+10 # Assume'Exp(Failed) <-- Failed;
+20 # Assume'Exp(_a) <--
+  Concat(If(Assume'Below(a[1],0),{0,True},{1,a[2] Or a[1] != 0}),
+         If(Assume'Below(0,a[3]),{Infinity,True},{1,a[4] Or a[3] != 0}));
+
+10 # Assume'Ln(Failed) <-- Failed;
+20 # Assume'Ln(_a)_(Not Assume'IsPositiveInterval(a)) <-- Failed;
+30 # Assume'Ln(_a) <--
+  Concat(If(Assume'Below(a[1],1),{-Infinity,True},{0,a[2] Or a[1] != 1}),
+         If(Assume'Below(1,a[3]),{Infinity,True},{0,a[4] Or a[3] != 1}));
+
+//////////////////////////////////////////////////
+/// Sets of numbers
+//////////////////////////////////////////////////
+
+// The names of the sets mean the sets, even if there are variables with these
+// names, so the second argument is held. A variable whose value is one of the names
+// works, too. It can be a local variable of the caller and have any name.
+LocalSymbols(element,domain,set,result)
+[
+  RuleBase("Element",{element,domain});
+  HoldArg("Element",domain);
+  UnFence("Element",2);
+  Rule("Element",2,10,True)
+  [
+    Local(set,result);
+    set := Assume'SetName(domain);
+    If(set = "", set := Assume'SetName(Eval(domain)));
+    result := If(set = "",Unknown,NonN(Assume'IsElement(element,set)));
+    If(result = Unknown,
+      UnList({Atom("Element"),element,If(set = "",domain,Atom(set))}),
+      result);
+  ];
+];
+
+5 # Assume'IsElement(_x,_set)_(Not Assume'IsScalar(x) And Type(x) != "Complex") <-- Unknown;
+6 # Assume'IsElement(x_IsInfinity,_set) <-- False;
+10 # Assume'IsElement(_x,"NN") <--
+[
+  Local(result);
+  result := Assume'IsElement(x,"ZZ");
+  If(result = True, If((x<0) = True,False,If((x<0) = False,True,Unknown)), result);
+];
+20 # Assume'IsElement(x_IsRational,_set) <-- (set != "ZZ" Or IsInteger(x));
+25 # Assume'IsElement(x_IsConstant,_set) <-- Assume'IsNumberIn(N(Eval(x)),set);
+30 # Assume'IsElement(_x,"ZZ") <-- If(Assume'IsInteger(x),True,Unknown);
+30 # Assume'IsElement(_x,"QQ") <-- If(Assume'IsRational(x),True,Unknown);
+// RR, and CC, which has the real numbers in it
+40 # Assume'IsElement(_x,_set) <-- If(Assume'IsReal(x),True,Unknown);
+
+// A decimal number is only known up to its precision, so it can't be said to be an
+// integer or rational.
+10 # Assume'IsNumberIn(x_IsNumber,"ZZ") <-- If(Abs(x-Round(x)) > 10^(-6),False,Unknown);
+10 # Assume'IsNumberIn(x_IsNumber,"QQ") <-- Unknown;
+20 # Assume'IsNumberIn(x_IsNumber,_set) <-- True;
+30 # Assume'IsNumberIn(Complex(_re,_im),_set) <-- (set = "CC");
+40 # Assume'IsNumberIn(_x,_set) <-- Unknown;
+
+10 # Assume'IsInteger(x_IsAtom) <-- (IsInteger(x) Or Assume'IsDeclared(x,{"ZZ"}));
+20 # Assume'IsInteger(_x+_y) <-- (Assume'IsInteger(x) And Assume'IsInteger(y));
+20 # Assume'IsInteger(_x-_y) <-- (Assume'IsInteger(x) And Assume'IsInteger(y));
+20 # Assume'IsInteger(_x*_y) <-- (Assume'IsInteger(x) And Assume'IsInteger(y));
+20 # Assume'IsInteger(-(_x)) <-- Assume'IsInteger(x);
+20 # Assume'IsInteger(_x^n_IsPositiveInteger) <-- Assume'IsInteger(x);
+20 # Assume'IsInteger(Abs(_x)) <-- Assume'IsInteger(x);
+60 # Assume'IsInteger(_x) <-- False;
+
+10 # Assume'IsRational(x_IsRational) <-- True;
+15 # Assume'IsRational(x_IsAtom) <-- Assume'IsDeclared(x,{"ZZ","QQ"});
+20 # Assume'IsRational(_x+_y) <-- (Assume'IsRational(x) And Assume'IsRational(y));
+20 # Assume'IsRational(_x-_y) <-- (Assume'IsRational(x) And Assume'IsRational(y));
+20 # Assume'IsRational(_x*_y) <-- (Assume'IsRational(x) And Assume'IsRational(y));
+20 # Assume'IsRational(_x/_y) <-- (Assume'IsRational(x) And Assume'IsRational(y));
+20 # Assume'IsRational(-(_x)) <-- Assume'IsRational(x);
+20 # Assume'IsRational(_x^n_IsInteger) <-- Assume'IsRational(x);
+20 # Assume'IsRational(Abs(_x)) <-- Assume'IsRational(x);
+60 # Assume'IsRational(_x) <-- False;
+
+// A symbol is taken as real, but it is known to be real only after a fact about it.
+10 # Assume'IsReal(x_IsNumber) <-- True;
+15 # Assume'IsReal(x_IsConstant) <-- IsNumber(N(Eval(x)));
+20 # Assume'IsReal(x_IsAtom) <-- Assume'IsAbout(x);
+30 # Assume'IsReal(_x)_(Contains({"+","-","*","/","^","Sqrt","Ln","Exp","Abs","Cosh"},Type(x))
+      Or Assume'IsBounded(Type(x)) Or Assume'IsIncreasing(Type(x))
+      Or Assume'IsIncreasingInside(Type(x))) <--
+[
+  Local(i,result);
+  result := Assume'Interval(x) != Failed;
+  For(i := 1,result And i <= Length(x),i++) result := Assume'IsReal(x[i]);
+  result;
+];
+60 # Assume'IsReal(_x) <-- False;
+
+Assume'IsDeclared(_symbol,_sets) <--
+[
+  Local(entry);
+  entry := Assume'Entry(symbol);
+  entry != Empty And Contains(sets,entry[5]);
+];

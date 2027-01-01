@@ -1,0 +1,235 @@
+// Facts about symbols: Assume, Assuming, Forget, Assumptions, Refine, Element, and
+// comparisons which use them
+
+Testing("Assuming");
+
+Verify(Assuming(xxa>0,xxa>0), True);
+Verify(xxa>0, Hold(0<xxa));
+Verify(Assuming(xxa>0,{xxa<0,xxa>=0,xxa<=0,xxa> -1,-xxa<0,2*xxa+1>1}), {False,True,False,True,True,True});
+Verify(Assuming(xxa>0,xxa>1), Hold(1<xxa));
+Verify(Assuming({xxa>0,xxa<1},{xxa<2,xxa>1,Assuming(xxa>1/2,{xxa>1/3,xxa<1}),xxa>1/3}), Hold({True,False,{True,True},1/3<xxa}));
+Verify(Assuming(xxa>0,If(xxa>0,1,2)), 1);
+Verify(Assuming(xxa<0,if (xxa>0) 1 else 2), 2);
+Verify(Assuming({},xxa>0), Hold(0<xxa));
+// all facts of a conjunction
+Verify(Assuming(xxa>0 And xxb<0,{xxa>0,xxb>0}), {True,False});
+// they are restored after an error
+Verify(TrapError(Assuming(xxa>0,Check(False,"xxerror")),"trapped"), "trapped");
+Verify(Assumptions(), {});
+
+Testing("Assume");
+
+Assume(xxa>0);
+Verify({xxa>0,Assuming(xxa<5,{xxa>0,xxa<6}),xxa<6}, Hold({True,{True,True},xxa<6}));
+Verify(Assume(xxa<=5,Element(xxn,ZZ),xxa<xxb), True);
+Verify({xxa<6,xxb>0,xxb>5}, Hold({True,True,5<xxb}));
+Verify(ToString() Write(Assumptions()), "{xxa>0,xxa<=5,Element(xxn,ZZ),xxa<xxb}");
+Verify(ToString() Write(Assumptions(xxb)), "{xxa<xxb}");
+Verify(Assumptions(xxz), {});
+// a fact is kept only once
+Assume(xxa>0,xxa<xxb);
+Verify(Length(Assumptions()), 4);
+
+Forget(xxa>0);
+Verify(ToString() Write(Assumptions()), "{xxa<=5,Element(xxn,ZZ),xxa<xxb}");
+Verify({xxa>0,xxa<6}, Hold({0<xxa,True}));
+// written in another way
+Forget(5>=xxa,xxb>xxa);
+Verify(ToString() Write(Assumptions()), "{Element(xxn,ZZ)}");
+Assume(xxa>0,xxa<xxb,xxb<7);
+Forget(xxa);
+Verify(ToString() Write(Assumptions()), "{Element(xxn,ZZ),xxb<7}");
+Forget({xxn,xxb<7});
+Verify(Assumptions(), {});
+Assume(xxa>0,xxb>0);
+Forget();
+Verify({Assumptions(),xxa>0}, {{},Hold(0<xxa)});
+// something which isn't there
+Verify(Forget(xxa), True);
+Verify(TrapError(Forget(xxa>0),"refused"), "refused");
+
+Testing("FactsInVariables");
+
+xxfacts := {xxa>0,Element(xxn,ZZ)};
+Verify(Assuming(xxfacts,{xxa>0,Element(xxn,ZZ)}), {True,True});
+Assume(xxfacts); Forget(xxfacts);
+Verify(Assumptions(), {});
+// True is a fact which is known already
+Assume(xxa>1);
+xxfacts := {xxa>0,xxb>0};
+Assume(xxfacts);
+Verify(ToString() Write(Assumptions()), "{xxa>1,0<xxb}");
+Forget();
+Clear(xxfacts);
+// the parts of a fact are evaluated, with the local variables of the caller
+xxf(xxu,xxv) := Assuming(xxu>xxv,{xxu>xxv,xxa>0});
+Verify(xxf(xxa,0), {True,True});
+Verify(xxf(xxb,1), {True,Hold(0<xxa)});
+Verify(xxf(3,1), {True,Hold(0<xxa)});
+Retract("xxf",2);
+Verify([Local(fact,parts,value,terms); fact:=xxa; parts:=1; value:=2; terms:=xxb; Assuming({fact>parts,terms<value},{xxa>1,xxb<2});], {True,True});
+
+// symbols with the names of variables in the library
+Verify(Assuming({parts>0,terms>parts,relations<0,strict>=terms,function>strict},{terms>0,strict>0,relations*function<0,function>parts}), {True,True,True,True});
+Verify(Assuming(b+1<Infinity,Assumptions()), {});
+Verify(Assuming({a>0,b>a},{b>0,a*b>0,1/a>1/b}), {True,True,True});
+
+Testing("NotFacts");
+
+Verify(TrapError(Assume(xxa!=0),"refused"), "refused");
+Verify(TrapError(Assume(xxa=0),"refused"), "refused");
+Verify(TrapError(Assume(xxa==0),"refused"), "refused");
+Verify(TrapError(Assume(xxa!==0),"refused"), "refused");
+Verify(TrapError(Assume(xxa),"refused"), "refused");
+Verify(TrapError(Assume(xxa>0 Or xxb>0),"refused"), "refused");
+Verify(TrapError(Assume(0<xxa<1),"refused"), "refused");
+Verify(TrapError(Assume({1,2}<xxa),"refused"), "refused");
+Verify(TrapError(Assume(xxa>"1"),"refused"), "refused");
+Verify(TrapError(Assume(xxa>I),"refused"), "refused");
+Verify(TrapError(Assume(xxa>Undefined),"refused"), "refused");
+Verify(TrapError(Assume(Element(xxa+1,ZZ)),"refused"), "refused");
+Verify(TrapError(Assume(Element(xxa,Integers)),"refused"), "refused");
+// every symbol is real for now
+Verify(TrapError(Assume(Element(xxa,CC)),"refused"), "refused");
+Verify(Assumptions(), {});
+
+// other elements in the list of the engine are left alone
+Verify(Builtin'EvalWithFacts({xxa>0,Assumptions(),Forget(xxa),Builtin'Facts()},{pos(xxa)}), Hold({0<xxa,{},True,{pos(xxa)}}));
+Verify(Builtin'EvalWithFacts([Assume(xxa>0,xxa<3,xxb>xxa); Forget(xxa>0); {xxa<3,xxa>0,Head(Builtin'Facts())};],{pos(xxa)}), Hold({True,0<xxa,pos(xxa)}));
+
+Testing("Contradictions");
+
+Verify(TrapError(Assuming({xxa>0,xxa<0},1),"refused"), "refused");
+Verify(TrapError(Assuming({xxa>0,xxa<=0},1),"refused"), "refused");
+Verify(Assuming({xxa>=0,xxa<=0},{xxa<=0,xxa>=0,xxa<0,xxa>0}), {True,True,False,False});
+Verify(TrapError(Assuming({xxa<xxb,xxb<xxa},1),"refused"), "refused");
+Verify(TrapError(Assuming({xxa>0,xxb<0,xxa<xxb},1),"refused"), "refused");
+Verify(TrapError(Assuming({xxa<xxb,xxb<0,xxa>0},1),"refused"), "refused");
+Verify(TrapError(Assuming({Element(xxn,ZZ),xxn>0,xxn<1},1),"refused"), "refused");
+Verify(TrapError(Assuming({xxn>0,xxn<1,Element(xxn,ZZ)},1),"refused"), "refused");
+Verify(TrapError(Assuming(xxa^2<0,1),"refused"), "refused");
+Verify(TrapError(Assuming(1>2,1),"refused"), "refused");
+Verify(TrapError(Assuming(Element(1/2,ZZ),1),"refused"), "refused");
+Verify(Assuming({2>1,Pi>3,xxa<Infinity,Element(3,ZZ)},Assumptions()), {});
+
+Testing("Comparisons");
+
+// intervals
+Verify(Assuming({xxa>0,xxa<1},{xxa^2<1,xxa^2<xxa,Ln(xxa)<0,Exp(xxa)>1,Sqrt(xxa)<1,1/xxa>1}), {True,True,True,True,True,True});
+Verify(Assuming(xxa>1,{xxa^2+xxa>2,1-xxa<0,Ln(xxa)>0,xxa^3>1}), {True,True,True,True});
+Verify(Assuming(xxa<0,{xxa^3<0,xxa^2>0,1/xxa<0,Abs(xxa)>0,Exp(xxa)<1,xxa^(-3)<0,xxa^101<0}), {True,True,True,True,True,True,True});
+Verify(Assuming({xxa>0,xxb<0},{xxa*xxb<0,xxa/xxb<0,xxa-xxb>0,xxa^2*xxb<0}), {True,True,True,True});
+Verify(Assuming({xxa>0,xxb>0},{xxa+xxb>0,Sqrt(xxa*xxb)>0,xxa^xxb>0,xxa^2+xxb^2>0}), {True,True,True,True});
+Verify(Assuming({xxa>0,xxb>0},xxa>xxb), Hold(xxb<xxa));
+Verify(Assuming(xxa>Pi,{xxa>3,xxa>Pi,xxa>4}), {True,True,Hold(4<xxa)});
+Verify(Assuming(xxa>0.1,{xxa>1/10,xxa>0.1,xxa>0.11}), {True,True,Hold(0.11<xxa)});
+Verify(Assuming(Abs(xxa)<1,{xxa<1,xxa> -1,xxa^2<1,xxa>0}), {True,True,True,Hold(0<xxa)});
+Verify(Assuming(Abs(xxa)>1,{Abs(xxa)>1,xxa>1}), {True,Hold(1<xxa)});
+
+// relations
+Verify(Assuming({xxa<xxb,xxb<xxc},{xxa<xxc,xxc<xxa,xxa<=xxc,xxa<xxc+1}), {True,False,True,True});
+Verify(Assuming({xxa>0,xxb>2*xxa},{xxb>0,xxb>xxa,xxa*xxb>0,xxb>3*xxa}), {True,True,True,Hold(3*xxa<xxb)});
+Verify(Assuming({xxa<xxb,xxc>0},{xxa*xxc<xxb*xxc,xxa/xxc<xxb/xxc}), {True,True});
+Verify(Assuming({xxa<xxb,xxa>0},{1/xxa>1/xxb,xxa/xxb<1}), {True,True});
+Verify(Assuming({xxa>=xxb,xxb>=xxc,xxc>=xxa},{xxa<=xxc,xxa<xxc,xxa>=xxc}), {True,False,True});
+Verify(Assuming(4*xxa*xxc-xxb^2>0,{xxb^2<4*xxa*xxc,xxb^2-4*xxa*xxc>0}), {True,False});
+Verify(Assuming(xxa*xxb>0,{xxb*xxa>0,xxa/xxb>0,xxa>0}), {True,True,Hold(0<xxa)});
+Verify(Assuming(1/xxa>0,xxa>0), True);
+Verify(Assuming(xxg(xxa)>1,{xxg(xxa)>0,xxg(xxb)>0}), {True,Hold(0<xxg(xxb))});
+Verify(Assuming(Sqrt(xxa)>1,{Sqrt(xxa)>0,Sqrt(xxa)>2}), {True,Hold(2<Sqrt(xxa))});
+
+// a fact about another symbol changes nothing
+Verify(Assuming(xxq>0,xxa^2+1>0), Hold(0<xxa^2+1));
+// roots and logarithms aren't real everywhere
+Verify(Assuming(Element(xxa,RR),0<Sqrt(xxa)+1), Hold(0<Sqrt(xxa)+1));
+Verify(Assuming(xxa>=0,0<Sqrt(xxa)+1), True);
+Verify(Assuming(xxa<1,{ArcSin(xxa)<1,Ln(xxa)<1}), Hold({ArcSin(xxa)<1,Ln(xxa)<1}));
+// things which aren't numbers
+Verify(Assuming(xxa>0,{{xxa}<{1},"xxa"<xxa}), Hold({{xxa}<{1},"xxa"<xxa}));
+Verify(Assuming(xxa>0,{xxa<Infinity,-Infinity<xxa,Undefined<xxa}), {True,True,False});
+
+Testing("FactsInN");
+
+Verify(N(Assuming(xxa>1/3,{xxa>1/3,xxa>0.3333,xxa>0.34})), Hold({True,True,0.34<xxa}));
+Verify(Assuming(xxa>1/3,N({xxa>1/3,xxa>0.3333,xxa>0.34})), Hold({True,True,0.34<xxa}));
+
+Testing("Element");
+
+Verify({Element(2,NN),Element(0,NN),Element(-1,NN),Element(-1,ZZ)}, {True,True,False,True});
+Verify({Element(1/2,ZZ),Element(1/2,QQ),Element(1/2,RR),Element(2.5,ZZ)}, {False,True,True,False});
+Verify({Element(Pi,ZZ),Element(Pi,RR),Element(Sqrt(2)+1,RR)}, {False,True,True});
+Verify({Element(I,RR),Element(I,CC),Element(2+I,ZZ),Element(Sqrt(-2),RR)}, {False,True,False,False});
+Verify(Element(Infinity,RR), False);
+// not decided: a decimal number is only known up to its precision
+Verify({Element(2.0,ZZ),Element(0.5,QQ),Element(Pi,QQ)}, Hold({Element(2.0,ZZ),Element(0.5,QQ),Element(Pi,QQ)}));
+Verify({Element(xxn,ZZ),Element(xxn,RR),Element(xxn,CC)}, Hold({Element(xxn,ZZ),Element(xxn,RR),Element(xxn,CC)}));
+Verify({Element(xxn,Integers),Element({1,2},ZZ)}, Hold({Element(xxn,Integers),Element({1,2},ZZ)}));
+
+Verify(Assuming(Element(xxn,NN),{xxn>=0,xxn> -1,xxn>0}), Hold({True,True,0<xxn}));
+Verify(Assuming(Element(xxn,NN),{Element(xxn,NN),Element(xxn,ZZ),Element(xxn,QQ),Element(xxn,RR),Element(xxn,CC)}), {True,True,True,True,True});
+Verify(Assuming(Element(xxn,NN),{Element(xxn+1,NN),Element(2*xxn^2,NN)}), {True,True});
+Verify(Assuming(Element(xxn,NN),Element(xxn-1,NN)), Hold(Element(xxn-1,NN)));
+Verify(Assuming(Element(xxn,ZZ),{Element(xxn^2+3*xxn,ZZ),Element(xxn/2,QQ),Element(-xxn,ZZ)}), {True,True,True});
+Verify(Assuming(Element(xxn,ZZ),{Element(xxn/2,ZZ),Element(Sqrt(xxn),RR),Element(xxg(xxn),RR)}), Hold({Element(xxn/2,ZZ),Element(Sqrt(xxn),RR),Element(xxg(xxn),RR)}));
+Verify(Assuming(Element(xxn,ZZ),Element(Sin(xxn)+Exp(xxn),RR)), True);
+// the smallest set counts
+Verify(Assuming({Element(xxn,NN),Element(xxn,RR)},Element(xxn,ZZ)), True);
+// a comparison says that both sides are real
+Verify(Assuming(xxa<xxb,{Element(xxa,RR),Element(xxb,RR),Element(xxc,RR)}), Hold({True,True,Element(xxc,RR)}));
+// between integers
+Verify(Assuming({Element(xxn,ZZ),xxn>0},{xxn>=1,xxn>1/2,xxn>1}), {True,True,Hold(1<xxn)});
+Verify(Assuming({Element(xxn,ZZ),xxn>5/2,xxn<7/2},{xxn>=3,xxn<=3}), {True,True});
+
+// the names of the sets are still free for variables
+RR := 8; ZZ := 9;
+Verify(Assuming(Element(xxn,ZZ),{Element(xxn,ZZ),Element(1/2,ZZ)}), {True,False});
+Verify({RR,ZZ}, {8,9});
+Clear(RR,ZZ);
+xxd := ZZ;
+Verify({Element(1/2,xxd),Assuming(Element(xxn,xxd),Element(xxn,ZZ))}, {False,True});
+Verify(Element(xxn,xxd), Hold(Element(xxn,ZZ)));
+Clear(xxd);
+Verify([Local(element,domain,set,result); element:=1/2; domain:=ZZ; set:=NN; result:=3; {Element(element,domain),Element(result,set)};], {False,True});
+Verify([Local(element); element:=xxb; Element(element+1,ZZ);], Hold(Element(xxb+1,ZZ)));
+
+Testing("Refine");
+
+Verify(Refine(xxa>0,xxa>0), True);
+xxr := (xxa>0);
+Verify({Refine(xxr,xxa>0),Refine(xxr,{xxa<0,xxb>0}),Refine(xxr,xxb>0)}, {True,False,Hold(0<xxa)});
+Clear(xxr);
+// the symbols in the value aren't the local variables of the caller
+xxf(xxa) := Refine(xxa,xxb>0);
+Verify(xxf(Hold(xxa+If(xxb>0,1,2))), xxa+1);
+Retract("xxf",1);
+Verify([Local(refined); refined:=Hold(refined+If(xxb>0,1,2)); Refine(refined,xxb>0);], Hold(refined+1));
+
+Testing("FactsAboutVariablesOfFunctions");
+
+// xxp(x) is 1 if x is known to be positive
+xxp(_x) <-- If((x>0) = True,1,x);
+Assume(xxa>0,xxb>0);
+Verify(xxp(xxa), 1);
+Verify(Integrate(xxa,-1,1) xxp(xxa), 0);
+Verify(Integrate(xxa,-1,1) xxp(xxb), 2);
+Verify(Integrate(xxa) xxp(xxa), xxa^2/2);
+Verify(Limit(xxa,-1) xxp(xxa), -1);
+Verify(Limit(xxa,-1,Left) xxp(xxa), -1);
+Verify(Solve(xxp(xxa)==2,xxa), {xxa==2});
+Verify(Solve({xxp(xxa)==2,xxb==xxa},{xxa,xxb}), {{xxa==2,xxb==2}});
+Verify(OldSolve(xxp(xxa)==2,xxa), 2);
+Verify(SuchThat(xxp(xxa)-3,xxa), 3);
+Verify(PSolve(xxp(xxa)-2,xxa), 2);
+NumericEqual(Newton(xxp(xxa)+1,xxa,-3,0.0001), -1, 4);
+Verify(Sum(xxa,-2,2,xxp(xxa)), -1);
+Verify(Product(xxa,-2,-1,xxp(xxa)), 2);
+Verify(Table(xxp(xxa),xxa,-2,2,1), {-2,-1,0,1,1});
+Verify(Taylor(xxa,-1,2) xxp(xxa), xxa);
+Verify(InverseTaylor(xxa,0,2) xxp(xxa), xxa);
+Verify(LaplaceTransform(xxa,xxs,xxp(xxa)), 1/xxs^2);
+Verify(StreamTake(StreamTaylor(xxa,0,xxp(xxa)),3), {0,1,0});
+If(Rubi'Available(), Verify(RubiIntegrate(xxa) xxp(xxa), xxa^2/2));
+// they are still there
+Verify(xxp(xxa), 1);
+Forget();
+Retract("xxp",1);

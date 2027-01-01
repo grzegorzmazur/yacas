@@ -412,5 +412,6 @@ IntFunc(x,Erf(_x), x*Erf(x)+ 1/(Exp(x^2)*Sqrt(Pi)) );
 IntFunc(x,Erfc(_x), x*Erfc(x)- 1/(Exp(x^2)*Sqrt(Pi)) );
 ];
 
-
-
+// what is known about the free variable of this name doesn't count (see Assume)
+BindArgNr("Integrate",2,1);
+BindArgNr("Integrate",4,1);

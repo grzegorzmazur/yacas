@@ -1,6 +1,7 @@
 Defun(DefFileList,{}) {
     "array.rep/code.ys",
     "assoc.rep/code.ys",
+    "assume.rep/code.ys",
     "base.rep/math.ys",
     "c_form.rep/code.ys",
     "calendar.rep/code.ys",
