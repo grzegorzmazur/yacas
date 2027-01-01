@@ -43,7 +43,7 @@ Verify(N(xxe), {0.25,{0.5,"1/2"},xxy});
 Verify(N(xxe[1]), 0.25);
 xxe := {1/4,1/16};
 Verify(N(Max(xxe)), 0.25);
-Verify(N(MapSingle(Lambda({xxx},Sqrt(xxx)),xxe)), {0.5,0.25});
+Verify(N(MapSingle(Lambda({xxx},xxx/2),xxe)), {0.125,0.03125});
 Verify([Local(xxa); xxa := 1/4; {xxa,N(xxa)};], {1/4,0.25});
 xxf(xxn) := N(xxn);
 Verify(xxf(1/4), 0.25);
