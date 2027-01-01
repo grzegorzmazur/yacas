@@ -239,7 +239,7 @@ TEST(YMP_ZZTest, shift)
     ASSERT_EQ(a, ZZ(-10));
 
     a >>= 2;
-    ASSERT_EQ(a, ZZ(-2));
+    ASSERT_EQ(a, ZZ(-3));
 
     a = ZZ("-121932631356500531591068431703703700581771069347203169112635268");
     a >>= 1;
@@ -248,22 +248,84 @@ TEST(YMP_ZZTest, shift)
 
 TEST(YMP_ZZTest, single_bits)
 {
-    ZZ a(-4);
+    ZZ a(4);
     ASSERT_TRUE(a.test(2));
     ASSERT_FALSE(a.test(100));
     a.set(33);
-    ASSERT_EQ(a, ZZ("-8589934596"));
+    ASSERT_EQ(a, ZZ("8589934596"));
     a.clear(33);
-    ASSERT_EQ(a, ZZ(-4));
+    ASSERT_EQ(a, ZZ(4));
 
-    // zero has no sign
-    a.clear(2);
-    ASSERT_TRUE(a.is_zero());
-    ASSERT_FALSE(a.is_negative());
-    ASSERT_EQ(a, ZZ::ZERO);
+    a = ZZ(-4);
+    ASSERT_FALSE(a.test(1));
+    ASSERT_TRUE(a.test(2));
+    ASSERT_TRUE(a.test(100));
+    a.clear(33);
+    ASSERT_EQ(a, ZZ("-8589934596"));
+    a.set(33);
+    ASSERT_EQ(a, ZZ(-4));
+    a.set(0);
+    a.set(1);
+    ASSERT_EQ(a, ZZ(-1));
 }
 
+namespace {
+    void check_bits(const ZZ& a, const ZZ& b, const ZZ& a_and_b)
+    {
+        ZZ sum(a);
+        sum += b;
 
+        ZZ x(a);
+        x &= b;
+        ASSERT_EQ(x, a_and_b) << a << " & " << b;
+
+        // a + b = (a & b) + (a | b) = 2 (a & b) + (a ^ b)
+        sum -= a_and_b;
+        x = a;
+        x |= b;
+        ASSERT_EQ(x, sum) << a << " | " << b;
+
+        sum -= a_and_b;
+        x = a;
+        x ^= b;
+        ASSERT_EQ(x, sum) << a << " ^ " << b;
+    }
+}
+
+TEST(YMP_ZZTest, bits_of_negative_numbers)
+{
+    for (int a = -20; a <= 20; ++a) {
+        for (int b = -20; b <= 20; ++b)
+            check_bits(ZZ(a), ZZ(b), ZZ(a & b));
+
+        for (unsigned n = 0; n < 7; ++n) {
+            ZZ x(a);
+            x >>= n;
+            ASSERT_EQ(x, ZZ(a >> n)) << a << " >> " << n;
+        }
+    }
+
+    // carries through all limbs, and different lengths
+    const ZZ p("18446744073709551616"); // 2^64
+    const ZZ m("-18446744073709551616");
+    check_bits(m, ZZ(-1), m);
+    check_bits(m, ZZ(7), ZZ(0));
+    check_bits(m, p, p);
+    check_bits(ZZ(-1), p, p);
+    check_bits(ZZ("-18446744073709551615"), m, m);
+    check_bits(ZZ("-18446744073709551615"), ZZ("36893488147419103233"), ZZ("36893488147419103233"));
+
+    ZZ x(m);
+    x >>= 64;
+    ASSERT_EQ(x, ZZ(-1));
+    x >>= 100;
+    ASSERT_EQ(x, ZZ(-1));
+
+    x &= x;
+    ASSERT_EQ(x, ZZ(-1));
+    x |= x;
+    ASSERT_EQ(x, ZZ(-1));
+}
 
 TEST(YMP_ZZTest, sqr)
 {

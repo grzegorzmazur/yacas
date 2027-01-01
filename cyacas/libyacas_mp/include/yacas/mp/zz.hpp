@@ -85,7 +85,10 @@ namespace yacas {
             /// the remainder of /=, which has the sign of the dividend
             ZZ& operator%=(const ZZ&);
 
+            // The bits of a negative number are those of its two's complement,
+            // with infinitely many ones in front, as in GMP.
             ZZ& operator<<=(unsigned);
+            /// rounds down
             ZZ& operator>>=(unsigned);
             ZZ& operator|=(const ZZ&);
             ZZ& operator&=(const ZZ&);
@@ -126,6 +129,8 @@ namespace yacas {
             // isn't an int
             static NN::Limb magnitude(int i) noexcept;
             void add(NN::Limb n, bool neg);
+            // all bits inverted, which is -*this - 1
+            void flip();
         };
 
         inline ZZ gcd(ZZ a, ZZ b)
@@ -366,33 +371,92 @@ namespace yacas {
             return *this;
         }
 
+        inline void ZZ::flip()
+        {
+            if (_neg)
+                _nn -= 1;
+            else
+                _nn += 1;
+
+            _neg = !_neg;
+        }
+
         inline ZZ& ZZ::operator>>=(unsigned n)
         {
-            _nn >>= n;
-            if (_nn.is_zero())
-                _neg = false;
+            if (_neg) {
+                flip();
+                _nn >>= n;
+                flip();
+            } else {
+                _nn >>= n;
+            }
+
             return *this;
         }
 
         inline ZZ& ZZ::operator|=(const ZZ& z)
         {
-            _nn |= z._nn;
+            if (!_neg && !z._neg) {
+                _nn |= z._nn;
+                return *this;
+            }
+
+            // a | b = ~(~a & ~b)
+            ZZ t(z);
+            t.flip();
+            flip();
+            *this &= t;
+            flip();
+
             return *this;
         }
 
         inline ZZ& ZZ::operator&=(const ZZ& z)
         {
-            _nn &= z._nn;
-            if (_nn.is_zero())
-                _neg = false;
+            if (!_neg && !z._neg) {
+                _nn &= z._nn;
+            } else if (_neg && z._neg) {
+                // a & b = ~(~a | ~b)
+                ZZ t(z);
+                t.flip();
+                flip();
+                _nn |= t._nn;
+                flip();
+            } else if (_neg) {
+                // a & b = b ^ (~a & b)
+                flip();
+                _nn &= z._nn;
+                _nn ^= z._nn;
+            } else {
+                // a & b = a ^ (a & ~b)
+                ZZ t(z);
+                t.flip();
+                t._nn &= _nn;
+                _nn ^= t._nn;
+            }
+
             return *this;
         }
 
         inline ZZ& ZZ::operator^=(const ZZ& z)
         {
-            _nn ^= z._nn;
-            if (_nn.is_zero())
-                _neg = false;
+            if (!z._neg) {
+                // ~a ^ b = ~(a ^ b)
+                const bool neg = _neg;
+                if (neg)
+                    flip();
+                _nn ^= z._nn;
+                if (neg)
+                    flip();
+                return *this;
+            }
+
+            // a ^ b = ~(a ^ ~b)
+            ZZ t(z);
+            t.flip();
+            *this ^= t;
+            flip();
+
             return *this;
         }
 
@@ -425,16 +489,36 @@ namespace yacas {
 
         inline unsigned long ZZ::no_digits() const { return _nn.no_digits(); }
 
-        inline bool ZZ::test(unsigned long bit) const { return _nn.test(bit); }
+        inline bool ZZ::test(unsigned long bit) const
+        {
+            if (!_neg)
+                return _nn.test(bit);
 
-        inline void ZZ::set(unsigned long bit) { _nn.set(bit); }
+            ZZ t(*this);
+            t.flip();
+            return !t._nn.test(bit);
+        }
+
+        inline void ZZ::set(unsigned long bit)
+        {
+            if (_neg) {
+                flip();
+                _nn.clear(bit);
+                flip();
+            } else {
+                _nn.set(bit);
+            }
+        }
 
         inline void ZZ::clear(unsigned long bit)
         {
-            _nn.clear(bit);
-
-            if (_nn.is_zero())
-                _neg = false;
+            if (_neg) {
+                flip();
+                _nn.set(bit);
+                flip();
+            } else {
+                _nn.clear(bit);
+            }
         }
 
         inline bool ZZ::is_zero() const { return _nn.is_zero(); }
