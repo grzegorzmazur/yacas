@@ -170,3 +170,16 @@ Verify(Simplify(Exp((x^2-1)/(x-1))/Exp(x+1)), 1);
 Verify(Simplify(y*a^((x^2-1)/(x-1))+y*a^(x+1)), 2*y*a^(x+1));
 // not if that isn't smaller
 Verify(Simplify(Exp(-x^2/2)), Exp(-x^2/2));
+
+// Relations and conditionals with symbols that have the names of the variables
+// of the rules
+Verify(Simplify(2*a<b), 2*a<b);
+Verify(Simplify(a+1==b), a+1==b);
+Verify(Simplify(a^2>b), a^2>b);
+Verify(Simplify(a>=b+1), a>=b+1);
+Verify(Simplify(x!==a+b), x!==a+b);
+Verify(Simplify(op<1), op<1);
+Verify(Simplify({2*a<b,x==a}), {2*a<b,x==a});
+Verify(Simplify(Solve(x^2==a,x)), {x==Sqrt(a),x== -Sqrt(a)});
+Verify(Simplify(if (a>0) b), Hold(if (0<a) b));
+Verify(Simplify(if (x+1<x) 1 else 2*b), 2*b);

@@ -16,14 +16,17 @@
 20 # Simplify(Not ((_xex) < (_yex))) <-- Not Simplify'Relation("<",xex,yex);
 
 // conditionals
+LocalSymbols(a,b)
+[
 25 # Simplify(if (_a) _b) <-- "if" @ {Simplify(a), Simplify(b)};
 25 # Simplify(_a else _b) <-- "else" @ {Simplify(a), Simplify(b)};
+];
 
 // the normal form, unless the expression is smaller
 // expr is evaluated already; evaluating it again would recurse along a long sum
 50 # Simplify(_expr) <-- Simplify'Smaller(expr);
 
-LocalSymbols(d)
+LocalSymbols(op,a,b,d)
 [
   Simplify'Relation(_op,_a,_b) <--
   [
