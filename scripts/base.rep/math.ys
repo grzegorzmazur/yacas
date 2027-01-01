@@ -19,7 +19,7 @@ Defun("PositiveIntPower", {x,n})
 	If(Equals(n,0),unit,
 	 If(Equals(n,1),x,
 	  [
-		While(GreaterThan(n,0))
+		While(GreaterThan(n,1))
 		[
 			If(
 				Equals(BitAnd(n,1), 1),
@@ -32,7 +32,7 @@ Defun("PositiveIntPower", {x,n})
 			Set(x, MathMultiply(x,x));
 			Set(n,ShiftRight(n,1));
 		];
-		result;
+		MathMultiply(result,x); // the highest bit of n
 	  ]	 
 	 )
 	);

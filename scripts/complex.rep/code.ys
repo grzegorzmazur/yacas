@@ -137,7 +137,7 @@ Protect(Sqrt);
     Local(result, x);
     x:=Complex(r,i);
     result:=1;
-    While(n > 0)
+    While(n > 1)
     [
         if ((n&1) = 1)
         [
@@ -146,7 +146,7 @@ Protect(Sqrt);
         x := x*x;
         n := n>>1;
     ];
-    result;
+    result*x; // the highest bit of n
 ];
 
 

@@ -101,6 +101,24 @@ Verify(IsZero(MathPower(10, -2)- 0.01), True);
 Verify(MathPower(2, 3), 8);
 NumericEqual(MathPower(2, -3), 0.125,Builtin'Precision'Get());
 
+Testing("IntegerPowers");
+Function("PowersAreProducts", {x, n})
+[
+  Local(i, p, result);
+  p := 1;
+  result := True;
+  For(i := 1, i <= n, i++)
+  [
+    p := p*x;
+    If(x^i != p, result := False);
+  ];
+  result;
+];
+Verify(PowersAreProducts(3, 70), True);
+Verify(PowersAreProducts(-2/7, 40), True);
+Verify(PowersAreProducts(2-3*I, 40), True);
+NumericEqual(1.5^21, 4987.8850951195, 8);
+
 Testing("Rounding");
 Verify(Floor(1.2),1);
 Verify(Floor(-1.2),-2);
