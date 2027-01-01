@@ -321,9 +321,10 @@ TEST(YMP_ZZTest, bits_of_negative_numbers)
     x >>= 100;
     ASSERT_EQ(x, ZZ(-1));
 
-    x &= x;
+    const ZZ& same = x;
+    x &= same;
     ASSERT_EQ(x, ZZ(-1));
-    x |= x;
+    x |= same;
     ASSERT_EQ(x, ZZ(-1));
 }
 
