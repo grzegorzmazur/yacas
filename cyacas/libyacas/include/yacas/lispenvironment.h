@@ -113,6 +113,11 @@ public:
   /// True if the variable is defined in the current local frame itself, and not
   /// only in one that is visible from it.
   bool IsInCurrentFrame(const LispString* aVariable) const;
+
+  /// Declares the global variables which occur in aExpression as local ones
+  /// without a value, so that they stand for themselves in the current frame.
+  /// Lazy variables, like I and %, are left out.
+  void HideGlobals(const LispPtr& aExpression);
   void CurrentLocals(LispPtr& aResult);
   void GlobalVariables(LispPtr& aResult);
   //@}

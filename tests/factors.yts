@@ -133,7 +133,7 @@ Verify(Factors(x^2-2.25), {{x+1.5,1},{x-1.5,1}});
 Verify(Factors(2*x-5.), {{2,1},{x-2.5,1}});
 Verify(Factors(0.5*x^2-0.5), {{0.5,1},{x+1,1},{x-1,1}});
 Verify(N(Factors(x^2-1/4)), {{x+0.5,1},{x-0.5,1}});
-Verify(N(Factor(6*x^2-9*x+3)), Hold(6*(x-0.5)*(x-1)));
+Verify(N(Factor(6*x^2-9*x+3)), 6*(x-0.5)*(x-1));
 // variables named like the ones in the code
 Verify(Factors(coefs^2-1), {{coefs+1,1},{coefs-1,1}});
 Verify(Factors(f^2-f), {{f-1,1},{f,1}});

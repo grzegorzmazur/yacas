@@ -251,6 +251,17 @@ Arithmetic and other operations on numbers
      :func:`N` is a macro. Its argument ``expr`` will only be evaluated after
      switching to numeric mode.
 
+   The result is then evaluated once more, still in numeric mode, because the
+   values of variables can be exact. In this step the symbols in the result
+   stand for themselves, also if there are variables with the same names:
+   after ``e:=x+1/2`` and ``x:=3``, ``N(e)`` is ``x+0.5``. An expression which
+   was kept unevaluated with :func:`Hold` is evaluated too, and if it is a
+   command, it is executed.
+
+   So the whole result is numeric. To keep a part exact, leave it out of
+   :func:`N`, as in ``{1/3, N(1/3)}``. To do a step of the calculation with
+   exact numbers, use :func:`NonN`.
+
    :Example:
 
    ::
@@ -267,9 +278,13 @@ Arithmetic and other operations on numbers
       Out> Pi;
       In> N(Pi,20)
       Out> 3.14159265358979323846;
+      In> e := Pi/7
+      Out> Pi/7;
+      In> N(Cos(e))
+      Out> 0.9009688679;
 
 
-   .. seealso:: :func:`Pi`
+   .. seealso:: :func:`Pi`, :func:`NonN`
 
 .. function:: Rationalize(expr)
 

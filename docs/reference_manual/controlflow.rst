@@ -143,9 +143,9 @@ Evaluation control
      effect outside of it. Global variables have the value which they have when
      the expression is evaluated.
    * The expression is evaluated at the precision, and in or out of numeric
-     mode, as it was when :func:`Delay` was called. So ``N(Force(d))`` is exact
-     if ``d`` was created outside of :func:`N`; use ``N(Eval(Force(d)))`` to get
-     a number.
+     mode, as it was when :func:`Delay` was called. So ``Force(d)`` is exact
+     also inside of :func:`N` if ``d`` was created outside of it. The result of
+     ``N(Force(d))`` is numeric.
 
    If the evaluation ends with an error, the expression will be evaluated again
    the next time. An expression which needs its own value is an error.

@@ -1464,7 +1464,8 @@ calculations with arbitrary precision.
 
    When in numeric mode, :func:`NonN` can be called to switch back to non-numeric
    mode temporarily. Constants such as :data:`Pi` are exact again while ``expr``
-   is being evaluated.
+   is being evaluated. This is for exact steps of a numeric calculation; the
+   result of :func:`N` is numeric in any case.
 
    :func:`NonN` is a macro. Its argument ``expr`` will only be evaluated after
    the numeric mode has been set appropriately.
@@ -1479,8 +1480,10 @@ calculations with arbitrary precision.
       Out> True
       In> N(NonN(InNumericMode()))
       Out> False
-      In> N({Pi/4, NonN(Pi/4)})
-      Out> {0.785398163397448,Pi/4}
+      In> N({IsNumber(Pi/4), NonN(IsNumber(Pi/4))})
+      Out> {True,False}
+      In> N(NonN(Pi/4))
+      Out> 0.785398163397448
 
    .. seealso:: :func:`N`, :func:`Builtin'Precision'Set`,
                 :func:`Builtin'Precision'Get`, :func:`Pi`,

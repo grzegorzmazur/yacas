@@ -282,6 +282,36 @@ bool LispEnvironment::IsInCurrentFrame(const LispString* aVariable) const
                        });
 }
 
+void LispEnvironment::HideGlobals(const LispPtr& aExpression)
+{
+    // The lists which are still to be searched. There is no recursion, because
+    // expressions can be nested deeply.
+    std::vector<LispObject*> lists;
+
+    const auto visit = [this, &lists](LispObject* aObject) {
+        if (LispPtr* list = aObject->SubList()) {
+            lists.push_back(*list);
+            return;
+        }
+
+        if (aObject->Number(0) || !aObject->String())
+            return;
+
+        const LispString* name = aObject->String();
+        const auto i = iGlobals.find(name);
+        if (i != iGlobals.end() && !i->second.iLazy && !IsInCurrentFrame(name))
+            NewLocal(name, nullptr);
+    };
+
+    visit(aExpression);
+    while (!lists.empty()) {
+        LispObject* object = lists.back();
+        lists.pop_back();
+        for (; object; object = object->Nixed())
+            visit(object);
+    }
+}
+
 void LispEnvironment::CurrentLocals(LispPtr& aResult)
 {
     assert(!_local_frames.empty());

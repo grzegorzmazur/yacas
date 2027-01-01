@@ -1224,6 +1224,17 @@ void YacasBuiltinEvalNumeric(LispEnvironment& aEnvironment, int aStackTop)
         aEnvironment, GetPrecision(digits, 2, aEnvironment, aStackTop));
     const LispLocalNumericMode mode(aEnvironment, true);
     InternalEval(aEnvironment, RESULT, ARGUMENT(1));
+
+    if (RESULT->Number(0))
+        return;
+
+    // The values of variables can still be exact, so the result is evaluated
+    // again. Its symbols stand for themselves, and not for variables which
+    // happen to have the same name here.
+    LispPtr value(RESULT);
+    const LispLocalFrame frame(aEnvironment, true);
+    aEnvironment.HideGlobals(value);
+    InternalEval(aEnvironment, RESULT, value);
 }
 
 void YacasNonN(LispEnvironment& aEnvironment, int aStackTop)
