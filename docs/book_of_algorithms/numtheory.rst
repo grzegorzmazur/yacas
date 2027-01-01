@@ -928,6 +928,47 @@ for example :math:`x^4+1` and :math:`x^8-40x^6+352x^4-960x^2+576`. In
 practice, this is only a problem for large degrees.
 
 
+Polynomials in several variables
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+One variable :math:`x` stays, and the other ones are replaced by large
+integers (Kronecker's substitution). If :math:`y` is more than twice as
+large as the absolute values of the coefficients, these are the digits of a
+number to the base :math:`y`, with digits between :math:`-\frac{y}{2}` and
+:math:`\frac{y}{2}`. For example, :math:`x^2-y^2` becomes :math:`x^2-10000`
+for :math:`y=100`, and its factor :math:`x+100` gives :math:`x+y`. The next
+variable is replaced by an integer which is larger than the values of all
+polynomials in the variables before it, and so on.
+
+A factor :math:`g` of the polynomial becomes :math:`c\,h(x)`, where
+:math:`h(x)` is an irreducible factor of the polynomial in :math:`x`, and
+:math:`c` is a small integer which divides the common factor of the
+coefficients. By Hilbert's irreducibility theorem, the polynomial in
+:math:`x` has as many factors as the polynomial in several variables for
+nearly all integers.
+
+The integers are chosen as if the coefficients of the factors were not much
+larger than the ones of the polynomial. This is usually true, and it can be
+checked: the sum of the absolute values of the coefficients of a product is
+at most the product of these sums for the factors. If that is less than half
+of the smallest integer, and the degrees fit, too, the digits are those of
+the product of the factors, and so the polynomials are the same. Otherwise,
+larger integers are tried. For a factor :math:`g` of :math:`f`, this sum is
+at most :math:`2^d` times the one for :math:`f`, where :math:`d` is the sum
+of the degrees of :math:`f` in all variables, so integers this large always
+work.
+
+If all terms have the same total degree, one variable is replaced by 1,
+because the factors have the same property: their terms are multiplied by
+powers of this variable again, so that they have the same total degree.
+
+The number of digits of the integers grows with the product of the degrees
+plus 1 in all variables. Above a limit, :func:`Factors` is unevaluated. A
+better method for many variables is Hensel lifting of the factors of
+:math:`f(x,a_2,\ldots,a_n)` for small integers :math:`a_i`
+:cite:`gathen1999:modern_computer_algebra`.
+
+
 Newton iteration
 ^^^^^^^^^^^^^^^^
 
