@@ -1,9 +1,9 @@
 
 
 
-// The expression can use local variables of the caller, so D is not fenced. The
-// parameters are local symbols, so that they don't hide variables of the same
-// name.
+// The expression is held, so D evaluates it. It can use local variables of the
+// caller, so D is not fenced. The parameters are local symbols, so that they
+// don't hide variables of the same name.
 LocalSymbols(aVar,aCount,aFunc)
 [
 RuleBase("D",{aVar,aFunc});
@@ -17,7 +17,7 @@ Rule("D",2,1,IsList(aVar) And IsList(aFunc))
 Rule("D",2,3,True)
 [
   MacroLocal(aVar);
-  Apply("Deriv",{aVar,1,aFunc});
+  Apply("Deriv",{aVar,1,Eval(aFunc)});
 ];
 
 Rule("D",3,1,IsList(aVar) And Not(IsList(aFunc)))
@@ -31,7 +31,7 @@ Rule("D",3,1,IsList(aVar) And IsList(aFunc))
 Rule("D",3,3,True)
 [
   MacroLocal(aVar);
-  Apply("Deriv",{aVar,aCount,aFunc});
+  Apply("Deriv",{aVar,aCount,Eval(aFunc)});
 ];
 
 

@@ -51,6 +51,7 @@ Verify(StreamTake(StreamSelect("IsEven",{1,2,3,4}),5), {2,4});
 // the elements aren't evaluated again
 xxvalue := 3;
 Verify(Type(StreamHead(StreamSelect("IsFunction",{1,Hold(xxvalue),Hold(xxvalue^2)}))), "^");
+Verify(StreamTake(StreamMap("Type",{Hold(xxvalue^2),1}),2), {"^",""});
 Clear(xxvalue);
 
 Testing("StreamFunctions");

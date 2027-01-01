@@ -45,7 +45,7 @@ Function("FindPredicate",{list,predicate})
   Set(count, 1);
   While(And(result<0, Not(Equals(list, {}))))
   [
-    If(Internal'ApplyValues(predicate,{Head(list)}),
+    If(Apply(predicate,{Head(list)}),
       Set(result, count)
       );
     Set(list,Tail(list));

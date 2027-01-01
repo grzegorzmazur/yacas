@@ -66,7 +66,7 @@ LocalSymbols(predicate,list,result,item)
     result:={};
     ForEach(item,list)
     [
-      If(Internal'ApplyValues(predicate,{item}),DestructiveAppend(result,item));
+      If(Apply(predicate,{item}),DestructiveAppend(result,item));
     ];
     result;
   ];

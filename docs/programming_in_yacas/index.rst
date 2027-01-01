@@ -172,36 +172,35 @@ symbols.
 
 Consider the following example: ::
 
-  In> f1(x):=Apply("+",{x,x});
+  In> f1(x):=Eval(x)+1;
   Out> True
 
-The function {f1} simply adds its argument to itself. Now calling this
+The function {f1} evaluates its argument again and adds 1. Now calling this
 function with some argument: ::
 
   In> f1(Sin(a))
-  Out> 2*Sin(a)
+  Out> Sin(a)+1
 
 yields the expected result. However, if we pass as an argument an
 expression containing the variable {x}, things go wrong: ::
 
   In> f1(Sin(x))
-  Out> 2*Sin(Sin(x))
+  Out> Sin(Sin(x))+1
 
 This happens because within the function, {x} is bound to {Sin(x)},
-and since it is passed as an argument to {Apply} it will be
-re-evaluated, resulting in {Sin(Sin(x))}. {TemplateFunction} solves
-this by making sure the arguments can not collide like this (by using
-{LocalSymbols}: ::
+and {Eval} evaluates this value again, resulting in {Sin(Sin(x))}.
+{TemplateFunction} solves this by making sure the arguments can not
+collide like this (by using {LocalSymbols}): ::
 
-  In> TemplateFunction("f2",{x}) Apply("+",{x,x});
+  In> TemplateFunction("f2",{x}) Eval(x)+1;
   Out> True
   In> f2(Sin(a))
-  Out> 2*Sin(a)
+  Out> Sin(a)+1
   In> f2(Sin(x))
-  Out> 2*Sin(x)
+  Out> Sin(x)+1
 
-In general one has to be careful when functions like {Apply}, {Map} or
-{Eval} (or derivatives) are used.
+In general one has to be careful when {Eval} is used. {Apply} and {Map}
+pass the values to the function as they are.
 
 
 =====

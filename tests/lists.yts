@@ -310,11 +310,17 @@ HoldArg("xxheld", e);
   UnFence("xxlarger", 1);
   Verify(Select("xxlarger", {1, 2, 3, 4}), {3, 4});
   Verify(TrapError(Select("xxunknown", {1}), "error"), "error");
+  // the comparison of a sort gets them in the same way
+  xxlonger(p, q) := Length(ToString() Write(p)) >= Length(ToString() Write(q));
+  Verify(Type(BubbleSort({1, Hold(xxvalue^2)}, "xxlonger")[1]), "^");
+  Verify(Type(HeapSort({1, Hold(xxvalue^2)}, "xxlonger")[1]), "^");
+  Verify(Type(HeapSort({1, Hold(xxvalue), Hold(xxvalue^2), 2, 3}, "xxlonger")[1]), "^");
 ];
 Clear(xxvalue);
 Retract("xxispower", 1);
 Retract("xxheld", 1);
 Retract("xxlarger", 1);
+Retract("xxlonger", 2);
 
 // the length of a variable without a value isn't known (#317)
 Verify(Length(a), Hold(Length(a)));
