@@ -1,0 +1,1088 @@
+/* Factorization of polynomials with rational coefficients in several variables
+   by Hensel lifting (Wang, 1978; Geddes, Czapor, Labahn: Algorithms for
+   Computer Algebra, chapter 6)
+
+   Kronecker's substitution in multivariate.ys needs integers whose size grows
+   with the product of the degrees of all variables. This method is for many
+   variables: one variable x stays, the others y_1, ..., y_L are replaced by
+   small integers a_1, ..., a_L, and the factors of f(x,a) are lifted to
+   factors of f, one variable after the other, modulo a large prime number P.
+
+   1. x is the variable whose leading coefficient l has the smallest degree; x
+      can also be replaced by 1/x, if the constant term is simpler.
+   2. The content of f, a polynomial in the y_j which divides all coefficients
+      of the powers of x, divides l. So l is factorized, and the factors of l
+      which divide f are divided out.
+   3. The values a should keep the degree, and f(x,a) should have no multiple
+      factors and as few factors as possible. If all f(x,a) have multiple
+      factors, f has them: the gcd of f and its derivative in x is lifted as a
+      factor of the derivative, and f divided by it is factorized.
+   4. The leading coefficients of the factors aren't known. With Wang's method,
+      the factors q_j of l are divided among the factors: each q_j(a) has a prime
+      factor which the others don't have, so it shows in the leading coefficients
+      of the factors of f(x,a). If the values don't allow it, each factor gets
+      the leading coefficient l, and l^(r-1)*f is lifted, where r is the number
+      of factors; a factor has then l/lc(g) too much, a product of the q_j which
+      are divided out at the end.
+   5. The lifting is Newton's method in y_j around a_j: the error is expanded in
+      powers of y_j-a_j, and for each power the factors are corrected by the
+      solution of a Diophantine equation
+        sum(sigma_i*prod(g_k, k != i), i = 1 .. r) = c.
+      It is solved in the same way, one variable after the other, down to an
+      equation for polynomials in x.
+   6. P is larger than twice the largest possible coefficient of a factor, so
+      the factors are the ones over the integers. The result is multiplied out
+      and compared with f. If f(x,a) has more factors than f, this fails, and
+      other integers a are tried.
+
+   A polynomial is a list of terms {monomial, coefficient}, in no particular
+   order, with the monomials of multivariate.ys. The fields of the exponents are
+   wider here, with a free bit above each exponent for the division. Modulo P,
+   the coefficients are between 0 and P-1; with P = 0, they are integers.
+*/
+
+/* sparse polynomials */
+
+// the terms of an association of monomials and coefficients
+Factors'HTerms(_a,_P) <--
+[
+  Local(result,t,c);
+  Set(result,{});
+  ForEach(t,Association'ToList(a))
+  [
+    Set(c,MathNth(t,2));
+    If(Not(Equals(P,0)),
+    [
+      // MathMod of a negative number is negative
+      Set(c,MathMod(c,P));
+      If(LessThan(c,0), Set(c,MathAdd(c,P)));
+    ]);
+    If(Not(Equals(c,0)), DestructiveInsert(result,1,{MathNth(t,1),c}));
+  ];
+  result;
+];
+
+// adds c times the terms of f to the association a
+Factors'HAccumulate(_a,_f,_c) <--
+[
+  Local(t,m,v);
+  ForEach(t,f)
+  [
+    Set(m,MathNth(t,1));
+    Set(v,MathMultiply(c,MathNth(t,2)));
+    If(Association'Contains(a,m),
+      Association'Set(a,m,MathAdd(Association'Get(a,m),v)),
+      Association'Set(a,m,v));
+  ];
+  a;
+];
+
+// f+c*g
+Factors'HAddMultiple(_f,_g,_c,_P) <--
+  Factors'HTerms(Factors'HAccumulate(Factors'HAccumulate(Association'Create(),f,1),g,c),P);
+
+Factors'HMultiply(_f,_g,_P) <--
+[
+  Local(a,s,t,m,c);
+  Set(a,Association'Create());
+  ForEach(s,f)
+    ForEach(t,g)
+    [
+      Set(m,MathAdd(MathNth(s,1),MathNth(t,1)));
+      Set(c,MathMultiply(MathNth(s,2),MathNth(t,2)));
+      If(Association'Contains(a,m),
+        Association'Set(a,m,MathAdd(Association'Get(a,m),c)),
+        Association'Set(a,m,c));
+    ];
+  Factors'HTerms(a,P);
+];
+
+Factors'HProduct(_list,_P) <--
+[
+  Local(result,f);
+  result:={{0,1}};
+  ForEach(f,list) result:=Factors'HMultiply(result,f,P);
+  result;
+];
+
+// {prod(k != 1), prod(k != 2), ...}, the products of all polynomials but one
+Factors'HCofactors(_list,_P) <--
+[
+  Local(left,right,i,result);
+  // left[i] is the product of the first i-1 polynomials
+  left:={{{0,1}}};
+  For(i:=1,i<Length(list),i++) DestructiveAppend(left,Factors'HMultiply(left[i],list[i],P));
+  result:={};
+  right:={{0,1}};
+  For(i:=Length(list),i>0,i--)
+  [
+    DestructiveInsert(result,1,Factors'HMultiply(left[i],right,P));
+    If(i > 1, right:=Factors'HMultiply(right,list[i],P));
+  ];
+  result;
+];
+
+// x^n*f(1/x), where x is the variable at the bit position and n its degree
+Factors'HReverse(_f,_position,_mask) <--
+[
+  Local(n,result,t,e);
+  n:=Factors'HDegree(f,position,mask);
+  result:={};
+  ForEach(t,f)
+  [
+    e:=BitAnd(ShiftRight(t[1],position),mask);
+    DestructiveInsert(result,1,{t[1]+ShiftLeft(n-2*e,position),t[2]});
+  ];
+  result;
+];
+
+// the highest exponent of the variable whose field begins at the bit position
+Factors'HDegree(_f,_position,_mask) <--
+[
+  Local(result,t,e);
+  Set(result,0);
+  ForEach(t,f)
+  [
+    Set(e,BitAnd(ShiftRight(MathNth(t,1),position),mask));
+    If(LessThan(result,e), Set(result,e));
+  ];
+  result;
+];
+
+/* The coefficient of (y-a)^k, where y is the variable at the bit position: the
+   k-th derivative at y = a, divided by k!. k = 0 gives the value at y = a. */
+Factors'HTaylor(_f,_position,_mask,_k,_a,_P) <--
+[
+  Local(n,factors,binomial,power,e,t,m,c,result);
+  n:=Factors'HDegree(f,position,mask);
+  If(n < k, {},
+  [
+    // factors[e-k+1] is Bin(e,k)*a^(e-k)
+    factors:={1};
+    binomial:=1;
+    power:=1;
+    For(e:=k+1,e<=n,e++)
+    [
+      binomial:=MathDiv(binomial*e,e-k);
+      power:=power*a;
+      DestructiveAppend(factors,binomial*power);
+    ];
+    result:=Association'Create();
+    ForEach(t,f)
+    [
+      Set(e,BitAnd(ShiftRight(MathNth(t,1),position),mask));
+      If(Not(LessThan(e,k)),
+      [
+        Set(m,MathSubtract(MathNth(t,1),ShiftLeft(e,position)));
+        Set(c,MathMultiply(MathNth(t,2),MathNth(factors,MathAdd(MathSubtract(e,k),1))));
+        If(Association'Contains(result,m),
+          Association'Set(result,m,MathAdd(Association'Get(result,m),c)),
+          Association'Set(result,m,c));
+      ]);
+    ];
+    Factors'HTerms(result,P);
+  ]);
+];
+
+// (y-a)^k for the variable y at the bit position
+Factors'HLinearPower(_position,_k,_a,_P) <--
+[
+  Local(result,i,c);
+  result:={};
+  // Bin(k,i)*(-a)^i
+  c:=1;
+  For(i:=0,i<=k,i++)
+  [
+    // the coefficient of y^(k-i)
+    If(c != 0, DestructiveInsert(result,1,{ShiftLeft(k-i,position),If(P != 0, Mod(c,P), c)}));
+    c:=MathDiv(c*(k-i)*(-a),i+1);
+  ];
+  result;
+];
+
+// the value for the values of the variables, {{position, value}, ...}
+Factors'HEvaluate(_f,_values,_mask,_P) <--
+[
+  Local(v);
+  ForEach(v,values) f:=Factors'HTaylor(f,v[1],mask,0,v[2],P);
+  f;
+];
+
+// the terms of the leading coefficient in the variable at the bit position
+Factors'HLeading(_f,_position,_mask) <--
+[
+  Local(n,result,t,e);
+  n:=Factors'HDegree(f,position,mask);
+  result:={};
+  ForEach(t,f)
+  [
+    e:=BitAnd(ShiftRight(t[1],position),mask);
+    If(e = n, DestructiveInsert(result,1,{t[1]-ShiftLeft(e,position),t[2]}));
+  ];
+  result;
+];
+
+// the coefficients of a polynomial in the variable at the bit position, the
+// constant one first
+Factors'HToList(_f,_position,_mask) <--
+[
+  Local(result,t);
+  result:=ZeroVector(Factors'HDegree(f,position,mask)+1);
+  ForEach(t,f)
+    result[BitAnd(ShiftRight(t[1],position),mask)+1]:=t[2];
+  result;
+];
+
+Factors'HFromList(_coefs,_position) <--
+[
+  Local(result,i);
+  result:={};
+  For(i:=1,i<=Length(coefs),i++)
+    If(coefs[i] != 0, DestructiveInsert(result,1,{ShiftLeft(i-1,position),coefs[i]}));
+  result;
+];
+
+// the same monomials with other fields
+Factors'HRepack(_f,_from,_to) <--
+[
+  Local(result,t,e,m,i);
+  result:={};
+  ForEach(t,f)
+  [
+    e:=Factors'Exponents(t[1],from);
+    m:=0;
+    For(i:=1,i<=Length(e),i++) m:=ShiftLeft(m,to[2])+e[i];
+    DestructiveInsert(result,1,{m,t[2]});
+  ];
+  result;
+];
+
+/* The exact quotient of polynomials with integer coefficients, or Failed. The
+   largest term of the rest is divided by the largest term of g; guard has the
+   free bit above each exponent, so a monomial divides another one if the bits
+   of guard stay in the difference plus guard. */
+Factors'HQuotient(_f,_g,_guard) <--
+[
+  Local(rest,quotient,top,c,m,t,k,v,largest,result);
+  top:=g[1];
+  ForEach(t,g) If(t[1] > top[1], top:=t);
+  rest:=Factors'HAccumulate(Association'Create(),f,1);
+  quotient:={};
+  result:=True;
+  While(result And Association'Size(rest) > 0)
+  [
+    largest:=-1;
+    ForEach(m,Association'Keys(rest)) If(m > largest, largest:=m);
+    c:=Association'Get(rest,largest);
+    m:=largest-top[1];
+    If(m < 0 Or BitAnd(m+guard,guard) != guard Or MathMod(c,Abs(top[2])) != 0, result:=False,
+    [
+      c:=MathDiv(c,top[2]);
+      DestructiveInsert(quotient,1,{m,c});
+      ForEach(t,g)
+      [
+        k:=t[1]+m;
+        v:=-c*t[2];
+        If(Association'Contains(rest,k), v:=v+Association'Get(rest,k));
+        If(v = 0, Association'Drop(rest,k), Association'Set(rest,k,v));
+      ];
+    ]);
+  ];
+  If(result, quotient, Failed);
+];
+
+// the polynomial divided by the gcd of its coefficients
+Factors'HPrimitive(_f) <--
+[
+  Local(c,t,result);
+  c:=0;
+  ForEach(t,f) c:=Gcd(c,t[2]);
+  result:={};
+  ForEach(t,f) DestructiveInsert(result,1,{t[1],MathDiv(t[2],c)});
+  result;
+];
+
+// the polynomial divided by the highest power of each variable which divides it
+Factors'HNoMonomial(_f,_mask,_width,_n) <--
+[
+  Local(least,i,t,result);
+  least:=-1;
+  ForEach(t,f) least:=If(least < 0, t[1], Factors'HLeast(least,t[1],mask,width,n));
+  result:={};
+  ForEach(t,f) DestructiveInsert(result,1,{t[1]-least,t[2]});
+  result;
+];
+
+// the monomial with the smaller exponent of each variable
+Factors'HLeast(_a,_b,_mask,_width,_n) <--
+[
+  Local(result,i,e,g);
+  result:=0;
+  For(i:=0,i<n,i++)
+  [
+    e:=BitAnd(ShiftRight(a,i*width),mask);
+    g:=BitAnd(ShiftRight(b,i*width),mask);
+    result:=result+ShiftLeft(Min(e,g),i*width);
+  ];
+  result;
+];
+
+// for the order of the variables
+Factors'HIsBefore(_s,_t) <-- s[3] < t[3];
+
+/* Diophantine equations */
+
+/* For the factors g_i, polynomials in x modulo P: {ring, g_i with the leading
+   coefficient 1, s_i} with sum(s_i*prod(g_k, k != i)) = 1. Then
+   sigma_i = c*s_i mod g_i is the solution for c. Failed if the factors have a
+   common factor modulo P. */
+Factors'HBase(_g,_position,_mask,_P) <--
+[
+  Local(n,ring,packed,monic,s,b,c,i,k,result);
+  n:=0;
+  ForEach(c,g) n:=n+Factors'HDegree(c,position,mask);
+  ring:=Factors'Ring(P,n,2*MathBitCount(P)+MathBitCount(n+1)+2);
+  packed:={};
+  ForEach(c,g) DestructiveAppend(packed,Factors'FromList(Factors'HToList(c,position,mask),ring));
+  monic:={};
+  ForEach(c,packed) DestructiveAppend(monic,Factors'Monic(c,ring));
+  s:={};
+  result:=True;
+  For(i:=1,i<=Length(g) And result,i++)
+  [
+    b:=1;
+    For(k:=1,k<=Length(g),k++) If(k != i, b:=Factors'Multiply(b,packed[k],ring));
+    b:=Factors'Divide(b,monic[i],ring)[2];
+    c:=Factors'Bezout(b,monic[i],ring)[1];
+    // the check: c*b = 1 modulo g_i
+    If(Factors'Divide(Factors'Multiply(c,b,ring),monic[i],ring)[2] != 1, result:=False);
+    DestructiveAppend(s,c);
+  ];
+  If(result, {ring,monic,s}, Failed);
+];
+
+// the terms of a polynomial in x modulo P, with the coefficients as in the ring
+Factors'HUnpack(_f,_position,_ring) <--
+[
+  Local(result,e,c);
+  result:={};
+  e:=0;
+  While(f != 0)
+  [
+    c:=BitAnd(f,ring[3]);
+    If(c != 0, DestructiveInsert(result,1,{ShiftLeft(e,position),c}));
+    f:=ShiftRight(f,ring[2]);
+    e++;
+  ];
+  result;
+];
+
+/* The solution sigma_i of sum(sigma_i*b_i) = c, where b_i are the products of
+   all factors but one, for c a polynomial in x and the first w variables of the
+   lifting. levels[j] = {position, value, cofactors, degree} for the factors
+   after the lifting of the variable j, with the degree of the polynomial in it.
+   The degrees of the sigma_i in x are less than the ones of the factors. */
+Factors'HSolve(_c,_w,_levels,_base,_x,_mask,_P) <--
+If(w = 0,
+[
+  Local(ring,cp,i,result);
+  ring:=base[1];
+  cp:=Factors'FromList(Factors'HToList(c,x,mask),ring);
+  result:={};
+  For(i:=1,i<=Length(base[2]),i++)
+    DestructiveAppend(result,
+      Factors'HUnpack(Factors'Divide(Factors'Multiply(cp,base[3][i],ring),base[2][i],ring)[2],x,ring));
+  result;
+],
+[
+  Local(level,position,a,b,d,sigma,t,k,ck,i,e,m);
+  level:=levels[w];
+  position:=level[1];
+  a:=level[2];
+  b:=level[3];
+  d:=level[4];
+  sigma:=Factors'HSolve(Factors'HTaylor(c,position,mask,0,a,P),w-1,levels,base,x,mask,P);
+  e:=Factors'HAccumulate(Association'Create(),c,1);
+  For(i:=1,i<=Length(b),i++) Factors'HAccumulate(e,Factors'HMultiply(sigma[i],b[i],P),P-1);
+  e:=Factors'HTerms(e,P);
+  For(k:=1,k<=d And e != {},k++)
+  [
+    ck:=Factors'HTaylor(e,position,mask,k,a,P);
+    If(ck != {},
+    [
+      t:=Factors'HSolve(ck,w-1,levels,base,x,mask,P);
+      m:=Factors'HLinearPower(position,k,a,P);
+      e:=Factors'HAccumulate(Association'Create(),e,1);
+      For(i:=1,i<=Length(t),i++)
+      [
+        t[i]:=Factors'HMultiply(t[i],m,P);
+        sigma[i]:=Factors'HAddMultiple(sigma[i],t[i],1,P);
+        Factors'HAccumulate(e,Factors'HMultiply(t[i],b[i],P),P-1);
+      ];
+      e:=Factors'HTerms(e,P);
+    ]);
+  ];
+  sigma;
+]);
+
+/* lifting */
+
+// the smallest prime number 2^e-1 larger than the bound, or Failed
+Factors'HPrime(_bound) <--
+[
+  Local(exponents);
+  exponents:={61,89,107,127,521,607,1279,2203,2281,3217,4253,4423,9689,9941,11213,19937,
+              21701,23209,44497,86243,110503,132049,216091,756839};
+  While(exponents != {} And 2^Head(exponents) <= bound) exponents:=Tail(exponents);
+  If(exponents = {}, Failed, 2^Head(exponents)-1);
+];
+
+// the polynomial with the coefficients between -P/2 and P/2
+Factors'HSymmetric(_f,_P) <--
+[
+  Local(result,t);
+  result:={};
+  ForEach(t,f) DestructiveInsert(result,1,{t[1],If(2*t[2] > P, t[2]-P, t[2])});
+  result;
+];
+
+/* The factors of F modulo P, for the factors g of F(x,a) modulo P, or Failed.
+   lcs are the leading coefficients of the factors in x, and the ones of g are
+   their values. variables = {{position, value}, ...} are the other variables and
+   their values a. */
+Factors'HLiftModular(_F,_lcs,_g,_x,_variables,_ring,_P) <--
+[
+  Local(mask,r,S,leading,i,j,k,c,base,levels,h,n,t,position,a,result,m,power,e,lc);
+  mask:=ShiftLeft(1,ring[2])-1;
+  r:=Length(g);
+
+  // the values for the values of the last variables
+  S:={F};
+  leading:={};
+  ForEach(lc,lcs) DestructiveAppend(leading,{lc});
+  For(j:=Length(variables),j>0,j--)
+  [
+    DestructiveInsert(S,1,Factors'HTaylor(S[1],variables[j][1],mask,0,variables[j][2],P));
+    For(i:=1,i<=r,i++)
+      DestructiveInsert(leading[i],1,Factors'HTaylor(leading[i][1],variables[j][1],mask,0,variables[j][2],P));
+  ];
+
+  base:=Factors'HBase(g,x,mask,P);
+  result:=(base != Failed);
+  levels:={};
+  For(j:=1,j<=Length(variables) And result,j++)
+  [
+    position:=variables[j][1];
+    a:=variables[j][2];
+    // the factors with their leading coefficients for the values of the other
+    // variables
+    h:={};
+    For(i:=1,i<=r,i++)
+    [
+      c:=g[i];
+      n:=Factors'HDegree(c,x,mask);
+      t:={};
+      ForEach(m,c) If(BitAnd(ShiftRight(m[1],x),mask) != n, DestructiveInsert(t,1,m));
+      ForEach(m,leading[i][j+1]) DestructiveInsert(t,1,{m[1]+ShiftLeft(n,x),m[2]});
+      DestructiveAppend(h,t);
+    ];
+    c:=Factors'HAddMultiple(S[j+1],Factors'HProduct(h,P),P-1,P);
+    n:=Factors'HDegree(S[j+1],position,mask);
+    For(k:=1,k<=n And c != {},k++)
+    [
+      e:=Factors'HTaylor(c,position,mask,k,a,P);
+      If(e != {},
+      [
+        t:=Factors'HSolve(e,j-1,levels,base,x,mask,P);
+        power:=Factors'HLinearPower(position,k,a,P);
+        For(i:=1,i<=r,i++) h[i]:=Factors'HAddMultiple(h[i],Factors'HMultiply(t[i],power,P),1,P);
+        c:=Factors'HAddMultiple(S[j+1],Factors'HProduct(h,P),P-1,P);
+      ]);
+    ];
+    If(c != {}, result:=False,
+    [
+      g:=h;
+      DestructiveAppend(levels,{position,a,Factors'HCofactors(g,P),Factors'HDegree(F,position,mask)});
+    ]);
+  ];
+  If(result, g, Failed);
+];
+
+/* The factors of f for the factors u of f(x,a), the lists of their coefficients,
+   or Failed. l is the leading coefficient of f in x, primitive is the list of the
+   irreducible factors of l, variables = {{position, value}, ...} are the other
+   variables and their values a. Each factor gets the leading coefficient l, and
+   f*l^(r-1) is lifted. With check, the product of the factors is f or -f. */
+Factors'HLift(_f,_l,_primitive,_x,_variables,_u,_ring,_check) <--
+[
+  Local(mask,guard,r,degrees,P,F,L,i,g,c,t,result,lc,m,q,e,factors,ok);
+  mask:=ShiftLeft(1,ring[2])-1;
+  guard:=0;
+  For(i:=1,i<=ring[1],i++) guard:=ShiftLeft(guard,ring[2])+ShiftLeft(1,ring[2]-1);
+  r:=Length(u);
+  degrees:=Factors'Degrees(f,ring)+(r-1)*Factors'Degrees(l,ring);
+  P:=Factors'HPrime(2^(Add(degrees)+1)*Factors'Norm(l)^(r-1)*Factors'Norm(f));
+  result:=(P != Failed);
+  If(result,
+  [
+    L:=Factors'HTerms(Factors'HAccumulate(Association'Create(),l,1),P);
+    F:=Factors'HTerms(Factors'HAccumulate(Association'Create(),f,1),P);
+    For(i:=1,i<r,i++) F:=Factors'HMultiply(F,L,P);
+    t:=Factors'HEvaluate(L,variables,mask,P);
+    lc:=If(t = {}, 0, t[1][2]);
+    result:=(lc != 0);
+  ]);
+
+  // the factors of f(x,a), with the leading coefficient l(a)
+  g:={};
+  ForEach(c,u) If(result,
+  [
+    If(Mod(c[Length(c)],P) = 0, result:=False,
+    [
+      m:=Mod(lc*Factors'Inverse(c[Length(c)],P),P);
+      t:={};
+      ForEach(e,c) DestructiveAppend(t,Mod(e*m,P));
+      DestructiveAppend(g,Factors'HFromList(t,x));
+    ]);
+  ]);
+  If(result,
+  [
+    t:={};
+    For(i:=1,i<=r,i++) DestructiveAppend(t,L);
+    g:=Factors'HLiftModular(F,t,g,x,variables,ring,P);
+  ]);
+  If(Not(result) Or g = Failed, Failed,
+  [
+    // the factors over the integers, without the factors of l which they have
+    // too much, and the check
+    factors:={};
+    ForEach(c,g)
+    [
+      c:=Factors'HNoMonomial(Factors'HPrimitive(Factors'HSymmetric(c,P)),mask,ring[2],ring[1]);
+      ForEach(q,primitive)
+      [
+        ok:=True;
+        While(ok)
+        [
+          t:=Factors'HQuotient(c,q,guard);
+          If(t = Failed, ok:=False, c:=t);
+        ];
+      ];
+      DestructiveAppend(factors,Factors'HPrimitive(c));
+    ];
+    If(Not(check) Or Factors'HIsUnit(Factors'HProduct(factors,0),f), factors, Failed);
+  ]);
+];
+
+/* Wang's condition for the values q_j(a) of the factors of the leading
+   coefficient: each has a prime factor which doesn't divide the earlier ones and
+   the content c of f(x,a) and the one of the leading coefficient. */
+Factors'HNonDivisors(_values,_c) <--
+[
+  Local(result,q,i,r,ok);
+  result:={Abs(c)};
+  ok:=True;
+  ForEach(q,values) If(ok,
+  [
+    q:=Abs(q);
+    For(i:=Length(result),i>0,i--)
+    [
+      r:=result[i];
+      While(r != 1 And q != 1)
+      [
+        r:=Gcd(r,q);
+        q:=Div(q,r);
+      ];
+    ];
+    If(q = 1, ok:=False, DestructiveAppend(result,q));
+  ]);
+  ok;
+];
+
+/* The factors of f for the factors u of f(x,a), with Wang's leading
+   coefficients, or Failed. lead = {integer, {{q_1, e_1}, ...}} are the factors of
+   the leading coefficient of f in x, values = {{position, value}, ...} the other
+   variables and their values, c is the content of f(x,a), and u are the
+   primitive factors, the lists of their coefficients, with positive leading
+   coefficients. */
+Factors'HWang(_f,_lead,_x,_values,_c,_u,_ring) <--
+[
+  Local(mask,r,q,E,lcs,images,item,i,k,d,t,lc,g,cc,F,P,factors,result,assigned);
+  mask:=ShiftLeft(1,ring[2])-1;
+  r:=Length(u);
+  E:={};
+  ForEach(item,lead[2]) DestructiveAppend(E,Factors'HEvaluate(item[1],values,mask,0)[1][2]);
+  result:=Factors'HNonDivisors(E,c*lead[1]);
+  If(result,
+  [
+    // the factors of the leading coefficient of each factor
+    lcs:={};
+    assigned:=ZeroVector(Length(E));
+    ForEach(g,u)
+    [
+      t:={{0,1}};
+      d:=g[Length(g)]*c;
+      For(i:=Length(E),i>0,i--)
+      [
+        k:=0;
+        While(Mod(d,Abs(E[i])) = 0) [ d:=Div(d,E[i]); k++; ];
+        If(k > 0,
+        [
+          assigned[i]:=1;
+          For(q:=1,q<=k,q++) t:=Factors'HMultiply(t,lead[2][i][1],0);
+        ]);
+      ];
+      DestructiveAppend(lcs,t);
+    ];
+    result:=(Length(E) = Add(assigned));
+  ]);
+  If(result,
+  [
+    // the integer factors
+    images:={};
+    For(i:=1,i<=r,i++)
+    [
+      d:=Factors'HEvaluate(lcs[i],values,mask,0)[1][2];
+      g:=u[i];
+      lc:=g[Length(g)];
+      If(c = 1,
+      [
+        If(Mod(lc,Abs(d)) != 0, result:=False);
+        cc:=Div(lc,d);
+      ],
+      [
+        k:=Gcd(lc,d);
+        d:=Div(d,k);
+        cc:=Div(lc,k);
+        t:={};
+        ForEach(k,g) DestructiveAppend(t,d*k);
+        g:=t;
+        If(Mod(c,Abs(d)) != 0, result:=False);
+        c:=Div(c,d);
+      ]);
+      t:={};
+      ForEach(item,lcs[i]) DestructiveInsert(t,1,{item[1],cc*item[2]});
+      lcs[i]:=t;
+      DestructiveAppend(images,g);
+    ];
+  ]);
+  If(result,
+  [
+    F:=f;
+    If(c != 1,
+    [
+      For(i:=1,i<=r,i++)
+      [
+        t:={};
+        ForEach(item,lcs[i]) DestructiveInsert(t,1,{item[1],c*item[2]});
+        lcs[i]:=t;
+        t:={};
+        ForEach(k,images[i]) DestructiveAppend(t,c*k);
+        images[i]:=t;
+      ];
+      t:={};
+      ForEach(item,F) DestructiveInsert(t,1,{item[1],c^(r-1)*item[2]});
+      F:=t;
+    ]);
+    P:=Factors'HPrime(2^(Add(Factors'Degrees(F,ring))+1)*Factors'Norm(F));
+    result:=(P != Failed);
+  ]);
+  If(result,
+  [
+    g:={};
+    ForEach(item,images)
+    [
+      t:={};
+      ForEach(k,item) DestructiveAppend(t,Mod(k,P));
+      DestructiveAppend(g,Factors'HFromList(t,x));
+    ];
+    t:={};
+    ForEach(item,lcs) DestructiveAppend(t,Factors'HTerms(Factors'HAccumulate(Association'Create(),item,1),P));
+    g:=Factors'HLiftModular(Factors'HTerms(Factors'HAccumulate(Association'Create(),F,1),P),t,g,x,values,ring,P);
+    result:=(g != Failed);
+  ]);
+  If(result,
+  [
+    factors:={};
+    ForEach(item,g) DestructiveAppend(factors,Factors'HPrimitive(Factors'HSymmetric(item,P)));
+    result:=Factors'HIsUnit(Factors'HProduct(factors,0),f);
+  ]);
+  If(result, factors, Failed);
+];
+
+// whether f = g or f = -g
+Factors'HIsUnit(_f,_g) <--
+  Factors'HTerms(Factors'HAccumulate(Factors'HAccumulate(Association'Create(),f,1),g,-1),0) = {} Or
+  Factors'HTerms(Factors'HAccumulate(Factors'HAccumulate(Association'Create(),f,1),g,1),0) = {};
+
+// the derivative in the variable at the bit position
+Factors'HDerivative(_f,_position,_mask) <--
+[
+  Local(result,t,e);
+  result:={};
+  ForEach(t,f)
+  [
+    e:=BitAnd(ShiftRight(t[1],position),mask);
+    If(e > 0, DestructiveInsert(result,1,{t[1]-ShiftLeft(1,position),e*t[2]}));
+  ];
+  result;
+];
+
+/* {integer, {{q_1, e_1}, ...}} with l = integer*q_1^e_1*..., for the polynomials
+   qs, or Failed */
+Factors'HLeadFactors(_l,_qs,_guard) <--
+[
+  Local(result,q,k,t);
+  result:={};
+  ForEach(q,qs)
+  [
+    k:=0;
+    t:=Factors'HQuotient(l,q,guard);
+    While(t != Failed) [ k++; l:=t; t:=Factors'HQuotient(l,q,guard); ];
+    If(k > 0, DestructiveAppend(result,{q,k}));
+  ];
+  If(Length(l) = 1 And l[1][1] = 0, {l[1][2],result}, Failed);
+];
+
+/* The gcd of f and its derivative d in x, for the factors u of f(x,a), or
+   Failed: d is lifted as the product of the gcd and the other factor. d has no
+   common factor of the coefficients, and lead are the factors of its leading
+   coefficient for Wang's method, or Failed. */
+Factors'HGcd(_f,_d,_lead,_primitive,_position,_values,_u,_ring,_guard) <--
+[
+  Local(mask,g,k,item,i,lifted,t,image,c,result);
+  mask:=ShiftLeft(1,ring[2])-1;
+  g:={{0,1}};
+  ForEach(item,u) For(i:=2,i<=item[2],i++) g:=Factors'HMultiply(g,Factors'HFromList(item[1],position),0);
+  // d(x,a) divided by its content and by g
+  image:=Factors'HToList(Factors'HEvaluate(d,values,mask,0),position,mask);
+  c:=Gcd(image);
+  If(image[Length(image)] < 0, c:=-c);
+  t:={};
+  ForEach(item,image) DestructiveAppend(t,MathDiv(item,c));
+  k:=Factors'HQuotient(Factors'HFromList(t,position),g,guard);
+  lifted:=Failed;
+  If(k != Failed,
+    If(Factors'HDegree(k,position,mask) = 0,
+    [
+      // the derivative divided by its factors without x
+      ForEach(item,primitive)
+      [
+        t:=Factors'HQuotient(d,item,guard);
+        While(t != Failed) [ d:=t; t:=Factors'HQuotient(d,item,guard); ];
+      ];
+      lifted:={Factors'HNoMonomial(Factors'HPrimitive(d),mask,ring[2],ring[1])};
+    ],
+    [
+      t:={Factors'HToList(g,position,mask),Factors'HToList(k,position,mask)};
+      If(lead != Failed, lifted:=Factors'HWang(d,lead,position,values,c,t,ring));
+      If(lifted = Failed,
+        lifted:=Factors'HLift(d,Factors'HLeading(d,position,mask),primitive,position,values,t,ring,False));
+    ]));
+  result:=Failed;
+  If(lifted != Failed,
+  [
+    t:=lifted[1];
+    If(Factors'HDegree(t,position,mask) = Factors'HDegree(g,position,mask) And
+       Factors'HQuotient(f,t,guard) != Failed, result:=t);
+  ]);
+  result;
+];
+
+// whether the values of the variables allow Wang's method for f
+Factors'HWangValues(_f,_l,_lead,_position,_values,_mask) <--
+[
+  Local(image,c,E,item);
+  If(Factors'HEvaluate(l,values,mask,0) = {}, False,
+  [
+    image:=Factors'HToList(Factors'HEvaluate(f,values,mask,0),position,mask);
+    c:=Gcd(image);
+    E:={};
+    ForEach(item,lead[2]) DestructiveAppend(E,Factors'HEvaluate(item[1],values,mask,0)[1][2]);
+    Factors'HNonDivisors(E,c*lead[1]);
+  ]);
+];
+
+// {{{position, value}, ...}, random} with random values between -m and m
+Factors'HValues(_variables,_random,_m) <--
+[
+  Local(values,v);
+  values:={};
+  ForEach(v,variables)
+  [
+    random:=Mod(random*1103515245+12345,2^31);
+    DestructiveAppend(values,{v[1],Mod(Div(random,2^16),2*m+1)-m});
+  ];
+  {values,random};
+];
+
+/* For the values of the variables: {the degree of the gcd of f(x,a) and its
+   derivative, the number of factors, values, factors, content, whether Wang's
+   leading coefficients can be used}, or Failed if the degree of f(x,a) is
+   smaller, or if only values for Wang's leading coefficients are wanted */
+Factors'HCandidate(_f,_l,_lead,_position,_values,_mask,_only) <--
+[
+  Local(image,c,k,u,degree,item,wang,E);
+  If(Factors'HEvaluate(l,values,mask,0) = {}, Failed,
+  [
+    image:=Factors'HToList(Factors'HEvaluate(f,values,mask,0),position,mask);
+    c:=Gcd(image);
+    If(image[Length(image)] < 0, c:=-c);
+    wang:=False;
+    If(lead != Failed,
+    [
+      E:={};
+      ForEach(item,lead[2]) DestructiveAppend(E,Factors'HEvaluate(item[1],values,mask,0)[1][2]);
+      wang:=Factors'HNonDivisors(E,c*lead[1]);
+    ]);
+    If(only And Not(wang), Failed,
+    [
+      // the factors, primitive and with positive leading coefficients
+      k:=0;
+      While(image[1] = 0) [ image:=Tail(image); k++; ];
+      u:=If(Length(image) > 1, Factors'Coefficients(Factors'Primitive(image)), {});
+      If(k > 0, DestructiveInsert(u,1,{{0,1},k}));
+      degree:=0;
+      ForEach(item,u) degree:=degree+(item[2]-1)*(Length(item[1])-1);
+      {degree,Length(u),values,u,c,wang And degree = 0};
+    ]);
+  ]);
+];
+
+/* The irreducible factors of f with their multiplicities, or Failed. f has no
+   factor without x, l is its leading coefficient in x and the factors of l are
+   primitive, variables = {{position, 0, degree}, ...} are the other variables.
+   The values of the variables should give f(x,a) the same degree and no
+   multiple factors, if f has none, and the smallest number of factors. If all
+   have multiple factors, f is divided by its gcd with the derivative. */
+Factors'HSplit(_f,_l,_primitive,_position,_variables,_ring,_random) <--
+[
+  Local(mask,guard,i,attempt,candidates,v,u,best,t,item,g,s,factors,k,result,lead,qs,d,
+        dlead);
+  mask:=ShiftLeft(1,ring[2])-1;
+  guard:=0;
+  For(i:=1,i<=ring[1],i++) guard:=ShiftLeft(guard,ring[2])+ShiftLeft(1,ring[2]-1);
+  // the factors of the leading coefficient, with the variables
+  qs:=primitive;
+  ForEach(v,variables) DestructiveAppend(qs,{{ShiftLeft(1,v[1]),1}});
+  lead:=Factors'HLeadFactors(l,qs,guard);
+  attempt:=0;
+  result:=Failed;
+  While(result = Failed And attempt < 40)
+  [
+    candidates:={};
+    While(Length(candidates) < 3 And attempt < 40)
+    [
+      attempt++;
+      t:=Factors'HValues(variables,random,attempt+2);
+      random:=t[2];
+      t:=Factors'HCandidate(f,l,lead,position,t[1],mask,False);
+      If(t != Failed, DestructiveAppend(candidates,t));
+    ];
+    If(candidates != {},
+    [
+      best:=candidates[1];
+      ForEach(t,candidates)
+        If(t[1] < best[1] Or (t[1] = best[1] And (t[2] < best[2] Or (t[2] = best[2] And t[6] And Not(best[6])))), best:=t);
+      // values for Wang's leading coefficients, with larger numbers
+      k:=0;
+      While(best[1] = 0 And best[2] > 1 And Not(best[6]) And lead != Failed And k < 50)
+      [
+        k++;
+        t:=Factors'HValues(variables,random,k+attempt+2);
+        random:=t[2];
+        t:=Factors'HCandidate(f,l,lead,position,t[1],mask,True);
+        If(t != Failed, If(t[1] = 0 And t[2] <= best[2], best:=t));
+      ];
+      If(best[1] = 0,
+      [
+        If(best[2] = 1, result:={{f,1}},
+        [
+          u:={};
+          ForEach(item,best[4]) DestructiveAppend(u,item[1]);
+          factors:=If(best[6], Factors'HWang(f,lead,position,best[3],best[5],u,ring),
+                               Factors'HLift(f,l,primitive,position,best[3],u,ring,True));
+          If(factors != Failed,
+          [
+            result:={};
+            ForEach(item,factors) DestructiveAppend(result,{item,1});
+          ]);
+        ]);
+      ],
+      [
+        // the derivative, and values for Wang's method for it
+        d:=Factors'HPrimitive(Factors'HDerivative(f,position,mask));
+        t:=Factors'HLeading(d,position,mask);
+        dlead:=Factors'HLeadFactors(t,qs,guard);
+        k:=0;
+        While(dlead != Failed And k < 50 And Not(Factors'HWangValues(d,t,dlead,position,best[3],mask)))
+        [
+          k++;
+          v:=Factors'HValues(variables,random,k+attempt+2);
+          random:=v[2];
+          If(Factors'HWangValues(d,t,dlead,position,v[1],mask),
+          [
+            v:=Factors'HCandidate(f,l,lead,position,v[1],mask,False);
+            If(v != Failed, If(v[1] > 0 And v[1] <= best[1], best:=v));
+          ]);
+        ];
+        g:=Factors'HGcd(f,d,dlead,primitive,position,best[3],best[4],ring,guard);
+        If(g != Failed,
+        [
+          s:=Factors'HQuotient(f,g,guard);
+          factors:=Factors'HSplit(s,Factors'HLeading(s,position,mask),primitive,position,variables,ring,random);
+          If(factors != Failed,
+          [
+            // the multiplicities
+            result:={};
+            s:=f;
+            ForEach(item,factors)
+            [
+              k:=0;
+              t:=Factors'HQuotient(s,item[1],guard);
+              While(t != Failed)
+              [
+                k++;
+                s:=t;
+                t:=Factors'HQuotient(s,item[1],guard);
+              ];
+              DestructiveAppend(result,{item[1],k});
+            ];
+            If(Not(Factors'HIsUnit(s,{{0,1}})), result:=Failed);
+          ]);
+        ]);
+      ]);
+    ]);
+  ];
+  result;
+];
+
+/* the irreducible factors of the leading coefficient l, {{factor, multiplicity},
+   ...}, without numbers and variables, or Failed */
+Factors'HFactorsOf(_l,_ring) <--
+[
+  Local(c,least,degrees,e,i,t,result,item);
+  degrees:=Factors'Degrees(l,ring);
+  least:=degrees;
+  ForEach(t,l)
+  [
+    e:=Factors'Exponents(t[1],ring);
+    For(i:=1,i<=ring[1],i++) least[i]:=Min(least[i],e[i]);
+  ];
+  e:=0;
+  For(i:=1,i<=ring[1],i++) e:=ShiftLeft(e,ring[2])+least[i];
+  t:={};
+  ForEach(c,Factors'HPrimitive(l)) DestructiveInsert(t,1,{c[1]-e,c[2]});
+  l:=t;
+  result:={};
+  If(Length(l) > 1,
+  [
+    l:=HeapSort(l,"Factors'IsLarger");
+    If(l[1][2] < 0, ForEach(t,l) t[2]:=-t[2]);
+    result:=Factors'Homogeneous(l,ring);
+    If(result != Failed,
+    [
+      t:={};
+      ForEach(item,result) If(Length(item[1]) > 1, DestructiveAppend(t,item));
+      result:=t;
+    ]);
+  ]);
+  result;
+];
+
+/* {factors, rest} like Factors'WithVariable, with rest = 1, or Failed if no good
+   values of the variables are found. f has no variable as a factor and no common
+   factor of the coefficients. */
+Factors'Hensel(_f,_from) <--
+[
+  Local(n,ring,mask,guard,degrees,largest,i,x,lc,best,t,l,content,item,k,variables,e,
+        result,position,primitive,reverse,reversed);
+  n:=from[1];
+  degrees:=Factors'Degrees(f,from);
+  largest:=Max(degrees);
+  // wider fields, for the powers of l and the products in the lifting
+  ring:={n,MathBitCount((largest+2)^3)+2};
+  mask:=ShiftLeft(1,ring[2])-1;
+  guard:=0;
+  For(i:=1,i<=n,i++) guard:=ShiftLeft(guard,ring[2])+ShiftLeft(1,ring[2]-1);
+  f:=Factors'HRepack(f,from,ring);
+
+  /* The main variable, and whether it is replaced by 1/x: the leading
+     coefficient should be an integer, else of small degree. Then the smallest
+     degree in x, and the fewest terms. */
+  x:=0;
+  For(i:=1,i<=n,i++) If(degrees[i] > 0,
+    ForEach(reverse,{False,True})
+    [
+      lc:=Factors'HLeading(If(reverse, Factors'HReverse(f,(n-i)*ring[2],mask), f),(n-i)*ring[2],mask);
+      e:=0;
+      ForEach(t,lc) e:=Max(e,Factors'TotalDegree(t[1],ring));
+      t:={e,degrees[i],Length(lc)};
+      If(x = 0 Or t[1] < best[1] Or (t[1] = best[1] And (t[2] < best[2] Or (t[2] = best[2] And t[3] < best[3]))),
+      [
+        x:=i;
+        best:=t;
+        reversed:=reverse;
+      ]);
+    ]);
+  position:=(n-x)*ring[2];
+  If(reversed, f:=Factors'HReverse(f,position,mask));
+  l:=Factors'HLeading(f,position,mask);
+
+  // the content: the factors of l which divide f
+  content:={};
+  primitive:={};
+  If(Length(l) > 1 Or l[1][1] != 0,
+  [
+    primitive:=Factors'HFactorsOf(l,ring);
+    If(primitive = Failed, f:={},
+      ForEach(item,primitive)
+      [
+        k:=0;
+        t:=Factors'HQuotient(f,item[1],guard);
+        While(t != Failed And k < item[2])
+        [
+          k++;
+          f:=t;
+          t:=If(k < item[2], Factors'HQuotient(f,item[1],guard), Failed);
+        ];
+        If(k > 0, DestructiveAppend(content,{item[1],k}));
+      ]);
+    t:={};
+    If(f != {},
+    [
+      l:=Factors'HLeading(f,position,mask);
+      ForEach(item,primitive) DestructiveAppend(t,item[1]);
+    ]);
+    primitive:=t;
+  ]);
+
+  If(f = {}, result:=Failed,
+  [
+    variables:={};
+    degrees:=Factors'Degrees(f,ring);
+    For(i:=1,i<=n,i++) If(i != x And degrees[i] > 0, DestructiveAppend(variables,{(n-i)*ring[2],0,degrees[i]}));
+    variables:=HeapSort(variables,"Factors'HIsBefore");
+    result:={};
+    If(Factors'HDegree(f,position,mask) = 1 Or variables = {},
+    [
+      // irreducible, or a polynomial in x
+      If(variables = {},
+        ForEach(item,Factors'Coefficients(Factors'Primitive(Factors'HToList(f,position,mask))))
+          DestructiveAppend(result,{Factors'HFromList(item[1],position),item[2]}),
+        result:={{f,1}});
+    ],
+    [
+      result:=Factors'HSplit(f,l,primitive,position,variables,ring,1);
+    ]);
+    If(result != Failed,
+    [
+      If(reversed, ForEach(item,result) item[1]:=Factors'HReverse(item[1],position,mask));
+      result:=Concat(content,result);
+      // the terms as in the original polynomial
+      ForEach(item,result) item[1]:=HeapSort(Factors'HRepack(item[1],ring,from),"Factors'IsLarger");
+      result:={result,{{0,1}}};
+    ]);
+  ]);
+  result;
+];

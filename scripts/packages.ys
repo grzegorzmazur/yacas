@@ -16,6 +16,7 @@ Defun(DefFileList,{}) {
     "example.rep/code.ys",
     "factors.rep/polynomials.ys",
     "factors.rep/multivariate.ys",
+    "factors.rep/hensel.ys",
     "factors.rep/code.ys",
     "functional.rep/code.ys",
     "graph.rep/code.ys",

@@ -185,10 +185,14 @@ Verify(Factors(x^2-y+y), {{x,2}});
 Verify(Factors(x*y-y*x+2), {{2,1}});
 // other coefficients
 Verify(Factors(x^2+Pi*y), Hold(Factors(x^2+Pi*y)));
-// too large: unevaluated, with an error
-Verify(Factors((a+b+c+d+e+f+g+h+i+j)^3-1), Hold(Factors((a+b+c+d+e+f+g+h+i+j)^3-1)));
-Verify(IsError("Factors'Fails"), True);
-ClearErrors();
+// many variables: Hensel lifting
+Verify(Length(Factors((a+b+c+d+e+f+g+h+i+j)^3-1)), 2);
+Verify(Factors(((a+b+c+d+e+f+g)^2-1)^2), {{a+b+c+d+e+f+g+1,2},{a+b+c+d+e+f+g-1,2}});
+TestPoly(((a+b)*x^2+c*d*x+e+f+g+h)*((a-b)*x+c+d*e*f+g*h)*((c+d)*y^2+a*b+e*f*g*h+1),
+  {{(a+b)*x^2+c*d*x+e+f+g+h,1},{(a-b)*x+c+d*e*f+g*h,1},{(c+d)*y^2+a*b+e*f*g*h+1,1}});
+TestPoly((a*b+c)*(x^2*(a*b+c)+y*z*d+e*f*g+h)*(x*y*z+a+b+c+d+e+f+g+h),
+  {{a*b+c,1},{x^2*(a*b+c)+y*z*d+e*f*g+h,1},{x*y*z+a+b+c+d+e+f+g+h,1}});
+Verify(Length(Factors(Determinant({{a,b,c,d,e},{f,g,h,i,j},{k,l,m,n,o},{p,q,r,s,t},{u,v,w,x,y}}))), 1);
 // Roots is for one variable
 Verify(Roots(x^2-y^2), Hold(Roots(x^2-y^2)));
 Verify(Roots(5), {});

@@ -79,8 +79,10 @@ set (YACAS_SCRIPTS
     scripts/example.rep/code.ys.def
     scripts/factors.rep/polynomials.ys
     scripts/factors.rep/multivariate.ys
+    scripts/factors.rep/hensel.ys
     scripts/factors.rep/polynomials.ys.def
     scripts/factors.rep/multivariate.ys.def
+    scripts/factors.rep/hensel.ys.def
     scripts/factors.rep/code.ys
     scripts/factors.rep/code.ys.def
     scripts/functional.rep/code.ys
