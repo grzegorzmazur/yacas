@@ -21,7 +21,11 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <cctype>
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <utility>
 #include <vector>
 
@@ -137,6 +141,57 @@ namespace {
         return q;
     }
 
+    bool is_digit(char c) { return c >= '0' && c <= '9'; }
+
+    bool is_space(char c)
+    {
+        return std::isspace(static_cast<unsigned char>(c)) != 0;
+    }
+
+    // Skip the sign, and return whether it is a minus
+    bool skip_sign(std::string_view& s)
+    {
+        const bool negative = s.starts_with('-');
+        if (negative || s.starts_with('+'))
+            s.remove_prefix(1);
+        return negative;
+    }
+
+    // Skip the digits, and return them
+    std::string_view skip_digits(std::string_view& s)
+    {
+        std::size_t n = 0;
+        while (n < s.size() && is_digit(s[n]))
+            ++n;
+
+        const std::string_view digits = s.substr(0, n);
+        s.remove_prefix(n);
+        return digits;
+    }
+
+    // The value of some digits, or twice the largest exponent if it is greater
+    // than that
+    RR::Exponent exponent_value(std::string_view digits)
+    {
+        RR::Exponent e = 0;
+        for (const char c : digits) {
+            if (e > RR::EXPONENT_MAX / 10)
+                return 2 * RR::EXPONENT_MAX;
+            e = 10 * e + (c - '0');
+        }
+        return e;
+    }
+
+    // n has at most 64 bits
+    std::uint64_t to_uint64(const NN& n)
+    {
+        NN high(n);
+        high >>= 32;
+        NN low(n);
+        low &= NN(0xffffffffu);
+        return (std::uint64_t{high.to_unsigned()} << 32) | low.to_unsigned();
+    }
+
     int sign(const ZZ& z)
     {
         if (z.is_zero())
@@ -147,6 +202,190 @@ namespace {
 
 namespace yacas {
     namespace mp {
+        RR::RR(double x)
+        {
+            if (!std::isfinite(x))
+                throw std::domain_error("yacas::mp::RR: number isn't finite");
+
+            // an integer times a power of 2
+            constexpr int no_bits = std::numeric_limits<double>::digits;
+            int e = 0;
+            const double m = std::scalbn(std::frexp(x, &e), no_bits);
+            e -= no_bits;
+
+            _mantissa = ZZ(static_cast<std::int64_t>(m));
+
+            if (e >= 0) {
+                _mantissa <<= static_cast<unsigned>(e);
+            } else {
+                // 2^e = 5^-e * 10^e
+                while (e < 0 && _mantissa.is_even() && !_mantissa.is_zero()) {
+                    _mantissa >>= 1;
+                    ++e;
+                }
+
+                ZZ p(5);
+                p.pow(static_cast<unsigned>(-e));
+                _mantissa *= p;
+                _exponent = e;
+            }
+
+            check();
+        }
+
+        RR::RR(std::string_view text)
+        {
+            std::string_view s(text);
+
+            while (!s.empty() && is_space(s.front()))
+                s.remove_prefix(1);
+            while (!s.empty() && is_space(s.back()))
+                s.remove_suffix(1);
+
+            const bool negative = skip_sign(s);
+
+            std::string digits(skip_digits(s));
+            bool valid = !digits.empty();
+
+            if (s.starts_with('.')) {
+                s.remove_prefix(1);
+                std::string_view fraction = skip_digits(s);
+                valid = valid || !fraction.empty();
+
+                while (fraction.ends_with('0'))
+                    fraction.remove_suffix(1);
+
+                digits += fraction;
+                _exponent = -static_cast<Exponent>(fraction.size());
+            }
+
+            if (valid && (s.starts_with('e') || s.starts_with('E'))) {
+                s.remove_prefix(1);
+                const bool minus = skip_sign(s);
+                const std::string_view e = skip_digits(s);
+                valid = !e.empty();
+                _exponent += minus ? -exponent_value(e) : exponent_value(e);
+            }
+
+            if (!valid || !s.empty())
+                throw ParseError(text);
+
+            // only 0 before the point, and nothing but zeros behind it
+            _mantissa = ZZ(digits.empty() ? "0" : digits);
+            if (negative)
+                _mantissa.neg();
+
+            check();
+        }
+
+        bool RR::is_integer() const
+        {
+            if (_exponent >= 0)
+                return true;
+
+            if (magnitude() <= 0)
+                return false;
+
+            NN m(absolute(_mantissa));
+            return m.div_rem(power_of_10(static_cast<std::size_t>(-_exponent)))
+                .is_zero();
+        }
+
+        ZZ RR::trunc() const
+        {
+            const Exponent n = magnitude();
+
+            if (n <= 0)
+                return ZZ();
+
+            if (n > INTEGER_DIGITS_MAX)
+                throw SizeError();
+
+            if (_exponent >= 0)
+                return scaled(_mantissa, static_cast<std::size_t>(_exponent));
+
+            ZZ z(_mantissa);
+            z /= ZZ(power_of_10(static_cast<std::size_t>(-_exponent)));
+            return z;
+        }
+
+        ZZ RR::floor() const
+        {
+            ZZ z(trunc());
+            if (is_negative() && !is_integer())
+                z -= 1;
+            return z;
+        }
+
+        double RR::to_double() const
+        {
+            // all numbers of this magnitude are infinite, or 0
+            constexpr Exponent limit = 400;
+
+            const Exponent n = magnitude();
+
+            if (is_zero() || n < -limit)
+                return 0;
+
+            if (n > limit)
+                return is_negative() ? -std::numeric_limits<double>::infinity()
+                                     : std::numeric_limits<double>::infinity();
+
+            // the absolute value is p / q
+            NN p(absolute(_mantissa));
+            NN q(NN::ONE);
+            if (_exponent >= 0)
+                p *= power_of_10(static_cast<std::size_t>(_exponent));
+            else
+                q = power_of_10(static_cast<std::size_t>(-_exponent));
+
+            // and (m + r) * 2^e, where m has 63 or 64 bits and 0 <= r < 1
+            const int e = static_cast<int>(p.no_bits()) -
+                          static_cast<int>(q.no_bits()) - 63;
+            if (e < 0)
+                p <<= static_cast<unsigned>(-e);
+            else
+                q <<= static_cast<unsigned>(e);
+
+            const bool exact = p.div_rem(q).is_zero();
+            const std::uint64_t m = to_uint64(p);
+
+            // Round to the bits of a double, which are fewer for the smallest
+            // numbers
+            constexpr int lowest = std::numeric_limits<double>::min_exponent -
+                                   std::numeric_limits<double>::digits;
+            const int no_bits = static_cast<int>(p.no_bits());
+            const int drop = std::max(
+                no_bits - std::numeric_limits<double>::digits, lowest - e);
+
+            if (drop > no_bits)
+                return 0;
+
+            std::uint64_t kept = drop < 64 ? m >> drop : 0;
+            const std::uint64_t half = std::uint64_t{1} << (drop - 1);
+            const std::uint64_t rest = m & (half | (half - 1));
+
+            if (rest > half || (rest == half && (!exact || kept % 2 == 1)))
+                ++kept;
+
+            const double x = std::ldexp(static_cast<double>(kept), e + drop);
+
+            // not -x, which would be -0 for 0
+            return is_negative() ? 0 - x : x;
+        }
+
+        std::string RR::to_string() const
+        {
+            std::string s(_mantissa.to_string());
+
+            if (_exponent != 0) {
+                s += 'e';
+                s += std::to_string(_exponent);
+            }
+
+            return s;
+        }
+
         RR::Exponent RR::magnitude() const
         {
             const std::size_t n = is_negative()
