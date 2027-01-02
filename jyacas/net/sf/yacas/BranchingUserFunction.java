@@ -153,6 +153,13 @@ class BranchingUserFunction extends LispArityUserFunction
   /// #iParamList and #iParameters are set from \a aParameters.
   BranchingUserFunction(LispPtr aParameters) throws Exception
   {
+    this(aParameters, true);
+  }
+
+  /// \param aVariables whether the parameters are local variables in the rules
+  BranchingUserFunction(LispPtr aParameters, boolean aVariables) throws Exception
+  {
+    iVariables = aVariables;
     iParamList.Set(aParameters.Get());
     LispIterator iter = new LispIterator(aParameters);
     while (iter.GetObject() != null)
@@ -350,11 +357,14 @@ class BranchingUserFunction extends LispArityUserFunction
     try
     {
       // define the local variables.
-      for (i=0;i<arity;i++)
+      if (iVariables)
       {
-          String variable = iParameters.get(i).iParameter;
-          // set the variable to the new value
-          aEnvironment.NewLocal(variable,arguments[i].Get());
+          for (i=0;i<arity;i++)
+          {
+              String variable = iParameters.get(i).iParameter;
+              // set the variable to the new value
+              aEnvironment.NewLocal(variable,arguments[i].Get());
+          }
       }
 
       // walk the rules database, returning the evaluated result if the
@@ -611,5 +621,8 @@ class BranchingUserFunction extends LispArityUserFunction
 
   /// True if one of the arguments is a bound variable
   private boolean iBinds = false;
+
+  /// True if the parameters are local variables in the rules
+  private final boolean iVariables;
 }
 

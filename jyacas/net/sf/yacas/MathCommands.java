@@ -889,6 +889,17 @@ class MathCommands
     LispError.CHK_ARG_CORE(aEnvironment,aStackTop,orig != null, 1);
     args.Set(YacasEvalCaller.ARGUMENT(aEnvironment, aStackTop, 2).Get());
 
+    // Only their number, if the parameters aren't variables
+    if (!aListed && args.Get() != null && args.Get().String() != null &&
+        LispStandard.IsNumber(args.Get().String(),false))
+    {
+      int arity = Integer.parseInt(args.Get().String(),10);
+      LispError.CHK_ARG_CORE(aEnvironment,aStackTop,arity >= 0,2);
+      aEnvironment.DeclareRuleBase(LispStandard.SymbolName(aEnvironment,orig),arity);
+      LispStandard.InternalTrue(aEnvironment,YacasEvalCaller.RESULT(aEnvironment, aStackTop));
+      return;
+    }
+
     // The arguments
     LispError.CHK_ISLIST_CORE(aEnvironment,aStackTop,args,2);
 

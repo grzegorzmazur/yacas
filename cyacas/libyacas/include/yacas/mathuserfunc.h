@@ -122,7 +122,8 @@ public:
   /// \param aParameters linked list constaining the names of the arguments
   ///
   /// #iParamList and #iParameters are set from \a aParameters.
-  BranchingUserFunction(LispPtr& aParameters);
+  /// \param aVariables whether the parameters are local variables in the rules
+  BranchingUserFunction(LispPtr& aParameters, bool aVariables = true);
 
   /// Destructor.
   ~BranchingUserFunction();
@@ -215,6 +216,9 @@ protected:
 
   /// True if one of the arguments is a bound variable
   bool iBinds = false;
+
+  /// True if the parameters are local variables in the rules
+  bool iVariables;
 };
 
 class ListedBranchingUserFunction final: public BranchingUserFunction

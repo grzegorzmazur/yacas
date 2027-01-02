@@ -488,6 +488,22 @@ void LispEnvironment::Retract(const LispString* aOperator, int aArity)
         i->second.DeleteBase(aArity);
 }
 
+void LispEnvironment::DeclareRuleBase(const LispString* aOperator, int aArity)
+{
+    if (Protected(aOperator))
+        throw LispErrProtectedSymbol(*aOperator);
+
+    LispPtr parameters;
+    for (int i = aArity; i > 0; --i) {
+        LispPtr p(LispAtom::New(*this, "arg" + std::to_string(i)));
+        p->Nixed() = parameters;
+        parameters = p;
+    }
+
+    MultiUserFunction(aOperator)->DefineRuleBase(
+        new BranchingUserFunction(parameters, false));
+}
+
 void LispEnvironment::DeclareRuleBase(const LispString* aOperator,
                                       LispPtr& aParameters,
                                       int aListed)

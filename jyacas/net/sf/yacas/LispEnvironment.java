@@ -476,6 +476,24 @@ final class LispEnvironment
   }
 
 
+  /// Declare a function whose parameters aren't local variables, because all its
+  /// rules are patterns and only use the variables of these. The parameters are
+  /// called arg1, arg2, ... for HoldArgument() and BindArgument().
+  public void DeclareRuleBase(String aOperator, int aArity) throws Exception
+  {
+    Check(!IsProtected(aOperator), LispError.KLispErrSymbolProtected);
+
+    LispPtr parameters = new LispPtr();
+    for (int i = aArity; i > 0; i--)
+    {
+      LispObject parameter = LispAtom.New(this, "arg" + i);
+      parameter.Next().Set(parameters.Get());
+      parameters.Set(parameter);
+    }
+
+    MultiUserFunction(aOperator).DefineRuleBase(new BranchingUserFunction(parameters, false));
+  }
+
   public void DeclareRuleBase(String aOperator, LispPtr aParameters, boolean aListed) throws Exception
   {
     Check(!IsProtected(aOperator), LispError.KLispErrSymbolProtected);

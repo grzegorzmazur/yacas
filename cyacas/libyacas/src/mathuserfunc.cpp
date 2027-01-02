@@ -50,10 +50,12 @@ LispPtr& BranchingUserFunction::BranchPattern::Body()
     return iBody;
 }
 
-BranchingUserFunction::BranchingUserFunction(LispPtr& aParameters) :
+BranchingUserFunction::BranchingUserFunction(LispPtr& aParameters,
+                                             bool aVariables) :
     iParameters(),
     iRules(),
-    iParamList(aParameters)
+    iParamList(aParameters),
+    iVariables(aVariables)
 {
     for (LispIterator iter(aParameters); iter.getObj(); ++iter) {
         if (!iter.getObj()->String())
@@ -215,10 +217,12 @@ void BranchingUserFunction::Evaluate(LispPtr& aResult,
     LispLocalFrame frame(aEnvironment, Fenced());
 
     // define the local variables.
-    for (unsigned i = 0; i < arity; ++i) {
-        const LispString* variable = iParameters[i].iParameter;
-        // set the variable to the new value
-        aEnvironment.NewLocal(variable, arguments[i]);
+    if (iVariables) {
+        for (unsigned i = 0; i < arity; ++i) {
+            const LispString* variable = iParameters[i].iParameter;
+            // set the variable to the new value
+            aEnvironment.NewLocal(variable, arguments[i]);
+        }
     }
 
     // walk the rules database, returning the evaluated result if the

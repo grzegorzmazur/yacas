@@ -47,10 +47,9 @@ Rule("DefinePattern",4,10,True)
   DefLoadFunction(patternoper);
   If(Not(RuleBaseDefined(patternoper,arity)),
      [
-      // the parameters are called pattern'arg1, pattern'arg2, ..., because a
-      // symbol of the same name in an argument would be confused with them
-      // (Hold: not a variable pattern'arg)
-      MacroRuleBase(patternoper,MakeVector(Hold(pattern'arg),arity));
+      // the rules use the variables of their patterns. Variables for the
+      // parameters would only hide symbols of the same name in the arguments
+      MacroRuleBase(patternoper,arity);
      ]
     );
   Set(patt,Pattern'Create(patternvars,postpredicate));
