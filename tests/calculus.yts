@@ -109,6 +109,28 @@ Verify(Limit(x,Infinity)Ln(x+1)^2/Sqrt(x), 0);
 Verify(Limit(x,Infinity)(Ln(x+1)-Ln(x)), 0);
 Verify(Limit(x,Infinity)-Ln(x+1)^2/Ln(Ln(x)), -Infinity);
 
+// Sign(f) and Abs(f) where f goes to 0: 0 was put in (#1014)
+Verify({Limit(x,0,Right) Sign(x),Limit(x,0,Left) Sign(x),Limit(x,0) Sign(x)}, {1,-1,Undefined});
+Verify({Limit(x,0) Sign(x^2),Limit(x,0) Sign(-x^2),Limit(x,0) Sign(Cos(x)-1)}, {1,-1,-1});
+Verify({Limit(x,1,Left) Sign(x-1),Limit(x,2) Sign(x-1),Limit(x,0) Sign(x)*x}, {-1,1,0});
+Verify({Limit(x,Infinity) Sign(1/x),Limit(x,-Infinity) Sign(1/x),Limit(x,Infinity) Sign(3-x)}, {1,-1,-1});
+Verify({Limit(x,0,Right) Abs(x)/x,Limit(x,0,Left) Abs(x)/x,Limit(x,0) Abs(x)/x}, {1,-1,Undefined});
+Verify({Limit(x,0,Right) x/Abs(x),Limit(x,0,Left) x/Abs(x)}, {1,-1});
+Verify({Limit(x,3,Left) Abs(x-3)/(x-3),Limit(x,a,Left) Abs(x-a)/(x-a)}, {-1,-1});
+Verify({Limit(x,0,Left) Abs(Sin(x))/x,Limit(x,0) Abs(Cos(x)-1)/x^2}, {-1,1/2});
+Verify({Limit(x,0,Right) (x+Abs(x))/x,Limit(x,0,Left) (x+Abs(x))/x}, {2,0});
+Verify({Limit(x,0,Right) (Exp(Abs(x))-1+x)/x,Limit(x,0,Left) (Exp(Abs(x))-1+x)/x}, {2,0});
+Verify({Limit(x,0,Left) Abs(Abs(x)-x)/x,Limit(x,0,Right) Abs(Abs(x)-x)/x}, {-2,0});
+Verify({Limit(x,0) Abs(x),Limit(x,0) Sqrt(Abs(x)),Limit(x,0) x*Ln(Abs(x)),Limit(x,0) Abs(x)^x}, {0,0,0,1});
+// with constants, which are taken as different from 0
+Verify({Limit(x,0) Abs(a*x)/Abs(x),Limit(x,0) Sign(a*x^2)}, {Sign(a)*a,Sign(a)});
+Verify({Limit(x,0) Sign(x-a),Limit(x,0) Abs(x-a)}, {Sign(-a),Abs(-a)});
+Verify({Limit(x,0,Left) Abs(f*x)/x,Limit(x,0,Left) Abs(sign*x)/x,Limit(p,0,Left) Abs(p*lead)/p}, {-Sign(f)*f,-Sign(sign)*sign,-Sign(lead)*lead});
+// no sign near the point, and 0 everywhere
+Verify({Limit(x,0) Sign(x*Sin(1/x)),Limit(x,0) Abs(x*Sin(1/x))}, {Undefined,0});
+Verify(Limit(x,0) Sign(Sin(x)^2+Cos(x)^2-1), 0);
+Verify(Limit(x,0) Sign(Exp(-1/x^2)), 1);
+
 
 [
   Local(z);
