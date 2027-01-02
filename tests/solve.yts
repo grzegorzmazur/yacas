@@ -339,6 +339,23 @@ Verify(PSolve(x^3+x+1, x)[1], (Sqrt(31/108)-1/2)^(1/3)-(1/2+Sqrt(31/108))^(1/3))
   ForEach(z, N(PSolve(x^4-2*x^2+1, x))) Verify(N(Abs(Eval(z^2-1))) < 10^(-3), True);
 ];
 
+// The coefficients can be symbols named like the variables of PSolve and Solve.
+// The result is the one for another name.
+Clear(i); // from VerifySolve
+[
+  Local(names, name, poly, eq);
+  names := {"a", "b", "c", "d", "k", "n", "y", "z", "uni", "phi0"};
+  ForEach(poly, {x^2+xxa*x+1, xxa*x^2+x+1, x^3-xxa, x^4-xxa, x^4+xxa*x^2+1, x^4+xxa*x+1})
+    ForEach(name, names)
+      Verify(PSolve(Subst(xxa,Atom(name)) poly, x) = (Subst(xxa,Atom(name)) PSolve(poly, x)), True);
+  names := {"i", "var", "expr", "context", "res", "sol"};
+  ForEach(eq, {Sin(x)^2+xxa*Sin(x), Exp(x)^2+xxa*Exp(x)+1, Ln(x)^2-xxa})
+    ForEach(name, names)
+      Verify(Solve((Subst(xxa,Atom(name)) eq) == 0, x) = (Subst(xxa,Atom(name)) Solve(eq == 0, x)), True);
+];
+Verify(PSolve(x^2+a*x+1,x), {(Sqrt(a^2-4)-a)/2,(-(a+Sqrt(a^2-4)))/2});
+Verify(Solve(Sin(x)^2+i*Sin(x)==0,x), {x==0,x==Pi,x== -ArcSin(i),x==Pi+ArcSin(i)});
+
 /* Added the ability to Solve and Where to handle expressions more complex than just variables.
    One can now Solve for say x[1], or Sin(x) (it only uses a simple comparison for now though).
    The following test just assures that that will never break.
