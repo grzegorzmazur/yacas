@@ -414,3 +414,7 @@ NextTest("Trigonometric functions of small negative numbers");
   Verify(N(Sin(-0.)), 0);
   Builtin'Precision'Set(p);
 ];
+
+// Ticket 1057: the fraction was added with the precision for the integer part
+Verify(N(Abs(Bernoulli(30) - 601580873.900642368384303868174835916771400642368384303868175) < 10^(-48), 60), True);
+Verify(N(Abs(Zeta(30) - 1.00000000093132743241966818287176473502121981356795513681618) < 10^(-57), 60), True);

@@ -74,10 +74,10 @@ Bernoulli1(n_IsEven)_(n>=2) <-- [
 		)
 		*N(2*n! /(2*Pi)^n)))
 		// 2*Pi*e is approx. 17, add 1 to guard precision
-		* (2*Mod(n/2,2)-1)	// sign of B
-		+ BernoulliFracPart(n);	// this already has the right sign
+		* (2*Mod(n/2,2)-1);	// sign of B
 	Builtin'Precision'Set(prec);	// restore old precision
-	B;
+	// the precision above is enough for the integer part only
+	B + BernoulliFracPart(n);	// this already has the right sign
 ];
 
 /// Bernoulli numbers; algorithm from: R. P. Brent, "A FORTRAN multiple-precision arithmetic package", ACM TOMS vol. 4, no. 1, p. 57 (1978).
