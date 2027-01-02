@@ -97,10 +97,10 @@ class LispNumber: public LispObject, public FastAlloc<LispNumber>
 public:
     /// constructors:
     /// construct from another LispNumber
-  LispNumber(BigNumber* aNumber) : iNumber(aNumber), iString(nullptr) {}
-  LispNumber(const LispNumber& other) : LispObject(other), iNumber(other.iNumber), iString(other.iString) {}
+  LispNumber(BigNumber* aNumber) : iLiteral(false), iNumber(aNumber), iString(nullptr) {}
+  LispNumber(const LispNumber& other) : LispObject(other), iLiteral(other.iLiteral), iNumber(other.iNumber), iString(other.iString) {}
   /// construct from a decimal string representation (also create a number object) and use aBasePrecision decimal digits
-  LispNumber(LispString * aString, int aBasePrecision) : iNumber(nullptr), iString(aString) { Number(aBasePrecision); }
+  LispNumber(LispString * aString, int aBasePrecision) : iLiteral(true), iNumber(nullptr), iString(aString) { Number(aBasePrecision); }
 
   LispObject* Copy() const override { return new LispNumber(*this); }
   /// return a string representation in decimal with maximum decimal precision allowed by the inherent accuracy of the number
@@ -108,6 +108,9 @@ public:
   /// give access to the BigNumber object; if necessary, will create a BigNumber object out of the stored string, at given precision (in decimal?)
   BigNumber* Number(int aPrecision) override;
 private:
+  /// whether the number was given as a string. Otherwise the string is the
+  /// rounded text of iNumber, and has fewer digits
+  bool iLiteral;
   /// number object; nullptr if not yet converted from string
   RefPtr<BigNumber> iNumber;
   /// string representation in decimal; nullptr if not yet converted from BigNumber

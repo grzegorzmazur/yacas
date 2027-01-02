@@ -211,3 +211,22 @@ Verify(Rationalize({1.2,3.123,-0.5,0.}),{6/5,3123/1000,-1/2,0});
 // the last of ten digits was lost for negative numbers
 Verify(Rationalize(-1371.534381),-1371534381/1000000);
 Verify(Rationalize(-0.3512973157),-3512973157/10000000000);
+
+NextTest("Writing a number doesn't change it");
+
+// Ticket 1028: a calculated number was read again from its rounded text
+[
+  Local(l,a);
+  l:={MathDivide(2.,3),MathDivide(-1.,7)};
+  a:=N({l[1]*3-2,l[2]*7+1},25);
+  ToString() Write(l);
+  Verify(N({l[1]*3-2,l[2]*7+1},25)=a, True);
+  // N makes the text of the numbers, too
+  l:={MathDivide(2.,3),MathDivide(-1.,7)};
+  N(l);
+  Verify(N({l[1]*3-2,l[2]*7+1},25)=a, True);
+  // a number which was given as text is exact, and gets more digits
+  l:={2.};
+  ToString() Write(l);
+  Verify(N(Sqrt(l[1]),50)=N(Sqrt(2),50), True);
+];
