@@ -125,7 +125,7 @@ Bodied("Taylor3'TaylorCoefs",0);
 210 # Taylor3'UniFunction(_any)_
       (
         [
-          Local(result);
+          Local(result,var);
           result:= Deriv(var)UnList({Atom(any),var});
           Type(result) != "Deriv";
         ]
@@ -136,6 +136,7 @@ Bodied("Taylor3'TaylorCoefs",0);
 210 # Taylor3'CompCoeff(_any, n_IsInteger)  
     <-- 
     [
+      Local(var);
       Limit(var,0)(Deriv(var,n)(UnList({Atom(any),var}))/n!);
     ];
 

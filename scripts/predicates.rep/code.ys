@@ -271,7 +271,7 @@ IsVariable(_expr) <-- (IsAtom(expr) And Not(expr=Infinity) And Not(expr= -Infini
 
 // check that all items in the list are numbers
 IsNumericList(_arg'list) <-- IsList(arg'list) And
-	("And" @ (MapSingle(Hold({{x},IsNumber(N(Eval(x)))}), arg'list)));
+	("And" @ (MapSingle(Lambda({x},IsNumber(N(Eval(x)))), arg'list)));
 
 //////////////////////////////////////////////////
 /// Predicates HasExpr*, HasFunc*, ListHasFunc

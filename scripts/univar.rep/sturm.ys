@@ -6,7 +6,7 @@ LocalSymbols(x)
 [
 
 10 # RealRoots'IsPolynomial(_variable,p_IsList) <--
-  Apply("And",MapSingle({{q},RealRoots'IsPolynomial(variable,q)},p));
+  Apply("And",MapSingle(Lambda({q},RealRoots'IsPolynomial(variable,q)),p));
 20 # RealRoots'IsPolynomial(_variable,_p) <-- CanBeUni(variable,p);
 
 // The variable of p is the only one, or the user's x if there are others too.
@@ -221,7 +221,7 @@ RealRoots'SturmSequence(_p) <--
 ];
 RealRoots'SturmVariations(_S) <--
 [
-  Local(result,prev);
+  Local(result,prev,item);
 //Echo("S = ",S);
   result:=0;
   While(Length(S)>0 And IsZero(S[1])) S:=Tail(S);

@@ -123,7 +123,7 @@ WriteCharField(charfield,width):=
 
 PutString(charfield,x,y,string):=
 [
-  cf[y] := StringMid'Set(x,string,cf[y]);
+  charfield[y] := StringMid'Set(x,string,charfield[y]);
   True;
 ];
 
@@ -209,7 +209,7 @@ FormulaBracket(f):=
 
 10 # FormulaArrayItem(xx_IsList) <--
 [
-  Local(sub,height);
+  Local(sub,height,item);
   sub := {};
   height := 0;
   ForEach(item,xx)
@@ -227,7 +227,7 @@ FormulaBracket(f):=
 
 2 # Formula(xx_IsList) <--
 [
-  Local(sub,width,height);
+  Local(sub,width,height,item);
   sub:={};
   width := 0;
   height := 1;
@@ -388,6 +388,7 @@ Rule("RenderFormula",4,5,f[5] = "Atom")
 
 Rule("RenderFormula",4,6,True)
 [
+  Local(item);
   ForEach(item,f[6])
   [
     RenderFormula(cf,item,MathAdd(x, f[1]),MathAdd(y, f[2]));

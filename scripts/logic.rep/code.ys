@@ -114,7 +114,7 @@ CanProveAux(_proposition)                           <-- LogicSimplify(propositio
 
 20 # LogicSimplify(_proposition, _level) <--
 [
-  Local(cnf, list, clauses);
+  Local(cnf, list, clauses, clause, item);
   Check(level > 1, "Wrong level");
   // First get the CNF version of the proposition
   Set(cnf, CNF(proposition));

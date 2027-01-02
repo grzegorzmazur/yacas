@@ -24,3 +24,5 @@ TestYacas(TSimplify(TSum({i,j})TD(i)TD(j)(X(i)*X(j))), Ndim+Ndim^2);
 TestYacas(TSimplify(TSum({i})TD(i)(X(i)*X(j)*X(j))),  Ndim*X(j)^2+2*X(j)^2);
 TestYacas(TSimplify(TSum({i,j,k})TD(i)TD(j)TD(k)(X(i)*X(j)*X(k))),  3*Ndim^2+2*Ndim+Ndim^3);
 
+Verify(TExplicitSum(3)TSum({i})Delta(i,i), Delta(1,1)+Delta(2,2)+Delta(3,3));
+Verify(TExplicitSum(3)TSum({i})(X(i)*i), X(1)+2*X(2)+3*X(3));

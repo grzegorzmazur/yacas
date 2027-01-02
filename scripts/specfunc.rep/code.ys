@@ -122,12 +122,12 @@ Bernoulli(n_IsInteger, _x) <-- [
 //40 # BesselI(_n,x_IsComplex)_(Abs(x)<= 2*Gamma(n) )  <-- N(BesselNsmall(n,x,1));
 40 # BesselJ(_n,x_IsComplex)_(N(Abs(x)<= 2*Gamma(n)) )  <-- 
 [
-ApproxInfSum((-1)^k*(x/2)^(2*k+c[1])/(k! * Gamma(k+c[1]+1) ),0,x,{n} );
+ApproxInfSum(Lambda({k},(-1)^k*(x/2)^(2*k+n)/(k! * Gamma(k+n+1))),0);
 ];
 
 40 # BesselI(_n,x_IsComplex)_(IsConstant(x) And Abs(x)<= 2*Gamma(n) )  <--
 [
-ApproxInfSum((x/2)^(2*k+c[1])/(k! * Gamma(k+c[1]+1) ),0,x,{n} );
+ApproxInfSum(Lambda({k},(x/2)^(2*k+n)/(k! * Gamma(k+n+1))),0);
 ];
 
 
@@ -139,17 +139,12 @@ ApproxInfSum((x/2)^(2*k+c[1])/(k! * Gamma(k+c[1]+1) ),0,x,{n} );
 //50 # BesselJ(_n_IsPositiveNumber,_z_IsComplex) <-- BesselJN(n,z);
 
 
-// Ex:
-// Bessel of order n:
-// ApproxInfSum((-1)^k*(x/2)^(2*k+c[1])/(k! * Gamma(k+c[1]+1) ),1,x,{n} );
-
-Function("ApproxInfSum",{expr,start,x})[
-	`ApproxInfSum(@expr,start,x,{0});
-];
+// ApproxInfSum(func,start) adds func(k) for k = start, start+1, ... until the
+// terms are small enough. For example the Bessel function of order n:
+// ApproxInfSum(Lambda({k},(-1)^k*(x/2)^(2*k+n)/(k! * Gamma(k+n+1))),0);
 
 /// FIXME this has a roundoff problem when InNumericMode()=True
-// Summation must be on k
-Function("ApproxInfSum",{expr,start,x,c})
+Function("ApproxInfSum",{func,start})
 [
         Local(term,result,k);
         Local(prec,eps,tmp);
@@ -158,14 +153,14 @@ Function("ApproxInfSum",{expr,start,x,c})
         Builtin'Precision'Set(prec+2); // this is a guess
 //        eps:=5*10^(-prec);
         eps:=10^(-prec);
-//Echo(expr);
+//Echo(func);
 //Echo("     eps = ",N(Eval(eps)));
 
         term:=1;
         k:=start;
         result:=0;
         While( N(Abs(term) >= eps) )[
-                term:=N(Eval(expr));
+                term:=N(Apply(func,{k}));
 		//Echo({"term is ",term});
                 k:=k+1;
 		result:=result+term;
@@ -185,9 +180,8 @@ Function("ApproxInfSum",{expr,start,x,c})
   result;
 ];
 
-// the term is evaluated for each k, with k, x and c local, so it is held
-// (evaluating it at the call would use variables called k or c)
-HoldArg("ApproxInfSum",expr);
+// func can use variables of the caller
+UnFence("ApproxInfSum",2);
 
 /////////////////////////////////////////////////
 /// Error and complementary error functions
@@ -296,8 +290,8 @@ Erf'Asymptotic(_x, _shift, _scale) <--
 10 # FresnelCos(Infinity)       <-- 1/2;
 10 # FresnelCos(x_IsNumber)_(x<0)       <-- -FresnelCos(x);
 
-40 # FresnelSin(x_IsNumber)_(Abs(x) <= 1) <-- N(Sqrt(2/Pi)*ApproxInfSum((-1)^(k+1)*x^(2*k+1)/(k! * (2*k+1)),1,x));
-40 # FresnelCos(x_IsNumber)_(Abs(x) <= 1) <-- N(Sqrt(2/Pi)*ApproxInfSum((-1)^(k+1)*x^(4*k-3)/((4*k-3) * (2*k-2)! ),1,x));
+40 # FresnelSin(x_IsNumber)_(Abs(x) <= 1) <-- N(Sqrt(2/Pi)*ApproxInfSum(Lambda({k},(-1)^(k+1)*x^(2*k+1)/(k! * (2*k+1))),1));
+40 # FresnelCos(x_IsNumber)_(Abs(x) <= 1) <-- N(Sqrt(2/Pi)*ApproxInfSum(Lambda({k},(-1)^(k+1)*x^(4*k-3)/((4*k-3) * (2*k-2)! )),1));
 
 /////////////////////////////////////////////////
 /// Lambert's $W$ function.
@@ -358,7 +352,7 @@ The function has real values for real $x >= -Exp(-1)$. (This point is a logarith
 10 # PolyLog(_n,_m)_(m= -1)	<-- DirichletEta(n);
 // only for an order that is a negative integer: anything else, a symbol too,
 // stays unevaluated (#598)
-10 # PolyLog(_n,_x)_(IsNegativeInteger(n))	<-- (1/((1-x)^(-n+1)))*Sum(i,0,-n,Eulerian(-n,i)*x^(-n-i) );
+10 # PolyLog(_n,_x)_(IsNegativeInteger(n))	<-- [ Local(i); (1/((1-x)^(-n+1)))*Sum(i,0,-n,Eulerian(-n,i)*x^(-n-i) ); ];
 //10 # PolyLog(_n,_x)_(n= -3)	<-- x*(x^2 + 4*x + 1)/(x-1)^4;
 //10 # PolyLog(_n,_x)_(n= -2)	<-- x*(x+1)/(1-x)^3;
 //10 # PolyLog(_n,_x)_(n= -1)	<-- x/(1-x)^2;
@@ -370,7 +364,7 @@ The function has real values for real $x >= -Exp(-1)$. (This point is a logarith
 10 # PolyLog(2,2)		<-- Pi^2/4 - Pi*I*Ln(2);
 
 20 # PolyLog(_n,_x)_(InNumericMode() And  x < -1 )  <-- [
-	Local(prec,result);
+	Local(prec,result,r);
 	prec:=Builtin'Precision'Get();
 	Builtin'Precision'Set(prec+5);
 	Echo("Warning: PolyLog is only currently accurate for x in [-1,1]");
@@ -562,7 +556,7 @@ CatalanConstNum2() :=
 
 
 
-10 # Digamma(_n)_(IsPositiveInteger(n)) <-- Sum(m,1,n-1,1/m) - EulerGamma;
+10 # Digamma(_n)_(IsPositiveInteger(n)) <-- [ Local(m); Sum(m,1,n-1,1/m) - EulerGamma; ];
 // needs Erf() that takes complex argument
 /*
 10 # DawsonIntegral(_x) <-- [

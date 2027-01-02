@@ -129,7 +129,7 @@ LocalSymbols(rformRegularOps) [
 
 // bitwise operations
 
-LocalSymbols(rformBitwiserOps) [
+LocalSymbols(rformBitwiseOps) [
   rformBitwiseOps := {
       {">>", "bitwShiftR"},
       {"<<", "bitwShiftL" },
@@ -188,7 +188,7 @@ LocalSymbols(rformMathFunctions) [
 
 120 # RForm(_x,_p)_(Type(x) = "Prog") <--
 [
-  Local(result);
+  Local(result,item);
   result:=RIndent():"{":NlIndented();
   ForEach(item,Tail(Listify(x)))
   [

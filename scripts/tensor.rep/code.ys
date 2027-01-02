@@ -47,7 +47,13 @@ Protect(X);
 
 /* TExplicitSum sets the dimension of the space under consideration,
    so summation can proceed */
-(TExplicitSum(Ndim_IsInteger)(_body)) <-- Eval(body);
+(TExplicitSum(dimension_IsInteger)(_body)) <--
+[
+  // TSum looks at the symbol Ndim, so it is the symbol which gets the value
+  MacroLocal(Ndim);
+  MacroSet(Ndim,dimension);
+  Eval(body);
+];
 
 /* Move the delta factors to the front, so they can be simplified
    away. It uses ApplyDelta to move a factor either to the front
@@ -99,6 +105,9 @@ TSimplify(TSum(_indices)(_f)) <--
 10 # TSimplifyAux(TSum(_indices)(   - (_g))) <--
                                     -  TSimplifyAux(TSum(indices)(g));
 
+// TSumSimplify removes indices from the list of TSimplifyAux
+LocalSymbols(indices)
+[
 40 # TSimplifyAux(TSum(_indices)_body) <--
 [
   Local(flat);
@@ -175,6 +184,7 @@ TSimplify(TSum(_indices)(_f)) <--
 
 UnFence("TSumSimplify",1);
 UnFence("TSumRest",1);
+];
 UnFence("TSum",2);
 
 

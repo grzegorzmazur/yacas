@@ -33,6 +33,8 @@ OdeNormalForm(_e) <--
 ];
 */
 
+// OdeChange uses yn of OdeSubstitute
+LocalSymbols(yn) [
 10 # OdeChange(yyy(n_IsInteger)) <-- Apply(yn,{n});
 30 # OdeChange(_e) <-- e;
 OdePred(_e) <-- (e != OdeChange(e));
@@ -43,6 +45,7 @@ OdeSubstitute(_e,_yn) <--
   Substitute(e,"OdePred","OdeChange");
 ];
 UnFence("OdeSubstitute",2);
+];
 
 OdeConstantList(n_IsInteger) <--
 [
@@ -146,7 +149,7 @@ OdeSolveLinearHomogeneousConstantCoefficients(_e) <--
   /* Generate dummy constants */
   if( Length(e) > 0 )[
     roots:=Transpose(e);
-    consts:= MapSingle(Hold({{nn},Add(OdeConstantList(nn)*(x^(0 .. (nn-1))))}),roots[2]);
+    consts:= MapSingle(Lambda({nn},Add(OdeConstantList(nn)*(x^(0 .. (nn-1))))),roots[2]);
     roots:=roots[1];
 
     /* Return results */

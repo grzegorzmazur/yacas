@@ -33,7 +33,7 @@ RadSimpTry(_n,_result,_current,_max)<--
     Local(i);
 
     // First, look for perfect match
-    i:=BSearch(max,Hold({{try},ClampRadicals(N(Eval((result+Sqrt(try))-n),20))}));
+    i:=BSearch(max,Lambda({try},ClampRadicals(N(Eval((result+Sqrt(try))-n),20))));
     If(i>0,
     [
       Set(result,result+Sqrt(i));

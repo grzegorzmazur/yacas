@@ -44,7 +44,7 @@ Function("Integrate'Legacy",{var,expr})
                          expr});
 
 20 # (Integrate(_var,_from,_to)(_expr))
-    <-- indefIntegrate(var,from,to,expr,a,b);
+    <-- indefIntegrate(var,from,to,expr,0,0); // the last two aren't used
 
 ////////////////////////////////////////////////
 //
@@ -235,7 +235,8 @@ Function("Integrate'Legacy",{var,expr})
 ////////////////////////////////////////////////
 100 # AntiDeriv(_var,_exp) <--
 [
-  IntegrateMultiplicative(var,exp,a,b);
+  // the last two arguments aren't used
+  IntegrateMultiplicative(var,exp,0,0);
 ];
 
 

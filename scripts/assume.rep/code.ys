@@ -129,7 +129,7 @@ Macro("Forget",{facts,...})
 
 Function("Assumptions",{}) Assume'AllStated(Select("IsList",Builtin'Facts()));
 Function("Assumptions",{symbol})
-  Assume'AllStated(Select({{fact},IsList(fact) And Not IsFreeOf(symbol,fact[2])},Builtin'Facts()));
+  Assume'AllStated(Select(Lambda({fact},IsList(fact) And Not IsFreeOf(symbol,fact[2])),Builtin'Facts()));
 Assume'AllStated(_facts) <--
 [
   Local(fact,stated,result);
@@ -244,7 +244,7 @@ Assume'AddEntry(_entry) <--
 
 // a symbol, with everything that is known about it, or a fact as it was stated
 10 # Assume'Remove({"value",x_Assume'IsSymbol}) <--
-  Builtin'SetFacts(Select({{entry},Not IsList(entry) Or IsFreeOf(x,entry[2])},Builtin'Facts()));
+  Builtin'SetFacts(Select(Lambda({entry},Not IsList(entry) Or IsFreeOf(x,entry[2])),Builtin'Facts()));
 20 # Assume'Remove({"value",_x}) <-- Assume'NoFact(x);
 30 # Assume'Remove(_fact) <--
 [
@@ -341,7 +341,7 @@ Assume'IsAbout(_x) <--
   result;
 ];
 
-Assume'Relations() := Select({{entry},IsList(entry) And entry[1] = 2},Builtin'Facts());
+Assume'Relations() := Select(Lambda({entry},IsList(entry) And entry[1] = 2),Builtin'Facts());
 
 // a<b: True, False, or Unknown
 Assume'IsLess(_a,_b) <--

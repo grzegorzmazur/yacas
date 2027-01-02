@@ -4,7 +4,10 @@
 LocalSymbols(TraceStart,TraceEnter,TraceLeave,DebugStart,DebugEnter, 
              DebugLeave,ProfileStart,ProfileEnter,result,
              WriteLines,ClearScreenString,Debug'FileLoaded, Debug'FileLines, Debug'NrLines,
-             debugstepoverfile, debugstepoverline) [
+             debugstepoverfile, debugstepoverline, debugstopdepth, debugging,
+             nextdebugging, debugstopped, debugverbose, debugcallstack,
+             breakpoints, filebreakpoints, breakpredicate, indent, profilefn,
+             item) [
 
 TraceStart() := [indent := 0;];
 TraceEnter() :=

@@ -1,5 +1,7 @@
 
 
+LocalSymbols(examplelist,exampleindex)
+[
 examplelist:=
 Hold(
 {
@@ -91,6 +93,7 @@ Example():=
   WriteString(example[2]);
   NewLine();
   Eval(example[1]);
+];
 ];
 
 

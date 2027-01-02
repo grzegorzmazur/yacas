@@ -2,7 +2,11 @@
 /* code to generate html */
 
 
-/* Global defines */
+// The attributes of the tags. They are shared by the functions below, and local
+// symbols, because variables called table, form or link are likely in a user's code
+LocalSymbols(anchor,link,frameset,frame,caption,table,form,textarea,textfield,
+             button,bullets,bullet,newline,htmldir)
+[
 anchor:={};
 anchor["0"]:="a";
 anchor["name"]:="";
@@ -192,6 +196,9 @@ urchinTracker();
 htmldir:="";
 SetHtmlDirectory(dir):= [htmldir:=dir;];
 HtmlFile(file) := [htmldir : file;];
+
+
+]; // LocalSymbols
 
 
 /* loading and saving site info */

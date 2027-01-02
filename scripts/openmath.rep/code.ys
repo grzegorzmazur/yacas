@@ -16,7 +16,7 @@ RuleBase("OMREP",{count});
 LocalSymbols(input,stringOut,result)
 Rule("OMREP",1,1,True)
 [
-  Local(input,stringOut,result);
+  Local(input,stringOut,result,errorObject);
   While(Not(IsExitRequested()))
   [
     Set(errorObject, "");
@@ -106,7 +106,7 @@ LocalSymbols(omindent) [
 10 # OMFormExpression(function_IsFunction)_(Type(function) = "OMError")
      <--
      [
-     Local(cd, name);
+     Local(cd, name, i);
      If(IsList(function[1]),
         [ cd := function[1][1]; name := function[1][2]; ],
         [ cd := "error";        name := function[1];    ]);
@@ -120,6 +120,7 @@ LocalSymbols(omindent) [
 10 # OMFormExpression(function_IsFunction)_(Type(function) = "OME")
      <--
      [
+     Local(i);
      OMEcho("<OME>");
      OMIndent();
      ForEach(i, function) OMFormExpression(i);
@@ -131,6 +132,7 @@ LocalSymbols(omindent) [
 10 # OMFormExpression(function_IsFunction)_(Type(function) = "OMBIND")
      <--
      [
+     Local(i);
      OMEcho("<OMBIND>");
      OMIndent();
      ForEach(i, function) OMFormExpression(i);
@@ -140,6 +142,7 @@ LocalSymbols(omindent) [
 10 # OMFormExpression(function_IsFunction)_(Type(function) = "OMBVAR")
      <--
      [
+     Local(i);
      OMEcho("<OMBVAR>");
      OMIndent();
      ForEach(i, function) OMFormExpression(i);
@@ -149,6 +152,7 @@ LocalSymbols(omindent) [
 10 # OMFormExpression(function_IsFunction)_(Type(function) = "OMA")
      <--
      [
+     Local(i);
      // This is not the same as the next rule: this is OMA(a,b,c,...),
      // which is used for building OMA constructs in the mapping to OM.
      OMEcho("<OMA>");
@@ -177,7 +181,7 @@ LocalSymbols(omindent) [
 11 # OMFormFunction(function_IsFunction)
      <--
      [
-     Local(arity);
+     Local(arity,arg);
      arity := Length(function);
      OMEcho("<OMS cd=\"yacas\" name=\"":Type(function):"\"/>");
      If(arity > 0, ForEach(arg, function) OMFormExpression(arg));
@@ -185,7 +189,7 @@ LocalSymbols(omindent) [
 10 # OMFormFunction(function_IsFunction)_(OMSymbol()[ Type(function) ] != Empty)
      <--
      [
-     Local(symbolDef);
+     Local(symbolDef, arg, i);
      // [20051016 AGP] The "signature" feature is an old attempt at pattern
      // matching, but now that we have real predicates in the mappings it's
      // probably obsolete. I'll think about removing it.
@@ -235,6 +239,7 @@ OMEcho(expression_IsString) <--
 ];
 OMEcho(expression_IsList) <--
 [
+  Local(arg);
   ForEach(arg, expression)
   [
     If (IsString(arg), WriteString(arg), Write(arg));
@@ -270,6 +275,7 @@ OMEchoEscape(expression_IsString) <--
 ];
 OMEchoEscape(expression_IsList) <--
 [
+  Local(arg);
   WriteString("<![CDATA[");
   ForEach(arg, expression)
   [
@@ -288,7 +294,7 @@ HoldArgNr("OMForm",1,1);
 OMSignature(_function) <-- "";
 OMSignature(function_IsFunction) <--
 [
-  Local(makeSig);
+  Local(makeSig,arg);
   makeSig := {ConcatStrings, Type(function), "_"};
   Local(type);
   type := "";// If "function" doesn't have parameters, the signature is "f_".
@@ -518,7 +524,7 @@ FromString(str:" EndOfFile")
 
 10 # OMApplyMapping(_function, _mapping) <--
 [
-  Local(expandRules, result);
+  Local(expandRules, result, rule);
   expandRules := { _(_path) <- OMPathSelect(path, function) };
   expandRules[1][2][2] := function;// the "function" variable is not expanded above.
 
@@ -568,6 +574,7 @@ FromString(str:" EndOfFile")
 ];
 11 # OMPathSelect(path_IsList, _expression) <--
 [
+  Local(i);
   ForEach(i, path)
     If(IsFunction(expression) And i >= 0 And i <= Length(expression),
        expression := expression[i],

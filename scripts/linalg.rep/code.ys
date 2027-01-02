@@ -25,6 +25,7 @@ Function("LeviCivita",{indices})
 
 Function("Permutations",{result,list})
 [
+  Local(item);
   If (Length(list) = 0,
   [
     result;
@@ -131,10 +132,13 @@ Function("BaseVector",{row,n})
 ];
 
 RandomIntegerVector(_count,_coefmin,_coefmax) <--
+[
+  Local(i);
   Table(MathFloor(coefmin+Random()*(coefmax+1-coefmin)),i,1,count,1);
+];
 
 RandomIntegerMatrix(_rows,_cols,_coefmin,_coefmax) <--
-	GenMatrix({{i,j}, MathFloor(coefmin+Random()*(coefmax+1-coefmin))}, rows, cols );
+	GenMatrix(Lambda({i,j}, MathFloor(coefmin+Random()*(coefmax+1-coefmin))), rows, cols );
 
 
 Identity(n_IsNonNegativeInteger) <--
@@ -177,7 +181,7 @@ Function("DiagonalMatrix",{list})
 
 Function("Normalize",{vector})
 [
-  Local(norm);
+  Local(norm,item);
   norm:=0;
   ForEach(item,vector)
   [
@@ -222,7 +226,7 @@ FrobeniusNorm(matrix_IsMatrix) <--
 
 10 # Determinant(_matrix)_(IsUpperTriangular(matrix) Or IsLowerTriangular(matrix)) <--
 [
-	Local(result);
+	Local(result,i);
 	result:=1;
 	ForEach(i, Diagonal(matrix) )
 		result:=result*i;
@@ -302,7 +306,7 @@ GaussianDeterminant(matrix):=
 
 
 20 # SymbolicDeterminant(_matrix) <-- LocalSymbols(i) [
-    Local(i,perms,indices,result);
+    Local(i,perms,indices,result,item);
     Check((IsMatrix(matrix)),"Determinant: Argument must be a matrix");
     indices:=Table(i,i,1,Length(matrix),1);
     perms:=Permutations(indices);
@@ -329,7 +333,7 @@ Function("Sparsity",{matrix})
 
 Function("CoFactor",{matrix,ii,jj})
 [
-    Local(perms,indices,result);
+    Local(perms,indices,result,i,item);
     indices:=Table(i,i,1,Length(matrix),1);
     perms:=Permutations(indices);
     result:=0;
@@ -536,24 +540,24 @@ UnFence("GenMatrix",3);
 // should be checked
 
 // this takes N funcs in N vars
-JacobianMatrix(f,v):=GenMatrix({{i,j},Deriv(v[j])f[i]},Length(f),Length(v));
+JacobianMatrix(f,v):=GenMatrix(Lambda({i,j},Deriv(v[j])f[i]),Length(f),Length(v));
 
 // this takes 1 func in N vars
-HessianMatrix(f,v):=GenMatrix({{i,j}, Deriv(v[i]) Deriv(v[j]) f},Length(v),Length(v));
+HessianMatrix(f,v):=GenMatrix(Lambda({i,j}, Deriv(v[i]) Deriv(v[j]) f),Length(v),Length(v));
 
 // this takes N funcs in 1 var
-WronskianMatrix(f,v):=GenMatrix({{i,j}, Deriv(v,i-1) f[j]}, Length(f), Length(f) );
+WronskianMatrix(f,v):=GenMatrix(Lambda({i,j}, Deriv(v,i-1) f[j]), Length(f), Length(f) );
 
 // notoriously hard to manipulate numerically
-HilbertMatrix(n):=GenMatrix({{i,j}, 1/(i+j-1)}, n,n );
-HilbertMatrix(m,n):=GenMatrix({{i,j}, 1/(i+j-1)}, m,n );
-HilbertInverseMatrix(n):=GenMatrix({{i,j},
-	(-1)^(i+j)*(i+j-1)*Bin(n+i-1,n-j)*Bin(n+j-1,n-i)*Bin(i+j-2,i-1)^2},n,n);
+HilbertMatrix(n):=GenMatrix(Lambda({i,j}, 1/(i+j-1)), n,n );
+HilbertMatrix(m,n):=GenMatrix(Lambda({i,j}, 1/(i+j-1)), m,n );
+HilbertInverseMatrix(n):=GenMatrix(Lambda({i,j},
+	(-1)^(i+j)*(i+j-1)*Bin(n+i-1,n-j)*Bin(n+j-1,n-i)*Bin(i+j-2,i-1)^2),n,n);
 
-HankelMatrix(n):=GenMatrix({{i,j}, If(i+j-1>n,0,i+j-1) }, n,n );
-HankelMatrix(m,n):=GenMatrix({{i,j}, If(i+j-1>n,0,i+j-1)}, m,n );
+HankelMatrix(n):=GenMatrix(Lambda({i,j}, If(i+j-1>n,0,i+j-1)), n,n );
+HankelMatrix(m,n):=GenMatrix(Lambda({i,j}, If(i+j-1>n,0,i+j-1)), m,n );
 
-ToeplitzMatrix(N):=GenMatrix({{i,j},N[Abs(i-j)+1]}, Length(N), Length(N) );
+ToeplitzMatrix(N):=GenMatrix(Lambda({i,j},N[Abs(i-j)+1]), Length(N), Length(N) );
 
 // Used to test numerical eigenvalue algorithms, because it
 // has eigenvalues extremely close to each other.
@@ -561,9 +565,9 @@ ToeplitzMatrix(N):=GenMatrix({{i,j},N[Abs(i-j)+1]}, Length(N), Length(N) );
 // to 14 decimal places
 // Leto: I am not going to document this until we actually have
 // numerical eigenvalue algorithms
-WilkinsonMatrix(N):=GenMatrix({{i,j},
+WilkinsonMatrix(N):=GenMatrix(Lambda({i,j},
 		If( Abs(i-j)=1,1,
-		[ If(i=j,Abs( (N-1)/2 - i+1 ),0 ); ] )}, N,N );
+		[ If(i=j,Abs( (N-1)/2 - i+1 ),0 ); ] )), N,N );
 
 10 # Norm(_v) <-- PNorm(v,2);
 
@@ -619,7 +623,7 @@ LocalSymbols(x,i,n,m,aux,dim,result)
 [
 1 # Dimensions(x_IsList) <--
     [
-      Local(i,n,m,aux,dim,result);
+      Local(i,n,m,aux,dim,result,j);
       result:=List(Length(x));
 //Echo("GETTING ",x);
 //Echo(Length(Select(IsList,x)));
