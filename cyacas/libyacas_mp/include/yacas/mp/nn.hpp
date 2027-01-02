@@ -105,6 +105,12 @@ namespace yacas {
             NN& operator/=(const NN&);
             NN& operator%=(const NN&);
 
+            /// @brief Divide. The number becomes the quotient.
+            /// @return The remainder.
+            /// @throw DivisionByZeroError if the divisor is 0.
+            Limb div_rem(Limb);
+            NN div_rem(const NN&);
+
             NN& operator<<=(unsigned);
             NN& operator>>=(unsigned);
             NN& operator|=(const NN&);
@@ -168,7 +174,6 @@ namespace yacas {
             void mul(Limb);
             void div(Limb);
             void rem(Limb);
-            Limb div_rem(Limb);
 
             void shift_left(unsigned n);
             void shift_right(unsigned n);
@@ -179,7 +184,6 @@ namespace yacas {
             void mul(const NN&);
             void div(const NN&);
             void rem(const NN&);
-            NN div_rem(const NN&);
 
             void sqr_bc();
             void sqr_toom22();

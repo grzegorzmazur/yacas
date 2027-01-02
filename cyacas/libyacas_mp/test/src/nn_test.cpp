@@ -800,9 +800,44 @@ static void check_quotient(const NN& a, const NN& b)
     r %= b;
     ASSERT_LT(r, b);
 
+    NN t(a);
+    ASSERT_EQ(t.div_rem(b), r);
+    ASSERT_EQ(t, q);
+
     q *= b;
     q += r;
     ASSERT_EQ(q, a);
+}
+
+TEST(YMP_NNTest, quotient_and_remainder)
+{
+    NN a("1234567890123456789");
+    ASSERT_EQ(a.div_rem(NN(987654321u)), NN(725308641u));
+    ASSERT_EQ(a, NN(1249999988u));
+
+    a = NN("1234567890123456789");
+    ASSERT_EQ(a.div_rem(987654321u), 725308641u);
+    ASSERT_EQ(a, NN(1249999988u));
+
+    // less than the divisor
+    a = NN(7u);
+    const NN b("18446744073709551616");
+    ASSERT_EQ(a.div_rem(b), NN(7u));
+    ASSERT_TRUE(a.is_zero());
+    ASSERT_EQ(a.div_rem(b), NN::ZERO);
+    ASSERT_EQ(a.div_rem(3u), 0u);
+    ASSERT_TRUE(a.is_zero());
+
+    // by itself
+    a = b;
+    ASSERT_EQ(a.div_rem(a), NN::ZERO);
+    ASSERT_EQ(a, NN::ONE);
+
+    // an error doesn't change the number
+    a = b;
+    ASSERT_THROW(a.div_rem(NN::ZERO), NN::DivisionByZeroError);
+    ASSERT_THROW(a.div_rem(0u), NN::DivisionByZeroError);
+    ASSERT_EQ(a, b);
 }
 
 // quotients in halves, and in pieces as long as the divisor
