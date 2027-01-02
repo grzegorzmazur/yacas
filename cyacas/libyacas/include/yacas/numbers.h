@@ -2,11 +2,11 @@
 #define YACAS_NUMBERS_H
 
 #include "lispenvironment.h"
-#include "anumber.h"
 #include "refcount.h"
 #include "yacas/mp/rr.hpp"
 #include "yacas/mp/zz.hpp"
 
+#include <climits>
 #include <memory>
 
 using namespace yacas;
@@ -17,6 +17,12 @@ LispObject* ModInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnv
 LispObject* ShiftLeft( LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment,int aPrecision);
 LispObject* ShiftRight( LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment,int aPrecision);
 LispObject* LispFactorial(LispObject* int1, LispEnvironment& aEnvironment,int aPrecision);
+
+/// The largest precision, in decimal digits, a float may be given (by
+/// Builtin'Precision'Set, or as bits by MathSetExactBits). The precision in
+/// bits, below 4 for each digit, is kept in an int.
+constexpr int MAX_PRECISION = 100'000'000;
+static_assert(MAX_PRECISION * 4LL <= INT_MAX);
 
 /** Base number class.
  */

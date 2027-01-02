@@ -263,7 +263,7 @@ void LispSetExactBits(LispEnvironment& aEnvironment, int aStackTop)
     // the number of bits, within the limit Builtin'Precision'Set has in digits
     const double bits = y->Double();
     CheckArg(bits >= INT_MIN &&
-                 bits <= digits_to_bits(ANumberMaxPrecision, 10),
+                 bits <= digits_to_bits(MAX_PRECISION, 10),
              2,
              aEnvironment,
              aStackTop);

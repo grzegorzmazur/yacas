@@ -268,7 +268,6 @@ divisible by b.
 - -pc flags should also withhold the In> and Out> printing. Document that you need to use --read-eval-print ""
 - http://centaur.maths.qmul.ac.uk/Computer_Algebra/MathAlgs/mathalgs.pdf
 - restructure the documentation (there are a lot of unfinished parts written by Ayal).
-- rewrite anumber, and document it this time.
 - implement precision tracking the way Serge wants it, in the anumber version of BigNumber
 - slowness of Taylor, due to its trivial implementation. Perhaps we should do something about this as soon as we have series calculus.
 - Solve is way too simplistic.

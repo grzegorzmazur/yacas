@@ -40,7 +40,6 @@ set (SOURCES
   src/errors.cpp
   src/patcher.cpp
   src/xmltokenizer.cpp
-  src/anumber.cpp
   src/yacasnumbers.cpp
   src/numbers.cpp
   src/platmath.cpp
@@ -62,8 +61,6 @@ set (SOURCES
   src/rubipolynomial.cpp)
 
 set (HEADERS
-  include/yacas/anumber.h
-  include/yacas/anumber.inl
   include/yacas/arggetter.h
   include/yacas/arrayclass.h
   include/yacas/associationclass.h

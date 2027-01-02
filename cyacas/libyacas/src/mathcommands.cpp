@@ -1,5 +1,4 @@
 
-#include "yacas/anumber.h"
 #include "yacas/arggetter.h"
 #include "yacas/arrayclass.h"
 #include "yacas/associationclass.h"
@@ -1204,7 +1203,7 @@ namespace {
         CheckArg(aValue->String(), aArgNr, aEnvironment, aStackTop);
 
         const int digits = InternalAsciiToInt(*aValue->String());
-        CheckArg(digits > 0 && digits <= ANumberMaxPrecision,
+        CheckArg(digits > 0 && digits <= MAX_PRECISION,
                  aArgNr,
                  aEnvironment,
                  aStackTop);
