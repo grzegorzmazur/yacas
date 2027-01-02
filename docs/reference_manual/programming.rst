@@ -1868,7 +1868,10 @@ Facts about symbols
 These functions keep a list of facts about symbols, for functions whose result
 depends on them. The elements of the list can be any expressions. A fact is about
 the symbols which occur in it. What it means, and what follows from it, is up to
-the functions which read the list; no function of the library does so yet.
+the functions which read the list.
+
+The library uses the list for :func:`Assume` and :func:`Assuming`. Its own elements
+are lists, and it leaves others, such as ``positive(x)``, alone.
 
 .. function:: Builtin'EvalWithFacts(expr, list)
 

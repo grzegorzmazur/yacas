@@ -494,3 +494,7 @@ Lim'ByLogarithms(_var, _tar, _dir, _x, _y) <--
 ];
 
 UnFence("Limit",3);
+
+// what is known about the free variable of this name doesn't count (see Assume)
+BindArgNr("Limit",3,1);
+BindArgNr("Limit",4,1);

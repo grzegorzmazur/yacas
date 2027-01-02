@@ -995,4 +995,9 @@ Function("Newton",{function,variable,initial,accuracy,min,max})
   result;
 ];
 
-
+// what is known about the free variable of this name doesn't count (see Assume)
+BindArgNr("Solve",2,2);
+BindArgNr("OldSolve",2,2);
+BindArgNr("SuchThat",2,2);
+BindArgNr("Newton",4,2);
+BindArgNr("Newton",6,2);

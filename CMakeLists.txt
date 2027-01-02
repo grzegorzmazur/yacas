@@ -49,6 +49,8 @@ set (YACAS_SCRIPTS
     scripts/array.rep/code.ys.def
     scripts/assoc.rep/code.ys
     scripts/assoc.rep/code.ys.def
+    scripts/assume.rep/code.ys
+    scripts/assume.rep/code.ys.def
     scripts/base.rep/math.ys
     scripts/base.rep/math.ys.def
     scripts/c_form.rep/code.ys

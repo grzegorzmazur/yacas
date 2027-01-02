@@ -19,6 +19,8 @@ LocalSymbols(pvar,pfrom,pto,pbody,pi,pp,factor) [
 RuleBase("Product",{pvar,pfrom,pto,pbody});
 HoldArg("Product",pvar);
 HoldArg("Product",pbody);
+// what is known about the free variable of this name doesn't count (see Assume)
+BindArgNr("Product",4,1);
 UnFence("Product",4);
 
 5  # Product(_pvar,pfrom_IsNumber,pto_IsNumber,_pbody)_(pfrom>pto) <-- 1;

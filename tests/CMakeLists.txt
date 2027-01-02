@@ -3,6 +3,7 @@ set (CTEST_PROJECT_NAME "yacas")
 set (YACAS_TESTS
   arithmetic.yts
   association.yts
+  assume.yts
   factors.yts
   branchcuts.yts
   bitops.yts

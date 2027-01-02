@@ -104,3 +104,6 @@ LapTranDef( Ln(_t)^2,			Pi^2/(6*s)+(EulerGamma+Ln(s))^2/s );
 LapTranDef( Erf(_t),			Exp(s^2/4)*Erfc(s/2)/s );
 LapTranDef( Erf(Sqrt(_t)),		1/(Sqrt(s+1)*s) );
 ];
+
+// what is known about the free variable of this name doesn't count (see Assume)
+BindArgNr("LaplaceTransform",3,1);

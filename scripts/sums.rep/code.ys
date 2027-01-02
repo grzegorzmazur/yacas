@@ -187,6 +187,8 @@ LocalSymbols(sumfresh)
 UnFence("Sum",4);
 HoldArg("Sum",sumvar'arg);
 HoldArg("Sum",sumbody'arg);
+// what is known about the free variable of this name doesn't count (see Assume)
+BindArgNr("Sum",4,1);
 
 Sum'Value(_sumvar,_sumfrom,_sumto,_sumvalue,_sumfresh) <--
 [
@@ -250,6 +252,8 @@ Function("Taylor",{taylorvariable,taylorat,taylororder,taylorfunction})
     UnList({Atom("Taylor"),taylorvariable,taylorat,taylororder,taylorfunction}),
     result);
 ];
+// what is known about the free variable of this name doesn't count (see Assume)
+BindArgNr("Taylor",4,1);
 
 /* This calculates the derivatives. Their expressions often grow very large,
  * so it can be slow. The result is False if a derivative isn't known.

@@ -25,6 +25,7 @@ the usage of the functions that are useful when doing calculations.
    elementary
    calc
    simplify
+   assumptions
    solvers
    ode
    logic
