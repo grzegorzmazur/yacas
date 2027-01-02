@@ -199,18 +199,52 @@ TEST(YMP_RRTest, doubles)
     ASSERT_EQ(RR("-1e999999999999999999").to_double(), -inf);
     ASSERT_EQ(RR("1e-999999999999999999").to_double(), 0.);
 
-    // just above, at and below the middle between 1 and the next double, with
-    // many digits
-    const RR middle(1 + std::numeric_limits<double>::epsilon());
-    const RR half(0.5);
-    RR x = mul(add(RR(1), middle, 100), half, 100);
-    ASSERT_EQ(x.to_double(), 1.);
-    ASSERT_EQ(add(x, RR(1, -5000), 6000).to_double(), middle.to_double());
-    ASSERT_EQ(sub(x, RR(1, -5000), 6000).to_double(), 1.);
-    // the same value with many zeros
-    ZZ m(x.mantissa());
-    m *= power_of_10(1000);
-    ASSERT_EQ(RR(m, x.exponent() - 1000).to_double(), 1.);
+    ASSERT_FALSE(std::signbit(RR("-1e-400").to_double()));
+    ASSERT_FALSE(std::signbit(RR("-1e-330").to_double()));
+
+    // below, at and above the middle between neighbouring doubles. The one of
+    // the second pair has 768 digits, more than any other
+    const double normal = std::numeric_limits<double>::min();
+    const struct {
+        double lower;
+        double upper;
+        double middle;
+    } neighbours[] = {{1, 1 + std::numeric_limits<double>::epsilon(), 1},
+                      {2 * normal - min, 2 * normal, 2 * normal},
+                      {normal - min, normal, normal},
+                      {0, min, 0},
+                      {min, 2 * min, 2 * min}};
+
+    for (const auto& n : neighbours) {
+        const RR middle =
+            mul(add(RR(n.lower), RR(n.upper), 1000), RR(0.5), 1000);
+
+        for (const int exponent : {-1080, -1200, -5000}) {
+            const RR little(1, exponent);
+            const RR above = add(middle, little, 6000);
+            const RR below = sub(middle, little, 6000);
+            ASSERT_EQ(above.to_double(), n.upper) << n.lower;
+            ASSERT_EQ(below.to_double(), n.lower) << n.lower;
+            ASSERT_EQ(sub(RR(), above, 6000).to_double(), -n.upper) << n.lower;
+        }
+
+        ASSERT_EQ(middle.to_double(), n.middle) << n.lower;
+
+        // there is no -0
+        const double negative = sub(RR(), middle, 1000).to_double();
+        ASSERT_EQ(negative, -n.middle) << n.lower;
+        ASSERT_EQ(std::signbit(negative), n.middle != 0) << n.lower;
+
+        // the same value with many zeros
+        ZZ m(middle.mantissa());
+        m *= power_of_10(1000);
+        ASSERT_EQ(RR(m, middle.exponent() - 1000).to_double(), n.middle);
+    }
+
+    // the largest double, and half of the distance to the next one
+    const RR limit = add(RR(max), RR(std::ldexp(1., 970)), 1000);
+    ASSERT_EQ(limit.to_double(), inf);
+    ASSERT_EQ(sub(limit, RR(1, -100), 1000).to_double(), max);
 
     // random bits
     test::Numbers numbers;

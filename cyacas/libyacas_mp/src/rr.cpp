@@ -24,7 +24,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstddef>
-#include <cstdlib>
+#include <cstdint>
 #include <limits>
 #include <utility>
 #include <vector>
@@ -182,6 +182,16 @@ namespace {
         return e;
     }
 
+    // n has at most 64 bits
+    std::uint64_t to_uint64(const NN& n)
+    {
+        NN high(n);
+        high >>= 32;
+        NN low(n);
+        low &= NN(0xffffffffu);
+        return (std::uint64_t{high.to_unsigned()} << 32) | low.to_unsigned();
+    }
+
     int sign(const ZZ& z)
     {
         if (z.is_zero())
@@ -311,8 +321,6 @@ namespace yacas {
         {
             // all numbers of this magnitude are infinite, or 0
             constexpr Exponent limit = 400;
-            // as many digits as it may take to see which double is nearer
-            constexpr std::size_t no_significant = 800;
 
             const Exponent n = magnitude();
 
@@ -323,24 +331,47 @@ namespace yacas {
                 return is_negative() ? -std::numeric_limits<double>::infinity()
                                      : std::numeric_limits<double>::infinity();
 
-            std::string s(_mantissa.to_string());
-            Exponent e = _exponent;
+            // the absolute value is p / q
+            NN p(absolute(_mantissa));
+            NN q(NN::ONE);
+            if (_exponent >= 0)
+                p *= power_of_10(static_cast<std::size_t>(_exponent));
+            else
+                q = power_of_10(static_cast<std::size_t>(-_exponent));
 
-            if (s.size() > no_significant) {
-                const bool exact =
-                    s.find_first_not_of('0', no_significant) == s.npos;
-                e += static_cast<Exponent>(s.size() - no_significant);
-                s.resize(no_significant);
-                if (!exact) {
-                    s += '1';
-                    e -= 1;
-                }
-            }
+            // and (m + r) * 2^e, where m has 63 or 64 bits and 0 <= r < 1
+            const int e = static_cast<int>(p.no_bits()) -
+                          static_cast<int>(q.no_bits()) - 63;
+            if (e < 0)
+                p <<= static_cast<unsigned>(-e);
+            else
+                q <<= static_cast<unsigned>(e);
 
-            s += 'e';
-            s += std::to_string(e);
+            const bool exact = p.div_rem(q).is_zero();
+            const std::uint64_t m = to_uint64(p);
 
-            return std::strtod(s.c_str(), nullptr);
+            // Round to the bits of a double, which are fewer for the smallest
+            // numbers
+            constexpr int lowest = std::numeric_limits<double>::min_exponent -
+                                   std::numeric_limits<double>::digits;
+            const int no_bits = static_cast<int>(p.no_bits());
+            const int drop = std::max(
+                no_bits - std::numeric_limits<double>::digits, lowest - e);
+
+            if (drop > no_bits)
+                return 0;
+
+            std::uint64_t kept = drop < 64 ? m >> drop : 0;
+            const std::uint64_t half = std::uint64_t{1} << (drop - 1);
+            const std::uint64_t rest = m & (half | (half - 1));
+
+            if (rest > half || (rest == half && (!exact || kept % 2 == 1)))
+                ++kept;
+
+            const double x = std::ldexp(static_cast<double>(kept), e + drop);
+
+            // not -x, which would be -0 for 0
+            return is_negative() ? 0 - x : x;
         }
 
         std::string RR::to_string() const
