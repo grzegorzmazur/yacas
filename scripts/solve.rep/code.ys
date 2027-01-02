@@ -583,8 +583,10 @@ LocalSymbols(t, solutions, vars, s, i, same, result) [
    roots. For rational or decimal coefficients, there is one element for each
    irreducible factor, the ones of low degree first. If there are only powers of
    x^g, the polynomial in y = x^g is factorized first: x^10+31*x^5-32 is
-   (y-1)*(y+32), and x^5 == 1 is easier to solve than its factor of degree 4. */
-LocalSymbols(coefs, exact, numbers, decimal, g, i, item, part, factors, zeros, result) [
+   (y-1)*(y+32), and x^5 == 1 is easier to solve than its factor of degree 4.
+   Coefficients which are polynomials in other variables are factorized with the
+   unknown: x^2-(a+b)*x+a*b is (x-a)*(x-b). */
+LocalSymbols(coefs, exact, numbers, decimal, g, i, item, part, factors, zeros, result, x, errors, y, n) [
     Solve'Factors(_coefs) <-- [
         Local(exact, numbers, decimal, g, i, item, part, factors, zeros, result);
         result := {};
@@ -602,9 +604,20 @@ LocalSymbols(coefs, exact, numbers, decimal, g, i, item, part, factors, zeros, r
             decimal := decimal Or Not IsRational(item);
         ];
         If (Length(coefs) > 1,
-            If (Not numbers,
-                DestructiveAppend(result, {Solve'RootsOfFactor(coefs), 1}),
-            [
+            If (Not numbers, [
+                factors := Solve'WithParameters(coefs);
+                If (factors = Failed,
+                    DestructiveAppend(result, {Solve'RootsOfFactor(coefs), 1}),
+                [
+                    decimal := InNumericMode() Or NonN(Rationalize(coefs)) != coefs;
+                    For (i := 2, i <= Length(coefs), i++)
+                        ForEach (item, factors) If (Length(item[1]) = i, [
+                            zeros := Solve'RootsWithParameter(item[1]);
+                            If (decimal And zeros != Failed, zeros := N(Eval(zeros)));
+                            DestructiveAppend(result, {zeros, item[2]});
+                        ]);
+                ]);
+            ], [
                 exact := NonN(Rationalize(coefs));
                 g := Solve'PowerStep(exact);
                 factors := {};
@@ -624,6 +637,48 @@ LocalSymbols(coefs, exact, numbers, decimal, g, i, item, part, factors, zeros, r
                     ]);
             ]));
         result;
+    ];
+
+    /* The factors of the polynomial with coefficients which are polynomials in
+       other variables, {{coefficients, multiplicity}, ...}, without the factors
+       of degree 0, or Failed if they can't be found */
+    Solve'WithParameters(_coefs) <-- [
+        Local(x, errors, factors, item, part, result);
+        errors := Length(GetErrorTableau());
+        // decimal numbers as fractions; the zeros are converted at the end
+        factors := Factors(Add(NonN(Rationalize(coefs)) * x^(0 .. (Length(coefs) - 1))));
+        If (Internal'DropErrors(errors) Or Not IsList(factors), Failed, [
+            result := {};
+            ForEach (item, factors) If (Not IsFreeOf(x, item[1]), [
+                part := MakeUni(item[1], x);
+                DestructiveAppend(result, {Concat(ZeroVector(part[2]), part[3]), item[2]});
+            ]);
+            result;
+        ]);
+    ];
+
+    /* The zeros of a factor with coefficients which are polynomials in other
+       variables. If there is only one, y, and all terms have the same degree,
+       the zeros are y times the ones for y = 1: the zeros of x^4+y*x^3+y^2*x^2+
+       y^3*x+y^4 are y times the fifth roots of unity except 1. */
+    Solve'RootsWithParameter(_coefs) <-- [
+        Local(y, n, i, item, part, result);
+        n := Length(coefs);
+        result := Failed;
+        If (n > 2 And Length(VarList(coefs)) = 1, [
+            y := Head(VarList(coefs));
+            part := {};
+            For (i := 1, i <= n, i++) DestructiveAppend(part, Simplify(coefs[i] / y^(n - i)));
+            ForEach (item, part) If (Not IsRational(item), n := 0);
+            If (n > 0, [
+                part := Solve'Roots(part);
+                If (part != Failed, [
+                    result := {};
+                    ForEach (item, part) DestructiveAppend(result, y * item);
+                ]);
+            ]);
+        ]);
+        If (result = Failed, Solve'RootsOfFactor(coefs), result);
     ];
 
     // the different zeros, or Failed
