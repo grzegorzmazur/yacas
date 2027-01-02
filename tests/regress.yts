@@ -1145,3 +1145,7 @@ Verify(Apart((x^2+3*x+1)/(x*(x+1)^2)), 1/(x+1)^2+1/x);
 Verify(Simplify(Apart(1/(2*x*(x+1)^2)) - 1/(2*x*(x+1)^2)), 0);
 Verify(Apart(x^2+1), x^2+1);
 Verify(Apart(0), 0);
+
+// Ticket 1055: the results of these calculations leaked memory. Only the build with the address sanitizer notices
+Verify(TrapError(MathDivide(1., 0.), "err"), "err");
+Verify(TrapError(MathDiv(1, 0), "err"), "err");
