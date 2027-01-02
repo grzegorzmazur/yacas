@@ -582,8 +582,7 @@ Taylor'AddLists(_c1, _c2) <--
                            Taylor'LPS'New(var, Taylor'LPS'Inverse(
                                           Taylor'LPS'Construct(var, Cos(e1)))));
 
-// Apply evaluates its arguments again, so a user's variable can't have the
-// name of one used here
+// Local symbols, because a user's variable can have the name of one used here
 LocalSymbols(var, e1, c, lps1, lps2, lps3, success, res) 
 [
 50 # Taylor'LPS'NormalizeExpr(_var, _e1) 

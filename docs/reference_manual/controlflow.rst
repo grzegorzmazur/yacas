@@ -522,6 +522,11 @@ Loops
    parameters are assigned the values in ``arglist`` (the second parameter of
    :func:`Apply`) and the ``body`` is evaluated.
 
+   The function gets the values in ``arglist`` as they are, they are not
+   evaluated again. This is also so in the functions which use :func:`Apply`,
+   such as :func:`Map` and :func:`MapSingle`. Only a function which holds its
+   arguments, like :func:`Sum`, can evaluate them itself.
+
    Another way to define a pure function is with the Lambda construct. Here,
    instead of passing in ``{varlist,body}``, one can pass in
    ``Lambda(varlist,body)``. Lambda has the advantage that its arguments are not
@@ -545,6 +550,8 @@ Loops
       Out> Cos(a)-Sin(a)^2
       In>  Lambda({x,y}, x-y^2) @ {Cos(a), Sin(a)}
       Out> Cos(a)-Sin(a)^2
+      In> Apply("Type", {Hold(1+2)})
+      Out> "+"
 
 
    .. seealso:: :func:`Map`, :func:`MapSingle`, :func:`@`

@@ -1,7 +1,7 @@
 /* Standard arithmetic */
 
 // Evaluate expr for the elements list1'item and list2'item of two lists of the
-// same length. Map would evaluate the elements again, and is much slower.
+// same length. Map is much slower.
 RuleBase("Internal'CombineLists",{expr,list1,list2});
 HoldArg("Internal'CombineLists",expr);
 Internal'CombineLists(_expr,_list1,_list2) <--

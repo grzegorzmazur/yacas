@@ -214,8 +214,8 @@ LocalSymbols(polynomials,result,p) [
   ];
 ];
 
-// MapSingle evaluates the elements of the list again, and the variables of the
-// polynomials can have the names of these ones
+// Local symbols, because the variables of the polynomials can have the names of
+// these ones
 LocalSymbols(f,g,i,v,q,r,nr,p,finished,plt,glt,glts,ff,ltbefore,ltafter) [
 
 20 # MultiDivide(_f,g_IsList) <--

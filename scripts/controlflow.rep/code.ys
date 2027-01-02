@@ -63,25 +63,20 @@ Macro("Until",{predicate,body})
 DefMacroRuleBase("Lambda",{args,body});
 
 
+// A function given by its name gets the values in applyargs as they are, like a
+// pure function. ApplyPure() would evaluate them again. A parameter which the
+// function holds gets the value too, and the function can evaluate it.
+//
 // The pattern variables are local symbols: otherwise they would hide variables
 // of the same name used in the function that is applied.
 LocalSymbols(applyoper,applyargs,args,body)
 [
-10 # Apply(_applyoper,_applyargs) _ (Or(IsString(applyoper), IsList(applyoper))) <-- ApplyPure(applyoper,applyargs);
-20 # Apply(applyoper_IsAtom,_applyargs) <-- ApplyPure(String(applyoper),applyargs);
+10 # Apply(applyoper_IsList,_applyargs) <-- ApplyPure(applyoper,applyargs);
+10 # Apply(applyoper_IsString,_applyargs) <-- Builtin'ApplyValues(applyoper,applyargs);
+20 # Apply(applyoper_IsAtom,_applyargs) <-- Builtin'ApplyValues(String(applyoper),applyargs);
 
 30 # Apply(Lambda(_args,_body),_applyargs) <-- `ApplyPure(Hold({@args,@body}),applyargs);
 UnFence("Apply",2);
-];
-
-// Like Apply(), but a function given by its name gets the values in args as they
-// are. Apply() evaluates them again: with x:=3, Apply("Type",{Hold(x^2)}) is the
-// type of 9.
-LocalSymbols(func,args)
-[
-Function("Internal'ApplyValues",{func,args})
-  If(IsAtom(func), Builtin'ApplyValues(If(IsString(func),func,String(func)),args), Apply(func,args));
-UnFence("Internal'ApplyValues",2);
 ];
 
 // The value of func, a function given as an argument that was held. So it can be
