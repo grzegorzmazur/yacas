@@ -353,7 +353,8 @@ LocalSymbols(pred,x)
 15 # Sign(n_IsNumber/m_IsNumber) <-- Sign(n)*Sign(m);
 20 # Sign(n_IsList) <-- MapSingle("Sign",n);
 
-100 # Sign(a_IsNonZero)^n_IsEven <-- 1;
+// 0 for a=0, so only if a is known not to be 0
+100 # (Sign(_a)^n_IsEven)_((a < 0) = True Or (a > 0) = True) <-- 1;
 100 # Sign(_a)^n_IsOdd <-- Sign(a);
 
 5 # Floor(Infinity) <-- Infinity;
