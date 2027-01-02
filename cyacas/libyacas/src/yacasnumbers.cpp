@@ -451,9 +451,9 @@ void BigNumber::Multiply(const BigNumber& aX,
         return;
     }
 
-    const unsigned digits =
-        Digits(std::max({aPrecision, aX.iPrecision, aY.iPrecision})) +
-        GUARD_DIGITS;
+    iPrecision = aPrecision;
+
+    const unsigned digits = Digits(aPrecision) + GUARD_DIGITS;
 
     Set(Checked([&] { return mul(aX.ToRR(), aY.ToRR(), digits); }));
 }
@@ -467,9 +467,9 @@ void BigNumber::Add(const BigNumber& aX, const BigNumber& aY, int aPrecision)
         return;
     }
 
-    const unsigned digits =
-        Digits(std::max({aPrecision, aX.iPrecision, aY.iPrecision})) +
-        GUARD_DIGITS;
+    iPrecision = aPrecision;
+
+    const unsigned digits = Digits(aPrecision) + GUARD_DIGITS;
 
     Set(Checked([&] { return add(aX.ToRR(), aY.ToRR(), digits); }));
 }
@@ -487,7 +487,9 @@ void BigNumber::Negate(const BigNumber& aX)
     }
 }
 
-void BigNumber::Divide(const BigNumber& aX, const BigNumber& aY, int)
+void BigNumber::Divide(const BigNumber& aX,
+                       const BigNumber& aY,
+                       int aPrecision)
 {
     if (aY.Sign() == 0)
         throw LispErrInvalidArg();
@@ -499,9 +501,9 @@ void BigNumber::Divide(const BigNumber& aX, const BigNumber& aY, int)
         return;
     }
 
-    iPrecision = std::max({iPrecision, aX.iPrecision, aY.iPrecision});
+    iPrecision = aPrecision;
 
-    const unsigned digits = Digits(iPrecision) + GUARD_DIGITS;
+    const unsigned digits = Digits(aPrecision) + GUARD_DIGITS;
 
     Set(Checked([&] { return div(aX.ToRR(), aY.ToRR(), digits); }));
 }

@@ -1438,9 +1438,9 @@ calculations with arbitrary precision.
 
    Each floating-point number in Yacas has an internal precision
    counter that stores the number of exact bits in the mantissa.  The
-   number of exact bits is automatically updated after each arithmetic
-   operation to reflect the gain or loss of precision due to
-   round-off.  The functions {MathGetExactBits}, {MathSetExactBits}
+   result of an arithmetic operation has the current precision, whatever
+   the precision of the operands is.  Digits lost by cancellation aren't
+   subtracted.  The functions {MathGetExactBits}, {MathSetExactBits}
    allow to query or set the precision flags of individual number
    objects.
 
@@ -1833,10 +1833,9 @@ calculations with arbitrary precision.
      In> x+0.
      Out> 0.8414709848;
 
-   In the above operation, {0.} was interpreted as a number which is
-   precise to 10 digits (the user does not need to type {0.0000000000}
-   for this to happen).  So the result of {x+0.} is precise only to 10
-   digits.
+   This doesn't depend on the numbers: the result of an operation has
+   the current precision, also if the numbers have more digits.  Only
+   {-x} and {Abs(x)} keep all digits.
 
    .. seealso:: :func:`Builtin'Precision'Get`, :func:`N`
 

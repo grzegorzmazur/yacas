@@ -262,6 +262,11 @@ Arithmetic and other operations on numbers
    :func:`N`, as in ``{1/3, N(1/3)}``. To do a step of the calculation with
    exact numbers, use :func:`NonN`.
 
+   The precision is the one of the calculations inside of :func:`N`. A number
+   which is stored keeps its digits, but calculations with it outside of
+   :func:`N` have the current precision again. So to multiply :data:`Pi` by 3
+   with 50 digits, write ``N(3*Pi,50)``, and not ``3*N(Pi,50)``.
+
    :Example:
 
    ::
@@ -282,6 +287,10 @@ Arithmetic and other operations on numbers
       Out> Pi/7;
       In> N(Cos(e))
       Out> 0.9009688679;
+      In> N(3*Pi,20)
+      Out> 9.42477796076937971538;
+      In> 3*N(Pi,20)
+      Out> 9.4247779607;
 
 
    .. seealso:: :func:`Pi`, :func:`NonN`

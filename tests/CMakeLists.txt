@@ -72,6 +72,7 @@ set (YACAS_TESTS
 set (YACAS_CYACAS_TESTS
   evaldepth.yts
   largenumbers.yts
+  precision.yts
   permutations.yts
   rubicanonical.yts
   rubidriver.yts

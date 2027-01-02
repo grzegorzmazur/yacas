@@ -29,9 +29,9 @@ static_assert(MAX_PRECISION * 4LL <= INT_MAX);
 
 
 /// Main class for multiple-precision arithmetic.
-/// Integers grow as needed. Floats have a precision, and results are calculated
-/// at the given precision, or the one of the more precise operand if it is
-/// higher, with GUARD_DIGITS additional decimal digits.
+/// Integers grow as needed. Results with floats are calculated at the given
+/// precision, whatever the precision of the operands is, with GUARD_DIGITS
+/// additional decimal digits.
 class BigNumber: public RefCount {
 public: //constructors
     BigNumber(const std::string& aString,int aPrecision,int aBase=10);
