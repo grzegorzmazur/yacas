@@ -29,6 +29,8 @@ DeclareOptions("Plot2D", 2, "Plot2D'plot", {
 	{"output", "default", "Plot2D'outputs"},
 	{"filename", Empty, "IsString"}
 });
+// every symbol in the functions is a variable
+Options'WithoutFacts("Plot2D");
 
 /// Plot a single function
 10 # Plot2D'plot(args_IsList, _options'hash)_(Length(args) > 0 And Not IsList(args[1])) <--

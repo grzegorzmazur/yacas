@@ -100,3 +100,18 @@ Verify({optf(), optf()}, {{1, 2}, {1, 2}});
 Verify(opterror(optf(a)), "optf: too many arguments, not an option: a. Options: values");
 SetOptions("optf", values={});
 Verify({Options("optf"), Options("opth"), optdecl}, {{{"values", {}}}, {{"values", {1}}}, {{"values", {1}, "IsList"}}});
+
+// What is known about a symbol doesn't hold for a variable with a range, neither in
+// the arguments nor in the worker. The other facts do.
+DeclareOptions("optf", 3, "optf'facts", {{"bins", 10, "IsPositiveInteger"}});
+optf'facts(_args, _options) <-- {args[1], options["bins"], Length(Assumptions())};
+Verify(Assuming({x>0,y>0}, optf({x>0,y>0}, x=0:1, bins=If((x>0) = True, 1, 2))), Hold({{0<x,True}, 2, 1}));
+Verify(Assuming({x>0,y>0}, optf({x>0,y>0}, 0:1, bins=If((x>0) = True, 1, 2))), {{True,True}, 1, 2});
+Verify(Assuming({x>0,y>0}, optf({x>0,y>0}, x=0:1, y=0:1)), Hold({{0<x,0<y}, 10, 0}));
+Verify(optf({x>0,y>0}, x=0:1), Hold({{0<x,0<y}, 10, 0}));
+Verify(Assuming({x>0,y>0}, [optf(x, x=0:1); Length(Assumptions());]), 2);
+Verify(Assuming(x>0, TrapError(optf(Check(False, "error"), x=0:1), x>0)), True);
+// without any facts
+Options'WithoutFacts("optf");
+Verify(Assuming({x>0,y>0}, optf({x>0,y>0}, 0:1)), Hold({{0<x,0<y}, 10, 0}));
+Verify(Assuming({x>0,y>0}, [optf(x, 0:1); Length(Assumptions());]), 2);

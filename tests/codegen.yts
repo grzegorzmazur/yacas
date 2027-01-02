@@ -210,3 +210,14 @@ void f(double x, double* out)
     out[2] = (0 < x ? 50. * 49. * pow(x, 48) : 0.);
 }
 ");
+
+// what is known about a symbol doesn't hold for a parameter
+Verify(Assuming(x>0, ToString() WriteCFunction("f", {x}, if (x>0) x else 2*x)),
+"double f(double x)
+{
+    return (0 < x ? x : 2. * x);
+}
+");
+Verify(Assuming(x>0, ToString() WriteCppFunction("f", {x}, {if (x>0) x else -x}, order=1)),
+       ToString() WriteCppFunction("f", {x}, {if (x>0) x else -x}, order=1));
+Verify(Assuming(x>0, [ToString() WriteCFunction("f", {x}, x); x>0;]), True);

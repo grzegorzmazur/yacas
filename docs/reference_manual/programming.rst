@@ -915,7 +915,8 @@ and ``*/`` may delimit a multi-line comment.
    * An exact number is converted if the option needs a decimal one.
    * ``x=0:1``, where ``x`` isn't an option, is the range of the variable ``x``,
      and one of the other arguments. The worker gets it as ``x==0:1``. In the
-     arguments without a name, ``x`` is then a variable without a value.
+     arguments without a name, ``x`` is then a variable without a value. Facts
+     about the symbol ``x`` (see :func:`Assuming`) don't hold for it.
    * A list like the result of :func:`Options` can be used in place of options.
    * Unknown options, wrong values, and arguments for which the worker has no
      rule are errors.
