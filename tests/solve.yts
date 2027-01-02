@@ -347,5 +347,14 @@ Verify(Simplify(x[1]-4*x[2]+x[3] Where (Solve({x[1]-4*x[2]+x[3]==0},{x[2]}))),{0
 
 // check for possible name clashes
 Verify(({a,b,var,body} Where x==1 And y==1),{a,b,var,body});
+// also in the values
+Verify((x Where x== -value), -value);
+Verify((x^2 Where x==value+1), (value+1)^2);
+Verify((x Where x==left+1), left+1);
+Verify((x-y Where x==right+1 And y==left), right-left+1);
+Verify((x Where {x==list+1}), list+1);
+Verify((x Where {{x==head+1},{x==rest+1}}), {head+1,rest+1});
+Verify(Solve(Ln(x)^2-value==0,x), {x==Exp(Sqrt(value)),x==Exp(-Sqrt(value))});
+Verify(Integrate(x,0,left) x^2, left^3/3);
 
 /*TODO MatrixSolve */

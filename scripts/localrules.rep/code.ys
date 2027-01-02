@@ -104,7 +104,8 @@ UnFence("/::",2);
 
 ]; // LocalSymbols(LocResult,...)
 
-LocalSymbols(a, b, var, body) [
+// the values are evaluated here, and can have symbols named like these variables
+LocalSymbols(a, b, var, body, value, list, head, rest, left, right) [
 RuleBase("Where",{left,right});
 //HoldArg("Where",left);
 //HoldArg("Where",right);
