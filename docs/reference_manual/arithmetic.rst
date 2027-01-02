@@ -459,8 +459,9 @@ Arithmetic and other operations on numbers
    This function returns the minimum value of its argument(s). If the
    first calling sequence is used, the smaller of ``x`` and ``y`` is
    returned. If one uses the second form, the smallest of the entries
-   in ``list`` is returned. In both cases, this function can only be
-   used  with numerical values and not with symbolic arguments.
+   in ``list`` is returned.
+   Symbolic arguments stay as they are, unless facts about the symbols
+   decide which one it is (see :func:`Assuming`).
 
    :Example:
 
@@ -484,8 +485,9 @@ Arithmetic and other operations on numbers
    This function returns the maximum value of its argument(s). If the
    first calling sequence is used, the larger of ``x`` and ``y`` is
    returned. If one uses the second form, the largest of the entries
-   in  ``list`` is returned. In both cases, this function can only be
-   used  with numerical values and not with symbolic arguments.
+   in  ``list`` is returned.
+   Symbolic arguments stay as they are, unless facts about the symbols
+   decide which one it is (see :func:`Assuming`).
 
    :Example:
 

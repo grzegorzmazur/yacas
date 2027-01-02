@@ -146,6 +146,11 @@
 3 # Ln(Complex(_r,_i)) <-- Complex(Ln(Abs(Complex(r,i))), Arg(Complex(r,i)));
 4 # Ln(x_IsNegativeNumber) <-- Complex(Ln(-x), Pi);
 5 # Ln(x_IsNumber)_(InNumericMode() And x<1) <-- - Internal'LnNum(MathDivide(1, x));
+// what follows from facts about the symbols (see Assume)
+LocalSymbols(known)
+[
+  6 # Ln(_x)_(Builtin'HasFacts() And (known := Assume'LnOf(x)) != Failed) <-- known;
+];
 
 
 /* Inverse trigonometric and hyperbolic functions of numbers take

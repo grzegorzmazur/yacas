@@ -5,4 +5,10 @@ Forget
 Assumptions
 Element
 Assume'IsLess
+Assume'AbsOf
+Assume'SignValueOf
+Assume'SqrtOf
+Assume'PowerOf
+Assume'LnOf
+Assume'OrderOf
 }
