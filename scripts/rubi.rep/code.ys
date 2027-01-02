@@ -32,7 +32,7 @@
  */
 
 // local names unlike any in an integrand: the result is evaluated here
-LocalSymbols(x, f, log, limit, r, y, steps, step, file, found, a, e, names, run, i, n, width, name, colon) [
+LocalSymbols(x, f, log, limit, r, y, steps, step, file, found, a, e, names, run, i, n, width, name, colon, vars, v) [
 
 10 # (RubiIntegrate(_x)(_f)) <-- Rubi'Integrate(x, f);
 10 # (RubiSteps(_x)(_f)) <-- Rubi'Steps(x, f);
@@ -67,19 +67,38 @@ Function("Rubi'HasHead", {e, names})
   found;
 ];
 
+// The rules have symbols of their own, like a, b, m and n, and some test that
+// these don't contain the integration variable. Mathematica keeps them apart from
+// the user's symbols, in a context. Here the user's symbols get another name while
+// the rules are applied, n'user for n: it can't be one of theirs, and comes at the
+// same place in the order of the terms.
+Function("Rubi'UserName", {v}) Atom(ConcatStrings(String(v), "'user"));
+
 // run the engine on Int(f, x), counting steps and logging them when log is
 // True: {r, steps}, r being {result} when the rules gave one and {} when
 // they did not, steps RubiStepLog()
 Function("Rubi'Run", {x, f, log})
 [
-  Local(limit, r, steps);
+  Local(limit, r, steps, vars);
   Rubi'Init();
+  // ToRubiForm has a name for a symbol E, which isn't Rubi's E
+  vars := Difference(Union({x}, VarList(f)), Hold({E}));
+  ForEach(v, vars)
+  [
+    f := Subst(v, Rubi'UserName(v)) f;
+    x := Subst(v, Rubi'UserName(v)) x;
+  ];
   limit := If(IsPositiveInteger(Rubi'StepLimit), Rubi'StepLimit, 10000);
   RubiTrackSteps(Int, limit, log);
   r := TrapError({RubiEvaluate(UnList({Int, ToRubiForm(f), ToRubiForm(x)}))}, {});
   steps := RubiStepLog();
   RubiTrackSteps(False, 0, False);
   If(r != {} And Rubi'HasHead(r[1], {"Int", "Unintegrable", "CannotIntegrate"}), r := {});
+  ForEach(v, vars)
+  [
+    r := Subst(Rubi'UserName(v), v) r;
+    steps := Subst(Rubi'UserName(v), v) steps;
+  ];
   {r, steps};
 ];
 

@@ -56,6 +56,24 @@ TestYacas(Integrate(x,0,A)(x+1)/(x^2+2*x+1),Ln(A+1));
 Verify((Integrate(x,0,1) {1,x*x,1+x})-{1,1/3,3/2},{0,0,0});
 
 
+// The name of the variable doesn't matter: Rubi's rules have symbols called a, b,
+// c, d, e, f, m and n
+[
+  Local(names, name, f);
+  names := {"a", "b", "c", "d", "e", "f", "m", "n"};
+  ForEach(f, {x*Sin(x), x^2*Cos(x), x*Cos(3*x+1), x*Sinh(x), (x+2)*Sin(x), x*Tan(x)^2})
+    ForEach(name, names)
+      Verify((Integrate(Atom(name)) (Subst(x,Atom(name)) f)) = (Subst(x,Atom(name)) Integrate(x) f), True);
+];
+If(Rubi'Available(), [
+  Verify(Integrate(a) a*Sin(a), Sin(a)-a*Cos(a));
+  Verify(Integrate(n) n^2*Sin(n), 2*Cos(n)-n^2*Cos(n)+2*n*Sin(n));
+  Verify(RubiSteps(n) n*Sin(n), Subst(x,n) RubiSteps(x) x*Sin(x));
+  // a symbol E isn't Euler's number
+  Verify(Integrate(x) Exp(E*x), Exp(E*x)/E);
+  Verify(Integrate(E) E*Sin(E), Sin(E)-E*Cos(E));
+]);
+
 // Test MatchLinear: code heavily used with integration
 LocalSymbols(TestMatchLinearTrue,TestMatchLinearFalse) [
 
