@@ -14,7 +14,8 @@ symbol. Then comparisons, and what depends on them, can be decided::
    Out> 1
 
 Comparisons, :func:`Element`, :func:`Abs`, :func:`Sign`, :func:`Sqrt`, :func:`Ln`,
-:func:`Max`, :func:`Min` and powers use the facts (see :ref:`facts-functions`).
+:func:`Max`, :func:`Min`, powers, and products and quotients with ``Infinity`` use the
+facts (see :ref:`facts-functions`).
 
 .. function:: Assuming(facts, expr)
 
@@ -226,6 +227,17 @@ Roots and logarithms of products aren't split::
 
    In> Assuming({x>0,y>0}, {Sqrt(x*y),Ln(x*y)})
    Out> {Sqrt(x*y),Ln(x*y)}
+
+If the sign of ``a`` is known, ``a*Infinity``, ``Infinity^a`` and ``0^a`` have a value,
+and so does ``a^Infinity`` if it is known whether ``a`` is smaller or greater than 1.
+Many integrals, limits and infinite sums with parameters depend on it::
+
+   In> Assuming(a>0, Integrate(x,0,Infinity) Exp(-a*x))
+   Out> 1/a
+   In> Assuming(a>0, Limit(x,Infinity) x^3*Exp(-a*x))
+   Out> 0
+   In> Assuming(Abs(a)<1, Sum(k,0,Infinity,a^k))
+   Out> 1/(1-a)
 
 What is decided
 ---------------

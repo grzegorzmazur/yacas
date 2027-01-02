@@ -265,6 +265,46 @@ Verify(Assuming(x>0,{xxf(-3),xxf(x)}), {6,2*x});
 Retract("xxf",1);
 Verify(Assuming(xxa>0,{Limit(xxa,-3) Abs(xxa),Sum(xxa,-2,2,Abs(xxa)),Solve(Sqrt(xxa^2)==2,xxa)}), {3,6,{xxa==2,xxa==(-2)}});
 
+Testing("InfinityWithFacts");
+
+// products and quotients
+Verify(Assuming(xxa>0,{xxa*Infinity,Infinity*xxa,-xxa*Infinity,Infinity/xxa,-Infinity/xxa}), {Infinity,Infinity,-Infinity,Infinity,-Infinity});
+Verify(Assuming(xxa<0,{xxa*Infinity,xxa*(-Infinity),Infinity/xxa,I*xxa*Infinity}), {-Infinity,Infinity,-Infinity,Complex(0,-Infinity)});
+Verify(Assuming(xxa<xxb,{(xxb-xxa)*Infinity,Infinity/(xxa-xxb)}), {Infinity,-Infinity});
+Verify(Assuming(xxa>=0,xxa*Infinity), Hold(xxa*Infinity));
+Verify(Assuming({xxa>=0,xxa<=0},xxa*Infinity), Undefined);
+// known factors are left out
+Verify(Assuming(xxa>0,{xxa*xxb*Infinity,xxb*(xxa*Infinity),(xxb*Infinity)/xxa,-(xxb*Infinity)/xxa}), {xxb*Infinity,xxb*Infinity,xxb*Infinity,-(xxb*Infinity)});
+Verify(Assuming(xxa<0,{xxa*xxb*Infinity,Infinity/(xxa*xxb)}), {-(xxb*Infinity),(-Infinity)/xxb});
+// powers
+Verify(Assuming(xxa>0,{Infinity^xxa,Infinity^(-xxa),(-Infinity)^(-xxa),0^xxa,0^(-xxa)}), {Infinity,0,0,0,Infinity});
+Verify(Assuming(xxa<0,{Infinity^xxa,0^xxa}), {0,Infinity});
+Verify(Assuming(xxa<=0,Infinity^xxa), Hold(Infinity^xxa));
+Verify(Assuming(xxa>1,{xxa^Infinity,xxa^(-Infinity)}), {Infinity,0});
+Verify(Assuming({0<xxa,xxa<1},{xxa^Infinity,xxa^(-Infinity),(-xxa)^Infinity}), {0,Infinity,0});
+Verify(Assuming(xxa< -1,{xxa^(-Infinity),xxa^Infinity}), {0,Hold(xxa^Infinity)});
+Verify(Assuming(xxa>0,{xxa^Infinity,(-Infinity)^xxa}), {Hold(xxa^Infinity),Hold((-Infinity)^xxa)});
+// nothing changes for other symbols, and without facts
+Verify(Assuming(xxa>0,{xxb*Infinity,Infinity/xxb,xxb^Infinity,0^xxb}), {xxb*Infinity,Infinity/xxb,xxb^Infinity,0^xxb});
+Verify(Assuming(xxa>0,(-Sign(xxb)*Infinity)/xxc), (-Sign(xxb)*Infinity)/xxc);
+Verify({xxa*Infinity,0^xxa}, Hold({xxa*Infinity,0^xxa}));
+
+// integrals
+Verify(Assuming(xxa>0,Integrate(x,0,Infinity) Exp(-xxa*x)), 1/xxa);
+If(Rubi'Available(), Verify(Assuming(xxa>0,Integrate(x,-Infinity,Infinity) Exp(-xxa*x^2)), Sqrt(Pi)/Sqrt(xxa)));
+Verify(Assuming(xxa>0,Integrate(x,0,Infinity) 1/(x^2+xxa^2)), Pi/(2*xxa));
+TestYacas(Assuming(xxn>1,Integrate(x,1,Infinity) x^(-xxn)), 1/(xxn-1));
+Verify(Assuming({xxn>0,xxn<1},Integrate(x,1,Infinity) x^(-xxn)), Infinity);
+Verify(Assuming(xxn> -1,Integrate(x,0,1) x^xxn), 1/(xxn+1));
+// limits
+Verify(Assuming(xxa<0,{Limit(x,Infinity) x^xxa,Limit(x,Infinity) xxa*x,Limit(x,Infinity) ArcTan(xxa*x)}), {0,-Infinity,-Pi/2});
+Verify(Assuming(xxa>0,{Limit(x,Infinity) Exp(-xxa*x),Limit(x,Infinity) x^3*Exp(-xxa*x),Limit(x,Infinity) Ln(x)/x^xxa}), {0,0,0});
+Verify(Assuming(xxa>1,{Limit(x,Infinity) xxa^x,Limit(x,Infinity) x^3/xxa^x}), {Infinity,0});
+Verify(Assuming(xxa>0,{Limit(x,0,Right) 1/x^xxa,Limit(x,0,Right) x^xxa*Ln(x),Limit(x,0,Left) xxa/x}), {Infinity,0,-Infinity});
+Verify(Assuming({xxb>0,xxa>xxb},{Limit(x,Infinity) x^xxa/x^xxb,Limit(x,0,Right) x^xxa/x^xxb,Limit(x,Infinity) Exp(xxb*x)/Exp(xxa*x)}), {Infinity,0,0});
+// sums
+Verify(Assuming(Abs(xxa)<1,Sum(k,0,Infinity,xxa^k)), 1/(1-xxa));
+
 Testing("FactsAboutVariablesOfFunctions");
 
 // xxp(x) is 1 if x is known to be positive
