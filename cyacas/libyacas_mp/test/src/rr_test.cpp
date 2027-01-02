@@ -23,10 +23,13 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <compare>
-#include <cstdint>
+#include <limits>
+#include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 
 using namespace yacas::mp;
 
@@ -34,11 +37,6 @@ using namespace yacas::mp;
 static RR rr(std::string_view mantissa, RR::Exponent exponent = 0)
 {
     return RR(ZZ(mantissa), exponent);
-}
-
-static std::string str(const RR& x)
-{
-    return x.mantissa().to_string() + "e" + std::to_string(x.exponent());
 }
 
 static ZZ power_of_10(unsigned n)
@@ -54,8 +52,8 @@ TEST(YMP_RRTest, construction)
     ASSERT_TRUE(zero.is_zero());
     ASSERT_FALSE(zero.is_negative());
     ASSERT_FALSE(zero.is_positive());
-    ASSERT_EQ(str(zero), "0e0");
-    ASSERT_EQ(str(rr("0", 17)), "0e0");
+    ASSERT_EQ(zero.to_string(), "0");
+    ASSERT_EQ(rr("0", 17).to_string(), "0");
 
     const RR a = rr("-125", -2);
     ASSERT_EQ(a.mantissa(), ZZ(-125));
@@ -66,6 +64,170 @@ TEST(YMP_RRTest, construction)
     ASSERT_NO_THROW(rr("1", -RR::EXPONENT_MAX));
     ASSERT_THROW(rr("1", RR::EXPONENT_MAX + 1), RR::ExponentError);
     ASSERT_THROW(rr("1", -RR::EXPONENT_MAX - 1), RR::ExponentError);
+}
+
+TEST(YMP_RRTest, integers)
+{
+    ASSERT_EQ(RR(0).to_string(), "0");
+    ASSERT_EQ(RR(-7).to_string(), "-7");
+    ASSERT_EQ(RR(7, -3).to_string(), "7e-3");
+
+    // not by way of a double
+    ASSERT_EQ(RR(9223372036854775807).to_string(), "9223372036854775807");
+}
+
+TEST(YMP_RRTest, parse)
+{
+    const std::pair<const char*, const char*> numbers[] = {
+        {"0", "0"},
+        {"-0", "0"},
+        {"0.000", "0"},
+        {"0e5", "0"},
+        {"0e99999999999999999999999", "0"},
+        {"12", "12"},
+        {"+12", "12"},
+        {"-12", "-12"},
+        {"1200", "1200"},
+        {"12.", "12"},
+        {"12.00", "12"},
+        {"1.50", "15e-1"},
+        {"-.5", "-5e-1"},
+        {"-0.05", "-5e-2"},
+        {"0.100", "1e-1"},
+        {"1e5", "1e5"},
+        {"1E5", "1e5"},
+        {"1.e+5", "1e5"},
+        {"1.25e-7", "125e-9"},
+        {"125.25e2", "12525"},
+        {" \t-1.5\n", "-15e-1"},
+        {"1e999999999999999999", "1e999999999999999999"},
+        {"1.5e-999999999999999998", "15e-999999999999999999"},
+        {"1.23456789012345678901234567890123456789",
+         "123456789012345678901234567890123456789e-38"}};
+
+    for (const auto& [text, number] : numbers) {
+        ASSERT_EQ(RR(text).to_string(), number) << text;
+        ASSERT_EQ(RR(number).to_string(), number);
+    }
+
+    for (const char* text :
+         {"",     " ",    "-",    "+",      ".",    "-.",   "e5",  ".e5",
+          "1e",   "1e-",  "1e+",  "1e1.5",  "1.2.3", "--1", "+-1", "1 2",
+          "- 1",  "1 e5", "1e 5", "0x10",   "1,5",  "inf",  "nan", "1f",
+          "1e5e5", "1.-5"})
+        ASSERT_THROW(RR{std::string_view(text)}, RR::ParseError) << text;
+
+    for (const char* text : {"1e1000000000000000000",
+                             "1e-1000000000000000000",
+                             "0.1e-999999999999999999",
+                             "-1e9223372036854775807",
+                             "1e9223372036854775808",
+                             "1e-99999999999999999999999999999999999999"})
+        ASSERT_THROW(RR{std::string_view(text)}, RR::ExponentError) << text;
+
+    try {
+        const RR x(" 1x");
+        FAIL() << x;
+    } catch (const RR::ParseError& e) {
+        ASSERT_STREQ(e.what(), "yacas::mp::RR: error parsing  1x");
+    }
+}
+
+TEST(YMP_RRTest, integer_part)
+{
+    struct {
+        const char* number;
+        const char* trunc;
+        const char* floor;
+        bool is_integer;
+    } const numbers[] = {{"0", "0", "0", true},
+                         {"17", "17", "17", true},
+                         {"-17e2", "-1700", "-1700", true},
+                         {"1700e-2", "17", "17", true},
+                         {"-1700e-2", "-17", "-17", true},
+                         {"1.7", "1", "1", false},
+                         {"-1.7", "-1", "-2", false},
+                         {"0.999", "0", "0", false},
+                         {"-0.999", "0", "-1", false},
+                         {"-1e-999999999999999999", "0", "-1", false},
+                         {"99999999999999999999.5",
+                          "99999999999999999999",
+                          "99999999999999999999",
+                          false},
+                         {"-99999999999999999999.5",
+                          "-99999999999999999999",
+                          "-100000000000000000000",
+                          false}};
+
+    for (const auto& n : numbers) {
+        const RR x(n.number);
+        ASSERT_EQ(x.trunc(), ZZ(n.trunc)) << x;
+        ASSERT_EQ(x.floor(), ZZ(n.floor)) << x;
+        ASSERT_EQ(x.is_integer(), n.is_integer) << x;
+    }
+
+    const RR large("1e999999999999999999");
+    ASSERT_TRUE(large.is_integer());
+    ASSERT_THROW(large.trunc(), RR::SizeError);
+    ASSERT_THROW(large.floor(), RR::SizeError);
+}
+
+TEST(YMP_RRTest, doubles)
+{
+    ASSERT_EQ(RR(0.).to_string(), "0");
+    ASSERT_EQ(RR(-0.).to_string(), "0");
+    ASSERT_EQ(RR(1.), RR(1));
+    ASSERT_EQ(RR(-0.375), RR("-0.375"));
+    ASSERT_EQ(RR(0.1),
+              RR("0.1000000000000000055511151231257827021181583404541015625"));
+    ASSERT_EQ(RR(1e22), RR(1, 22));
+
+    constexpr double inf = std::numeric_limits<double>::infinity();
+    constexpr double nan = std::numeric_limits<double>::quiet_NaN();
+    constexpr double max = std::numeric_limits<double>::max();
+    constexpr double min = std::numeric_limits<double>::denorm_min();
+
+    ASSERT_THROW(RR{inf}, std::domain_error);
+    ASSERT_THROW(RR{-inf}, std::domain_error);
+    ASSERT_THROW(RR{nan}, std::domain_error);
+
+    for (const double x : {0., 1., -1., 0.1, 1. / 3, 1e22, 1e23, max, -max, min,
+                           -min, 2.2250738585072014e-308})
+        ASSERT_EQ(RR(x).to_double(), x);
+
+    ASSERT_EQ(RR("1e309").to_double(), inf);
+    ASSERT_EQ(RR("-1e999999999999999999").to_double(), -inf);
+    ASSERT_EQ(RR("1e-999999999999999999").to_double(), 0.);
+
+    // just above, at and below the middle between 1 and the next double, with
+    // many digits
+    const RR middle(1 + std::numeric_limits<double>::epsilon());
+    const RR half(0.5);
+    RR x = mul(add(RR(1), middle, 100), half, 100);
+    ASSERT_EQ(x.to_double(), 1.);
+    ASSERT_EQ(add(x, RR(1, -5000), 6000).to_double(), middle.to_double());
+    ASSERT_EQ(sub(x, RR(1, -5000), 6000).to_double(), 1.);
+    // the same value with many zeros
+    ZZ m(x.mantissa());
+    m *= power_of_10(1000);
+    ASSERT_EQ(RR(m, x.exponent() - 1000).to_double(), 1.);
+
+    // random bits
+    test::Numbers numbers;
+    for (int i = 0; i < 20000; ++i) {
+        const double y =
+            std::ldexp(static_cast<double>(numbers.random()) * 4294967296. +
+                           static_cast<double>(numbers.random()),
+                       static_cast<int>(numbers.random() / 16 % 2100) - 1130);
+        if (!std::isfinite(y))
+            continue;
+        ASSERT_EQ(RR(y).to_double(), y);
+
+        // 17 digits are enough for a double
+        RR z(y);
+        z.round(17);
+        ASSERT_EQ(z.to_double(), y);
+    }
 }
 
 TEST(YMP_RRTest, magnitude)
@@ -100,11 +262,11 @@ TEST(YMP_RRTest, round)
     const auto rounded = [](std::string_view mantissa, unsigned digits) {
         RR x = rr(mantissa);
         x.round(digits);
-        return str(x);
+        return x.to_string();
     };
 
-    ASSERT_EQ(rounded("12345", 5), "12345e0");
-    ASSERT_EQ(rounded("12345", 9), "12345e0");
+    ASSERT_EQ(rounded("12345", 5), "12345");
+    ASSERT_EQ(rounded("12345", 9), "12345");
     ASSERT_EQ(rounded("12344", 4), "1234e1");
     ASSERT_EQ(rounded("12346", 4), "1235e1");
     ASSERT_EQ(rounded("-12346", 4), "-1235e1");
@@ -132,11 +294,11 @@ TEST(YMP_RRTest, sign)
 {
     RR x = rr("-125", -2);
     x.neg();
-    ASSERT_EQ(str(x), "125e-2");
+    ASSERT_EQ(x.to_string(), "125e-2");
     x.neg();
-    ASSERT_EQ(str(x), "-125e-2");
+    ASSERT_EQ(x.to_string(), "-125e-2");
     x.abs();
-    ASSERT_EQ(str(x), "125e-2");
+    ASSERT_EQ(x.to_string(), "125e-2");
 
     RR zero;
     zero.neg();
@@ -164,7 +326,7 @@ TEST(YMP_RRTest, comparison)
 
     for (const RR& a : numbers)
         for (const RR& b : numbers) {
-            ASSERT_EQ(a <=> b, &a <=> &b) << str(a) << " " << str(b);
+            ASSERT_EQ(a <=> b, &a <=> &b) << a << " " << b;
             ASSERT_EQ(a == b, &a == &b);
         }
 
@@ -182,10 +344,10 @@ TEST(YMP_RRTest, arithmetic)
     ASSERT_EQ(mul(rr("11", -1), rr("11", -1), 10), rr("121", -2));
     ASSERT_EQ(div(rr("1"), rr("8"), 10), rr("125", -3));
 
-    ASSERT_EQ(str(div(rr("1"), rr("3"), 10)), "3333333333e-10");
-    ASSERT_EQ(str(div(rr("2"), rr("3"), 10)), "6666666667e-10");
-    ASSERT_EQ(str(div(rr("-2"), rr("3"), 1)), "-7e-1");
-    ASSERT_EQ(str(mul(rr("99"), rr("99"), 1)), "1e4");
+    ASSERT_EQ(div(rr("1"), rr("3"), 10).to_string(), "3333333333e-10");
+    ASSERT_EQ(div(rr("2"), rr("3"), 10).to_string(), "6666666667e-10");
+    ASSERT_EQ(div(rr("-2"), rr("3"), 1).to_string(), "-7e-1");
+    ASSERT_EQ(mul(rr("99"), rr("99"), 1).to_string(), "1e4");
 
     ASSERT_TRUE(mul(rr("5", 7), RR(), 10).is_zero());
     ASSERT_TRUE(div(RR(), rr("-5", 7), 10).is_zero());
@@ -345,6 +507,6 @@ TEST(YMP_RRTest, random_calculations)
         ASSERT_EQ(a <=> b, t <=> ZZ(0));
 
         if (HasFatalFailure())
-            FAIL() << str(a) << " " << str(b) << " " << digits;
+            FAIL() << a << " " << b << " " << digits;
     }
 }

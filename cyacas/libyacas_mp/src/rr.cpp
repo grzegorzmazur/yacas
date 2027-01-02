@@ -21,7 +21,11 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <cctype>
+#include <cmath>
 #include <cstddef>
+#include <cstdlib>
+#include <limits>
 #include <utility>
 #include <vector>
 
@@ -137,6 +141,47 @@ namespace {
         return q;
     }
 
+    bool is_digit(char c) { return c >= '0' && c <= '9'; }
+
+    bool is_space(char c)
+    {
+        return std::isspace(static_cast<unsigned char>(c)) != 0;
+    }
+
+    // Skip the sign, and return whether it is a minus
+    bool skip_sign(std::string_view& s)
+    {
+        const bool negative = s.starts_with('-');
+        if (negative || s.starts_with('+'))
+            s.remove_prefix(1);
+        return negative;
+    }
+
+    // Skip the digits, and return them
+    std::string_view skip_digits(std::string_view& s)
+    {
+        std::size_t n = 0;
+        while (n < s.size() && is_digit(s[n]))
+            ++n;
+
+        const std::string_view digits = s.substr(0, n);
+        s.remove_prefix(n);
+        return digits;
+    }
+
+    // The value of some digits, or twice the largest exponent if it is greater
+    // than that
+    RR::Exponent exponent_value(std::string_view digits)
+    {
+        RR::Exponent e = 0;
+        for (const char c : digits) {
+            if (e > RR::EXPONENT_MAX / 10)
+                return 2 * RR::EXPONENT_MAX;
+            e = 10 * e + (c - '0');
+        }
+        return e;
+    }
+
     int sign(const ZZ& z)
     {
         if (z.is_zero())
@@ -147,6 +192,169 @@ namespace {
 
 namespace yacas {
     namespace mp {
+        RR::RR(double x)
+        {
+            if (!std::isfinite(x))
+                throw std::domain_error("yacas::mp::RR: number isn't finite");
+
+            // an integer times a power of 2
+            constexpr int no_bits = std::numeric_limits<double>::digits;
+            int e = 0;
+            const double m = std::scalbn(std::frexp(x, &e), no_bits);
+            e -= no_bits;
+
+            _mantissa = ZZ(static_cast<std::int64_t>(m));
+
+            if (e >= 0) {
+                _mantissa <<= static_cast<unsigned>(e);
+            } else {
+                // 2^e = 5^-e * 10^e
+                while (e < 0 && _mantissa.is_even() && !_mantissa.is_zero()) {
+                    _mantissa >>= 1;
+                    ++e;
+                }
+
+                ZZ p(5);
+                p.pow(static_cast<unsigned>(-e));
+                _mantissa *= p;
+                _exponent = e;
+            }
+
+            check();
+        }
+
+        RR::RR(std::string_view text)
+        {
+            std::string_view s(text);
+
+            while (!s.empty() && is_space(s.front()))
+                s.remove_prefix(1);
+            while (!s.empty() && is_space(s.back()))
+                s.remove_suffix(1);
+
+            const bool negative = skip_sign(s);
+
+            std::string digits(skip_digits(s));
+            bool valid = !digits.empty();
+
+            if (s.starts_with('.')) {
+                s.remove_prefix(1);
+                std::string_view fraction = skip_digits(s);
+                valid = valid || !fraction.empty();
+
+                while (fraction.ends_with('0'))
+                    fraction.remove_suffix(1);
+
+                digits += fraction;
+                _exponent = -static_cast<Exponent>(fraction.size());
+            }
+
+            if (valid && (s.starts_with('e') || s.starts_with('E'))) {
+                s.remove_prefix(1);
+                const bool minus = skip_sign(s);
+                const std::string_view e = skip_digits(s);
+                valid = !e.empty();
+                _exponent += minus ? -exponent_value(e) : exponent_value(e);
+            }
+
+            if (!valid || !s.empty())
+                throw ParseError(text);
+
+            // only 0 before the point, and nothing but zeros behind it
+            _mantissa = ZZ(digits.empty() ? "0" : digits);
+            if (negative)
+                _mantissa.neg();
+
+            check();
+        }
+
+        bool RR::is_integer() const
+        {
+            if (_exponent >= 0)
+                return true;
+
+            if (magnitude() <= 0)
+                return false;
+
+            NN m(absolute(_mantissa));
+            return m.div_rem(power_of_10(static_cast<std::size_t>(-_exponent)))
+                .is_zero();
+        }
+
+        ZZ RR::trunc() const
+        {
+            const Exponent n = magnitude();
+
+            if (n <= 0)
+                return ZZ();
+
+            if (n > INTEGER_DIGITS_MAX)
+                throw SizeError();
+
+            if (_exponent >= 0)
+                return scaled(_mantissa, static_cast<std::size_t>(_exponent));
+
+            ZZ z(_mantissa);
+            z /= ZZ(power_of_10(static_cast<std::size_t>(-_exponent)));
+            return z;
+        }
+
+        ZZ RR::floor() const
+        {
+            ZZ z(trunc());
+            if (is_negative() && !is_integer())
+                z -= 1;
+            return z;
+        }
+
+        double RR::to_double() const
+        {
+            // all numbers of this magnitude are infinite, or 0
+            constexpr Exponent limit = 400;
+            // as many digits as it may take to see which double is nearer
+            constexpr std::size_t no_significant = 800;
+
+            const Exponent n = magnitude();
+
+            if (is_zero() || n < -limit)
+                return 0;
+
+            if (n > limit)
+                return is_negative() ? -std::numeric_limits<double>::infinity()
+                                     : std::numeric_limits<double>::infinity();
+
+            std::string s(_mantissa.to_string());
+            Exponent e = _exponent;
+
+            if (s.size() > no_significant) {
+                const bool exact =
+                    s.find_first_not_of('0', no_significant) == s.npos;
+                e += static_cast<Exponent>(s.size() - no_significant);
+                s.resize(no_significant);
+                if (!exact) {
+                    s += '1';
+                    e -= 1;
+                }
+            }
+
+            s += 'e';
+            s += std::to_string(e);
+
+            return std::strtod(s.c_str(), nullptr);
+        }
+
+        std::string RR::to_string() const
+        {
+            std::string s(_mantissa.to_string());
+
+            if (_exponent != 0) {
+                s += 'e';
+                s += std::to_string(_exponent);
+            }
+
+            return s;
+        }
+
         RR::Exponent RR::magnitude() const
         {
             const std::size_t n = is_negative()
