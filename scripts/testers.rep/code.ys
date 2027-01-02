@@ -216,6 +216,7 @@ VerifyDiv(_u,_v) <--
 RuleBaseListed("Echo",{args});
 10 # Echo(list_IsList)<--
 [
+  Local(item);
   ForEach(item,list) EchoInternal(item);
   NewLine();
 ];

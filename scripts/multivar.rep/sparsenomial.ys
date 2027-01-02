@@ -22,9 +22,11 @@ MultiNomialMultiplyAdd(MultiNomial(_vars,_x), MultiNomial(_vars,_y),_coefs,_fact
 MultiNomialNegate(MultiNomial(_vars,_terms))
     <--
     [
-      SparseTreeMap(Hold({{coefs,list},-list}),Length(vars),terms);
+      SparseTreeMap(Lambda({coefs,list},-list),Length(vars),terms);
       MultiNomial(vars,terms);
     ];
+// muadm adds to result, and uses multi2
+LocalSymbols(result,multi2) [
 // Each term of the first factor is multiplied with the second factor and added
 // to the result, so the first factor should be the one with fewer terms; a
 // monomial is multiplied in linear time.
@@ -54,6 +56,7 @@ muadm(_coefs,_fact) <--
   Set(result,MultiNomialMultiplyAdd(result, multi2,coefs,fact));
 ];
 UnFence("muadm",2);
+];
 
 // multi times c*vars^exps. The order of the terms stays the same, so the tree
 // is copied with the exponents shifted: linear time, where MultiNomialMultiply
@@ -93,7 +96,7 @@ LocalSymbols(list,exps,c,e,rest,r,item) [
 20 # NormalMultiNomial(_vars,_list,_prefact)
     <--
     [
-      Local(first,rest,result);
+      Local(first,rest,result,item);
       Set(first,Head(vars));
       Set(rest,Tail(vars));
       Set(result,0);
@@ -106,6 +109,8 @@ LocalSymbols(list,exps,c,e,rest,r,item) [
 
 ]; // LocalSymbols
 
+// MultiDegreeScanHead puts the coefficient into fact
+LocalSymbols(fact) [
 // The first terms can be 0, because terms which cancel each other aren't removed,
 // e.g. x^2 in (x+1)^2-x^2. They are removed here. The leading term of 0 is 0.
 MultiLeadingTerm(MultiNomial(_vars,_terms))
@@ -139,6 +144,7 @@ MultiLeadingTerm(MultiNomial(_vars,_terms))
      (tree[1][1]):MultiDegreeScanHead(tree[1][2],depth-1);
    ];
 UnFence("MultiDegreeScanHead",2);
+];
 
 ScanMultiNomial(_op,MultiNomial(vars_IsList,_terms))
     <-- SparseTreeScan(op,Length(vars),terms);

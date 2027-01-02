@@ -244,10 +244,7 @@ LocalSymbols(res)
 /*  Global default rule : evaluate expression  */
 
 700 # Lim(_var, _tar, _dir, exp_IsFunction)
-<-- Eval(MapArgs(exp,"LimitArgs"));
-
-LimitArgs(_arg) <-- Lim(var,tar,dir,arg);
-UnFence("LimitArgs",1); /* Allow LimitArgs to have access to the local variables of the caller. */
+<-- Eval(MapArgs(exp,Lambda({arg},Lim(var,tar,dir,arg))));
 
 701 # Lim(_var, _tar, _dir, _exp)
 <-- Eval(ApplyPure("Subst", {var, tar, exp}));

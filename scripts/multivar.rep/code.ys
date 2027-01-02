@@ -117,6 +117,8 @@ LocalSymbols(a,b,r,i) [
   ];
 ];
 
+// MultiContentScan collects its results in least and gcd of MultiContentTerm
+LocalSymbols(least,gcd) [
 // {lowest powers, gcd of the coefficients} of the terms; terms with the
 // coefficient 0 don't count (sparse trees can hold them). The gcd is
 // positive, 1 if a coefficient isn't rational, and 0 for the polynomial 0.
@@ -141,6 +143,7 @@ MultiContentScan(_coefs,_fact)_(fact != 0) <--
              False));
 ];
 UnFence("MultiContentScan",2);
+];
 
 // multi divided by its content
 MultiPrimitivePart(multi_IsMulti) <--
@@ -259,7 +262,7 @@ LocalSymbols(f,g,i,v,q,r,nr,p,finished,plt,glt,glts,ff,ltbefore,ltafter) [
       // nothing can be divided by 0
       if (MultiLeadingCoef(glt) != 0)
       if (MultiDegree(glt) = MultiDegree(plt) Or MultiTermLess({MultiDegree(glt),1}, {MultiDegree(plt),1}))
-      if (Select({{n},n<0},MultiDegree(plt)-MultiDegree(glt)) = {})
+      if (Select(Lambda({n},n<0),MultiDegree(plt)-MultiDegree(glt)) = {})
       [
         Local(ff);
       Set(ff, CreateTerm(v,{MultiDegree(plt)-MultiDegree(glt),MultiLeadingCoef(plt)/MultiLeadingCoef(glt)}));
@@ -343,7 +346,7 @@ LocalSymbols(f,g,vars,zero,one,new,r)
     // In several variables with coefficients that aren't rational, such as
     // square roots, the remainders may not become 0 and grow without end: only
     // small polynomials, like (x^2-2*y^2)/(x-Sqrt(2)*y).
-    If(MultiDegree(g) = zero Or Select({{n},n<0},MultiDegree(f)-MultiDegree(g)) != {}
+    If(MultiDegree(g) = zero Or Select(Lambda({n},n<0),MultiDegree(f)-MultiDegree(g)) != {}
        Or (Length(vars) > 1 And Not (MultiIsRational(f) And MultiIsRational(g))
            And MultiTermCount(f) + MultiTermCount(g) > 8),
       one,
@@ -442,7 +445,7 @@ LocalSymbols(f,g,cf,cg,pf,pg,c) [
 LocalSymbols(p,q,n,k,values,pv,qv,result) [
   MultiCoprimeInFirst(p_IsMulti,q_IsMulti) <--
   [
-    Local(n,k,values,pv,qv,result);
+    Local(n,k,i,values,pv,qv,result);
     n:=Length(MultiVars(p))-1;
     result:=False;
     k:=0;

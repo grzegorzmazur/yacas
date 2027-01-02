@@ -21,7 +21,7 @@ Edges(Graph(vertices_IsList, edges_IsList)) <-- edges;
 Vertices(Graph(vertices_IsList, edges_IsList)) <-- vertices;
 
 AdjacencyList(g_IsGraph) <-- [
-    Local(l, vertices, edges, e, op, f, t);
+    Local(l, vertices, edges, e, op, f, t, v);
 
     l := Association'Create();
 

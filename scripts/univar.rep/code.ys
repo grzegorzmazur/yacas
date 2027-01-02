@@ -283,7 +283,7 @@ ShiftUniVar(UniVariate(_var,_first,_coefs),_fact,_shift)
 
 5 # Coef(uv_IsUniVar,order_IsList) <--
 [
-  Local(result);
+  Local(result,item);
   result:={};
   ForEach(item,order)
   [

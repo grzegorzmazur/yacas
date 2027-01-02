@@ -167,7 +167,7 @@ Plot2D'datafile(values_IsList, _options'hash) <--
 /// The Java back-end generates a call-list that the Java graph plotter can handle
 Plot2D'java(values_IsList, _options'hash) <--
 [
-  Local(result,count);
+  Local(result,count,function,item);
   count := 0;
   result:="$plot2d:";
 

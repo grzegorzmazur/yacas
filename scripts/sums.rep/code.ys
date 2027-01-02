@@ -29,14 +29,14 @@ LocalSymbols(known)
 
 20 # Min(list_IsList) <--
 [
-  Local(result);
+  Local(result,item);
   result:= list[1];
   ForEach(item,Tail(list)) result:=Min(result,item);
   result;
 ];
 20 # Max(list_IsList) <--
 [
-  Local(result);
+  Local(result,item);
   result:= list[1];
   ForEach(item,Tail(list)) result:=Max(result,item);
   result;
@@ -367,6 +367,7 @@ Function("Taylor1",{taylorvariable,taylorat,taylororder,taylorfunction})
 
 Function("Subfactorial",{n})
 [
+    Local(k);
     n! * Sum(k,0,n,(-1)^(k)/k!);
 ];
 

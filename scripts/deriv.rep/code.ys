@@ -195,7 +195,7 @@ LocalSymbols(vars,var,n,funcs,func,result)
     a/c*(b1*AppellF1(a+1,b1+1,b2,c+1,x,y)*(Deriv(var)x) + b2*AppellF1(a+1,b1,b2+1,c+1,x,y)*(Deriv(var)y));
 2 # (Deriv(_var)HypergeometricPFQ(as_IsList,bs_IsList,_z))_(IsFreeOf(var,{as,bs})) <--
 [
-  Local(r);
+  Local(r,p);
   r := 1;
   ForEach(p, as) r := r*p;
   ForEach(p, bs) r := r/p;

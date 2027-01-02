@@ -33,9 +33,9 @@ UnFence("/@",2);
 ];
 
 10 # (count'from_IsInteger .. count'to_IsInteger)_(count'from <= count'to) 
-   <-- Table(i,i,count'from,count'to,1);
+   <-- [ Local(i); Table(i,i,count'from,count'to,1); ];
 20 # (count'from_IsInteger .. count'to_IsInteger) 
-   <-- Table(i,i,count'from,count'to,-1);
+   <-- [ Local(i); Table(i,i,count'from,count'to,-1); ];
 
 /* NFunction("new'func", "old'func" {arg'list}) will define a wrapper function
 around  "old'func", called "new'func", which will return "old'func(arg'list)"

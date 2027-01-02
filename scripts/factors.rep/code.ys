@@ -214,6 +214,7 @@ PollardRhoPolynomial(_x) <-- x^2+1;
 
 PollardCombineLists(_left,_right) <--
 [
+  Local(item);
   ForEach(item,right)
   [
     PollardMerge(left,item);
@@ -252,7 +253,7 @@ PollardCombineLists(_left,_right) <--
 10 # FW(_list)_(Length(list) = 1) <-- FWatom(list[1]);
 20 # FW(_list) <--
 [
-  Local(result);
+  Local(result,item);
   result:=FWatom(Head(list));
   ForEach(item,Tail(list))
   [
@@ -264,7 +265,7 @@ PollardCombineLists(_left,_right) <--
 // for polynomials in one variable and numbers
 10 # Roots(poly_CanBeUni)_(Length(VarList(poly)) < 2) <--
 [
-  Local(factors,result,uni,root,i,deg);
+  Local(factors,result,uni,root,i,deg,item);
   factors:=Factors(poly);
   // coefficients like Sqrt(2)
   If(Not IsList(factors) And Length(VarList(poly)) = 1, factors:={{poly,1}});
@@ -287,7 +288,7 @@ PollardCombineLists(_left,_right) <--
 
 10 # RootsWithMultiples(poly_CanBeUni)_(Length(VarList(poly)) < 2) <--
 [
-  Local(factors,result,uni,root,i,deg);
+  Local(factors,result,uni,root,i,deg,item);
   factors:=Factors(poly);
   // coefficients like Sqrt(2)
   If(Not IsList(factors) And Length(VarList(poly)) = 1, factors:={{poly,1}});

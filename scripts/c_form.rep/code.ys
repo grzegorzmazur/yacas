@@ -273,7 +273,7 @@ CForm'Statement(_f, _x) <-- CForm'Sub(f, x, CFormMaxPrec()) : ";" : NlIndented()
 
 120 # CForm'Write(_f, _x,_p)_(Type(x) = "Prog") <--
 [
-  Local(result);
+  Local(result,item);
   result:=CIndent():"{":NlIndented();
   ForEach(item,Tail(Listify(x)))
   [

@@ -21,7 +21,7 @@ Rule("Nth",2,14,
      And(Equals(IsString(alist),True),IsList(aindex))
     )
 [
-  Local(result);
+  Local(result,i);
   result:="";
   ForEach(i,aindex) [ result := result : StringMid'Get(i,1,alist); ];
   result;
@@ -35,7 +35,7 @@ Rule("Nth",2,15,Equals(IsString(alist),True))
 
 Rule("Nth",2,20,Equals(IsList(aindex),True))
 [
-  Map({{ii},alist[ii]},{aindex});
+  Map(Lambda({ii},alist[ii]),{aindex});
 ];
 
 Rule("Nth",2,30,

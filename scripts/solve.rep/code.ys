@@ -752,6 +752,9 @@ LocalSymbols(coefs, x, n, g, r, root, result) [
 ];
 
 
+// Solve'SimpleBackSubstitution'FindAlternativeForms adds equations to eq of
+// Solve'SimpleBackSubstitution
+LocalSymbols(eq) [
 10 # Solve'SimpleBackSubstitution'FindAlternativeForms((_lx) == (_rx)) <--
 [
   Local(newEq);
@@ -778,7 +781,7 @@ UnFence("Solve'SimpleBackSubstitution'FindAlternativeForms",1);
 [
  If(InVerboseMode(), Echo({"Entering Solve'SimpleBackSubstitution"}));
 
-  Local(result,i,j,nrvar,nreq,sub,nrSet,origEq);
+  Local(result,i,j,nrvar,nreq,sub,nrSet,origEq,equation,item);
   // an equation without a right hand side is e == 0
   eq:=MapSingle(Lambda({e},If(Type(e) = "==",e,e == 0)),eq);
   origEq:=FlatCopy(eq);
@@ -889,6 +892,7 @@ UnFence("Solve'SimpleBackSubstitution'FindAlternativeForms",1);
  If(InVerboseMode(), Echo({"Leaving Solve'SimpleBackSubstitution"}));
   tested;
 ];
+];
 
 
 
@@ -995,7 +999,7 @@ SuchThat(_function,_var) <-- SuchThat(function,0,var);
 
 Function("SolveMatrix",{matrix,vector})
 [
-    Local(perms,indices,inv,det,n);
+    Local(perms,indices,inv,det,n,i,item);
     n:=Length(matrix);
     indices:=Table(i,i,1,n,1);
     perms:=Permutations(indices);

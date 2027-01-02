@@ -49,6 +49,7 @@ HoldArg("CharacteristicEquation",var);
 10 # EigenValues(_matrix)_(IsMatrix(matrix) And IsLowerTriangular(matrix)) <-- Diagonal(matrix);
 
 20 # EigenValues(matrix_IsMatrix) <-- [
+    Local(xx);
     Check(IsSquareMatrix(matrix), "EigenValues: Argument must be a square matrix");
     Roots(CharacteristicEquation(matrix,xx));
 ];
@@ -107,7 +108,7 @@ Function("RationalizeNumber",{x})
 ];
 
 Function("Rationalize",{a'number})
-  Substitute(a'number,{{x},IsNumber(x) And Not(IsInteger(x))},"RationalizeNumber");
+  Substitute(a'number,Lambda({x},IsNumber(x) And Not(IsInteger(x))),"RationalizeNumber");
 
 
 10 # Decimal( n_IsInteger ) <-- {n,{0}};
@@ -479,7 +480,7 @@ BracketRational(r,eps):=
 
 /** MatchLinear(variable,expression)
  */
-LocalSymbols(a,b)[
+LocalSymbols(a,b,var)[
 
 10 # MatchLinear(var_IsAtom,expr_CanBeUni(var)) <--
 [
@@ -646,7 +647,7 @@ HermiteReduce(A_CanBeUni, D_CanBeUni, x_IsVariable) <-- [
 // Lazard-Rioboo-Trager algorithm
 IntRationalLogPart(A_CanBeUni, D_CanBeUni, x_IsVariable) <-- [
 
-    Local(i, j, r, t, R, PRS, Q, S, n, result);
+    Local(i, j, r, t, R, PRS, Q, S, n, result, pr, Aj, Qi, Si);
 
     {R, PRS} := SubResultant(D, A - t * (Deriv(x)D), x);
 

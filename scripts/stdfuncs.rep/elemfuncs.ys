@@ -54,7 +54,7 @@ MathSqrt(x) := MathSqrt1(x);    // to have another function is easier for debugg
 100 # MathSqrt1(_x) <-- [ Echo("MathSqrt: invalid argument: ", x); False;];
 
 // this is too slow at the moment
-30 # MathSqrt1(x_IsPositiveNumber) <-- x*NewtonNum({{r}, r+r*(1-x*r^2)/2}, FastPower(x,-0.5), 4, 2);
+30 # MathSqrt1(x_IsPositiveNumber) <-- x*NewtonNum(Lambda({r}, r+r*(1-x*r^2)/2), FastPower(x,-0.5), 4, 2);
 
 30 # MathSqrt1(x_IsPositiveNumber) <-- MathSqrtFloat(x);
 
@@ -253,7 +253,7 @@ MathExp'Taylor1(x) :=
     Bx := -MathDiv(MathBitCount(x)*1143, 1649)-2; // -Ln(x)-2
     num'terms := MathDiv( prec-1, MathDiv( MathBitCount( prec-1)*1588, 2291)+Bx)+1;
     // (P*Ln(10)-1)/(Ln(P*Ln(10)-1)-Ln(x)-2); use Ln(x)<=B(x)*Ln(2)
-    x*SumTaylorNum(x, 1, {{k}, 1/(k+1)}, num'terms);
+    x*SumTaylorNum(x, 1, Lambda({k}, 1/(k+1)), num'terms);
 ];
 
 /// Compute Sin(x), Taylor series for Sin(x)/x
@@ -264,7 +264,7 @@ MathSin'Taylor(x) :=
     Bx := -MathDiv(MathBitCount(x)*1143, 1649)-2; // -Ln(x)-2
     num'terms := MathDiv( MathDiv( prec+Bx, MathDiv( MathBitCount( prec+Bx)*1588, 2291)+Bx)+1, 2)+1;
     // (P*Ln(10)-Ln(x)-2)/(Ln(P*Ln(10)-Ln(x)-2)-Ln(x)-2); use Ln(x)<=B(x)*Ln(2)
-    x*SumTaylorNum(MathMultiply(x,x), 1, {{k}, -1/(2*k*(2*k+1))}, num'terms);
+    x*SumTaylorNum(MathMultiply(x,x), 1, Lambda({k}, -1/(2*k*(2*k+1))), num'terms);
 ];
 
 /// Identity transformation, compute Sin(x) from value=Sin(x/3^n)
@@ -291,7 +291,7 @@ MathCos'Taylor(x) :=
     Bx := -MathDiv(MathBitCount(x)*1143, 1649)-2; // -Ln(x)-2
     num'terms := MathDiv( MathDiv( prec-1, MathDiv( MathBitCount( prec-1)*1588, 2291)+Bx), 2)+1;
     // (P*Ln(10)-1)/(Ln(P*Ln(10)-1)-Ln(x)-2); use Ln(x)<=B(x)*Ln(2)
-    SumTaylorNum(MathMultiply(x,x), 1, {{k}, -1/(2*k*(2*k-1))}, num'terms);
+    SumTaylorNum(MathMultiply(x,x), 1, Lambda({k}, -1/(2*k*(2*k-1))), num'terms);
 ];
 
 /// Identity transformation, compute 1-Cos(x) from value=1-Cos(x/2^n)
@@ -318,7 +318,7 @@ MathLn'Taylor(x) :=
     num'terms := MathDiv(Builtin'Precision'Get()*2136, -643*MathBitCount(y))+1;
     // (P*Ln(10))/(-Ln(y)); use Ln(y)<=B(y)*Ln(2), only good for |y|<1/2
     // here -Ln(y) must be positive
-    y*SumTaylorNum(-y, {{k}, 1/(k+1)}, num'terms);
+    y*SumTaylorNum(-y, Lambda({k}, 1/(k+1)), num'terms);
 ];
 
 /// Compute Ln(x) from Ln(x^(2^(1/n)))
@@ -342,7 +342,7 @@ MathArcTan'Taylor(x) :=
     num'terms := MathDiv(Builtin'Precision'Get()*1068, -643*MathBitCount(x))+1;
     // (P*Ln(10))/(-2*Ln(x)); use Ln(x)<=B(x)*Ln(2), only good for |x|<1/2
     // here -Ln(x) must be positive
-    x*SumTaylorNum(-MathMultiply(x,x), {{k}, 1/(2*k+1)}, num'terms);
+    x*SumTaylorNum(-MathMultiply(x,x), Lambda({k}, 1/(2*k+1)), num'terms);
 ];
 
 UnProtect(MathPi);

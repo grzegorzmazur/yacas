@@ -1,6 +1,6 @@
 10 # ExpressionDepth(expression_IsFunction) <--
 [
-  Local(result);
+  Local(result,item);
   result:=0;
   ForEach(item,Tail(Listify(expression)))
   [

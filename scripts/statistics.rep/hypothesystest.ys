@@ -8,7 +8,7 @@
 100 # ChiSquareTest( observed'freqs_IsList, expected'freqs_IsList, estimated'params_IsInteger)
   <--
  [
-   Local( nominator, chi2, p'value, k, dof);
+   Local( nominator, chi2, p'value, k, dof, i);
    k:=Length(observed'freqs);
    nominator:=(observed'freqs-expected'freqs)^2; //threading
    chi2:=Sum(i,1,k,nominator[i]/(expected'freqs[i]));

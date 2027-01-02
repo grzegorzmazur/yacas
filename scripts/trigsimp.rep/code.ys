@@ -92,13 +92,17 @@ FFromInternal(f):=Substitute(f,"IsMulF","FReplaceBack");
 
 
 /* FSimpTerm simplifies the current term, wrt. trigonometric functions. */
+// FProcessTerm takes terms from flist of FSimpFactor, and adds to it and to
+// rlist. CosAdd and SinAdd add to cassoc and sassoc of TrigSimpCombine.
+LocalSymbols(flist,rlist,cassoc,sassoc,varlist)
+[
 RuleBase("FSimpTerm",{f,rlist});
 UnFence("FSimpTerm",2);
 
 /* Addition: add all the subterms */
 Rule("FSimpTerm",2,1,Type(f) = "+")
 [
-  Local(result,lst);
+  Local(result,lst,tt);
   lst:=Flatten(f,"+");
 
   result:={{},{}};
@@ -341,7 +345,7 @@ Rule("TrigSimpCombine",1,1,IsList(f))
 
 Rule("TrigSimpCombine",1,10,True)
 [
-  Local(new,varlist);
+  Local(new,varlist,item);
   new:=f;
 
   /* varlist is used for normalizing the trig. arguments */
@@ -439,6 +443,7 @@ SinAdd(t):=
     );
 ];
 UnFence("SinAdd",1);
+];
 
 
 /*

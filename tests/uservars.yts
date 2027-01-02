@@ -87,3 +87,13 @@ Verify(matrixP1, 16); Verify(vectorC1, 17);
 // Verify has a local variable of this name
 result14 := result;
 Verify(result14, 14);
+
+// these were used or changed by functions which didn't declare them
+[
+  table := 5; form := 6; var := 7;
+  HtmlTag({{"0", "p"}}, "x");
+  HtmlForm("a", "b");
+  Verify({table, form}, {5, 6});
+  Verify(Taylor3(xx, 0, 3) Erf(xx), (2*xx)/Sqrt(Pi)+((-2)*xx^3)/(3*Sqrt(Pi)));
+  Clear(table, form, var);
+];

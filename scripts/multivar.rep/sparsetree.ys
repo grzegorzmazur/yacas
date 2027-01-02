@@ -31,17 +31,20 @@
 ];
 20 # SparseTreeSet(_key,_tree,_newvalue) <--
 [
-  SparseTreeSet2(Tail(key),Assoc(Head(key),tree));
+  SparseTreeSet2(Tail(key),Assoc(Head(key),tree),newvalue);
 ];
-10 # SparseTreeSet2(_key,Empty) <-- 0;
-20 # SparseTreeSet2(_key,_item)
+10 # SparseTreeSet2(_key,Empty,_newvalue) <-- 0;
+20 # SparseTreeSet2(_key,_item,_newvalue)
    <-- SparseTreeSet(key,Head(Tail(item)),newvalue);
 UnFence("SparseTreeSet",3);
-UnFence("SparseTreeSet2",2);
+UnFence("SparseTreeSet2",3);
 
 
+// The variables after the functions are shared: op by SparseTreeMap and
+// SparseTreeMap2, and by SparseTreeScan and SparseTreeScan2, the others by
+// AddSparseTrees, MultiplyAddSparseTrees and their helper functions
 LocalSymbols(SparseTreeMap2,SparseTreeScan2,Muaddterm,MuMuaddterm,
-              meradd,meraddmap) [
+              meradd,meraddmap,op,i,t1,t2,inspt,depth,fact) [
 
 10 # CreateSparseTree({},_fact) <-- fact;
 
@@ -54,15 +57,17 @@ LocalSymbols(SparseTreeMap2,SparseTreeScan2,Muaddterm,MuMuaddterm,
 10 # SparseTreeMap(_op,_depth,_list) <-- SparseTreeMap2(list,depth,{});
 10 # SparseTreeMap2(_list,1,_coefs)  
    <-- 
-   ForEach(item,list)
    [
-     item[2] := ApplyPure(op,{Concat(coefs,{item[1]}),item[2]});
+     Local(item);
+     ForEach(item,list)
+       item[2] := ApplyPure(op,{Concat(coefs,{item[1]}),item[2]});
    ];
 20 # SparseTreeMap2(_list,_depth,_coefs) 
    <--
-   ForEach(item,list)
    [
-     SparseTreeMap2(item[2],MathAdd(depth,-1),Concat(coefs,{item[1]}));
+     Local(item);
+     ForEach(item,list)
+       SparseTreeMap2(item[2],MathAdd(depth,-1),Concat(coefs,{item[1]}));
    ];
 UnFence("SparseTreeMap", 3);
 [Local(fn);fn:=String(SparseTreeMap2);`UnFence(@fn,3);];
@@ -71,9 +76,10 @@ UnFence("SparseTreeMap", 3);
 10 # SparseTreeScan2(_list,0,_coefs)  <-- ApplyPure(op,{coefs,list});
 20 # SparseTreeScan2(_list,_depth,_coefs) 
    <--
-   ForEach(item,list)
    [
-     SparseTreeScan2(item[2],MathAdd(depth,-1),Concat(coefs,{item[1]}));
+     Local(item);
+     ForEach(item,list)
+       SparseTreeScan2(item[2],MathAdd(depth,-1),Concat(coefs,{item[1]}));
    ];
 UnFence("SparseTreeScan", 3);
 [Local(fn);fn:=String(SparseTreeScan2);`UnFence(@fn,3);];
@@ -169,7 +175,7 @@ UnFence("SparseTreeScan", 3);
 
 10 # meraddmap(list_IsList,_coefs) <-- 
 [
-  Local(result);
+  Local(result,item);
   Set(result,{});
   ForEach(item,list)
   [
