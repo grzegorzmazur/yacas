@@ -1,0 +1,419 @@
+/* Factorization of polynomials with rational coefficients in several variables
+
+   One variable x stays, and the other ones are replaced by large integers, so
+   the factors of a polynomial in one variable can be used. By Hilbert's
+   theorem, it has as many factors as the original one for nearly all integers.
+
+   If y is larger than twice the absolute values of the coefficients, these are
+   the digits of a number to the base y, with digits between -y/2 and y/2. For
+   example, x^2-y^2 is x^2-10000 for y = 100, and its factor x+100 is x+y. The
+   next variable gets a number which is larger than all values of polynomials in
+   the variables before it, and so on.
+
+   A factor of the polynomial in x can be g(x)/c, where c is the common factor of
+   the coefficients of g(x) for these integers. It is nearly always small, so
+   c = 1, 2, 3, ... are tried: for a wrong number, the digits are large.
+
+   Coefficients: Mahler's measure M of a product is the product of the measures.
+   The sum of the absolute values of the coefficients of g, |g|, is at most
+   2^d*M(g), where d is the sum of the degrees in all variables, and M(g) <= |g|.
+   So the product of the |g| for all factors g is at most 2^d*|f|. The other way
+   round: if the product of the |g| is less than half of the smallest integer,
+   and the degrees fit, too, the digits of f and of the product of the factors
+   are the same, and so are the polynomials.
+
+   The integers grow quickly with the number of variables and their degrees: the
+   number of their digits is about the product of all degrees plus 1. Above a
+   limit, Factors is unevaluated, with the error Factors'Fails.
+
+   In this file a polynomial is a list of terms {monomial, coefficient} with
+   integer coefficients, the largest monomial first. A monomial is an integer
+   with a field of bits for the exponent of each variable, the first variable
+   in the highest bits. ring = {number of variables, width of a field}.
+*/
+
+// the terms of a MultiNomial
+10 # Factors'Terms(_tree,0,_m,_width) <-- If(tree = 0, {}, {{m,tree}});
+20 # Factors'Terms(_tree,_n,_m,_width) <--
+[
+  Local(result,branch);
+  result:={};
+  ForEach(branch,tree)
+    result:=Concat(result,Factors'Terms(branch[2],n-1,ShiftLeft(m,width)+branch[1],width));
+  result;
+];
+
+// the exponents of a monomial
+Factors'Exponents(_m,_ring) <--
+[
+  Local(result,i,width,mask);
+  Set(result,{});
+  Set(width,MathNth(ring,2));
+  Set(mask,MathSubtract(ShiftLeft(1,width),1));
+  For(Set(i,MathNth(ring,1)),LessThan(0,i),Set(i,MathSubtract(i,1)))
+  [
+    DestructiveInsert(result,1,BitAnd(m,mask));
+    Set(m,ShiftRight(m,width));
+  ];
+  result;
+];
+
+// the largest exponent of each variable
+Factors'Degrees(_f,_ring) <--
+[
+  Local(result,t,e,i);
+  result:=ZeroVector(ring[1]);
+  ForEach(t,f)
+  [
+    e:=Factors'Exponents(t[1],ring);
+    For(i:=1,i<=ring[1],i++) If(e[i] > result[i], result[i]:=e[i]);
+  ];
+  result;
+];
+
+// the sum of the absolute values of the coefficients
+Factors'Norm(_f) <--
+[
+  Local(result,t);
+  result:=0;
+  ForEach(t,f) result:=result+Abs(t[2]);
+  result;
+];
+
+/* The terms of the polynomial in the variables k, k-1, ..., 1 of places, with the
+   given value: places is a list of {integer, degree, position of the exponent}.
+   Appends them to terms, with the monomial multiplied by m. Returns False if a
+   coefficient is larger than limit, or a degree larger than possible. */
+Factors'Digits(_value,_places,_k,_m,_limit,_terms) <--
+If(k = 0,
+  If(Abs(value) > limit, False, [ DestructiveInsert(terms,1,{m,value}); True; ]),
+[
+  Local(y,degree,one,digit,e,result);
+  y:=places[k][1];
+  degree:=places[k][2];
+  one:=ShiftLeft(1,places[k][3]);
+  result:=True;
+  e:=0;
+  While(result And value != 0)
+  [
+    If(e > degree, result:=False,
+    [
+      digit:=MathMod(value,y);
+      // it has the sign of value
+      If(2*digit > y, digit:=digit-y, If(2*digit < -y, digit:=digit+y));
+      value:=MathDiv(value-digit,y);
+      If(digit != 0, result:=Factors'Digits(digit,places,k-1,m,limit,terms));
+      m:=m+one;
+      e++;
+    ]);
+  ];
+  result;
+]);
+
+// a polynomial with these coefficients of x^0, x^1, ..., or Failed
+Factors'FromDigits(_coefs,_places,_position,_limit) <--
+[
+  Local(terms,i);
+  terms:={};
+  For(i:=1,i<=Length(coefs) And terms != Failed,i++)
+    If(coefs[i] != 0,
+      If(Not Factors'Digits(coefs[i],places,Length(places),ShiftLeft(i-1,position),limit,terms),
+        terms:=Failed));
+  If(terms = Failed, Failed, HeapSort(terms,"Factors'IsLarger"));
+];
+
+Factors'IsLarger(_s,_t) <-- s[1] > t[1];
+
+/* The value of a polynomial for the integers of the variables k, k-1, ..., 1 of
+   places. Their order is the one of the variables, so terms with the same
+   exponent of the variable k follow each other. */
+Factors'Value(_terms,_places,_k,_mask) <--
+If(k = 0, terms[1][2],
+[
+  Local(y,position,t,e,last,part,result);
+  y:=places[k][1];
+  position:=places[k][3];
+  result:=0;
+  part:={};
+  last:=BitAnd(ShiftRight(terms[1][1],position),mask);
+  ForEach(t,terms)
+  [
+    e:=BitAnd(ShiftRight(t[1],position),mask);
+    If(e != last,
+    [
+      result:=(result+Factors'Value(DestructiveReverse(part),places,k-1,mask))*y^(last-e);
+      part:={};
+      last:=e;
+    ]);
+    DestructiveInsert(part,1,t);
+  ];
+  (result+Factors'Value(DestructiveReverse(part),places,k-1,mask))*y^last;
+]);
+
+/* {factors,rest} for the given integers of the other variables, or Failed if
+   they don't work: see Factors'WithVariable. parts are the terms of f for each
+   exponent of x. limit is the assumed bound for the coefficients. */
+Factors'Attempt(_f,_parts,_places,_x,_ring,_limit) <--
+[
+  Local(degrees,coefs,mask,position,content,factors,item,c,g,t,norm,sum,i);
+  mask:=ShiftLeft(1,ring[2])-1;
+  position:=(ring[1]-x)*ring[2];
+  degrees:=Factors'Degrees(f,ring);
+  coefs:={};
+  ForEach(t,parts)
+    DestructiveAppend(coefs,If(t = {}, 0, Factors'Value(t,places,Length(places),mask)));
+  content:=Gcd(coefs);
+  If(coefs[Length(coefs)] < 0, content:=-content);
+
+  // A factor g of f, with g(x,y) = c*h(x) for an irreducible factor h of the
+  // polynomial in x. c divides content, and it is small.
+  factors:={};
+  norm:=1;
+  sum:=ZeroVector(ring[1]);
+  ForEach(item,Factors'Coefficients(Factors'Primitive(coefs))) If(factors != Failed,
+  [
+    g:=Failed;
+    For(c:=1,c<=Min(50,limit) And g = Failed,c++) If(MathMod(content,c^item[2]) = 0,
+      g:=Factors'FromDigits(c*item[1],places,position,limit));
+    If(g = Failed, factors:=Failed,
+    [
+      content:=MathDiv(content,(c-1)^item[2]);
+      DestructiveAppend(factors,{g,item[2]});
+      norm:=norm*Factors'Norm(g)^item[2];
+      sum:=sum+item[2]*Factors'Degrees(g,ring);
+    ]);
+  ]);
+
+  // the factors without x, and the check from above
+  g:=If(factors = Failed, Failed, Factors'FromDigits({content},places,0,limit));
+  If(g != Failed,
+  [
+    norm:=norm*Factors'Norm(g);
+    sum:=sum+Factors'Degrees(g,ring);
+  ]);
+  If(g != Failed And norm <= limit And sum = degrees, {factors,g}, Failed);
+];
+
+/* {factors,rest}: the irreducible factors of f which contain the variable
+   number x, {{factor, multiplicity}, ...}, and the product of the other ones.
+   f isn't divisible by x. Failed if the integers would be too large. */
+Factors'WithVariable(_f,_x,_ring) <--
+[
+  Local(degrees,norm,limit,largest,places,i,y,parts,t,mask,position,size,random,
+        attempt,result);
+  mask:=ShiftLeft(1,ring[2])-1;
+  position:=(ring[1]-x)*ring[2];
+  degrees:=Factors'Degrees(f,ring);
+  parts:=ZeroVector(degrees[x]+1);
+  For(i:=1,i<=Length(parts),i++) parts[i]:={};
+  ForEach(t,f)
+  [
+    i:=BitAnd(ShiftRight(t[1],position),mask)+1;
+    parts[i]:=t:parts[i];
+  ];
+  For(i:=1,i<=Length(parts),i++) parts[i]:=DestructiveReverse(parts[i]);
+
+  // The product of the norms of the factors is at most largest. It is usually
+  // a lot smaller, so smaller integers are tried first.
+  norm:=Factors'Norm(f);
+  limit:=16*norm;
+  largest:=norm*2^Add(degrees);
+  random:=1;
+  attempt:=0;
+  result:=Failed;
+  While(result = Failed)
+  [
+    attempt++;
+    // the size of the polynomial in x, in bits
+    size:=(degrees[x]+1)*MathBitCount(64*limit);
+    For(i:=1,i<=ring[1],i++) If(i != x, size:=size*(degrees[i]+1));
+    If(size > Factors'Largest, result:={},
+    [
+      // the integers for the other variables
+      places:={};
+      y:=64*limit;
+      For(i:=ring[1],i>0,i--) If(i != x And degrees[i] > 0,
+      [
+        random:=Mod(random*1103515245+12345,2^31);
+        y:=y+Div(random,2^16);
+        DestructiveAppend(places,{y,degrees[i],(ring[1]-i)*ring[2]});
+        y:=2*y^(degrees[i]+1);
+      ]);
+      result:=Factors'Attempt(f,parts,places,x,ring,limit);
+      // larger integers, up to the ones which are always large enough
+      If(attempt > 1, limit:=Max(limit,Min(limit*2^(8*attempt),largest)));
+    ]);
+  ];
+  If(result = {}, Failed, result);
+];
+
+// the largest number of bits of the polynomial in one variable
+Factors'Largest := 2^23;
+
+// the irreducible factors of a polynomial which has no variable as a factor
+Factors'AllVariables(_f,_ring) <--
+[
+  Local(degrees,i,x,part,result);
+  result:={};
+  While(f[1][1] != 0)
+  [
+    // the variable with the smallest degree
+    degrees:=Factors'Degrees(f,ring);
+    x:=0;
+    For(i:=1,i<=ring[1],i++)
+      If(degrees[i] > 0, If(x = 0, x:=i, If(degrees[i] < degrees[x], x:=i)));
+    part:=Factors'WithVariable(f,x,ring);
+    If(part = Failed, [ result:=Failed; f:={{0,1}}; ],
+    [
+      result:=Concat(result,part[1]);
+      f:=part[2];
+    ]);
+  ];
+  result;
+];
+
+// the sum of the exponents; 2^width is 1 modulo 2^width-1
+Factors'TotalDegree(_m,_ring) <-- MathMod(m,ShiftLeft(1,ring[2])-1);
+
+/* The same. If all terms have the same total degree, one variable can be 1: the
+   factors have the same property, so its exponents are known. */
+Factors'Homogeneous(_f,_ring) <--
+[
+  Local(total,t,same,i,degrees,one,position,mask,item,result);
+  total:=Factors'TotalDegree(f[1][1],ring);
+  same:=True;
+  ForEach(t,f) same:=same And Factors'TotalDegree(t[1],ring) = total;
+  If(Not same, Factors'AllVariables(f,ring),
+  [
+    // the variable with the highest degree
+    degrees:=Factors'Degrees(f,ring);
+    i:=Find(degrees,Max(degrees));
+    position:=(ring[1]-i)*ring[2];
+    one:=ShiftLeft(1,position);
+    mask:=ShiftLeft(ShiftLeft(1,ring[2])-1,position);
+    result:={};
+    ForEach(t,f) DestructiveInsert(result,1,{t[1]-BitAnd(t[1],mask),t[2]});
+    result:=Factors'AllVariables(HeapSort(result,"Factors'IsLarger"),ring);
+    If(result != Failed, ForEach(item,result)
+    [
+      total:=0;
+      ForEach(t,item[1]) total:=Max(total,Factors'TotalDegree(t[1],ring));
+      ForEach(t,item[1]) t[1]:=t[1]+(total-Factors'TotalDegree(t[1],ring))*one;
+      item[1]:=HeapSort(item[1],"Factors'IsLarger");
+    ]);
+    result;
+  ]);
+];
+
+/* The order of the factors: the highest degree first, and with the same degree
+   the one with the larger first term in which they differ. */
+Factors'IsBeforeInVariables(_f,_g) <--
+[
+  Local(a,b);
+  If(f[3] != g[3], f[3] > g[3],
+  [
+    a:=f[1];
+    b:=g[1];
+    While(a != {} And b != {} And Head(a) = Head(b)) [ a:=Tail(a); b:=Tail(b); ];
+    If(a = {} Or b = {}, b = {} And a != {},
+      If(a[1][1] != b[1][1], a[1][1] > b[1][1], a[1][2] > b[1][2]));
+  ]);
+];
+
+/* Factors for a polynomial in several variables. The factors have integer
+   coefficients without a common factor, and the first term is positive. With
+   decimal coefficients, the one of the first term is 1. */
+LocalSymbols(p,variables,multi,ring,terms,t,c,decimal,constant,least,degree,i,item,e,result,sum,term) [
+  Factors'Several(_p) <--
+  [
+    Local(variables,multi,ring,terms,t,c,decimal,constant,least,degree,i,item,e,result,sum,term);
+    variables:=VarList(p);
+    multi:=MM(p,variables);
+    terms:=Failed;
+    If(IsMulti(multi),
+    [
+      ring:={Length(variables),MathBitCount(Add(MultiMaxDegrees(multi)))+1};
+      terms:=Factors'Terms(multi[2],ring[1],0,ring[2]);
+      decimal:=False;
+      ForEach(t,terms) If(terms != Failed,
+      [
+        c:=t[2];
+        If(Not NonN(IsRational(c)), decimal:=True);
+        t[2]:=NonN(Rationalize(c));
+        If(Not NonN(IsRational(t[2])), terms:=Failed);
+      ]);
+    ]);
+    If(terms = Failed, UnList({Hold(Factors),p}),
+    If(terms = {}, {{0,1}},
+    [
+      terms:=HeapSort(terms,"Factors'IsLarger");
+      degree:=Factors'Degrees(terms,ring);
+      // variables which cancel each other
+      i:=0;
+      ForEach(e,degree) If(e > 0, i++);
+      If(i < 2, Factors(NormalForm(multi)),
+      [
+        // the constant factor and the powers of variables
+        c:={1,0};
+        least:=degree;
+        ForEach(t,terms)
+        [
+          c[1]:=Lcm(c[1],NonN(Denom(t[2])));
+          e:=Factors'Exponents(t[1],ring);
+          For(i:=1,i<=ring[1],i++) least[i]:=Min(least[i],e[i]);
+        ];
+        e:=0;
+        For(i:=1,i<=ring[1],i++) e:=ShiftLeft(e,ring[2])+least[i];
+        ForEach(t,terms) [ t[1]:=t[1]-e; t[2]:=NonN(t[2]*c[1]); c[2]:=Gcd(c[2],t[2]); ];
+        If(terms[1][2] < 0, c[2]:=-c[2]);
+        ForEach(t,terms) t[2]:=MathDiv(t[2],c[2]);
+        constant:=NonN(c[2]/c[1]);
+
+        result:={};
+        item:=NonN(Factors'Homogeneous(terms,ring));
+        If(item = Failed,
+        [
+          Assert("Factors'Fails", "too many variables or too high degrees to factorize":
+                                  (ToString() [ WriteString(" "); Write(p); ])) False;
+          result:=Failed;
+          item:={};
+        ]);
+        ForEach(item,item)
+        [
+          // the first terms of the polynomial and of the factors are positive
+          If(item[1][1][2] < 0, ForEach(t,item[1]) t[2]:=-t[2]);
+          If(decimal And item[1][1][2] != 1,
+          [
+            c:=item[1][1][2];
+            constant:=NonN(constant*c^item[2]);
+            ForEach(t,item[1]) t[2]:=NonN(t[2]/c);
+          ]);
+          i:=0;
+          ForEach(t,item[1]) i:=Max(i,Factors'TotalDegree(t[1],ring));
+          DestructiveAppend(result,{item[1],item[2],i});
+        ];
+
+        If(result = Failed, UnList({Hold(Factors),p}),
+        [
+        terms:=HeapSort(result,"Factors'IsBeforeInVariables");
+        If(decimal, constant:=N(Eval(constant)));
+        result:=If(constant = 1, {}, {{constant,1}});
+        ForEach(item,terms)
+        [
+          sum:=0;
+          ForEach(t,item[1])
+          [
+            term:=If(decimal, N(Eval(t[2])), t[2]);
+            e:=Factors'Exponents(t[1],ring);
+            For(i:=1,i<=ring[1],i++) If(e[i] > 0, term:=term*variables[i]^e[i]);
+            sum:=sum+term;
+          ];
+          DestructiveAppend(result,{sum,item[2]});
+        ];
+        For(i:=1,i<=ring[1],i++) If(least[i] > 0, DestructiveAppend(result,{variables[i],least[i]}));
+        result;
+        ]);
+      ]);
+    ]));
+  ];
+];

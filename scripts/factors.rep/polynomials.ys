@@ -436,15 +436,18 @@ If(prime[3] = {}, {coefs},
   // norm*2^(d-1), where d is the degree of g (Mignotte). Only the factors with
   // d <= n/2 are needed, because the other one is the quotient.
   norm:=Add(Abs(coefs));
-  m:=p^2;
-  While(m <= norm*2^Div(n,2)) m:=m^2;
+  // the smallest power of p which is large enough, and the ones before it: the
+  // exponent at most doubles with each step
+  c:=norm*2^Div(n,2);
+  i:=Max(2,Div((MathBitCount(c)-1)*1000,Div(1000*MathBitCount(p^64),64)));
+  m:=p^i;
+  While(m <= c) [ m:=m*p; i++; ];
   width:=2*MathBitCount(m)+MathBitCount(n)+3;
   rings:={};
-  c:=p;
-  While(c < m)
+  While(i > 1)
   [
-    c:=c^2;
-    DestructiveAppend(rings,Factors'Ring(c,n,width));
+    DestructiveInsert(rings,1,Factors'Ring(p^i,n,width));
+    i:=Div(i+1,2);
   ];
 
   // the factors modulo p, with wider fields
@@ -453,8 +456,11 @@ If(prime[3] = {}, {coefs},
   ForEach(f,Factors'Split(prime[2],prime[3],prime[1]))
     DestructiveAppend(factors,Factors'FromList(Factors'ToList(f,prime[1]),ring));
 
-  f:=Factors'FromList(coefs,rings[Length(rings)]);
-  factors:=Factors'Lift(Factors'Monic(f,rings[Length(rings)]),factors,ring,rings);
+  // monic, with Newton's method for the inverse of the leading coefficient
+  c:=Factors'Inverse(coefs[n+1],p);
+  ForEach(i,rings) c:=MathMod(c*(2-MathMod(c*MathMod(coefs[n+1],i[1]),i[1])),i[1]);
+  f:=Factors'FromList(MathMod(c,m)*coefs,rings[Length(rings)]);
+  factors:=Factors'Lift(f,factors,ring,rings);
   ring:=rings[Length(rings)];
 
   // {factor, degree, lowest coefficient, second highest coefficient}

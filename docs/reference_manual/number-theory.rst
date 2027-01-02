@@ -85,18 +85,24 @@ functions work quite slowly.
 
    factorization
 
-   :param x: integer or univariate polynomial
+   :param x: integer or polynomial
 
    The result is a list of pairs ``{factor, multiplicity}``.
 
    A polynomial with rational coefficients is decomposed into all its
    irreducible factors over the rational numbers. The first one is the constant
-   factor, if it isn't 1. A linear factor is written as :math:`x-a`, and the
-   other ones have integer coefficients without a common factor. If there are
-   decimal coefficients, each factor has the leading coefficient 1.
+   factor, if it isn't 1. A linear factor of a polynomial in one variable is
+   written as :math:`x-a`. The other factors have integer coefficients without
+   a common factor, and their first term is positive. If there are decimal
+   coefficients, the first term of each factor has the coefficient 1.
 
-   If the coefficients aren't rational or decimal numbers, or if there is more
-   than one variable, the result is unevaluated.
+   In several variables, powers of the variables come last, and the order of
+   the variables is the one in which :func:`VarList` gives them.
+
+   If the coefficients aren't rational or decimal numbers, the result is
+   unevaluated. It is also unevaluated, with the error ``Factors'Fails``, if
+   the polynomial has too many variables with high degrees: the method needs
+   integers whose size grows with the product of the degrees.
 
    :Example:
 
@@ -110,6 +116,10 @@ functions work quite slowly.
       Out> {{6,1},{x^2-2,2},{x-1/3,1}}
       In> Factors(x^2-2.25)
       Out> {{x+1.5,1},{x-1.5,1}}
+      In> Factors(x^4+4*y^4)
+      Out> {{x^2+2*x*y+2*y^2,1},{x^2-2*x*y+2*y^2,1}}
+      In> Factors(3*x^3*y^2+6*x^2*y^3)
+      Out> {{3,1},{x+2*y,1},{x,2},{y,2}}
 
    .. seealso:: :func:`Factor`, :func:`SquareFreeFactorize`
 
@@ -128,7 +138,7 @@ functions work quite slowly.
 
    factorization, in pretty form
 
-   :param x: integer or univariate polynomial
+   :param x: integer or polynomial
 
    The product of the factors which :func:`Factors` finds.
 
@@ -140,6 +150,8 @@ functions work quite slowly.
       Out> 2^3*3
       In> Factor(x^4+4)
       Out> (x^2+2*x+2)*(x^2-2*x+2)
+      In> Factor(a^2*b-a^2*c+b^2*c-b^2*a+c^2*a-c^2*b)
+      Out> (a-b)*(a-c)*(b-c)
 
    .. seealso:: :func:`Factors`
 

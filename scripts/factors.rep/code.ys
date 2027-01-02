@@ -226,7 +226,8 @@ PollardCombineLists(_left,_right) <--
 
 /* New factorization : split between integers and polynomials. */
 10 # Factors(p_IsInteger) <-- FactorizeInt(p);
-20 # Factors(p_CanBeUni)_(Length(VarList(p)) = 1) <--  Factors'Polynomial(p);
+20 # Factors(p_CanBeUni)_(VarList(p) != {}) <--
+  If(Length(VarList(p)) = 1, Factors'Polynomial(p), Factors'Several(p));
 30 # Factors(p_IsGaussianInteger)   <-- GaussianFactors(p);
 
 
@@ -236,7 +237,7 @@ PollardCombineLists(_left,_right) <--
 [
   Local(factors);
   factors:=Factors(p);
-  // Factors can't handle more than one variable, and only integers
+  // unevaluated for coefficients like Sqrt(2)
   If(IsList(factors), FW(factors), If(IsConstant(p), p, UnList({Atom("Factor"),p})));
 ];
 
@@ -260,7 +261,8 @@ PollardCombineLists(_left,_right) <--
   result;
 ];
 
-10 # Roots(poly_CanBeUni) <--
+// for polynomials in one variable and numbers
+10 # Roots(poly_CanBeUni)_(Length(VarList(poly)) < 2) <--
 [
   Local(factors,result,uni,root,i,deg);
   factors:=Factors(poly);
@@ -283,7 +285,7 @@ PollardCombineLists(_left,_right) <--
   result;
 ];
 
-10 # RootsWithMultiples(poly_CanBeUni) <--
+10 # RootsWithMultiples(poly_CanBeUni)_(Length(VarList(poly)) < 2) <--
 [
   Local(factors,result,uni,root,i,deg);
   factors:=Factors(poly);
