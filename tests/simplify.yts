@@ -183,3 +183,9 @@ Verify(Simplify({2*a<b,x==a}), {2*a<b,x==a});
 Verify(Simplify(Solve(x^2==a,x)), {x==Sqrt(a),x== -Sqrt(a)});
 Verify(Simplify(if (a>0) b), Hold(if (0<a) b));
 Verify(Simplify(if (x+1<x) 1 else 2*b), 2*b);
+
+// Even powers of Sign were an error (#1011)
+Verify(Simplify(Abs(x^3)), Sign(x)*x^3);
+Verify(Simplify(Abs(x^3)*x), Sign(x)*x^4);
+Verify(Simplify(Sign(a)*a), Sign(a)*a);
+Verify(Simplify(Abs(x)^(-1)*x^3), Sign(x)*x^2);

@@ -252,6 +252,17 @@ Verify(Abs(Sqrt(x)), Sqrt(x));
 Verify(Abs(Pi), Pi);
 Verify(Abs(-Pi), Pi);
 Verify(Abs(-Exp(-1), Exp(-1)));
+
+// Sign(x)^2 was an error (#1011): it is 1, except for x=0
+Verify(Sign(x)^2, Hold(Sign(x)^2));
+Verify(Sign(x)^n, Hold(Sign(x)^n));
+Verify({Sign(x)^3,Sign(x)^0}, Hold({Sign(x),1}));
+Verify({Sign(-2)^2,Sign(0)^2}, {1,0});
+Verify({Sign(Pi)^2,Sign(Sqrt(2)-2)^2,Sign(-Pi)^(-4)}, {1,1,1});
+Verify([Local(x); x := 0; Sign(x)^2;], 0);
+Verify(Assuming(x>0,{Sign(x)^2,Sign(y)^2}), Hold({1,Sign(y)^2}));
+Verify(Assuming(x<0,Sign(x)^2), 1);
+Verify(Assuming(x>=0,Sign(x)^2), Hold(Sign(x)^2));
 NextTest("Rational powers of negative numbers");
 
 // principal values, as in Mathematica (issue #517), and as N gives them
