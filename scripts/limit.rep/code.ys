@@ -367,6 +367,12 @@ Lim'LeadSeries(_t, _f) <--
 
 /*  The limit for t going to 0 from the right  */
 10 # Lim'LeadingLimit(Failed) <-- Failed;
+// the sign of p can follow from facts about the symbols in it (see Assume)
+LocalSymbols(sign)
+[
+  15 # Lim'LeadingLimit({_c, _p, _q})_(Builtin'HasFacts() And (sign := Assume'StrictSignOf(p)) != Unknown And sign != 0)
+     <-- If(sign = 1, 0, Lim'TimesInfinity(c));
+];
 20 # Lim'LeadingLimit({_c, _p, _q})_(Not IsNumber(N(Eval(p))) Or Not IsNumber(N(Eval(q)))) <-- Failed;
 30 # Lim'LeadingLimit({_c, _p, _q})_(p = 0 And q = 0) <-- c;
 40 # Lim'LeadingLimit({_c, _p, _q}) <--
@@ -471,6 +477,8 @@ Lim'Algebraic(_var, _tar, _p) <--
 20 # Lim'IsAlgebraic(_var, _p)_(Contains({"+", "-", "*", "/", "Sqrt", "Ln"}, Type(p)))
    <-- Lim'IsAlgebraic(var, p[1]) And (Length(p) = 1 Or Lim'IsAlgebraic(var, p[2]));
 20 # Lim'IsAlgebraic(_var, _p ^ n_IsRationalOrNumber) <-- Lim'IsAlgebraic(var, p);
+// the sign of n is needed then (see Lim'LeadingLimit)
+20 # Lim'IsAlgebraic(_var, _p ^ n_IsFreeOf(var))_(Builtin'HasFacts() And Assume'IsAbout(n)) <-- Lim'IsAlgebraic(var, p);
 30 # Lim'IsAlgebraic(_var, _p) <-- False;
 
 /*  The product of the factors which are free of var and aren't numbers  */

@@ -989,6 +989,75 @@ Assume'OrderOf(_x,_y) <--
   If(Assume'HasSign(interval), If(Assume'Below(interval[1],0),-1,1), Unknown);
 ];
 
+// The rules for x*y, x/y and x^y with Infinity ask InfiniteProduct, InfiniteQuotient and
+// InfinitePower in the same way.
+
+Assume'InfiniteProduct(_x,_y) <--
+[
+  Local(factor);
+  factor := Assume'FactorOfInfinity(y);
+  If(factor != Failed, factor := x*factor,
+  [
+    factor := Assume'FactorOfInfinity(x);
+    If(factor != Failed, factor := factor*y);
+  ]);
+  Assume'TimesInfinity(factor);
+];
+Assume'InfiniteQuotient(_x,_y) <--
+[
+  Local(factor);
+  factor := Assume'FactorOfInfinity(x);
+  Assume'TimesInfinity(If(factor = Failed,Failed,factor/y));
+];
+
+// c if x is c*Infinity, or Failed
+10 # Assume'FactorOfInfinity(Infinity) <-- 1;
+20 # Assume'FactorOfInfinity(-(_x)) <-- Assume'FactorTimes(Assume'FactorOfInfinity(x),-1);
+20 # Assume'FactorOfInfinity(_x/_y) <-- Assume'FactorTimes(Assume'FactorOfInfinity(x),1/y);
+20 # Assume'FactorOfInfinity(_x*_y) <--
+[
+  Local(factor);
+  factor := Assume'FactorOfInfinity(y);
+  If(factor != Failed,
+    Assume'FactorTimes(factor,x),
+    Assume'FactorTimes(Assume'FactorOfInfinity(x),y));
+];
+30 # Assume'FactorOfInfinity(_x) <-- Failed;
+10 # Assume'FactorTimes(Failed,_x) <-- Failed;
+20 # Assume'FactorTimes(_factor,_x) <-- factor*x;
+
+// x*Infinity: infinite if the sign of x is known. Otherwise the factors of x with a known
+// sign are left out.
+10 # Assume'TimesInfinity(Failed) <-- Failed;
+20 # Assume'TimesInfinity(_x) <--
+[
+  Local(sign,parts);
+  sign := Assume'StrictSignOf(x);
+  If(sign != Unknown, If(sign = 0,Undefined,sign*Infinity),
+  [
+    parts := Assume'TakeOut("Assume'SignOfFactor",x,{});
+    If(parts = Failed, Failed,
+      Sign(parts[1])*Assume'Quotient(parts[2])*Assume'Quotient(parts[3])*Infinity);
+  ]);
+];
+
+// x^n if x or n is infinite, or if x is 0
+10 # Assume'InfinitePower(0,_n) <-- Assume'BySign(n,0,Infinity);
+20 # Assume'InfinitePower(Infinity,_n) <-- Assume'BySign(n,Infinity,0);
+20 # Assume'InfinitePower(-Infinity,_n) <-- Assume'BySign(n,Failed,0);
+30 # Assume'InfinitePower(_x,Infinity) <--
+  If(Assume'StrictSignOf(x+1) = 1, Assume'BySign(x-1,Infinity,0), Failed);
+30 # Assume'InfinitePower(_x,-Infinity) <--
+  If(Assume'StrictSignOf(x+1) = -1, 0,
+  If(Assume'SignOf(x) = 1, Assume'BySign(x-1,0,Infinity), Failed));
+40 # Assume'InfinitePower(_x,_n) <-- Failed;
+Assume'BySign(_x,_positive,_negative) <--
+[
+  Local(sign);
+  sign := Assume'StrictSignOf(x);
+  If(sign = 1, positive, If(sign = -1, negative, If(sign = 0, Undefined, Failed)));
+];
+
 //////////////////////////////////////////////////
 /// Sets of numbers
 //////////////////////////////////////////////////

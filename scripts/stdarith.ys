@@ -249,6 +249,11 @@ LocalSymbols(x)
 
 275 # (x_IsConstant * y_IsInfinity)_IsNumber(`N(@x)) <-- `N(@x) * y;
 275 # (x_IsInfinity * y_IsConstant)_IsNumber(`N(@y)) <-- x * `N(@y);
+// what follows from facts about the symbols (see Assume), here and in the rules below
+LocalSymbols(known)
+[
+  280 # (_x * _y)_(Builtin'HasFacts() And (known := Assume'InfiniteProduct(x,y)) != Failed) <-- known;
+];
 
 /* Note: this rule MUST be past all the transformations on
  * matrices, since they are lists also.
@@ -372,6 +377,10 @@ LocalSymbols(x)
 
 250 # _x / Infinity <-- 0;
 250 # _x / (-Infinity) <-- 0;
+LocalSymbols(known)
+[
+  260 # (_x / _y)_(Builtin'HasFacts() And (known := Assume'InfiniteQuotient(x,y)) != Failed) <-- known;
+];
 
 
 400 # 0 / _x <-- 0;
@@ -423,7 +432,6 @@ LocalSymbols(x)
 /* (x^m)^n is x^(m*n) for all x only when n is an integer or -1 < m <= 1:
  * (x^3)^(1/3) is not x for x = -1 (issue #517) */
 70  # ((_x ^ m_IsRationalOrNumber) ^ n_IsRationalOrNumber)_(IsInteger(n) Or (m > -1 And m <= 1)) <-- x^(n*m);
-// what follows from facts about the symbols (see Assume)
 LocalSymbols(known)
 [
   71 # ((_x ^ _m) ^ _n)_(Builtin'HasFacts() And (known := Assume'PowerOf(x^m,n)) != Failed) <-- known;
@@ -452,8 +460,12 @@ LocalSymbols(known)
 205 # (xlist_IsList ^ n_IsConstant)_(Not(IsList(n))) <--
 	 Map({{xx},xx^n},{xlist});
 206 # (_x ^ n_IsList)_(Not(IsList(x))) <-- Map({{xx},x^xx},{n});
+LocalSymbols(known)
+[
+  248 # (_x ^ _y)_(Builtin'HasFacts() And (known := Assume'InfinitePower(x,y)) != Failed) <-- known;
+];
 249 # x_IsInfinity ^ 0 <-- Undefined;
-250 # Infinity ^ (_n) <-- Infinity;
+250 # (Infinity ^ _n)_(Not (Builtin'HasFacts() And Assume'SignOf(n) = -1)) <-- Infinity;
 250 # Infinity ^ (_x_IsComplex) <-- Infinity;
 250 # ((-Infinity) ^ (n_IsNumber))_(IsEven(n)) <-- Infinity;
 250 # ((-Infinity) ^ (n_IsNumber))_(IsOdd(n)) <-- -Infinity;

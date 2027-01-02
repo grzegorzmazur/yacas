@@ -5,10 +5,16 @@ Forget
 Assumptions
 Element
 Assume'IsLess
+Assume'IsAbout
+Assume'SignOf
+Assume'StrictSignOf
 Assume'AbsOf
 Assume'SignValueOf
 Assume'SqrtOf
 Assume'PowerOf
 Assume'LnOf
 Assume'OrderOf
+Assume'InfiniteProduct
+Assume'InfiniteQuotient
+Assume'InfinitePower
 }
