@@ -156,7 +156,7 @@ Elementary functions
       Out> 1/x;
 
 
-   .. seealso:: :func:`Exp`, :func:`Arg`
+   .. seealso:: :func:`Exp`, :func:`Arg`, :func:`Assuming`
 
 .. function:: Sqrt(x)
 
@@ -178,7 +178,7 @@ Elementary functions
       Out> Complex(0,1);
 
 
-   .. seealso:: :func:`Exp`, :func:`^`
+   .. seealso:: :func:`Exp`, :func:`^`, :func:`Assuming`
 
 .. function:: Abs(x)
 
@@ -196,7 +196,7 @@ Elementary functions
       Out> 5;
 
 
-   .. seealso:: :func:`Sign`, :func:`Arg`
+   .. seealso:: :func:`Sign`, :func:`Arg`, :func:`Assuming`
 
 .. function:: Sign(x)
 

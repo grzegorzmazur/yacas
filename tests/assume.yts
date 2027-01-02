@@ -204,6 +204,67 @@ Verify(xxf(Hold(xxa+If(xxb>0,1,2))), xxa+1);
 Retract("xxf",1);
 Verify([Local(refined); refined:=Hold(refined+If(xxb>0,1,2)); Refine(refined,xxb>0);], Hold(refined+1));
 
+Testing("AbsAndSignWithFacts");
+
+Verify(Assuming(xxa>0,{Abs(xxa),Abs(-xxa),Abs(-2*xxa),Abs(xxa^3),Abs(xxa+1)}), {xxa,xxa,2*xxa,xxa^3,xxa+1});
+Verify(Assuming(xxa<0,{Abs(xxa),Abs(-xxa),Abs(xxa-1)}), {-xxa,-xxa,1-xxa});
+Verify(Assuming(xxa>=0,{Abs(xxa),Sign(xxa)}), {xxa,Hold(Sign(xxa))});
+Verify(Assuming(xxa>1,{Abs(1-xxa),Sign(1-xxa),Abs(xxa-2)}), {xxa-1,-1,Hold(Abs(xxa-2))});
+Verify(Assuming(xxa<xxb,{Abs(xxa-xxb),Sign(xxa-xxb),Abs(xxa)}), {xxb-xxa,-1,Hold(Abs(xxa))});
+Verify(Assuming(Element(xxa,RR),{Abs(xxa^2+1),Sign(xxa^2+1),Abs(xxa)}), {xxa^2+1,1,Hold(Abs(xxa))});
+// known factors of products are taken out
+Verify(Assuming(xxa>0,{Abs(xxa*xxb),Abs(xxb/xxa),Abs(-3*xxb*xxa^2)}), {xxa*Abs(xxb),Abs(xxb)/xxa,3*xxa^2*Abs(xxb)});
+Verify(Assuming(xxa<0,{Abs(xxa*xxb),Sign(xxa*xxb),Sign(xxb/xxa)}), {-xxa*Abs(xxb),-Sign(xxb),-Sign(xxb)});
+Verify(Assuming({xxa>0,xxb<0},{Abs(xxa*xxb),Sign(xxa*xxb),Abs(xxa*xxb*xxc)}), {-xxa*xxb,-1,-xxa*xxb*Abs(xxc)});
+// nothing changes for other symbols
+Verify(Assuming(xxa>0,{Abs(xxb),Abs(xxb^2+1),Sign(xxb^2+1)}), {Abs(xxb),Abs(xxb^2+1),Sign(xxb^2+1)});
+
+Testing("RootsWithFacts");
+
+Verify(Assuming(xxa>0,{Sqrt(xxa^2),Sqrt(4*xxa^2),Sqrt(xxa^4),Sqrt(xxa)}), {xxa,2*xxa,xxa^2,Hold(Sqrt(xxa))});
+Verify(Assuming(xxa>0,{Sqrt(xxa^2*xxb),Sqrt(xxb/xxa^2),Sqrt(xxa*xxb)}), {xxa*Sqrt(xxb),Sqrt(xxb)/xxa,Hold(Sqrt(xxa*xxb))});
+Verify(Assuming(xxa<0,{Sqrt(xxa^2),Sqrt(xxa),Sqrt(-xxa)}), {-xxa,Complex(0,Sqrt(-xxa)),Hold(Sqrt(-xxa))});
+Verify(Assuming(xxa<xxb,Sqrt((xxa-xxb)^2)), xxb-xxa);
+Verify(Assuming(Element(xxa,RR),{Sqrt(xxa^2),Sqrt(xxa^2*xxb),(xxa^4)^(1/4),(xxa^2*xxb)^(1/2)}), {Abs(xxa),Abs(xxa)*Sqrt(xxb),Abs(xxa),Abs(xxa)*Sqrt(xxb)});
+Verify(Assuming(xxa>0,{(xxa^3)^(1/3),(xxa^xxb)^xxc,(xxa^3*xxb)^(1/3),(xxa^3*xxb)^(-1/3)}), {xxa,xxa^(xxb*xxc),xxa*xxb^(1/3),xxb^(-1/3)/xxa});
+// (-1)^(1/3) isn't -1
+Verify(Assuming(xxa<0,(xxa^3)^(1/3)), Hold((xxa^3)^(1/3)));
+Verify(Assuming(xxa>0,(-xxa^3)^(1/3)), xxa*(-1)^(1/3));
+// integer powers of products
+Verify(Assuming(xxa>0,{(xxa*xxb)^2,(xxa-xxb)^2,(xxa+1)^(-2)}), {(xxa*xxb)^2,(xxa-xxb)^2,(xxa+1)^(-2)});
+// without facts, or with facts about something else
+Verify(Sqrt(xxa^2), Hold(Sqrt(xxa^2)));
+Verify(Assuming(xxb>0,{Sqrt(xxa^2),Ln(xxa^2),(xxa^2)^(3/2)}), Hold({Sqrt(xxa^2),Ln(xxa^2),(xxa^2)^(3/2)}));
+// with decimal numbers
+NumericEqual(Coef(Assuming(xxa>0,N(Sqrt(2*xxa^2))),xxa,1), N(Sqrt(2)), 9);
+Verify(Assuming(xxa>0,N(Sqrt(xxa^2))), xxa);
+
+Testing("LogarithmsWithFacts");
+
+Verify(Assuming(xxa>0,{Ln(xxa^xxb),Ln(xxa^2),Ln(1/xxa),Ln(xxa)}), {xxb*Ln(xxa),2*Ln(xxa),-Ln(xxa),Hold(Ln(xxa))});
+Verify(Assuming(Element(xxa,RR),{Ln(xxa^2),Ln(xxa^3)}), {2*Ln(Abs(xxa)),Hold(Ln(xxa^3))});
+Verify(Assuming(xxa<0,{Ln(xxa),Ln(xxa^2),Ln(-xxa)}), {Complex(Ln(-xxa),Pi),2*Ln(-xxa),Hold(Ln(-xxa))});
+// the symbols of the user aren't the variables of LnExpand
+Verify(Assuming({n<0,m>2},LnExpand(Ln(12))), 2*Ln(2)+Ln(3));
+
+Testing("MaxAndMinWithFacts");
+
+Verify(Assuming(xxa<xxb,{Max(xxa,xxb),Max(xxb,xxa),Min(xxa,xxb),Min(xxb,xxa)}), {xxb,xxb,xxa,xxa});
+Verify(Assuming(xxa>=1,{Max(xxa,1),Min(xxa,1),Max({0,xxa,1/2}),Max(xxa,2)}), {xxa,1,xxa,Hold(Max(xxa,2))});
+Verify(Assuming({xxa>0,xxb>0},{Max(xxa,xxb)>0,Min(xxa,xxb)>0,Abs(Max(xxa,xxb))}), {True,True,Hold(Max(xxa,xxb))});
+Verify(Assuming(xxa>0,{Max(xxb,1),Max(xxb,xxb+1)}), {Max(xxb,1),Max(xxb,xxb+1)});
+
+Testing("ValuesFromBefore");
+
+xxr := Abs(xxa)+Sqrt(xxa^2);
+Verify({Refine(xxr,xxa>0),Refine(xxr,xxa<0)}, {2*xxa,(-2)*xxa});
+Clear(xxr);
+// at points where the fact doesn't hold
+xxf(x) := Abs(x)+Sqrt(x^2);
+Verify(Assuming(x>0,{xxf(-3),xxf(x)}), {6,2*x});
+Retract("xxf",1);
+Verify(Assuming(xxa>0,{Limit(xxa,-3) Abs(xxa),Sum(xxa,-2,2,Abs(xxa)),Solve(Sqrt(xxa^2)==2,xxa)}), {3,6,{xxa==2,xxa==(-2)}});
+
 Testing("FactsAboutVariablesOfFunctions");
 
 // xxp(x) is 1 if x is known to be positive

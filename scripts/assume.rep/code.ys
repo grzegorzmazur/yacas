@@ -353,22 +353,40 @@ Assume'IsLess(_a,_b) <--
 10 # Assume'Not(Unknown) <-- Unknown;
 20 # Assume'Not(_a) <-- Not a;
 
-Assume'IsPositive(_x) <-- NonN(
+Assume'IsPositive(_x) <-- Assume'Sign(Assume'FindInterval(x,"positive"));
+
+// An interval of x which answers the question, or if there is none the one of x:
+//   "positive"  whether x is positive or not
+//   "sign"      whether x is not negative, or not positive
+//   "strict"    whether x is positive, negative or 0
+Assume'FindInterval(_x,_question) <-- NonN(
 [
-  Local(result,normal,relations);
+  Local(result,interval,normal,relations);
   relations := Assume'Relations();
-  result := Assume'Sign(Assume'SignInterval(x,relations));
-  If(result = Unknown And Not (relations = {} And Assume'IsExact(x)),
+  result := Assume'SignInterval(x,relations);
+  If(Not Assume'IsAnswer(question,result) And Not (relations = {} And Assume'IsExact(x)),
   [
     normal := Assume'NormalForm(x);
     If(relations != {} Or Not Equals(normal,x),
-      result := Assume'Sign(Assume'ProductInterval(normal,relations)));
+    [
+      interval := Assume'ProductInterval(normal,relations);
+      If(Assume'IsAnswer(question,interval), result := interval);
+    ]);
     normal := Assume'ClearDenominator(normal);
-    If(result = Unknown And Not Equals(normal,x),
-      result := Assume'Sign(Assume'SignInterval(normal,relations)));
+    If(Not Assume'IsAnswer(question,result) And Not Equals(normal,x),
+    [
+      // this has only the same sign as x
+      interval := Assume'SignOnly(Assume'SignInterval(normal,relations));
+      If(Assume'IsAnswer(question,interval), result := interval);
+    ]);
   ]);
   result;
 ]);
+
+10 # Assume'IsAnswer(_question,Failed) <-- False;
+20 # Assume'IsAnswer("positive",_a) <-- (Assume'Sign(a) != Unknown);
+20 # Assume'IsAnswer("sign",_a) <-- Assume'HasSign(a);
+20 # Assume'IsAnswer("strict",_a) <-- (Assume'StrictSign(a) != Unknown);
 
 // The interval of k*x+c has no other values than the expression, so if it doesn't
 // decide, nothing else does.
@@ -387,6 +405,12 @@ Assume'IsPositive(_x) <-- NonN(
 20 # Assume'Sign(_a) <--
   If(Assume'Below(0,a[1]) Or (a[1] = 0 And a[2]), True,
   If(Not Assume'Below(0,a[3]), False, Unknown));
+
+// 1, -1 or 0 if everything in the interval has this sign
+Assume'StrictSign(_a) <--
+  If(Assume'IsPositiveInterval(a), 1,
+  If(Assume'IsPositiveInterval(Assume'Negative(a)), -1,
+  If(a[1] = 0 And a[3] = 0, 0, Unknown)));
 
 // The functions in x aren't simplified with the facts again: they are already, and
 // this could ask the same question without an end.
@@ -655,6 +679,9 @@ Assume'Below(_a,_b) <--
   If(Assume'Interval(x[1]) = Failed,Failed,{-1,False,1,False});
 50 # Assume'Interval(_x)_Assume'IsIncreasing(Type(x)) <--
   Assume'SignOnly(Assume'Interval(x[1]));
+50 # Assume'Interval(Max(_x,_y)) <-- Assume'Max(Assume'Interval(x),Assume'Interval(y));
+50 # Assume'Interval(Min(_x,_y)) <--
+  Assume'Negative(Assume'Max(Assume'Negative(Assume'Interval(x)),Assume'Negative(Assume'Interval(y))));
 50 # Assume'Interval(Cosh(_x)) <--
   If(Assume'Interval(x) = Failed,Failed,{1,False,Infinity,True});
 50 # Assume'Interval(_x)_Assume'IsIncreasingInside(Type(x)) <--
@@ -667,7 +694,7 @@ Assume'Below(_a,_b) <--
 // an unknown function is taken as real, like a symbol
 60 # Assume'Interval(_x) <-- Assume'AllReal();
 
-Assume'IsBounded(_type) <-- Contains({"Sin","Cos"},type);
+Assume'IsBounded(_type) <-- Contains({"Sin","Cos","Sign"},type);
 // increasing, and 0 at 0
 Assume'IsIncreasing(_type) <-- Contains({"ArcTan","Sinh","Tanh","ArcSinh","Erf"},type);
 Assume'IsIncreasingInside(_type) <-- Contains({"ArcSin","ArcTanh"},type);
@@ -749,6 +776,11 @@ Assume'NegativeEnd(_p) <-- {-p[1],p[2]};
 30 # Assume'Abs(_a) <--
   Concat({0,False},Assume'Greater({-a[1],a[2]},{a[3],a[4]},False));
 
+10 # Assume'Max(_a,_b)_(a = Failed Or b = Failed) <-- Failed;
+20 # Assume'Max(_a,_b) <--
+  Concat(Assume'Greater({a[1],a[2]},{b[1],b[2]},True),
+         Assume'Greater({a[3],a[4]},{b[3],b[4]},False));
+
 10 # Assume'SignOnly(Failed) <-- Failed;
 20 # Assume'SignOnly(_a) <--
   { If(Assume'Below(a[1],0),-Infinity,0), a[2] Or a[1] != 0,
@@ -784,6 +816,178 @@ Assume'IsPositiveInterval(_a) <-- (Assume'Below(0,a[1]) Or (a[1] = 0 And a[2]));
 30 # Assume'Ln(_a) <--
   Concat(If(Assume'Below(a[1],1),{-Infinity,True},{0,a[2] Or a[1] != 1}),
          If(Assume'Below(1,a[3]),{Infinity,True},{0,a[4] Or a[3] != 1}));
+
+//////////////////////////////////////////////////
+/// Values of functions
+//////////////////////////////////////////////////
+
+// The rules of Abs(x), Sign(x), Sqrt(x), x^n and Ln(x) first ask Builtin'HasFacts(),
+// because this is fast, and then AbsOf, SignValueOf, SqrtOf, PowerOf or LnOf. The result
+// is Failed if nothing follows from facts about the symbols in x, even if something is
+// known without them: a fact about x must not change Abs(y^2+1). Max and Min ask OrderOf.
+
+// 1 if x>=0, -1 if x<=0, or Unknown
+Assume'SignOf(_x) <--
+[
+  Local(interval);
+  interval := If(Assume'IsQuestion(x),Assume'FindInterval(x,"sign"),Failed);
+  If(Assume'HasSign(interval), If(Assume'Below(interval[1],0),-1,1), Unknown);
+];
+// 1 if x>0, -1 if x<0, 0 if x=0, or Unknown
+Assume'StrictSignOf(_x) <--
+[
+  Local(interval);
+  interval := If(Assume'IsQuestion(x),Assume'FindInterval(x,"strict"),Failed);
+  If(interval = Failed, Unknown, Assume'StrictSign(interval));
+];
+Assume'IsQuestion(_x) <--
+  (Assume'IsAbout(x) And Assume'IsScalar(x) And Not IsInfinity(x));
+
+// real if the symbols are, also the ones without facts
+Assume'MayBeReal(_x) <-- (Assume'IsScalar(x) And Assume'Interval(x) != Failed);
+
+10 # Assume'Opposite(_x-_y) <-- y-x;
+10 # Assume'Opposite(-(_x)) <-- x;
+20 # Assume'Opposite(_x) <-- -x;
+
+// {{base,exponent},...} of a product: {{x,1},{y,-2}} for x/y^2
+10 # Assume'Factors(_x*_y) <-- Concat(Assume'Factors(x),Assume'Factors(y));
+10 # Assume'Factors(_x/_y) <-- Concat(Assume'Factors(x),Assume'FactorsOfPower(y,-1));
+10 # Assume'Factors(-(_x)) <-- {-1,1}:Assume'Factors(x);
+10 # Assume'Factors(_x^n_IsInteger) <-- Assume'FactorsOfPower(x,n);
+20 # Assume'Factors(_x) <-- {{x,1}};
+Assume'FactorsOfPower(_x,_n) <--
+[
+  Local(factor,result);
+  result := {};
+  ForEach(factor,Assume'Factors(x)) DestructiveAppend(result,{factor[1],factor[2]*n});
+  result;
+];
+
+// A quotient {numerator,denominator} times x^n
+Assume'TimesPower(_quotient,_x,_n) <--
+  If(n > 0, {quotient[1]*x^n,quotient[2]}, {quotient[1],quotient[2]*x^(-n)});
+
+// A product is taken apart into {number,known,rest}, where known and rest are quotients.
+// value is asked about each {base,exponent}, and if the answer isn't Failed, the factor is
+// known and the answer is put in its place.
+// Failed if there is no such factor.
+Assume'TakeOut(_value,_x,_arguments) <--
+[
+  Local(factor,new,found,number,known,rest);
+  found := False;
+  number := 1;
+  known := {1,1};
+  rest := {1,1};
+  If(Contains({"*","/","-","^"},Type(x)) And Assume'IsAbout(x),
+    ForEach(factor,Assume'Factors(x))
+      If(IsNumber(factor[1]),
+        number := number*factor[1]^factor[2],
+        [
+          new := Apply(value,Concat(factor,arguments));
+          If(new = Failed,
+            rest := Assume'TimesPower(rest,factor[1],factor[2]),
+            [ found := True; known := Assume'TimesPower(known,new[1],new[2]); ]);
+        ]));
+  If(found,{number,known,rest},Failed);
+];
+Assume'Quotient({_x,1}) <-- x;
+Assume'Quotient({_x,_y}) <-- x/y;
+
+// Abs(x). For a product, the factors whose signs are known are taken out: Abs(x*y) is
+// x*Abs(y) for x>=0
+Assume'AbsOf(_x) <--
+[
+  Local(sign,parts);
+  sign := Assume'SignOf(x);
+  If(sign != Unknown,
+    If(sign = 1,x,Assume'Opposite(x)),
+    [
+      parts := Assume'TakeOut("Assume'AbsOfFactor",x,{});
+      If(parts = Failed, Failed,
+        Abs(parts[1])*Assume'Quotient(parts[2])*Assume'Quotient({Abs(parts[3][1]),Abs(parts[3][2])}));
+    ]);
+];
+Assume'AbsOfFactor(_x,_n) <--
+[
+  Local(sign);
+  sign := Assume'SignOf(x);
+  If(sign = Unknown, Failed, {If(sign = 1,x,Assume'Opposite(x)),n});
+];
+
+// Sign(x), in the same way
+Assume'SignValueOf(_x) <--
+[
+  Local(sign,parts);
+  sign := Assume'StrictSignOf(x);
+  If(sign != Unknown,
+    sign,
+    [
+      parts := Assume'TakeOut("Assume'SignOfFactor",x,{});
+      If(parts = Failed, Failed,
+        Sign(parts[1])*Assume'Quotient(parts[2])*Sign(Assume'Quotient(parts[3])));
+    ]);
+];
+Assume'SignOfFactor(_x,_n) <--
+[
+  Local(sign);
+  sign := Assume'StrictSignOf(x);
+  If(sign = Unknown, Failed, {sign,n});
+];
+
+// Sqrt(x): even powers are taken out of a product, x*Sqrt(y) for Sqrt(x^2*y) and x>=0, and
+// the root of a negative number is imaginary
+Assume'SqrtOf(_x) <--
+[
+  Local(parts);
+  parts := NonN(Assume'TakeOut("Assume'RootOfFactor",x,{1/2}));
+  If(parts != Failed,
+    Assume'Quotient(parts[2])*Sqrt(parts[1]*Assume'Quotient(parts[3])),
+    If(Assume'SignOf(x) = -1, Complex(0,Sqrt(Assume'Opposite(x))), Failed));
+];
+
+// (x^m)^n
+10 # Assume'PowerOf(_x^_m,_n) <--
+  If(Not Assume'IsAbout(x), Failed,
+  If(IsEven(m) And Assume'IsReal(x), Abs(x)^(m*n),
+  If(Assume'MayBeReal(m) And Assume'SignOf(x) = 1, x^(m*n), Failed)));
+// x^n for a product x and a fraction n
+20 # Assume'PowerOf(_x,_n) <--
+[
+  Local(parts);
+  parts := Assume'TakeOut("Assume'RootOfFactor",x,{n});
+  If(parts = Failed, Failed, Assume'Quotient(parts[2])*(parts[1]*Assume'Quotient(parts[3]))^n);
+];
+// (x^m)^n with an integer m*n
+Assume'RootOfFactor(_x,_m,_n) <--
+  If(Not IsInteger(m*n), Failed,
+  If(Assume'SignOf(x) = 1, {x,m*n},
+  If(IsEven(m) And Assume'IsAbout(x) And Assume'IsReal(x), {Abs(x),m*n}, Failed)));
+
+// Ln(x)
+10 # Assume'LnOf(_x^_n)_(Assume'IsAbout(x) And Assume'MayBeReal(n)) <--
+  If(IsEven(n) And Assume'IsReal(x), n*Ln(Abs(x)),
+  [
+    Local(sign);
+    sign := Assume'StrictSignOf(x);
+    If(sign = 1, n*Ln(x),
+    If(sign = -1 And IsOdd(n), Complex(n*Ln(Assume'Opposite(x)),Pi), Failed));
+  ]);
+10 # Assume'LnOf(1/_x)_(Assume'StrictSignOf(x) = 1) <-- -Ln(x);
+20 # Assume'LnOf(_x) <--
+  If(Assume'StrictSignOf(x) = -1, Complex(Ln(Assume'Opposite(x)),Pi), Failed);
+
+// 1 if x<=y, -1 if x>=y, or Unknown
+Assume'OrderOf(_x,_y) <--
+[
+  Local(interval);
+  interval := If(
+    Assume'IsAbout({x,y}) And Assume'IsScalar(x) And Assume'IsScalar(y) And
+      Not IsInfinity(x) And Not IsInfinity(y),
+    Assume'FindInterval(Assume'Minus(y,x),"sign"),
+    Failed);
+  If(Assume'HasSign(interval), If(Assume'Below(interval[1],0),-1,1), Unknown);
+];
 
 //////////////////////////////////////////////////
 /// Sets of numbers
@@ -856,7 +1060,7 @@ LocalSymbols(element,domain,set,result)
 10 # Assume'IsReal(x_IsNumber) <-- True;
 15 # Assume'IsReal(x_IsConstant) <-- IsNumber(N(Eval(x)));
 20 # Assume'IsReal(x_IsAtom) <-- Assume'IsAbout(x);
-30 # Assume'IsReal(_x)_(Contains({"+","-","*","/","^","Sqrt","Ln","Exp","Abs","Cosh"},Type(x))
+30 # Assume'IsReal(_x)_(Contains({"+","-","*","/","^","Sqrt","Ln","Exp","Abs","Cosh","Max","Min"},Type(x))
       Or Assume'IsBounded(Type(x)) Or Assume'IsIncreasing(Type(x))
       Or Assume'IsIncreasingInside(Type(x))) <--
 [

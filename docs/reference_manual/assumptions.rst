@@ -13,8 +13,8 @@ symbol. Then comparisons, and what depends on them, can be decided::
    In> Assuming({a>0,b>2*a}, If(b>a,1,2))
    Out> 1
 
-At present comparisons and :func:`Element` use the facts. Functions such as
-:func:`Sqrt` and :func:`Abs` don't yet.
+Comparisons, :func:`Element`, :func:`Abs`, :func:`Sign`, :func:`Sqrt`, :func:`Ln`,
+:func:`Max`, :func:`Min` and powers use the facts (see :ref:`facts-functions`).
 
 .. function:: Assuming(facts, expr)
 
@@ -48,6 +48,15 @@ At present comparisons and :func:`Element` use the facts. Functions such as
    :func:`Plot2D`, :func:`Plot3DS`, :func:`WriteCFunction` and
    :func:`WriteCppFunction` don't use any facts, because the symbols in their
    expressions are variables.
+
+   This doesn't apply to a function which is written as a list, such as ``{{n},n<0}``.
+   The list is evaluated with the facts about ``n`` before it is applied to anything.
+   With :func:`Lambda` it isn't::
+
+      In> Assuming(n>0, MapSingle({{n},n<0},{-1,2}))
+      Out> {False,False}
+      In> Assuming(n>0, MapSingle(Lambda({n},n<0),{-1,2}))
+      Out> {True,False}
 
    :Example:
 
@@ -186,6 +195,37 @@ At present comparisons and :func:`Element` use the facts. Functions such as
       Out> {True,True,Element(n/2,ZZ)}
 
    .. seealso:: :func:`Assuming`, :func:`IsInteger`, :func:`IsRational`
+
+.. _facts-functions:
+
+Functions which use the facts
+-----------------------------
+
+If the sign of ``x`` is known, ``Abs(x)`` and ``Sign(x)`` have a value, and in a product
+the factors with a known sign are taken out. Roots and logarithms of powers become
+simpler if the base is known to be positive, or if the exponent is even and the base is
+known to be real::
+
+   In> Assuming(x>0, {Abs(x),Abs(x*y),Sqrt(x^2),Sqrt(x^2*y),Ln(x^a),Sign(-x)})
+   Out> {x,x*Abs(y),x,x*Sqrt(y),a*Ln(x),-1}
+   In> Assuming(Element(x,RR), {Sqrt(x^2),Ln(x^2),(x^4)^(1/4)})
+   Out> {Abs(x),2*Ln(Abs(x)),Abs(x)}
+   In> Assuming(a<b, {Max(a,b),Abs(a-b),Sqrt((a-b)^2)})
+   Out> {b,b-a,b-a}
+
+Without a fact about ``x``, ``Sqrt(x^2)`` stays as it is, because it is used with complex
+values of ``x``, too.
+
+The square root and the logarithm of something negative are complex, as they are for
+numbers::
+
+   In> Assuming(x<0, {Sqrt(x),Ln(x)})
+   Out> {Complex(0,Sqrt(-x)),Complex(Ln(-x),Pi)}
+
+Roots and logarithms of products aren't split::
+
+   In> Assuming({x>0,y>0}, {Sqrt(x*y),Ln(x*y)})
+   Out> {Sqrt(x*y),Ln(x*y)}
 
 What is decided
 ---------------
