@@ -265,10 +265,11 @@ LispObject* ShiftLeft(LispObject* int1,
                       LispEnvironment& aEnvironment,
                       int aPrecision)
 {
-    BigNumber* number = new BigNumber("0", aEnvironment.BinaryPrecision());
+    RefPtr<BigNumber> number =
+        new BigNumber("0", aEnvironment.BinaryPrecision());
     int bits = InternalAsciiToInt(*int2->String());
     number->ShiftLeft(*int1->Number(aPrecision), bits);
-    return new LispNumber(number);
+    return new LispNumber(number.ptr());
 }
 
 LispObject* ShiftRight(LispObject* int1,
@@ -276,10 +277,11 @@ LispObject* ShiftRight(LispObject* int1,
                        LispEnvironment& aEnvironment,
                        int aPrecision)
 {
-    BigNumber* number = new BigNumber("0", aEnvironment.BinaryPrecision());
+    RefPtr<BigNumber> number =
+        new BigNumber("0", aEnvironment.BinaryPrecision());
     int bits = InternalAsciiToInt(*int2->String());
     number->ShiftRight(*int1->Number(aPrecision), bits);
-    return new LispNumber(number);
+    return new LispNumber(number.ptr());
 }
 
 LispObject* ModInteger(LispObject* int1,

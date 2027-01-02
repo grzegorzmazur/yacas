@@ -100,10 +100,10 @@ void LispMultiply(LispEnvironment& aEnvironment, int aStackTop)
     RefPtr<BigNumber> y;
     GetNumber(x, aEnvironment, aStackTop, 1);
     GetNumber(y, aEnvironment, aStackTop, 2);
-    BigNumber* z = new BigNumber("0", aEnvironment.BinaryPrecision());
+    RefPtr<BigNumber> z = new BigNumber("0", aEnvironment.BinaryPrecision());
     z->Precision(aEnvironment.BinaryPrecision());
     z->Multiply(*x, *y, aEnvironment.BinaryPrecision());
-    RESULT = new LispNumber(z);
+    RESULT = new LispNumber(z.ptr());
     return;
 }
 
@@ -135,10 +135,10 @@ void LispAdd(LispEnvironment& aEnvironment, int aStackTop)
         RefPtr<BigNumber> y;
         GetNumber(x, aEnvironment, aStackTop, 1);
         GetNumber(y, aEnvironment, aStackTop, 2);
-        BigNumber* z = new BigNumber("0", aEnvironment.BinaryPrecision());
+        RefPtr<BigNumber> z = new BigNumber("0", aEnvironment.BinaryPrecision());
         z->Precision(aEnvironment.BinaryPrecision());
         z->Add(*x.ptr(), *y.ptr(), aEnvironment.BinaryPrecision());
-        RESULT = (new LispNumber(z));
+        RESULT = (new LispNumber(z.ptr()));
         return;
     }
 }
@@ -149,9 +149,9 @@ void LispSubtract(LispEnvironment& aEnvironment, int aStackTop)
     if (length == 2) {
         RefPtr<BigNumber> x;
         GetNumber(x, aEnvironment, aStackTop, 1);
-        BigNumber* z = new BigNumber(*x);
+        RefPtr<BigNumber> z = new BigNumber(*x);
         z->Negate(*z);
-        RESULT = (new LispNumber(z));
+        RESULT = (new LispNumber(z.ptr()));
         return;
     } else {
         RefPtr<BigNumber> x;
@@ -160,10 +160,10 @@ void LispSubtract(LispEnvironment& aEnvironment, int aStackTop)
         GetNumber(y, aEnvironment, aStackTop, 2);
         BigNumber yneg(*y);
         yneg.Negate(yneg);
-        BigNumber* z = new BigNumber("0", aEnvironment.BinaryPrecision());
+        RefPtr<BigNumber> z = new BigNumber("0", aEnvironment.BinaryPrecision());
         z->Precision(aEnvironment.BinaryPrecision());
         z->Add(*x, yneg, aEnvironment.BinaryPrecision());
-        RESULT = (new LispNumber(z));
+        RESULT = (new LispNumber(z.ptr()));
         return;
     }
 }
@@ -178,7 +178,7 @@ void LispDivide(LispEnvironment& aEnvironment, int aStackTop)
     RefPtr<BigNumber> y;
     GetNumber(x, aEnvironment, aStackTop, 1);
     GetNumber(y, aEnvironment, aStackTop, 2);
-    BigNumber* z = new BigNumber("0", aEnvironment.BinaryPrecision());
+    RefPtr<BigNumber> z = new BigNumber("0", aEnvironment.BinaryPrecision());
     z->Precision(aEnvironment.BinaryPrecision());
     // if both arguments are integers, then BigNumber::Divide would perform an
     // integer divide, but we want a float divide here.
@@ -192,7 +192,7 @@ void LispDivide(LispEnvironment& aEnvironment, int aStackTop)
     } else {
         z->Divide(*x, *y, aEnvironment.BinaryPrecision());
     }
-    RESULT = (new LispNumber(z));
+    RESULT = (new LispNumber(z.ptr()));
     return;
 }
 
@@ -201,9 +201,9 @@ void LispDivide(LispEnvironment& aEnvironment, int aStackTop)
     {                                                                          \
         RefPtr<BigNumber> x;                                                   \
         GetNumber(x, aEnvironment, aStackTop, 1);                              \
-        BigNumber* z = new BigNumber(*x);                                      \
+        RefPtr<BigNumber> z = new BigNumber(*x);                               \
         z->BigNumName(*z);                                                     \
-        RESULT = (new LispNumber(z));                                          \
+        RESULT = (new LispNumber(z.ptr()));                                    \
     }
 #define BINARYFUNCTION(LispName, BigNumName)                                   \
     void LispName(LispEnvironment& aEnvironment, int aStackTop)                \
@@ -212,9 +212,9 @@ void LispDivide(LispEnvironment& aEnvironment, int aStackTop)
         RefPtr<BigNumber> y;                                                   \
         GetNumber(x, aEnvironment, aStackTop, 1);                              \
         GetNumber(y, aEnvironment, aStackTop, 2);                              \
-        BigNumber* z = new BigNumber("0", 0);                                  \
+        RefPtr<BigNumber> z = new BigNumber("0", 0);                           \
         z->BigNumName(*x, *y);                                                 \
-        RESULT = (new LispNumber(z));                                          \
+        RESULT = (new LispNumber(z.ptr()));                                    \
     }
 
 UNARYFUNCTION(LispFloor, Floor)
@@ -304,12 +304,11 @@ void LispCeil(LispEnvironment& aEnvironment, int aStackTop)
 {
     RefPtr<BigNumber> x;
     GetNumber(x, aEnvironment, aStackTop, 1);
-    BigNumber* z = new BigNumber("0", aEnvironment.BinaryPrecision());
+    RefPtr<BigNumber> z = new BigNumber("0", aEnvironment.BinaryPrecision());
     z->Negate(*x);
-    z->Floor(*z); // danger: possible exception raised in Floor() leads to a
-                  // memory leak because z is not destroyed
+    z->Floor(*z);
     z->Negate(*z);
-    RESULT = (new LispNumber(z));
+    RESULT = (new LispNumber(z.ptr()));
 }
 
 void LispAbs(LispEnvironment& aEnvironment, int aStackTop)
@@ -341,10 +340,10 @@ void LispDiv(LispEnvironment& aEnvironment, int aStackTop)
     CheckArg(x->IsInt(), 1, aEnvironment, aStackTop);
     CheckArg(y->IsInt(), 2, aEnvironment, aStackTop);
 
-    BigNumber* z = new BigNumber("0", aEnvironment.BinaryPrecision());
+    RefPtr<BigNumber> z = new BigNumber("0", aEnvironment.BinaryPrecision());
     z->Precision(aEnvironment.BinaryPrecision());
     z->Divide(*x, *y, aEnvironment.BinaryPrecision());
-    RESULT = (new LispNumber(z));
+    RESULT = (new LispNumber(z.ptr()));
 }
 
 void LispPower(LispEnvironment& aEnvironment, int aStackTop)
