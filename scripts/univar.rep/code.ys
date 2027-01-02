@@ -607,6 +607,11 @@ UnProtect(Gcd);
 
 Protect(Gcd);
 
+// The coefficients can contain symbols named like the variables of PSolve, and
+// like y and z, the unknowns of the equations which help to solve a quartic one
+LocalSymbols(uni,var,a,b,c,d,n,k,nd,nD,Q,R,D,S,T,root,best,distance,result,shift,theta,phi0,
+             coef4,a1,a2,a3,a4,y,y1,z,t,s,nt,ns,x) [
+
 RuleBase("PSolve",{uni});
 
 Rule("PSolve",1,1,IsUniVar(uni) And Degree(uni) = 1)
@@ -649,7 +654,7 @@ Rule("PSolve", 1, 10, IsUniVar(uni) And Degree(uni) = 2)
      a:=Coef(uni,2);
      d:=b*b-4*a*c;
 
-     nd := `N(@d);
+     nd := N(d);
 
      If (IsNumber(nd), [
         If (d < 0,
@@ -661,10 +666,8 @@ Rule("PSolve", 1, 10, IsUniVar(uni) And Degree(uni) = 2)
      ]);
     ];
 
-// the numeric value; x can contain variables named like the local ones of PSolve
-LocalSymbols(x) [
-    PSolve'Number(_x) <-- N(Eval(x));
-];
+// the numeric value
+PSolve'Number(_x) <-- N(x);
 
 // the real cube root of a real number
 PSolve'RealRoot3(_x) <-- If(PSolve'Number(x) < 0, -(-x)^(1/3), x^(1/3));
@@ -807,6 +810,9 @@ Function("PSolve",{uni,var})
     [
      PSolve(MakeUni(uni,var));
      ];
+
+]; // LocalSymbols
+
 // what is known about the free variable of this name doesn't count (see Assume)
 BindArgNr("PSolve",2,2);
 
