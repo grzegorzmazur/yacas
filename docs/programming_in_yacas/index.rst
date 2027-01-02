@@ -2531,7 +2531,7 @@ So we see this is true. We can have a look at which local variables
 are currently available by calling {CustomEval'Locals()}: ::
 
   Debug> CustomEval'Locals()
-  DebugOut> {arg1,arg2,x,y,aLeftAssign,aRightAssign} 
+  DebugOut> {pattern'arg1,pattern'arg2,x,y,aLeftAssign,aRightAssign} 
 
 And when bored, we can proceed with {DebugRun()} which will continue
 the debugger until finished in this case (a more sophisticated
