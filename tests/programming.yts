@@ -219,6 +219,31 @@ DefMacroRuleBase(RegressAddedMacro, {x});
 Verify(RegressAddedMacro(1), last);
 Verify(RegressAddedMacro("a"), string);
 
+// A function with a number of arguments, but without variables for them
+[
+  Local(xxnames);
+  RuleBase("XxCounted", 2);
+  Verify({RuleBaseDefined("XxCounted", 2), RuleBaseDefined("XxCounted", 1)}, {True, False});
+  xxnames := RuleBaseArgList("XxCounted", 2);
+  Verify(Length(xxnames), 2);
+  HoldArgNr("XxCounted", 2, 2);
+  Verify(XxCounted(1+1, 1+1), Hold(XxCounted(2, 1+1)));
+  10 # XxCounted(1, _xxb) <-- xxb;
+  MacroRule("XxCounted", 2, 20, True) `Hold(@xxnames);
+  Verify(XxCounted(1, 1+1), Hold(1+1));
+  // the other rule sees no variables of these names
+  Verify(XxCounted(2, 3) = xxnames, True);
+  Retract("XxCounted", 2);
+];
+Verify(TrapError(MacroRuleBase("XxCounted", -1), failed), failed);
+Verify(TrapError(RuleBase("XxCounted", 1.5), failed), failed);
+Verify(TrapError(RuleBase("XxCounted", xxn), failed), failed);
+ClearErrors();
+RuleBase("XxCounted", 0);
+Verify(RuleBaseDefined("XxCounted", 0), True);
+Verify(XxCounted(), Hold(XxCounted()));
+Retract("XxCounted", 0);
+
 // A variable was still evaluated lazily after another value was assigned
 [
   SetGlobalLazyVariable(regressLazy, Hold(2+3));

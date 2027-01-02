@@ -153,6 +153,11 @@ public:
   LispMultiUserFunction* MultiUserFunction(const LispString* aArguments);
 
   LispDefFiles& DefFiles();
+  /// Declare a function whose parameters aren't local variables, because all its
+  /// rules are patterns and only use the variables of these. The parameters are
+  /// called arg1, arg2, ... for HoldArgument() and BindArgument().
+  void DeclareRuleBase(const LispString* aOperator, int aArity);
+
   void DeclareRuleBase(const LispString* aOperator, LispPtr& aParameters,
                        int aListed);
   void DeclareMacroRuleBase(const LispString* aOperator, LispPtr& aParameters,

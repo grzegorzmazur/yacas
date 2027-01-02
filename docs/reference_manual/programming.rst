@@ -325,10 +325,16 @@ and ``*/`` may delimit a multi-line comment.
    define function with a fixed number of arguments
 
    :param name: string, name of function
-   :param params: list of arguments to function
+   :param params: list of arguments to function, or their number
 
    Define a new rules table entry for a function "name", with {params}
    as the parameter list. Name can be either a string or simple atom.
+
+   The parameters are local variables in the rules. A function whose
+   rules are all written with patterns doesn't need them, because
+   these rules use the variables of the patterns. Then {params} can be
+   the number of arguments. This is what ``<--`` does for a function
+   which isn't defined yet.
 
    In the context of the transformation rule declaration facilities
    this is a useful function in that it allows the stating of argument

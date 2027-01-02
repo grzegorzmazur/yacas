@@ -861,6 +861,16 @@ InternalRuleBase(LispEnvironment& aEnvironment, int aStackTop, int aListed)
     CheckArg(orig, 1, aEnvironment, aStackTop);
     LispPtr args(ARGUMENT(2));
 
+    // Only their number, if the parameters aren't variables
+    if (!aListed && args && args->String() &&
+        IsNumber(*args->String(), false)) {
+        const int arity = InternalAsciiToInt(*args->String());
+        CheckArg(arity >= 0, 2, aEnvironment, aStackTop);
+        aEnvironment.DeclareRuleBase(SymbolName(aEnvironment, *orig), arity);
+        InternalTrue(aEnvironment, RESULT);
+        return;
+    }
+
     // The arguments
     CheckArgIsList(2, aEnvironment, aStackTop);
 
