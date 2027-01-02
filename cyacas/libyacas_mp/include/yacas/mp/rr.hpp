@@ -22,8 +22,12 @@
 #include "zz.hpp"
 
 #include <compare>
+#include <concepts>
 #include <cstdint>
+#include <ostream>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 
 namespace yacas {
     namespace mp {
@@ -40,6 +44,18 @@ namespace yacas {
             /// @brief The largest exponent. The smallest one is -EXPONENT_MAX.
             static constexpr Exponent EXPONENT_MAX = 999'999'999'999'999'999;
 
+            /// @brief The largest number of digits of an integer part which is
+            /// converted to an integer.
+            static constexpr Exponent INTEGER_DIGITS_MAX = 100'000'000;
+
+            struct ParseError : public std::invalid_argument {
+                explicit ParseError(std::string_view s) :
+                    std::invalid_argument("yacas::mp::RR: error parsing " +
+                                          std::string(s))
+                {
+                }
+            };
+
             struct ExponentError : public std::range_error {
                 ExponentError() :
                     std::range_error("yacas::mp::RR: exponent out of range")
@@ -55,12 +71,37 @@ namespace yacas {
                 }
             };
 
+            struct SizeError : public std::length_error {
+                SizeError() :
+                    std::length_error(
+                        "yacas::mp::RR: integer with too many digits")
+                {
+                }
+            };
+
             /// @brief Construct 0.
             RR() = default;
 
             /// @brief Construct the number mantissa * 10^exponent.
             /// @throw ExponentError if the exponent is out of range.
             explicit RR(const ZZ& mantissa, Exponent exponent = 0);
+
+            /// @brief Construct the number i * 10^exponent.
+            template <std::integral T>
+            explicit RR(T i, Exponent exponent = 0) : RR(ZZ(i), exponent)
+            {
+            }
+
+            /// @brief Construct the exact value of a double.
+            /// @throw std::domain_error if it isn't finite.
+            explicit RR(double);
+
+            /// @brief Construct from a decimal like 12, -0.5 or 1.25e-7, with
+            /// nothing but space around it. The value is exact, however many
+            /// digits there are.
+            /// @throw ParseError if the string cannot be parsed.
+            /// @throw ExponentError if the exponent is out of range.
+            explicit RR(std::string_view);
 
             const ZZ& mantissa() const;
             Exponent exponent() const;
@@ -73,6 +114,26 @@ namespace yacas {
             bool is_zero() const;
             bool is_positive() const;
             bool is_negative() const;
+
+            /// @brief Whether the value is an integer.
+            bool is_integer() const;
+
+            /// @brief Return the integer part: 1.7 gives 1, and -1.7 gives -1.
+            /// @throw SizeError if it has more than INTEGER_DIGITS_MAX digits.
+            ZZ trunc() const;
+
+            /// @brief Return the largest integer which isn't greater: 1.7 gives
+            /// 1, and -1.7 gives -2.
+            /// @throw SizeError if it has more than INTEGER_DIGITS_MAX digits.
+            ZZ floor() const;
+
+            /// @brief Return the nearest double, infinity if there is none.
+            double to_double() const;
+
+            /// @brief Return mantissa and exponent, for example -125e-2, or
+            /// only the mantissa if the exponent is 0. It gives the same number
+            /// when it is read.
+            std::string to_string() const;
 
             void abs();
             void neg();
@@ -125,6 +186,11 @@ namespace yacas {
         inline void RR::abs() { _mantissa.abs(); }
 
         inline void RR::neg() { _mantissa.neg(); }
+
+        inline std::ostream& operator<<(std::ostream& os, const RR& x)
+        {
+            return os << x.to_string();
+        }
 
         inline void RR::check()
         {
