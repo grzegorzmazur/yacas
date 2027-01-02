@@ -45,8 +45,9 @@ At present comparisons and :func:`Element` use the facts. Functions such as
    in the integral isn't the ``x`` with ``x>0``. The same applies to
    :func:`Limit`, :func:`Solve`, :func:`Sum`, :func:`Product`, :func:`Taylor` and
    others. A function of the user can declare its variable with :func:`BindArg`.
-   Functions which find the variable in the expression themselves, such as
-   :func:`Plot2D`, don't know that they should hide a fact about it.
+   :func:`Plot2D`, :func:`Plot3DS`, :func:`WriteCFunction` and
+   :func:`WriteCppFunction` don't use any facts, because the symbols in their
+   expressions are variables.
 
    :Example:
 

@@ -475,6 +475,8 @@ CodeWriter'WriteBlock(w, output, indent) :=
 /// Functions in C and C++
 //////////////////////////////////////////////////
 
+// What is known about a symbol (see Assume) doesn't hold for a parameter of the same
+// name, so the functions are written without facts
 CodeWriter'FunctionOptions() := {
     {"order", 0, "IsNonNegativeInteger"},
     {"variables", Empty, "IsList"},
@@ -485,9 +487,11 @@ CodeWriter'FunctionOptions() := {
 };
 
 DeclareOptions("WriteCFunction", 3, "WriteCFunction'eval", CodeWriter'FunctionOptions());
+Options'WithoutFacts("WriteCFunction");
 WriteCFunction'eval({_name, _args, _exprs}, _options) <-- CodeWriter'WriteFunction(name, args, exprs, options, "CForm");
 
 DeclareOptions("WriteCppFunction", 3, "WriteCppFunction'eval", CodeWriter'FunctionOptions());
+Options'WithoutFacts("WriteCppFunction");
 WriteCppFunction'eval({_name, _args, _exprs}, _options) <-- CodeWriter'WriteFunction(name, args, exprs, options, "CppForm");
 
 CodeWriter'WriteFunction(name, args, exprs, options, form) :=

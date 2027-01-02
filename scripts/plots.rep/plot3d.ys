@@ -32,6 +32,8 @@ DeclareOptions("Plot3DS", 3, "Plot3DS'plot", {
     {"output", "default", "Plot3DS'outputs"},
     {"filename", Empty, "IsString"}
 });
+// every symbol in the functions is a variable
+Options'WithoutFacts("Plot3DS");
 
 /// Plot a single function
 10 # Plot3DS'plot(args_IsList, _options'hash)_(Length(args) > 0 And Not IsList(args[1])) <--

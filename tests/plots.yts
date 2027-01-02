@@ -148,3 +148,22 @@ Verify(TrapError(Plot3DS(x*y, 0:1, 0:1, zrange=0:1, xrange=0:1, output=data), "e
   Verify(Length(Plot2D(x)[1]), 9);
   SetOptions("Plot2D", output=default, points=23, depth=5);
 ];
+
+// what is known about a symbol doesn't hold for the variable of a plot
+[
+  Local(xxplot, xxplot3d, xxfunction);
+  xxplot := Plot2D(if (x>0) x else -2*x, x= -1:1, output=data, points=4, depth=0);
+  Verify(xxplot[1][1], {-1., 2});
+  Verify(Assuming(x>0, Plot2D(if (x>0) x else -2*x, x= -1:1, output=data, points=4, depth=0)), xxplot);
+  Verify(Assuming(x>0, Plot2D(if (x>0) x else -2*x, -1:1, output=data, points=4, depth=0)), xxplot);
+  Verify(Assuming({x>0,t>0}, Plot2D({x, if (t>0) t else -2*t}, x= -1:1, output=data, points=4, depth=0)[2]), xxplot[1]);
+  xxfunction(_x) <-- If((x>0) = True, x, If((x>0) = False, -2*x, Undefined));
+  Verify(Assuming(x<0, Plot2D(xxfunction(x), 1:2, output=data, points=4, depth=0)[1][1]), {1., Undefined});
+  xxplot3d := Plot3DS(if (x>0) y else -2*y, x= -1:1, y=1:2, output=data, points=2, depth=0);
+  Verify(Assuming({x>0,y>0}, Plot3DS(if (x>0) y else -2*y, x= -1:1, y=1:2, output=data, points=2, depth=0)), xxplot3d);
+  Verify(Assuming(x>0, Plot3DS(if (x>0) y else -2*y, -1:1, 1:2, output=data, points=2, depth=0)), xxplot3d);
+  // it's still known after the plot, and after an error
+  Verify(Assuming(x>0, [Plot2D(x, 0:1, output=data, points=4, depth=0); x>0;]), True);
+  Verify(Assuming(x>0, [TrapError(Plot2D(Check(False, "xxerror"), 0:1, output=data), 0); x>0;]), True);
+  Retract("xxfunction", 1);
+];

@@ -8,11 +8,14 @@
 /// and the value of this is the call of the worker,
 ///    worker({Sin(x), x==0:3}, {{"points", 6}, ...})
 /// with the arguments which aren't options, and all the options.
+///
+/// What is known about the symbol x (see Assume) doesn't count for the variable x.
+/// So the whole call is evaluated without the facts about x.
 
-LocalSymbols(declared, worker, positional, function, options, option, args, arg, items, item, given, named, name, value, check, names, listed, set, result, params, body, text, n, x)
+LocalSymbols(declared, worker, positional, function, options, option, args, arg, items, item, given, named, name, value, check, names, listed, set, result, params, body, text, n, x, call, fact, facts)
 [
 
-// {{function, {worker, positional, options}}, ...}
+// {{function, {worker, positional, options, True if it uses facts}}, ...}
 declared := {};
 
 DeclareOptions(function_IsString, positional_IsNonNegativeInteger, worker_IsString, options_IsList) <--
@@ -32,7 +35,7 @@ DeclareOptions(function_IsString, positional_IsNonNegativeInteger, worker_IsStri
         `(Rule(@worker, 2, 60000, True) Options'NoRule(@function, args));
     ]);
     // copies, because SetOptions() changes them
-    declared[function] := {worker, positional, MapSingle("FlatCopy", options)};
+    declared[function] := {worker, positional, MapSingle("FlatCopy", options), True};
 
     // A macro with a variable number of arguments can't tell f(x, {a,b}) from
     // f(x, a, b). So there is one macro for each number of arguments up to one
@@ -43,14 +46,22 @@ DeclareOptions(function_IsString, positional_IsNonNegativeInteger, worker_IsStri
     True;
 ];
 
-// Eval(Eval(Options'Expand(function, Hold({@options'arg1, ...}), listed)))
+/// For a function whose arguments can have variables which aren't named: f(Sin(x), 0:1).
+/// It is evaluated without any facts about symbols.
+Options'WithoutFacts(function) :=
+[
+    DestructiveReplace(Options'Declaration(function), 4, False);
+    True;
+];
+
+// Eval(Options'Expand(function, Hold({@options'arg1, ...}), listed))
 Options'DefineMacro(function, n, listed) :=
 [
     Local(params, args, body);
     params := MapSingle(Lambda({x}, Atom("options'arg" : String(x))), If(n = 0, {}, 1 .. n));
     args := MapSingle(Lambda({x}, UnList({Atom("@"), x})), params);
     body := UnList({Atom("Options'Expand"), function, UnList({Hold, args}), listed});
-    body := UnList({Atom("Eval"), UnList({Atom("Eval"), body})});
+    body := UnList({Atom("Eval"), body});
     Retract(function, n);
     If(listed,
        `DefMacroRuleBaseListed(@function, @params),
@@ -105,7 +116,25 @@ Options'AreNamed(args) :=
 
 Options'Name(arg) := If(IsString(arg[1]), arg[1], String(arg[1]));
 
+// Eval(Options'Call(function, items)), where the value of Options'Call is the call of
+// the worker
 Options'Expand(function, args, listed) :=
+[
+    Local(items, call, facts);
+    items := Options'Items(function, args, listed);
+    call := UnList({Atom("Eval"), UnList({Atom("Options'Call"), function, items[2]})});
+    If(Builtin'HasFacts(),
+    [
+        facts := If(Options'Declaration(function)[4],
+                    Select(Lambda({fact}, IsFreeOf(items[1], fact)), Builtin'Facts()),
+                    {});
+        call := UnList({Atom("Builtin'EvalWithFacts"), call, UnList({Hold, facts})});
+    ]);
+    call;
+];
+
+// {the variables x with a range x=0:1, {{name, value}, ...}}, not evaluated
+Options'Items(function, args, listed) :=
 [
     Local(items, arg, option, names, result);
     If(listed And IsList(args[Length(args)]),
@@ -129,7 +158,7 @@ Options'Expand(function, args, listed) :=
             If(Options'IsNamed(arg),
                {Options'Name(arg), Options'Literal(Options'Find(function, Options'Name(arg)), arg[2])},
                {"", If(names = {}, arg, UnList({Atom("Prog"), UnList(Concat({Local}, names)), arg}))}));
-    UnList({Atom("Options'Call"), function, result});
+    {names, result};
 ];
 
 // One of the possible names stands for itself, even if there is a variable with
@@ -263,7 +292,7 @@ Options'Function(function) := If(IsString(function), function, Options'Text(func
 
 Options'ExpandGiven(function, options, set) :=
     UnList({Atom("Options'Given"), Options'Function(function),
-            Options'Expand(Options'Function(function), {options}, True)[2], set});
+            Options'Items(Options'Function(function), {options}, True)[2], set});
 
 Options'Given(function, items, set) :=
 [
