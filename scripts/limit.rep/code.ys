@@ -237,6 +237,10 @@ LocalSymbols(res)
 610 # Lim(_var, _tar, _dir, _x + _y)
 <-- Lim(var, tar, dir, x)+Lim(var, tar, dir, y);
 
+/*  Sign isn't continuous at 0. This is for an argument whose sign near the point isn't
+    known, see Lim'WithoutSigns; the others don't get here  */
+690 # Lim(_var, _tar, _dir, Sign(_x))_(Lim(var, tar, dir, x) = 0) <-- Undefined;
+
 /*  Global default rule : evaluate expression  */
 
 700 # Lim(_var, _tar, _dir, exp_IsFunction)
@@ -372,6 +376,82 @@ Lim'LeadSeries(_t, _f) <--
 Lim'Leading(_var, _tar, _dir, _p) <--
     Lim'LeadingLimit(Lim'Lead(var, Lim'Replace(var, If(dir = Left, tar-var, tar+var), p)));
 
+/*  p with 1 or -1 in place of Sign(f), and f or -f in place of Abs(f), if this is known
+    for var close to tar. In Abs(x)/x one can't put in 0, and the derivative of Abs(x) is
+    Sign(x).  */
+10 # Lim'WithoutSigns(_var, _tar, _dir, _p)_(Not HasFunc(p, Abs) And Not HasFunc(p, Sign)) <-- p;
+20 # Lim'WithoutSigns(_var, _tar, _dir, _p) <--
+[
+  Local(f, sign, unknown);
+  unknown := {};
+  While((f := Lim'FindSign(var, p, unknown)) != Failed)
+  [
+    sign := Lim'SignNear(var, tar, dir, f[1]);
+    If(sign = Failed,
+      unknown := f : unknown,
+      p := Lim'Replace(f, If(Type(f) = "Sign", sign, sign*f[1]), p));
+  ];
+  p;
+];
+
+/*  An innermost Sign(f) or Abs(f) with var in it, or Failed  */
+10 # Lim'FindSign(_var, _p, _except)_(IsAtom(p) Or IsFreeOf(var, p)) <-- Failed;
+20 # Lim'FindSign(_var, _p, _except) <--
+[
+  Local(arg, res);
+  res := Failed;
+  ForEach(arg, Tail(Listify(p))) If(res = Failed, res := Lim'FindSign(var, arg, except));
+  If(res = Failed And Contains({"Sign", "Abs"}, Type(p)) And Not Contains(except, p), p, res);
+];
+
+/*  The sign of f for var close to tar, but not equal to it. It can be Sign(a) for a
+    constant a. Failed if it isn't known or if there is no limit.  */
+10 # Lim'SignNear(_var, _tar, _dir, f_IsFreeOf(var)) <-- Lim'SignOfConstant(f);
+20 # Lim'SignNear(_var, _tar, _dir, _f * _g) <--
+  Lim'SignProduct(Lim'SignNear(var, tar, dir, f), Lim'SignNear(var, tar, dir, g));
+20 # Lim'SignNear(_var, _tar, _dir, _f / _g) <--
+  Lim'SignProduct(Lim'SignNear(var, tar, dir, f), Lim'SignNear(var, tar, dir, g));
+20 # Lim'SignNear(_var, _tar, _dir, - _f) <-- Lim'SignProduct(-1, Lim'SignNear(var, tar, dir, f));
+20 # Lim'SignNear(_var, _tar, _dir, Exp(_f)) <-- 1;
+30 # Lim'SignNear(_var, _tar, _dir, _f) <--
+[
+  Local(limit);
+  limit := Lim(var, tar, dir, f);
+  If(limit = 0,
+    Lim'SignOfZero(var, tar, dir, f),
+    If(Lim'IsInfinite(limit),
+      Lim'SignOfConstant(Lim'Replace(Infinity, 1, limit)),
+      If(IsNumber(N(Eval(limit))), Lim'SignOfConstant(limit), Failed)));
+];
+
+10 # Lim'SignProduct(_s, _t)_(s = Failed Or t = Failed) <-- Failed;
+20 # Lim'SignProduct(_s, _t) <-- s*t;
+
+10 # Lim'SignOfConstant(_c)_(IsNumber(N(Eval(c)))) <-- Sign(N(Eval(c)));
+20 # Lim'SignOfConstant(_c)_(VarList(c) = {} Or Not IsFreeOf({I, Infinity, Undefined}, c) Or HasFunc(c, Complex))
+   <-- Failed;
+30 # Lim'SignOfConstant(_c) <-- Sign(c);
+
+/*  The sign of f, which goes to 0, from its leading term. For c*x^n it is the one of c,
+    and on the left of 0 the one of c*(-1)^n. This way Sign(a) is the same on both sides.  */
+Lim'SignOfZero(_var, _tar, _dir, _f) <--
+[
+  Local(lead);
+  If(Taylor'LPS'IsZero(f), 0,
+  If(IsInfinity(tar),
+    Lim'SignOfLead(Lim'Lead(var, Lim'Replace(var, Sign(tar)/var, f)), 1),
+    [
+      lead := Lim'Lead(var, Lim'Replace(var, tar+var, f));
+      If(dir != Left,
+        Lim'SignOfLead(lead, 1),
+        If(lead != Failed And IsInteger(lead[2]) And lead[3] = 0,
+          Lim'SignOfLead(lead, (-1)^lead[2]),
+          Lim'SignOfLead(Lim'Lead(var, Lim'Replace(var, tar-var, f)), 1)));
+    ]));
+];
+10 # Lim'SignOfLead(Failed, _s) <-- Failed;
+20 # Lim'SignOfLead(_lead, _s) <-- Lim'SignProduct(s, Lim'SignOfConstant(lead[1]));
+
 /*  The limit of an algebraic function of var and logarithms at Infinity or -Infinity,
     or Failed. In Sqrt(n+1)-Sqrt(n) the leading terms cancel, for example.  */
 Lim'Algebraic(_var, _tar, _p) <--
@@ -459,12 +539,12 @@ Lim'ByLogarithms(_var, _tar, _dir, _x, _y) <--
 
 /*  Limit without direction  */
 
-10 # Lim(_var, tar_IsInfinity, _exp) <-- Lim(var, tar, None, exp);
+10 # Lim(_var, tar_IsInfinity, _exp) <-- Lim(var, tar, None, Lim'WithoutSigns(var, tar, None, exp));
 
 20 # Lim(_var, _tar, _exp)
 <-- [
-  Local(l); l := Lim(var, tar, Left, exp);
-  If ( l = Lim(var, tar, Right, exp),
+  Local(l); l := Lim(var, tar, Left, Lim'WithoutSigns(var, tar, Left, exp));
+  If ( l = Lim(var, tar, Right, Lim'WithoutSigns(var, tar, Right, exp)),
        l,
        Undefined
      );
@@ -490,7 +570,7 @@ Lim'ByLogarithms(_var, _tar, _dir, _x, _y) <--
 
 (Limit(_var,_lim,_direction)(_fie)) <-- [
     Check(IsAtom(var) And Not(IsNumber(var)), "Limit: " : (ToString() Write(var)) : " is not a valid variable");
-    Lim(var,lim,direction,fie);
+    Lim(var,lim,direction,Lim'WithoutSigns(var,lim,direction,fie));
 ];
 
 UnFence("Limit",3);
