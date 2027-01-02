@@ -346,11 +346,6 @@ void LispDiv(LispEnvironment& aEnvironment, int aStackTop)
     RESULT = (new LispNumber(z.ptr()));
 }
 
-void LispPower(LispEnvironment& aEnvironment, int aStackTop)
-{ // FIXME move to scripts
-    LispArithmetic2(aEnvironment, aStackTop, PowerFloat);
-}
-
 void LispFac(LispEnvironment& aEnvironment, int aStackTop)
 { // FIXME move to scripts
     LispArithmetic1(aEnvironment, aStackTop, LispFactorial);

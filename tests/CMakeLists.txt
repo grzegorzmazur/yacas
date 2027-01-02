@@ -71,6 +71,7 @@ set (YACAS_TESTS
 # tests of features that only cyacas has
 set (YACAS_CYACAS_TESTS
   evaldepth.yts
+  largenumbers.yts
   permutations.yts
   rubicanonical.yts
   rubidriver.yts

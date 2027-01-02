@@ -230,3 +230,17 @@ NextTest("Writing a number doesn't change it");
   ToString() Write(l);
   Verify(N(Sqrt(l[1]),50)=N(Sqrt(2),50), True);
 ];
+
+NextTest("Very small and very large numbers");
+
+// Ticket 1040: floating-point numbers are integers times a power of 10
+Verify(Abs(N(Sqrt(1.6e-31))-4e-16) < 1e-25, True);
+Verify(Abs(N(Sqrt(Sqrt(1.6e-31)))-2e-8) < 1e-17, True);
+Verify(MathCeil(2.56e-38), 1);
+Verify(MathFloor(-2.56e-38), -1);
+Verify(MathFloor(1e-1000000000), 0);
+Verify(1e1000000000 > 1, True);
+Verify(1e1000000000 = 1., False);
+Verify(-1e1000000000 < 1e-1000000000, True);
+Verify(1e1000000000+1 = 1e1000000000, True);
+Verify(1e1000000000*1e-1000000000 = 1, True);

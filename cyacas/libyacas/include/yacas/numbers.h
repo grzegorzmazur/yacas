@@ -4,6 +4,7 @@
 #include "lispenvironment.h"
 #include "anumber.h"
 #include "refcount.h"
+#include "yacas/mp/rr.hpp"
 #include "yacas/mp/zz.hpp"
 
 #include <memory>
@@ -13,8 +14,6 @@ using namespace yacas;
 LispObject* GcdInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment);
 LispObject* ModInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment, int aPrecision);
 
-LispObject* PowerFloat(LispObject* int1, LispObject* int2,
-                         LispEnvironment& aEnvironment,int aPrecision);
 LispObject* ShiftLeft( LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment,int aPrecision);
 LispObject* ShiftRight( LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment,int aPrecision);
 LispObject* LispFactorial(LispObject* int1, LispEnvironment& aEnvironment,int aPrecision);
@@ -24,7 +23,9 @@ LispObject* LispFactorial(LispObject* int1, LispEnvironment& aEnvironment,int aP
 
 
 /// Main class for multiple-precision arithmetic.
-/// All calculations are done at given precision. Integers grow as needed, floats don't grow beyond given precision.
+/// Integers grow as needed. Floats have a precision, and results are calculated
+/// at the given precision, or the one of the more precise operand if it is
+/// higher, with GUARD_DIGITS additional decimal digits.
 class BigNumber: public RefCount {
 public: //constructors
     BigNumber(const std::string& aString,int aPrecision,int aBase=10);
@@ -85,10 +86,16 @@ private:
 
     friend LispObject* GcdInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment);
     friend LispObject* ModInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment, int aPrecision);
-    friend LispObject* SqrtFloat(LispObject* int1, LispEnvironment& aEnvironment,int aPrecision);
-    friend LispObject* PowerFloat(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment,int aPrecision);
 
-    std::unique_ptr<ANumber> iNumber;
+    static constexpr unsigned GUARD_DIGITS = 20;
+
+    /// the value of either kind of number
+    mp::RR ToRR() const;
+    void Set(const mp::RR&);
+    void Set(const mp::ZZ&);
+
+    /// exactly one of them is there
+    std::unique_ptr<mp::RR> _rr;
     std::unique_ptr<mp::ZZ> _zz;
 };
 

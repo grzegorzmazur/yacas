@@ -1,0 +1,14 @@
+Testing("Numbers out of range");
+
+// Ticket 1040: an error, and not a wrong number or a full memory
+
+Verify(TrapError(MathFloor(1e1000000000), "err"), "err");
+Verify(TrapError(MathMod(1e1000000000, 7), "err"), "err");
+Verify(TrapError(MathBitCount(1e1000000000), "err"), "err");
+Verify(TrapError(ToBase(2, 1e1000000000), "err"), "err");
+Verify(TrapError(1e999999999999999999*1e999999999999999999, "err"), "err");
+Verify(TrapError(MathDivide(1e-999999999999999999, 1e999999999999999999), "err"), "err");
+Verify(TrapError(Atom("1e1000000000000000000"), "err"), "err");
+
+Verify(MathBitCount(1e-1000), -3321);
+Verify(MathBitCount(1e1000), 3322);

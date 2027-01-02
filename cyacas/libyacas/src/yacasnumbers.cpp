@@ -11,50 +11,34 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <iomanip>
-#include <iostream>
 #include <limits>
-#include <sstream>
+#include <string>
+#include <string_view>
 
 namespace {
-    // Whether the absolute value of a number written like 1200, -0.12e4 or
-    // 0.0012 is at least 1
-    bool IsAtLeastOne(const std::string& str)
-    {
-        // number of digits in front of the point, negative for zeros behind it
-        long long digits = 0;
-        bool nonzero = false;
-        bool fraction = false;
+    using mp::RR;
+    using mp::ZZ;
 
-        for (std::size_t i = 0; i < str.size(); ++i) {
-            const char c = str[i];
-            if (c == 'e') {
-                digits += std::stoll(str.substr(i + 1));
-                break;
-            }
-            if (c == '.') {
-                fraction = true;
-            } else if (c != '-') {
-                nonzero = nonzero || c != '0';
-                if (nonzero && !fraction)
-                    ++digits;
-                else if (!nonzero && fraction)
-                    --digits;
-            }
+    // Calculate, and turn the exceptions of RR into errors of yacas
+    template <class Calculation> auto Checked(Calculation calculation)
+    {
+        try {
+            return calculation();
+        } catch (const RR::ExponentError&) {
+            throw LispErrGeneric("Number is too large or too small");
+        } catch (const RR::SizeError&) {
+            throw LispErrGeneric("Number has too many digits");
         }
-
-        return nonzero && digits > 0;
     }
 
-    static LispObject*
-    FloatToString(ANumber& aInt, LispEnvironment& aEnvironment, int aBase = 10)
+    ZZ Power(int base, unsigned long exponent)
     {
-        std::string result;
-        ANumberToString(result, aInt, aBase);
-        return LispAtom::New(aEnvironment, result);
+        ZZ p(base);
+        p.pow(static_cast<unsigned>(exponent));
+        return p;
     }
 
-    static int CalculatePrecision(const std::string& str,
+    int CalculatePrecision(const std::string& str,
                                   int aBasePrecision,
                                   int aBase,
                                   bool& aIsFloat)
@@ -147,6 +131,103 @@ namespace {
             return 0;
         }
     }
+
+    // Write a number in base 10 with this number of digits. They count behind
+    // the point for numbers from 1 to 9999.99..., and from the first digit for
+    // all others, which are written with an exponent unless there are at most 4
+    // zeros behind the point
+    std::string DecimalText(const RR& x, std::size_t precision)
+    {
+        if (x.is_zero())
+            return "0";
+
+        ZZ m(x.mantissa());
+        m.abs();
+        std::string digits = m.to_string();
+
+        // the number is 0.digits times 10^exponent
+        RR::Exponent exponent =
+            x.exponent() + static_cast<RR::Exponent>(digits.size());
+
+        const auto drop_zeros = [&digits] {
+            while (digits.size() > 1 && digits.back() == '0')
+                digits.pop_back();
+        };
+        drop_zeros();
+
+        std::size_t n = precision;
+        if (exponent >= 1 && exponent <= 4)
+            n += static_cast<std::size_t>(exponent);
+
+        if (digits.size() > n) {
+            // digits are cut off, except that 0.99999 doesn't become 0.9999
+            const bool up = digits[n] == '9' && digits.size() > n + 1;
+            digits.resize(n);
+
+            if (up) {
+                while (!digits.empty() && digits.back() == '9')
+                    digits.pop_back();
+
+                if (digits.empty()) {
+                    digits = "1";
+                    ++exponent;
+                } else {
+                    ++digits.back();
+                }
+            }
+        }
+
+        drop_zeros();
+
+        std::string text(x.is_negative() ? "-" : "");
+
+        if (exponent >= 1 && exponent <= 4) {
+            const std::size_t point = static_cast<std::size_t>(exponent);
+            if (digits.size() < point)
+                digits.resize(point, '0');
+            digits.insert(point, ".");
+            return text + digits;
+        }
+
+        text += "0.";
+
+        if (exponent <= 0 && exponent >= -4)
+            return text + std::string(static_cast<std::size_t>(-exponent), '0') +
+                   digits;
+
+        return text + digits + "e" + std::to_string(exponent);
+    }
+
+    // Write a number in another base, with at most this number of digits behind
+    // the point
+    std::string TextInBase(const RR& x, unsigned precision, int base)
+    {
+        // one digit more, for the rounding
+        const RR scale(Power(base, precision + 1ul));
+        const unsigned all = static_cast<unsigned>(-1);
+
+        ZZ n = Checked([&] { return mul(x, scale, all).trunc(); });
+        n.abs();
+
+        ZZ last(n);
+        last %= base;
+        n /= base;
+        if (last == base - 1)
+            n += 1;
+
+        std::string digits = n.to_string(base);
+        if (digits.size() <= precision)
+            digits.insert(0, precision + 1 - digits.size(), '0');
+        digits.insert(digits.size() - precision, ".");
+
+        while (digits.back() == '0')
+            digits.pop_back();
+
+        if (digits == "0.")
+            return "0";
+
+        return (x.is_negative() ? "-" : "") + digits;
+    }
 }
 
 /* Converting between internal formats and ascii format.
@@ -154,32 +235,6 @@ namespace {
  * the ascii version of a number will not be required, so only the
  * internal version needs to be stored.
  */
-
-// Write a number with an integer value as an integer: without a fraction and
-// without an exponent. Return false if it has another value
-static bool MakeInteger(ANumber& aNumber)
-{
-    aNumber.DropTrailZeroes();
-
-    for (; aNumber.iTensExp > 0; --aNumber.iTensExp)
-        BaseTimesInt(aNumber, 10, WordBase);
-
-    aNumber.DropTrailZeroes();
-
-    if (aNumber.iExp != 0)
-        return false;
-
-    for (; aNumber.iTensExp < 0; ++aNumber.iTensExp) {
-        PlatDoubleWord carry = 0;
-        BaseDivideInt(aNumber, 10, WordBase, carry);
-        if (carry != 0)
-            return false;
-    }
-
-    aNumber.DropTrailZeroes();
-
-    return true;
-}
 
 static LispObject* NewInteger(const mp::ZZ& aInteger)
 {
@@ -190,16 +245,10 @@ static LispObject* NewInteger(const mp::ZZ& aInteger)
 LispObject*
 GcdInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment)
 {
-    BigNumber* i1 = int1->Number(0);
-    BigNumber* i2 = int2->Number(0);
+    BigNumber a(*int1->Number(0));
+    BigNumber b(*int2->Number(0));
 
-    BigNumber a(*i1);
-    BigNumber b(*i2);
-
-    if (!a.IsInt() && !MakeInteger(*a.iNumber))
-        throw LispErrNotInteger();
-
-    if (!b.IsInt() && !MakeInteger(*b.iNumber))
+    if (!a.ToRR().is_integer() || !b.ToRR().is_integer())
         throw LispErrNotInteger();
 
     a.BecomeInt();
@@ -207,57 +256,6 @@ GcdInteger(LispObject* int1, LispObject* int2, LispEnvironment& aEnvironment)
 
     // a and b, not the arguments: those may be floats with integer values
     return NewInteger(mp::gcd(*a._zz, *b._zz));
-}
-
-LispObject* PowerFloat(LispObject* int1,
-                       LispObject* int2,
-                       LispEnvironment& aEnvironment,
-                       int aPrecision)
-{
-    if (int2->Number(aPrecision)->iNumber->iExp != 0)
-        throw LispErrNotInteger();
-
-    // Raising to the power of an integer can be done fastest by squaring
-    // and bitshifting: x^(a+b) = x^a*x^b . Then, regarding each bit
-    // in y (seen as a binary number) as added, the algorithm becomes:
-    //
-    ANumber x(*int1->Number(aPrecision)->iNumber);
-    ANumber y(*int2->Number(aPrecision)->iNumber);
-    const bool neg = y.iNegative;
-    y.iNegative = false;
-
-    // result <- 1
-    ANumber result("1", aPrecision);
-    // base <- x
-    ANumber base(aPrecision);
-    base.CopyFrom(x);
-
-    ANumber copy(aPrecision);
-
-    // while (y!=0)
-    while (!y.IsZero()) {
-        // if (y&1 != 0)
-        if ((y[0] & 1) != 0) {
-            // result <- result*base
-            copy.CopyFrom(result);
-            Multiply(result, copy, base);
-        }
-        // base <- base*base
-        copy.CopyFrom(base);
-        Multiply(base, copy, copy);
-        // y <- y>>1
-        BaseShiftRight(y, 1);
-    }
-
-    if (neg) {
-        ANumber one("1", aPrecision);
-        ANumber dummy(10);
-        copy.CopyFrom(result);
-        Divide(result, dummy, one, copy);
-    }
-
-    // result
-    return FloatToString(result, aEnvironment);
 }
 
 LispObject* ShiftLeft(LispObject* int1,
@@ -293,10 +291,7 @@ LispObject* ModInteger(LispObject* int1,
     BigNumber a(*int1->Number(aPrecision));
     BigNumber b(*int2->Number(aPrecision));
 
-    if (!a.IsInt() && !MakeInteger(*a.iNumber))
-        throw LispErrNotInteger();
-
-    if (!b.IsInt() && !MakeInteger(*b.iNumber))
+    if (!a.ToRR().is_integer() || !b.ToRR().is_integer())
         throw LispErrNotInteger();
 
     a.BecomeInt();
@@ -325,31 +320,66 @@ LispFactorial(LispObject* int1, LispEnvironment&, int)
     return NewInteger(fac);
 }
 
+// The number of decimal digits of results with this precision in bits
+static unsigned Digits(int bits)
+{
+    return static_cast<unsigned>(bits_to_digits(std::max(bits, 1), 10));
+}
+
 BigNumber::BigNumber(const std::string& aString, int aBasePrecision, int aBase)
 {
     bool isFloat = false;
-
-    const int digits = aBasePrecision;
     iPrecision = CalculatePrecision(aString, aBasePrecision, aBase, isFloat);
 
-    iNumber.reset(new ANumber(aString, digits, aBase));
-
-    if (!isFloat && iNumber->iExp == 0 && iNumber->iTensExp == 0) {
-        _zz.reset(new mp::ZZ(aString, aBase));
-        iNumber.reset();
+    if (!isFloat) {
+        Set(ZZ(aString, aBase));
+        return;
     }
+
+    if (aBase == 10) {
+        Set(Checked([&] { return RR(aString); }));
+        return;
+    }
+
+    // digits with a point, and an exponent for a power of 10
+    std::string_view digits(aString);
+    std::string exponent("1e");
+
+    if (const std::size_t e = digits.find_first_of(aBase < 14 ? "eE" : "E");
+        e != digits.npos) {
+        exponent += digits.substr(e + 1);
+        digits = digits.substr(0, e);
+    } else {
+        exponent += '0';
+    }
+
+    std::string integer(digits);
+    unsigned long no_places = 0;
+
+    if (const std::size_t point = integer.find('.'); point != integer.npos) {
+        integer.erase(point, 1);
+        no_places = integer.size() - point;
+    }
+
+    const RR number(ZZ(integer, aBase));
+    const RR scale(Power(aBase, no_places));
+    const unsigned precision = Digits(iPrecision) + GUARD_DIGITS;
+
+    Set(Checked([&] {
+        return mul(div(number, scale, precision), RR(exponent), precision);
+    }));
 }
 
 BigNumber::BigNumber(const mp::ZZ& zz) : iPrecision(0), _zz(new mp::ZZ(zz)) {}
 
 BigNumber::BigNumber(const BigNumber& aOther) :
-    iPrecision(aOther.GetPrecision())
+    RefCount(),
+    iPrecision(aOther.iPrecision)
 {
-    if (aOther.iNumber)
-        iNumber.reset(new ANumber(*aOther.iNumber));
-
-    if (aOther._zz)
-        _zz.reset(new mp::ZZ(*aOther._zz));
+    if (aOther._rr)
+        _rr.reset(new RR(*aOther._rr));
+    else
+        _zz.reset(new ZZ(*aOther._zz));
 }
 
 BigNumber& BigNumber::operator=(const BigNumber& bn)
@@ -357,109 +387,57 @@ BigNumber& BigNumber::operator=(const BigNumber& bn)
     if (this == &bn)
         return *this;
 
-    iPrecision = bn.GetPrecision();
+    iPrecision = bn.iPrecision;
 
-    if (bn.iNumber) {
-        if (iNumber)
-            iNumber->CopyFrom(*bn.iNumber);
-        else
-            iNumber.reset(new ANumber(*bn.iNumber));
+    if (bn._rr)
+        Set(*bn._rr);
+    else
+        Set(*bn._zz);
 
-        _zz.reset();
-    }
-
-    if (bn._zz) {
-        if (_zz)
-            *_zz = *bn._zz;
-        else
-            _zz.reset(new mp::ZZ(*bn._zz));
-
-        iNumber.reset();
-    }
     return *this;
 }
 
+RR BigNumber::ToRR() const { return _rr ? *_rr : RR(*_zz); }
+
+void BigNumber::Set(const RR& x)
+{
+    // x may be the number which is replaced
+    std::unique_ptr<RR> p(new RR(x));
+    _rr.swap(p);
+    _zz.reset();
+}
+
+void BigNumber::Set(const ZZ& z)
+{
+    std::unique_ptr<ZZ> p(new ZZ(z));
+    _zz.swap(p);
+    _rr.reset();
+}
+
 /// Export a number to a string in given base to given base digits
-// FIXME API breach: aPrecision is supposed to be in digits, not bits
 void BigNumber::ToString(std::string& aResult,
                          int aBasePrecision,
                          int aBase) const
 {
-    if (_zz) {
+    const unsigned precision = static_cast<unsigned>(std::max(aBasePrecision, 1));
+
+    if (_zz)
         aResult = _zz->to_string(aBase);
-        return;
-    }
-
-    ANumber num(*iNumber);
-
-    // TODO this round-off code is not correct yet, but will work in most cases
-    // This is a bit of a messy way to round off numbers. It is probably
-    // incorrect, even. When precision drops one digit, it rounds off the last
-    // ten digits. So the following code is probably only correct if
-    // aPrecision>=num.iPrecision or if aPrecision < num.iPrecision-10
-    if (aBasePrecision < num.iPrecision) {
-        if (num.iExp > 1)
-            num.RoundBits();
-    }
-    num.ChangePrecision(aBasePrecision);
-
-    if (aBase != 10) {
-        // the exponent is a power of ten and can't be written in another base
-        for (; num.iTensExp > 0; --num.iTensExp)
-            BaseTimesInt(num, 10, WordBase);
-
-        for (; num.iTensExp < 0; ++num.iTensExp) {
-            PlatDoubleWord carry = 0;
-            BaseDivideInt(num, 10, WordBase, carry);
-        }
-    } else {
-        for (;;) {
-
-            const int ns = num.size();
-            bool greaterOne = false;
-            if (num.iExp >= int(ns))
-                break;
-            for (int i = num.iExp; i < ns; i++) {
-                if (num[i] != 0) {
-                    if (!(i == num.iExp && num[i] < 10000 &&
-                          num.iTensExp == 0)) {
-                        greaterOne = true;
-                        break;
-                    }
-                }
-            }
-            if (!greaterOne)
-                break;
-            PlatDoubleWord carry = 0;
-            BaseDivideInt(num, 10, WordBase, carry);
-            num.iTensExp++;
-        }
-    }
-
-    ANumberToString(aResult, num, aBase, !_zz);
+    else if (aBase == 10)
+        aResult = DecimalText(*_rr, precision);
+    else
+        aResult = TextInBase(*_rr, precision, aBase);
 }
 
 double BigNumber::Double() const
 {
-    std::string str;
+    const double x = ToRR().to_double();
 
-    if (IsInt()) {
-        str = _zz->to_string();
-    } else {
-        ANumber num(*iNumber);
-        ANumberToString(str, num, 10);
-    }
+    // the result is always finite
+    if (std::isinf(x))
+        return std::copysign(std::numeric_limits<double>::max(), x);
 
-    std::istringstream is(str);
-    double d;
-    is >> d;
-
-    // The value for a number which is too large depends on the C++ library.
-    // Take the largest double, so that the result is always finite
-    if (is.fail() && IsAtLeastOne(str))
-        return std::copysign(std::numeric_limits<double>::max(), Sign());
-
-    return d;
+    return x;
 }
 
 void BigNumber::Multiply(const BigNumber& aX,
@@ -467,120 +445,65 @@ void BigNumber::Multiply(const BigNumber& aX,
                          int aPrecision)
 {
     if (aX.IsInt() && aY.IsInt()) {
-        BecomeInt();
-        *_zz = *aX._zz;
-        *_zz *= *aY._zz;
-
+        ZZ t(*aX._zz);
+        t *= *aY._zz;
+        Set(t);
         return;
     }
 
-    if (aPrecision < aX.GetPrecision())
-        aPrecision = aX.GetPrecision();
+    const unsigned digits =
+        Digits(std::max({aPrecision, aX.iPrecision, aY.iPrecision})) +
+        GUARD_DIGITS;
 
-    if (aPrecision < aY.GetPrecision())
-        aPrecision = aY.GetPrecision();
-
-    BecomeFloat(bits_to_digits(aPrecision, 10));
-
-    BigNumber x(aX);
-    x.BecomeFloat(aPrecision);
-    BigNumber y(aY);
-    y.BecomeFloat(aPrecision);
-
-    ANumber a1(*x.iNumber);
-    ANumber a2(*y.iNumber);
-    ::Multiply(*iNumber, a1, a2);
+    Set(Checked([&] { return mul(aX.ToRR(), aY.ToRR(), digits); }));
 }
 
 void BigNumber::Add(const BigNumber& aX, const BigNumber& aY, int aPrecision)
 {
     if (aX.IsInt() && aY.IsInt()) {
-        BecomeInt();
-        *_zz = *aX._zz;
-        *_zz += *aY._zz;
+        ZZ t(*aX._zz);
+        t += *aY._zz;
+        Set(t);
         return;
     }
 
+    const unsigned digits =
+        Digits(std::max({aPrecision, aX.iPrecision, aY.iPrecision})) +
+        GUARD_DIGITS;
 
-    if (aPrecision < aX.GetPrecision())
-        aPrecision = aX.GetPrecision();
-    if (aPrecision < aY.GetPrecision())
-        aPrecision = aY.GetPrecision();
-
-    BecomeFloat(aPrecision);
-
-    BigNumber x(aX);
-    BigNumber y(aY);
-
-    x.BecomeFloat(aPrecision);
-    y.BecomeFloat(aPrecision);
-
-
-    ::Add(*iNumber, *x.iNumber, *y.iNumber);
-
-    iNumber->SetPrecision(aPrecision);
+    Set(Checked([&] { return add(aX.ToRR(), aY.ToRR(), digits); }));
 }
 
 void BigNumber::Negate(const BigNumber& aX)
 {
-    if (this == &aX) {
-        if (IsInt())
-            _zz->neg();
-        else
-            iNumber->Negate();
-
-        return;
-    }
-    if (aX.IsInt()) {
-        BecomeInt();
-        *_zz = *aX._zz;
-        _zz->neg();
+    if (aX._zz) {
+        ZZ z(*aX._zz);
+        z.neg();
+        Set(z);
     } else {
-        BecomeFloat(aX.iPrecision);
-        iNumber->CopyFrom(*aX.iNumber);
-        iNumber->Negate();
+        RR x(*aX._rr);
+        x.neg();
+        Set(x);
     }
 }
 
-void BigNumber::Divide(const BigNumber& aX, const BigNumber& aY, int aPrecision)
+void BigNumber::Divide(const BigNumber& aX, const BigNumber& aY, int)
 {
+    if (aY.Sign() == 0)
+        throw LispErrInvalidArg();
+
     if (aX.IsInt() && aY.IsInt()) {
-        if (aY._zz->is_zero())
-            throw LispErrInvalidArg();
-
-        BecomeInt();
-        _zz.reset(new mp::ZZ(*aX._zz));
-        *_zz /= *aY._zz;
-    } else {
-        int aPrecision = iPrecision;
-
-        if (aPrecision < aX.GetPrecision())
-            aPrecision = aX.GetPrecision();
-        if (aPrecision < aY.GetPrecision())
-            aPrecision = aY.GetPrecision();
-
-        int digitPrecision = bits_to_digits(aPrecision, 10);
-        BecomeFloat(aPrecision);
-
-        BigNumber x(aX);
-        x.BecomeFloat(digitPrecision);
-        BigNumber y(aY);
-        y.BecomeFloat(digitPrecision);
-
-        iPrecision = aPrecision;
-        iNumber->iPrecision = digitPrecision;
-
-        ANumber a1(*x.iNumber);
-        a1.ChangePrecision(digitPrecision);
-        ANumber a2(*y.iNumber);
-        a2.ChangePrecision(digitPrecision);
-        ANumber remainder(digitPrecision);
-
-        if (a2.IsZero())
-            throw LispErrInvalidArg();
-
-        ::Divide(*iNumber, remainder, a1, a2);
+        ZZ t(*aX._zz);
+        t /= *aY._zz;
+        Set(t);
+        return;
     }
+
+    iPrecision = std::max({iPrecision, aX.iPrecision, aY.iPrecision});
+
+    const unsigned digits = Digits(iPrecision) + GUARD_DIGITS;
+
+    Set(Checked([&] { return div(aX.ToRR(), aY.ToRR(), digits); }));
 }
 
 void BigNumber::ShiftLeft(const BigNumber& aX, int aNrToShift)
@@ -671,142 +594,59 @@ void BigNumber::BitNot(const BigNumber& aX)
 // give BitCount as platform integer
 signed long BigNumber::BitCount() const
 {
-    if (_zz) {
-        if (_zz->is_zero())
-            return 0;
+    if (Sign() == 0)
+        return 0;
+
+    if (_zz)
         return _zz->no_bits();
+
+    // the number of bits of the integer m, which is x * 2^shift cut off
+    ZZ m(_rr->mantissa());
+    long shift = 0;
+
+    if (_rr->exponent() >= 0) {
+        m = Checked([&] { return _rr->trunc(); });
+    } else if (_rr->magnitude() < -RR::INTEGER_DIGITS_MAX) {
+        throw LispErrGeneric("Number is too large or too small");
+    } else {
+        const ZZ p(Power(10, static_cast<unsigned long>(-_rr->exponent())));
+        shift = std::max(static_cast<long>(p.no_bits()) -
+                             static_cast<long>(m.no_bits()) + 1,
+                         0l);
+        m <<= static_cast<unsigned>(shift);
+        m /= p;
     }
 
-    if (iNumber->IsZero())
-        return 0; //-(1L<<30);
-
-    ANumber num(*iNumber);
-
-    if (num.iTensExp < 0) {
-        int digs = WordDigits(num.iPrecision, 10);
-        PlatWord zero = 0;
-        while (num.iExp < digs) {
-            num.insert(num.begin(), zero);
-            num.iExp++;
-        }
-    }
-    while (num.iTensExp < 0) {
-        PlatDoubleWord carry = 0;
-        BaseDivideInt(num, 10, WordBase, carry);
-        num.iTensExp++;
-    }
-    while (num.iTensExp > 0) {
-        BaseTimesInt(num, 10, WordBase);
-        num.iTensExp--;
-    }
-
-    int i, nr = num.size();
-    for (i = nr - 1; i >= 0; i--)
-        if (num[i] != 0)
-            break;
-
-    int bits = (i - num.iExp) * sizeof(PlatWord) * 8;
-    if (i >= 0) {
-        PlatWord w = num[i];
-        while (w) {
-            w >>= 1;
-            bits++;
-        }
-    }
-    return (bits);
+    return static_cast<long>(m.no_bits()) - shift;
 }
 
 int BigNumber::Sign() const
 {
-    if (IsInt()) {
-        if (_zz->is_negative())
-            return -1;
-        if (_zz->is_zero())
-            return 0;
-        return 1;
-    }
-
-    if (iNumber->IsZero())
+    if (_zz ? _zz->is_zero() : _rr->is_zero())
         return 0;
-    if (iNumber->iNegative)
-        return -1;
-    return 1;
+
+    return (_zz ? _zz->is_negative() : _rr->is_negative()) ? -1 : 1;
 }
 
 void BigNumber::DumpDebugInfo(std::ostream& os) const
 {
-    if (!iNumber)
-        os << "No number representation\n";
+    if (_zz)
+        os << "integer " << *_zz << "\n";
     else
-        iNumber->Print(os, "Number:");
+        os << "float " << *_rr << ", " << iPrecision << " bits\n";
 }
 
 void BigNumber::Floor(const BigNumber& aX)
 {
-    if (aX.IsInt()) {
-        BecomeInt();
-        *_zz = *aX._zz;
-
-        return;
-    }
-
-    iNumber->CopyFrom(*aX.iNumber);
-    //  If iExp is zero, then we can not look at the decimals and determine the
-    //  floor.
-    // This number has to have digits (see code later in this routine that does
-    // a division). Not extending the digits caused the MathFloor function to
-    // fail on n*10-m where n was an integer. The code below divides away the
-    // 10^-m, but since iExp was zero, this resulted in a premature truncation
-    // (seen when n<0)
-    if (iNumber->iExp == 0)
-        iNumber->ChangePrecision(iNumber->iPrecision);
-
-    if (iNumber->iExp > 1)
-        iNumber->RoundBits();
-
-    // TODO FIXME slow code! But correct
-    if (iNumber->iTensExp > 0) {
-        while (iNumber->iTensExp > 0) {
-            BaseTimesInt(*iNumber, 10, WordBase);
-            iNumber->iTensExp--;
-        }
-    } else if (iNumber->iTensExp < 0) {
-        while (iNumber->iTensExp < 0) {
-            PlatDoubleWord carry;
-            BaseDivideInt(*iNumber, 10, WordBase, carry);
-            iNumber->iTensExp++;
-        }
-    }
-    iNumber->ChangePrecision(iNumber->iPrecision);
-    int i = 0;
-    int fraciszero = true;
-    while (i < iNumber->iExp && fraciszero) {
-        PlatWord digit = (*iNumber)[i];
-        if (digit != 0)
-            fraciszero = false;
-        i++;
-    }
-    iNumber->erase(iNumber->begin(), iNumber->begin() + iNumber->iExp);
-    iNumber->iExp = 0;
-
-    if (iNumber->iNegative && !fraciszero) {
-        ANumber orig(*iNumber);
-        ANumber minone("-1", 10);
-        ::Add(*iNumber, orig, minone);
-    }
-
-    BecomeInt();
+    if (aX.IsInt())
+        *this = aX;
+    else
+        Set(Checked([&] { return aX._rr->floor(); }));
 }
 
 void BigNumber::Precision(int aPrecision)
-{ // FIXME
-    if (aPrecision < 0)
-        aPrecision = 0;
-
-    if (iNumber && aPrecision > iPrecision)
-        iNumber->ChangePrecision(bits_to_digits(aPrecision, 10));
-
-    iPrecision = aPrecision;
+{
+    iPrecision = std::max(aPrecision, 0);
 }
 
 // basic object manipulation
@@ -830,112 +670,46 @@ bool BigNumber::Equals(const BigNumber& aOther) const
         bits = aOther.iPrecision;
     else if (aOther.IsInt())
         bits = iPrecision;
-    const int digits = bits_to_digits(bits, 10);
 
-    BigNumber x(*this);
-    BigNumber y(aOther);
-    x.BecomeFloat(bits);
-    y.BecomeFloat(bits);
+    RR a = ToRR();
+    RR b = aOther.ToRR();
+    a.abs();
+    b.abs();
 
-    ANumber& a = *x.iNumber;
-    ANumber& b = *y.iNumber;
-    a.iPrecision = std::max(a.iPrecision, digits);
-    b.iPrecision = std::max(b.iPrecision, digits);
-    a.iNegative = false;
-    b.iNegative = true;
-
-    ANumber difference(digits);
-    {
-        ANumber t(a);
-        ::Add(difference, t, b);
-    }
-
-    if (difference.IsZero())
+    if (a == b)
         return true;
 
-    // Compare twice the difference, scaled up by the number of digits, with the
-    // larger of the two numbers
-    ANumber& larger = difference.iNegative ? b : a;
-    larger.iNegative = false;
-
-    difference.iNegative = false;
-    WordBaseTimesInt(difference, 2);
-    difference.iTensExp += digits;
-
-    return ::LessThan(difference, larger);
+    // Twice the difference, scaled up by the number of digits, is less than the
+    // larger of the two numbers. A few digits are enough for the difference
+    return Checked([&] {
+        const RR difference = a < b ? sub(b, a, GUARD_DIGITS)
+                                    : sub(a, b, GUARD_DIGITS);
+        const RR scale(2, static_cast<RR::Exponent>(Digits(bits)));
+        return mul(difference, scale, GUARD_DIGITS + 1) < (a < b ? b : a);
+    });
 }
 
-bool BigNumber::IsInt() const
-{
-    return !!_zz;
-}
+bool BigNumber::IsInt() const { return !!_zz; }
 
 bool BigNumber::IsSmall() const
 {
-    if (IsInt()) {
+    // what fits into a double
+    if (_zz)
         return _zz->no_bits() <= 53;
-        // PlatWord* ptr = &((*iNumber)[iNumber->size() - 1]);
-        // int nr = iNumber->size();
-        // while (nr > 1 && *ptr == 0) {
-        //     ptr--;
-        //     nr--;
-        // }
-        // return (nr <= iNumber->iExp + 1);
-    } else
-    // a function to test smallness of a float is not present in ANumber, need
-    // to code a workaround to determine whether a number fits into double.
-    {
-        int tensExp = iNumber->iTensExp;
-        if (tensExp < 0)
-            tensExp = -tensExp;
-        return (iNumber->iPrecision <= 53 // standard float is 53 bits
-                && tensExp < 1021 // 306  // 1021 bits is about 306 decimals
-        );
-        // standard range of double precision is about 53 bits of mantissa and
-        // binary exponent of about 1021
-    }
+
+    return iPrecision <= 53 && std::abs(_rr->magnitude()) < 306;
 }
 
 void BigNumber::BecomeInt()
 {
-    if (IsInt())
-        return;
-
-    while (iNumber->iTensExp > 0) {
-        BaseTimesInt(*iNumber, 10, WordBase);
-        iNumber->iTensExp--;
-    }
-    while (iNumber->iTensExp < 0) {
-        PlatDoubleWord carry = 0;
-        BaseDivideInt(*iNumber, 10, WordBase, carry);
-        iNumber->iTensExp++;
-    }
-
-    iNumber->ChangePrecision(0);
-
-    ANumber a = *iNumber;
-    std::string s;
-    ANumberToString(s, a, 10, false);
-
-    _zz.reset(new mp::ZZ(s));
-    iNumber.reset();
+    if (_rr)
+        Set(Checked([&] { return _rr->trunc(); }));
 }
 
-/// Transform integer to float, setting a given bit precision.
-/// Note that aPrecision=0 means automatic setting (just enough digits to
-/// represent the integer).
-void BigNumber::BecomeFloat(int aPrecision)
-{ // FIXME: need to specify precision explicitly
-    if (!IsInt())
-        return;
-
-    const int precision = std::max(iPrecision, aPrecision);
-    iNumber.reset(new ANumber(
-        _zz->to_string(),
-        bits_to_digits(precision, 10))); // is this OK or ChangePrecision means
-                                         // floating-point precision?
-
-    _zz.reset();
+void BigNumber::BecomeFloat(int)
+{
+    if (_zz)
+        Set(RR(*_zz));
 }
 
 bool BigNumber::LessThan(const BigNumber& aOther) const
@@ -943,15 +717,5 @@ bool BigNumber::LessThan(const BigNumber& aOther) const
     if (IsInt() && aOther.IsInt())
         return *_zz < *aOther._zz;
 
-    BigNumber x(*this);
-    BigNumber y(aOther);
-
-    const int precision = std::max(x.iPrecision, y.iPrecision);
-
-    x.BecomeFloat(precision);
-    y.BecomeFloat(precision);
-
-    ANumber a1(*x.iNumber);
-    ANumber a2(*y.iNumber);
-    return ::LessThan(a1, a2);
+    return ToRR() < aOther.ToRR();
 }
