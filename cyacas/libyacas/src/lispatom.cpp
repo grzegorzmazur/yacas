@@ -174,7 +174,7 @@ BigNumber* LispNumber::Number(int aBasePrecision)
     else if (!iNumber->IsInt() &&
              iNumber->GetPrecision() <
                  (int)digits_to_bits(aBasePrecision, BASE10)) {
-        if (iString) // have string representation, can extend precision
+        if (iLiteral) // the string is the exact value, can extend precision
             iNumber = new BigNumber(*iString, aBasePrecision, BASE10);
     }
     return iNumber;
