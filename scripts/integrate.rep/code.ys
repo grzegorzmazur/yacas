@@ -152,14 +152,16 @@ Function("Integrate'Legacy",{var,expr})
 //
 ////////////////////////////////////////////////
 1570 # IntegrateMultiplicative(_var,(exy_CanBeUni(var)) * _exx,_dummy1,_dummy2)
-     <-- IntByParts(var,exy*exx,AntiDeriv(var,exx));
+     <-- IntByParts(var,exy,exx,AntiDeriv(var,exx));
 1570 # IntegrateMultiplicative(_var,_exx * (exy_CanBeUni(var)),_dummy1,_dummy2)
-     <-- IntByParts(var,exy*exx,AntiDeriv(var,exx));
-10 # IntByParts(_var,_exy * _exx,Integrate(_var)(_something)) <--
+     <-- IntByParts(var,exy,exx,AntiDeriv(var,exx));
+// The two factors are separate arguments. A product of them is evaluated, and can
+// be another one then: (2*x)*Cos(x) is 2*(x*Cos(x)).
+10 # IntByParts(_var,_exy,_exx,Integrate(_var)(_something)) <--
      `Hold(AntiDeriv(@var,((@exy)*(@exx))));
-20 # IntByParts(_var,_exy * _exx,_anti)_(Not IsFreeOf(anti,exx)) <--
+20 # IntByParts(_var,_exy,_exx,_anti)_(Not IsFreeOf(anti,exx)) <--
      `Hold(AntiDeriv(@var,((@exy)*(@exx))));
-30 # IntByParts(_var,_exy * _exx,_anti) <--
+30 # IntByParts(_var,_exy,_exx,_anti) <--
      [
        Local(cf);
        cf:=anti*Deriv(var)exy;
