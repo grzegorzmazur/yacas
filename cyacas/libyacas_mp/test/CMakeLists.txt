@@ -20,7 +20,7 @@
 find_package (GTest REQUIRED)
 include (GoogleTest)
 
-add_executable (yacas_mp_test src/limbs_vector_test.cpp src/nn_test.cpp src/zz_test.cpp)
+add_executable (yacas_mp_test src/limbs_vector_test.cpp src/nn_test.cpp src/rr_test.cpp src/zz_test.cpp)
 target_link_libraries (yacas_mp_test libyacas_mp GTest::GTest GTest::Main)
 
 gtest_add_tests (yacas_mp_test "" AUTO)
