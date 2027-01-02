@@ -2,4 +2,11 @@ Factors'Polynomial
 Factors'Exact
 Factors'Coefficients
 Factors'Primitive
+Factors'Ring
+Factors'FromList
+Factors'Monic
+Factors'Multiply
+Factors'Divide
+Factors'Bezout
+Factors'Inverse
 }

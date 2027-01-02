@@ -100,9 +100,8 @@ functions work quite slowly.
    the variables is the one in which :func:`VarList` gives them.
 
    If the coefficients aren't rational or decimal numbers, the result is
-   unevaluated. It is also unevaluated, with the error ``Factors'Fails``, if
-   the polynomial has too many variables with high degrees: the method needs
-   integers whose size grows with the product of the degrees.
+   unevaluated. In rare cases, for very large polynomials in several
+   variables, it is also unevaluated, with the error ``Factors'Fails``.
 
    :Example:
 

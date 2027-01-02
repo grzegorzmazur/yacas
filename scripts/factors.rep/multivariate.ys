@@ -250,6 +250,19 @@ Factors'WithVariable(_f,_x,_ring) <--
 // the largest number of bits of the polynomial in one variable
 Factors'Largest := 2^23;
 
+// Above this number of bits, Hensel lifting is used
+Factors'Small := 2^19;
+
+// the number of bits of the polynomial in x for the smallest integers
+Factors'KroneckerSize(_f,_x,_ring) <--
+[
+  Local(degrees,size,i);
+  degrees:=Factors'Degrees(f,ring);
+  size:=(degrees[x]+1)*MathBitCount(1024*Factors'Norm(f));
+  For(i:=1,i<=ring[1],i++) If(i != x, size:=size*(degrees[i]+1));
+  size;
+];
+
 // the irreducible factors of a polynomial which has no variable as a factor
 Factors'AllVariables(_f,_ring) <--
 [
@@ -262,7 +275,10 @@ Factors'AllVariables(_f,_ring) <--
     x:=0;
     For(i:=1,i<=ring[1],i++)
       If(degrees[i] > 0, If(x = 0, x:=i, If(degrees[i] < degrees[x], x:=i)));
-    part:=Factors'WithVariable(f,x,ring);
+    // Hensel lifting for large polynomials, Kronecker's substitution for the
+    // others and if Hensel lifting doesn't work
+    part:=If(Factors'KroneckerSize(f,x,ring) > Factors'Small, Factors'Hensel(f,ring), Failed);
+    If(part = Failed, part:=Factors'WithVariable(f,x,ring));
     If(part = Failed, [ result:=Failed; f:={{0,1}}; ],
     [
       result:=Concat(result,part[1]);

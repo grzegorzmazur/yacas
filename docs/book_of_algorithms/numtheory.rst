@@ -963,10 +963,51 @@ because the factors have the same property: their terms are multiplied by
 powers of this variable again, so that they have the same total degree.
 
 The number of digits of the integers grows with the product of the degrees
-plus 1 in all variables. Above a limit, :func:`Factors` is unevaluated. A
-better method for many variables is Hensel lifting of the factors of
-:math:`f(x,a_2,\ldots,a_n)` for small integers :math:`a_i`
-:cite:`gathen1999:modern_computer_algebra`.
+plus 1 in all variables. So this method is used for small polynomials, and
+Hensel lifting for large ones.
+
+Hensel lifting in several variables
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+One variable :math:`x` stays, and the other ones :math:`y_1, \ldots, y_n`
+are replaced by small integers :math:`a_1, \ldots, a_n`
+:cite:`wang1978:improved_multivariate_factoring,geddes1992:algorithms_computer_algebra`.
+The integers are chosen so that :math:`f(x,a)` has the same degree, no
+multiple factors, and as few factors as possible. By Hilbert's
+irreducibility theorem, it has as many factors as :math:`f` for nearly all
+integers.
+
+The factors are lifted to factors of :math:`f`, one variable after the
+other. If :math:`g_1, \ldots, g_r` are the factors of :math:`f` modulo
+:math:`(y_1-a_1)^k`, the error :math:`f-g_1\cdots g_r` is a multiple of
+:math:`(y_1-a_1)^k`. With its coefficient :math:`c`, the solution of
+:math:`\sum_i \sigma_i \prod_{j\ne i} g_j = c` gives the factors
+:math:`g_i+\sigma_i (y_1-a_1)^k` modulo :math:`(y_1-a_1)^{k+1}`. This
+equation is solved in the same way, one variable after the other, down to
+polynomials in :math:`x`. Everything is computed modulo a prime number which
+is more than twice as large as the coefficients of any factor of :math:`f`,
+so the result gives the factors with integer coefficients. It is checked by
+multiplication; if :math:`f(x,a)` has more factors than :math:`f`, other
+integers are tried.
+
+The lifting needs the leading coefficients of the factors, as polynomials in
+:math:`x`. They divide the leading coefficient :math:`l` of :math:`f`, which
+is factorized first. Wang's method chooses the integers so that the value of
+each factor :math:`q_j` of :math:`l` has a prime factor which the other ones
+don't have. Then the leading coefficients of the factors of :math:`f(x,a)`
+show which :math:`q_j` belong to each factor of :math:`f`. If no such
+integers are found, each factor gets the leading coefficient :math:`l`, and
+:math:`l^{r-1} f` is lifted; the factors of :math:`l` which a factor has too
+much are divided out at the end.
+
+Before the lifting, the factors without :math:`x` are divided out: they
+divide all coefficients of :math:`f`, so they are among the factors of
+:math:`l`. The variable :math:`x` is the one whose leading coefficient has
+the smallest degree; if the constant term is simpler, :math:`x` is replaced
+by :math:`1/x`. If :math:`f(x,a)` has multiple factors for all integers
+tried, :math:`f` has them: the greatest common divisor of :math:`f` and its
+derivative in :math:`x` is lifted as a factor of the derivative, and
+:math:`f` divided by it is factorized.
 
 
 Newton iteration
