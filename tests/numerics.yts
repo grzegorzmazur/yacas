@@ -113,6 +113,16 @@ If(Interpreter() = "yacas",
 Verify(Newton(x^2+1,x,1,0.1,-3,3), Fail);
 NumericEqual(Newton(x^2-1,x,1,0.1,-3,3), 1.,Builtin'Precision'Get());
 
+// symbols named like the variables of Newton
+NumericEqual(Newton(min^2-2,min,1,0.0001), 1.4142135623, 9);
+NumericEqual(Newton(adjust^2-2,adjust,1,0.0001), 1.4142135623, 9);
+NumericEqual(Newton(accuracy^2-2,accuracy,1,0.0001), 1.4142135623, 9);
+NumericEqual(Newton(function^2-2,function,1,0.0001,0,3), 1.4142135623, 9);
+Verify(TrapError(Newton(x-accuracy,x,3,0.0001), "error"), "error");
+// the precision is the same after an error
+Verify([Local(xxprec); xxprec := Builtin'Precision'Get(); TrapError(Newton(x-xxa,x,3,0.0001), 0); Builtin'Precision'Get() - xxprec;], 0);
+ClearErrors();
+
 NumericEqual(
 RoundTo(N(ArcSin(0.32)), 49)
 , 0.3257294872946301593103199105324500784354180998123

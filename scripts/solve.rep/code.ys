@@ -964,36 +964,38 @@ Function("SolveMatrix",{matrix,vector})
 
 
 
+// The expression and the variable can have symbols named like the ones here
+LocalSymbols(function,variable,initial,accuracy,min,max,result,adjust,delta)
+[
 Function("Newton",{function,variable,initial,accuracy})
-[   // since we call a function with HoldArg(), we need to evaluate some variables by hand
-  `Newton(@function,@variable,initial,accuracy,-Infinity,Infinity);
-];
+  Newton(function,variable,initial,accuracy,-Infinity,Infinity);
 
 Function("Newton",{function,variable,initial,accuracy,min,max})
 [
-  Local(result,adjust,delta,requiredPrec);
+  Local(result,adjust,delta);
   MacroLocal(variable);
-  requiredPrec := Builtin'Precision'Get();
   accuracy:=N((accuracy/10)*10); // Making sure accuracy is rounded correctly
-  Builtin'Precision'Set(requiredPrec+2);
-  function:=N(function);
-  adjust:= -function/Apply("D",{variable,function});
-  delta:=10000;
-  result:=initial;
-  While (result > min And result < max
-      // avoid numerical underflow due to fixed point math, FIXME when have real floating math
-      And N(Eval( Max(Re(delta), -Re(delta), Im(delta), -Im(delta)) ) ) > accuracy)
-  [
-    MacroSet(variable,result);
-    delta:=N(Eval(adjust));
-    result:=result+delta;
-  ];
+  // with two more digits; N restores the precision, also after an error
+  N([
+    function:=N(function);
+    adjust:= -function/Apply("D",{variable,function});
+    delta:=10000;
+    result:=initial;
+    While (result > min And result < max
+        // avoid numerical underflow due to fixed point math, FIXME when have real floating math
+        And N(Eval( Max(Re(delta), -Re(delta), Im(delta), -Im(delta)) ) ) > accuracy)
+    [
+      MacroSet(variable,result);
+      delta:=N(Eval(adjust));
+      result:=result+delta;
+    ];
+  ], Builtin'Precision'Get()+2);
 
-  Builtin'Precision'Set(requiredPrec);
   result:=N(Eval((result/10)*10)); // making sure result is rounded to correct precision
   if (result <= min Or result >= max) [result := Fail;];
   result;
 ];
+]; // LocalSymbols
 
 // what is known about the free variable of this name doesn't count (see Assume)
 BindArgNr("Solve",2,2);
